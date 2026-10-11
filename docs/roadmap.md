@@ -40,6 +40,13 @@
     - RecipeSage's maintainer wants a graph-based recipe model *and* relaxes the no-AI-code policy;
     - an open-source app ships reusable shared sub-recipes.
 - **D5 [settled 2026-10-11] License for each public surface** (ADR-008 table): MIT for the spec and converters, **MPL-2.0 for engines**, CC BY/BY-SA for reference data, AGPL for the app.
+- **ADR review [2026-10-11]:**
+  - Settled: ADR-004 (three packages, one per license tier), ADR-006 (Python still Open until R3), ADR-009, ADR-011 (adds CIQUAL; Open Food Facts as a per-item lookup only), ADR-013, ADR-014.
+  - Still Proposed: ADR-005 (R6), ADR-007 (G2), ADR-010 (later).
+- **Working mode [2026-10-11]:**
+  - a few hours per week of operator time;
+  - **R4 first**, then R3;
+  - research and engine code live in this repo until H2.
 
 ### Research and spikes
 - **R1 [ready] Legal consult brief (G2).**
@@ -60,7 +67,7 @@
   - **Output:** `docs/incumbent-internals.md`, in the Tactus style.
 - **R3 [ready] Corpus analysis and conversion spike.** This is the most important feasibility test.
   1. **Input:**
-     - the operator's Paprika export (**needs the user to export it**);
+     - the operator's Paprika export (618 recipes, in mixed states of cleanup; **needs the user to export it**);
      - the English Recipe Flow Graph corpus (`yamakata/recipe_dataset`; **local only**: license unstated, source text from Allrecipes UK);
      - about 200 recipes from the most-used sites (private, local use only).
   2. **LLM conversion:** convert to a draft L2 JSON shape and measure:
@@ -70,6 +77,10 @@
      - cost per recipe.
   3. **Intermediate-product frequency:** extract it to test the **Zipf hypothesis (G5)**. Output a ranked candidate list of canonical Products.
   4. **Failure taxonomy:** what LLMs get wrong (implicit steps, multi-output nodes, hold windows, missing equipment).
+  - **Execution:**
+    - Python is fine in `research/`.
+    - Any LLM reachable from VS Code Chat may be used.
+    - **Warn the operator when cumulative spend crosses $50.**
   - **Output:** `docs/research/conversion-spike.md` plus scripts in `research/`.
 - **R4 [ready] Schema v0 and golden fixtures.**
   - Hand-author about 12 fixtures in YAML that exercise every domain-model feature:
@@ -85,13 +96,18 @@
     - a baking scale-up with pan geometry (non-linear warning);
     - an L0 raw import of the same dish as one of the above (maturity contrast);
     - a fork with an upstream update (merge).
+  - **Method:**
+    1. An agent drafts one or two fixtures.
+    2. Iterate on their shape with the operator.
+    3. Then draft the rest.
+  - **Units:** always match the source recipe's own units and locale.
   - Then derive the Zod schema from the fixtures, not the other way around.
   - Score the result with Kumbhakern et al.'s **2/1/0 coverage rubric** against Cooklang, Corel, MILK, and the Action-Graph DSL. Draw a **FODA feature diagram** (Corel's method) to audit scope.
   - Add fixtures for:
     - start-when ("when the water boils");
     - interjections ("add the garlic halfway");
     - pan reuse with residue ("cook the mushrooms in the bacon fat").
-  - **Output:** `packages/recipe-schema`, `fixtures/recipes/`.
+  - **Output:** `packages/recipe-schema` (including canonicalization and hashing), `fixtures/recipes/`.
 - **R5 [ready, after R4] Engine prototypes**, as pure TS with golden tests:
   - `units` + `scale`: demand-driven scaling over the fixtures;
   - `schedule`: single cook, equipment lanes, oven temperature state, backward from the deadline, automatic preheat and cleaning;
@@ -99,8 +115,8 @@
   - A CLI is enough; no UI.
   - Validate `schedule` against an **exact branch-and-bound oracle** on small fixtures (after Nakabe et al. 2021).
   - Port Peterson's metrics (critical path, branch count) into `lint`.
-  - **Output:** packages plus a CLI that prints a timeline for each fixture.
-- **R6 [ready] Sync spike (G4).**
+  - **Output:** `packages/engines` (subpath exports, ADR-004) plus a CLI that prints a timeline for each fixture.
+- **R6 [later: before v1.0 offline work] Sync spike (G4).** M0 is online-only and uses plain server state.
   - Evaluate:
     - PowerSync;
     - ElectricSQL;

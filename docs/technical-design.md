@@ -35,7 +35,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - Treat a household namespace like a Tactus tenant: RLS plus app checks. Commons reads are public.
 
 ## ADR-002 Canonical format: JSON AST, Zod-defined, MIT-licensed (Settled)
-- **Package:** `packages/recipe-schema`. It holds Zod schemas → a published JSON Schema → generated types.
+- **Package:** `packages/recipe-schema`. It holds Zod schemas → a published JSON Schema → generated types, plus canonicalization and hashing (ADR-004).
 - **License:** MIT, so other apps can adopt the format.
 - **Serializations:**
   - canonical JSON, used for hashing (sorted keys, normalized numbers);
@@ -64,14 +64,19 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - an OAuth login option.
 - **Format of the mirror:** one YAML file per Implementation, with the Version hash and parents recorded in front matter.
 
-## ADR-004 Engines are pure TS packages that run on device (Proposed)
-- **Engines:**
-  - `packages/recipe-core`: graph model, validation, invariants, interface diff, **semantic diff and merge**;
-  - `packages/units`: dimensions, Product conversion facts, practical rounding;
-  - `packages/scale`: the demand-driven scaling solver;
-  - `packages/schedule`: resource-constrained list scheduling, working backward from the deadline, with live replanning;
-  - `packages/lint`: maturity levels and refactor suggestions;
-  - `packages/render`: graph → flat printable recipe, focus-mode steps, mise-en-place grouping.
+## ADR-004 Engines are pure TS, in one package per license (Settled 2026-10-11)
+- **Packages (one per license tier, ADR-008):**
+  - `packages/recipe-schema` (MIT): Zod schemas, JSON Schema, generated types, **canonicalization and hashing** (anyone computing a content address needs it, so it must not sit in the MPL tier);
+  - `packages/converters` (MIT): schema.org, Cooklang, Paprika, RecipeSage, r-FG;
+  - `packages/engines` (MPL-2.0), with one folder per engine, each a subpath export (`@…/engines/schedule`):
+    - `core`: graph model, validation, invariants, interface diff, **semantic diff and merge**;
+    - `units`: dimensions, Product conversion facts, practical rounding;
+    - `scale`: the demand-driven scaling solver;
+    - `schedule`: resource-constrained list scheduling, working backward from the deadline, with live replanning;
+    - `lint`: maturity levels and refactor suggestions;
+    - `render`: graph → flat printable recipe, focus-mode steps, mise-en-place grouping.
+- **Folder boundaries are lint-enforced** (e.g. dependency-cruiser): allowed edges are `core ← units ← scale`, and `core ← schedule|lint|render`. This keeps a later split into separate packages cheap.
+- **Why not one package per engine:** they share a license, a release cadence, and consumers. Separate packages would add config and coordinated releases with no benefit before v1.0.
 - **Rules:**
   - no I/O in engines;
   - deterministic;
@@ -79,7 +84,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 - **Why:** offline-first needs them on the device, and pure engines are the best target for unsupervised AI agents.
 - **Golden corpus:** `fixtures/recipes/`, hand-authored hard cases ([roadmap](roadmap.md) R4).
 
-## ADR-005 Two sync models (Proposed; spike in R6)
+## ADR-005 Two sync models (Proposed; spike in R6, deferred until before v1.0 offline)
 1. **Recipes and history:**
    - git-like sync of immutable objects: have/want negotiation, then a CAS on refs;
    - a concurrent offline ref move becomes an auto-created branch that the user merges;
@@ -95,8 +100,9 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - device: SQLite (expo-sqlite);
   - web: SQLite-WASM on OPFS.
   - **M0 (*Settled* 2026-10-11, D1):** the web client is online-only. Offline storage arrives with the Expo apps in v1.0. A web PWA with offline support is reconsidered after v1.0.
+  - **M0 household state (*Settled* 2026-10-11):** plain server state (Postgres plus refetch or push). The R6 spike happens before v1.0 offline work.
 
-## ADR-006 Import and conversion pipeline (Proposed)
+## ADR-006 Import and conversion pipeline (Settled 2026-10-11, except the Python question)
 - **Stages:**
   1. **Fetch.**
   2. **Extract:**
@@ -163,13 +169,13 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   |---|---|---|
   | Format spec, JSON Schema, conformance fixtures | MIT (spec text CC BY) | Maximum adoption; this is how the format becomes the standard |
   | Converters (schema.org, Cooklang, Paprika, RecipeSage, r-FG) | MIT | Other apps adopt our format through these |
-  | Engines (`units`, `scale`, `schedule`, `lint`, `render`, `recipe-core`) | **MPL-2.0** | File-level copyleft: improvements to the engines come back, while closed apps and app stores can still embed them. The moat is the commons, not the engines |
+  | Engines (`packages/engines`: `core`, `units`, `scale`, `schedule`, `lint`, `render`) | **MPL-2.0** | File-level copyleft: improvements to the engines come back, while closed apps and app stores can still embed them. The moat is the commons, not the engines |
   | Product registry, Technique lexicon, Equipment types | CC BY 4.0 (lexicon), CC BY-SA 4.0 (Products and conversion facts) | Open reference data; the lexicon is co-developed with academics (R10) |
   | App, API server, sync server | AGPL-3.0 | Lichess model |
 
 - **Precedent:** RecipeSage uses a CLA plus a separate commercial license (see ADR-014). Its "AGPL for non-commercial use only" wording conflicts with AGPL's own terms; avoid that ambiguity.
 
-## ADR-009 Media (Proposed)
+## ADR-009 Media (Settled 2026-10-11)
 - **Storage:** R2-style object storage with presigned direct upload and download, as in Tactus.
 - **Images:** server-side resizing; per-household quotas.
 - **Video per step:** deferred to v1.x (D1).
@@ -183,8 +189,15 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 - The household app can stay an SPA/PWA.
 - **Open:** the SSR framework (React Router framework mode vs Next vs Astro islands). Not needed for M0.
 
-## ADR-011 Nutrition and food data (Proposed)
-- **Source:** USDA FoodData Central, which is public domain. It supplies nutrients and portion weights and seeds Product conversion facts.
+## ADR-011 Nutrition and food data (Settled 2026-10-11)
+- **Sources:**
+  - **USDA FoodData Central** (public domain ✅): nutrients and portion weights; seeds Product conversion facts.
+  - **CIQUAL** (France; Etalab Open Licence 2.0 ⚠️, attribution only): non-US generic foods. It can be merged into CC BY-SA reference data with attribution. Verify the license in R7.
+  - Other national tables (e.g. UK CoFID, Canada CNF): add when the license allows a merge; check each one.
+  - **Open Food Facts:** branded, barcoded products only (pantry and barcode features, v1.0). Used as a **per-item lookup with attribution, never bulk-merged**.
+    - ✅ verified 2026-10-11 on its terms page: the database is ODbL, individual contents are DbCL, and images are CC BY-SA 3.0.
+    - Single facts (DbCL) are fine to use. Extracting a substantial part makes a derived database under ODbL, and ODbL's share-alike conflicts with our CC BY-SA 4.0 reference data.
+    - Attribution links to the OFF product page.
 - **Exposure:** in the data model from L1. The UI follows the scope decision (G1).
 
 ## ADR-012 Telemetry privacy (Settled posture)
@@ -192,7 +205,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 - Anything aggregated into the commons is anonymized and thresholded (k-anonymity on implementation × node).
 - No third-party analytics SDKs in the apps.
 
-## ADR-013 Public surfaces and extension points, early (Proposed, 2026-10-11)
+## ADR-013 Public surfaces and extension points, early (Settled 2026-10-11)
 **Principle:** publish early anything other projects would need to depend on, especially anything whose **identifiers or encodings become impossible to change later**. Our own apps consume exactly the same surfaces (API-first, as in Tactus ADR-003).
 
 | # | Surface | Hard to change because… | When |
@@ -202,7 +215,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 | 3 | **Stable IDs for shared reference data:** Products, Techniques, EquipmentTypes.<br>*Settled* 2026-10-11:<ul><li>**opaque IDs** in the Wikidata style (e.g. `P-7Q3K…`)</li><li>mutable human slugs and aliases that redirect</li><li>resolvable IRIs (e.g. `https://grapheaty.org/p/…`)</li><li>an ID is never reused</li></ul> | External datasets, the lexicon co-authors, and other apps will link to them | R7 and R10 |
 | 4 | **Converters** (import and export): schema.org, Cooklang, Paprika, RecipeSage JSON-LD, r-FG flow graphs | They are the on-ramp for other apps and for academic evaluation | R3 and R4 |
 | 5 | **Object sync protocol** (have/want of objects plus CAS on refs; ADR-005) as a documented API | CLIs, an Obsidian plugin, the GitHub mirror, and self-hosted instances all speak it; it also makes later federation cheap | M0 |
-| 6 | **Engine APIs** (`scale`, `schedule`, `lint`, `render`) published as packages | Third parties embed them. Mark them `@experimental` until v1.0 | R5 |
+| 6 | **Engine APIs** (`scale`, `schedule`, `lint`, `render`), published as subpath exports of `packages/engines` (ADR-004) | Third parties embed them. Mark them `@experimental` until v1.0 | R5 |
 | 7 | **Lint-rule plugin interface:** pure functions over the AST that return suggestions or patches (ESLint-style) | Community refactoring rules are the long tail of maturity work | After R5 |
 | 8 | **Importer interface:** declarative site extractors (data, not code) plus a sandboxed escape hatch | Untrusted community code must never run in-process on the server | M0 |
 | 9 | **Timing-telemetry export schema:** anonymized and keyed by stable node IDs | Research partners (NAIST) need a stable shape | v1.0 |
@@ -210,7 +223,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 - **Not extension points (yet):** UI plugins, scheduler-strategy plugins, appliance integrations. They're expensive to stabilize and nobody is asking.
 - **Federation (ActivityPub or object-level):** not committed. Content-addressed objects plus surface #5 keep it possible.
 
-## ADR-014 No code-level coupling with RecipeSage; interoperate through data (Proposed, 2026-10-11)
+## ADR-014 No code-level coupling with RecipeSage; interoperate through data (Settled 2026-10-11)
 **What RecipeSage is, verified 2026-10-11:**
 - **License:** dual. It describes itself as "AGPL-3.0 for non-commercial usage", with commercial use only under a paid license.
 - **CLA:** contributors irrevocably grant RecipeSage *all rights*.
@@ -245,7 +258,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 - **Interoperate through data:**
   - a RecipeSage export importer (JSON-LD);
   - a schema.org export from us;
-  - optional MIT engines they could choose to adopt.
+  - optional MPL-2.0 engines and MIT converters they could choose to adopt.
 - **Talk to the maintainer** about hosting and donation economics (R12).
 - **Revisit only if** one of the D4 triggers fires ([roadmap](roadmap.md)).
 
@@ -281,7 +294,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 | MIT packages (spec, schema, converters) | MIT, BSD, ISC, Apache-2.0 (keep NOTICE), CC0, public domain | Any copyleft |
 | MPL-2.0 engines | All of the above, plus MPL-2.0 | GPL/AGPL |
 | AGPL app tier | All of the above, plus GPL-3.0/AGPL-3.0 | NC, ND, or unlicensed code |
-| CC BY-SA reference data | CC0, public domain, CC BY, CC BY-SA | ODbL (share-alike conflict ⚠️), NC, ND |
+| CC BY-SA reference data | CC0, public domain, CC BY, CC BY-SA, Etalab Open Licence; single DbCL facts | Bulk extracts of ODbL databases (share-alike conflict), NC, ND |
 | Evaluation only (local, never committed) | Anything we may lawfully access, including NC/ND and unlicensed research data | — |
 
 - **Always excluded:** RecipeSage code (ADR-014).
@@ -303,6 +316,8 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   | Conversion facts, nutrition | USDA FoodData Central | public domain ✅ | reference data |
   | Food and process ontology (for G13) | FoodOn ⚠️ | ⚠️ | reference data |
   | Ingredient taxonomy | Open Food Facts taxonomies ⚠️ | ODbL / ⚠️ | probably ideas only |
+  | Branded product nutrition | Open Food Facts products | ODbL (DB) / DbCL (items) ✅ | per-item lookup with attribution, app tier (ADR-011) |
+  | Non-US generic nutrition | CIQUAL ⚠️ | Etalab Open Licence 2.0 ⚠️ | reference data |
   | Technique lexicon seed | flow-graph Ac verbs; UQAC vocabulary ⚠️ | ideas / ⚠️ | lexicon |
   | Graph view and layout | React Flow ⚠️, dagre ⚠️, ELK.js (EPL-2.0 ⚠️) | ⚠️ | app tier |
   | Rich-text prose | ProseMirror or TipTap ⚠️ | ⚠️ | app tier |
@@ -323,6 +338,6 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 1. Corpus analysis and conversion-quality spike (R3).
 2. Golden fixtures and schema v0 (R4).
 3. Prototype engines: scale and schedule (R5).
-4. Sync spike for mutable household state (R6).
+4. Sync spike for mutable household state (R6, deferred until before v1.0 offline).
 5. Legal consult (G2) and licensing mechanics (G3).
 6. Choosing an SSR framework for the commons (later).
