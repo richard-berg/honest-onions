@@ -34,7 +34,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - Tactus is an org-tenant SaaS (`org_id` leads every key). grapheaty instead has **namespaces** (user, household, org, canonical) plus a **public commons**.
   - Treat a household namespace like a Tactus tenant: RLS plus app checks. Commons reads are public.
 
-## ADR-002 Canonical format: JSON AST, Zod-defined, MIT-licensed (Settled)
+## ADR-002 Canonical format: JSON AST, Zod-defined, MIT-licensed (Settled; under review in R4a)
 - **Package:** `packages/recipe-schema`. It holds Zod schemas → a published JSON Schema → generated types, plus canonicalization and hashing (ADR-004).
 - **License:** MIT, so other apps can adopt the format.
 - **Serializations:**
@@ -46,7 +46,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - export schema.org on public pages.
 - **Rejected:** extending Cooklang as the canonical form. Cooklang is built around prose and linear steps, with markup attached to the text. Explicit edges, multi-output ports, and stable node IDs would be awkward add-ons. Interop is enough.
 
-## ADR-003 Versioning: content-addressed objects in our own DB; GitHub as a mirror (Settled)
+## ADR-003 Versioning: content-addressed objects in our own DB; GitHub as a mirror (Settled; hash encoding under review in R4a)
 - **Objects:**
   - Versions are immutable, hashed (SHA-256 over RFC 8785 JCS canonical JSON, with a multihash-style prefix; *Settled* 2026-10-11), and stored in Postgres as an `objects` table plus a `refs` table.
   - Moving a ref uses compare-and-swap.
