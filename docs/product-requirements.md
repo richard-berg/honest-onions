@@ -143,6 +143,14 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
   - **App store distribution vs AGPL:** use an AGPL §7 additional permission for app-store distribution, and/or a CLA. This must be decided **before the first outside contribution**.
   - A CLA also keeps relicensing or sale possible, which addresses the interview concern about selling the project later. **Tactus has the same gap.**
 
+## Sunset protocol
+*Settled* 2026-10-11 (D4). This is a commitment made up front, so users and contributors are never stranded.
+1. **Notice:** the hosted instance gives **at least 90 days' notice** before shutting down, in the app and by email.
+2. **Export:** throughout the notice period and afterwards, every user can export everything: the native format with full history, schema.org JSON-LD, and Cooklang. Export already works at any time (pillar 1).
+3. **Commons:** a full dump of the public data (CC BY-SA) and the reference data (Products, Techniques, conversion facts) is deposited in a durable archive, e.g. Zenodo or the Internet Archive, with a DOI.
+4. **Code:** the repos are archived with a clear status note. The public `recipe-graph` repo is already open (ADR-015). The app repo is made public at sunset if it isn't already.
+5. **Handoff:** if a credible maintainer or organization offers to continue the hosted instance, prefer a handoff to shutting down. The CLA makes relicensing to them possible.
+
 ## Branding
 - **Owned domains:** grapheaty.com and sporkanddagger.com. The operator likes them but doesn't love them.
 - **Settled:** `grapheaty` is the codename. Naming is deferred until the UX exists.

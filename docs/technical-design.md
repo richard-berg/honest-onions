@@ -249,6 +249,65 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 - **Talk to the maintainer** about hosting and donation economics (R12).
 - **Revisit only if** one of the D4 triggers fires ([roadmap](roadmap.md)).
 
+## ADR-015 Harvestable by design (Settled 2026-10-11, D4)
+**Risk:** the most common outcome for a solo DIY project is abandonware, with none of its ideas reaching the wider ecosystem.
+
+**Mitigation:** every phase leaves behind something useful on its own.
+- **Two repos:**
+  - **Public `recipe-graph`** (name provisional). Published as soon as R4 lands. Contains:
+    - the format spec;
+    - the JSON Schema;
+    - conformance fixtures;
+    - the Technique lexicon;
+    - Product registry seeds;
+    - converters;
+    - engines.
+
+    Licensed per ADR-008, with a CLA via CLA-assistant from day one.
+  - **Private app repo** (this one): the app, API, sync server, and infra. It stays private until about v1, or until a collaborator joins.
+- **A design essay** after R4: "Recipes as code: Products, Implementations, and versioned recipe graphs." The ideas survive even if the code doesn't.
+- **Start from Tactus, not from zero:** when M0 starts, copy and paste the scaffold from Tactus (monorepo, auth, API skeleton, jobs, Expo shell, CI, deploy, agent instructions). No shared packages between the two projects.
+- **Sunset protocol** written up front ([product-requirements](product-requirements.md#sunset-protocol)).
+- **Ordering rule:** when there's a choice, build the harvestable piece (format, lexicon, engine, converter) before the app-only piece.
+
+## ADR-016 One-way borrowing policy (Settled 2026-10-11)
+**Principle:** start from prior art wherever the license allows.
+- Borrow one way: no need to send changes upstream, no need to coordinate, no meetings across time zones.
+- Credit everything we borrow.
+- Where we borrow decides what we can publish. A borrowed file inherits its license, so the license **tier** of the destination package limits what it may take in.
+
+| Destination | May borrow from | Never |
+|---|---|---|
+| MIT packages (spec, schema, converters) | MIT, BSD, ISC, Apache-2.0 (keep NOTICE), CC0, public domain | Any copyleft |
+| MPL-2.0 engines | All of the above, plus MPL-2.0 | GPL/AGPL |
+| AGPL app tier | All of the above, plus GPL-3.0/AGPL-3.0 | NC, ND, or unlicensed code |
+| CC BY-SA reference data | CC0, public domain, CC BY, CC BY-SA | ODbL (share-alike conflict ⚠️), NC, ND |
+| Evaluation only (local, never committed) | Anything we may lawfully access, including NC/ND and unlicensed research data | — |
+
+- **Always excluded:** RecipeSage code (ADR-014).
+- **AGPL-sourced code limits relicensing:** our CLA can't relicense borrowed AGPL code. Prefer permissive sources even in the app tier, and keep any AGPL-derived code (e.g. importers ported from Mealie or Tandoor) in **separable modules**.
+- **Porting counts as copying:** a Python → TypeScript port is still a derivative work and keeps the source's license.
+- **Provenance for borrowed code and data:**
+  - each package keeps a `THIRD_PARTY.md` listing the source URL, commit or version, and license;
+  - every ported file carries a one-line header naming its source.
+- **Ideas are free:** schemas, tag sets, algorithms, and UX patterns from papers and apps aren't copyrightable. Cite them; don't copy their text.
+- **Candidates** (⚠️ = verify the license before copying):
+
+  | Need | Source | License | Tier |
+  |---|---|---|---|
+  | URL import quirks | `recipe-scrapers` | MIT ✅ | converters (port) or Python worker |
+  | Ingredient-line parsing | `ingredient-parser` (model plus training data ⚠️) | MIT ✅ code | converters / worker |
+  | Cooklang interop | the official Cooklang parser ⚠️ | ⚠️ | converters |
+  | Paprika and other app importers | Mealie, Tandoor importers ⚠️ | AGPL ⚠️ | app tier, separable module |
+  | Product registry seed | Wikidata food items | CC0 ✅ | reference data |
+  | Conversion facts, nutrition | USDA FoodData Central | public domain ✅ | reference data |
+  | Food and process ontology (for G13) | FoodOn ⚠️ | ⚠️ | reference data |
+  | Ingredient taxonomy | Open Food Facts taxonomies ⚠️ | ODbL / ⚠️ | probably ideas only |
+  | Technique lexicon seed | flow-graph Ac verbs; UQAC vocabulary ⚠️ | ideas / ⚠️ | lexicon |
+  | Graph view and layout | React Flow ⚠️, dagre ⚠️, ELK.js (EPL-2.0 ⚠️) | ⚠️ | app tier |
+  | Rich-text prose | ProseMirror or TipTap ⚠️ | ⚠️ | app tier |
+  | Scheduler oracle (R5) | Google OR-tools CP-SAT | Apache-2.0 | dev and test only |
+
 ---
 
 ## Hard rules (draft)

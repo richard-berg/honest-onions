@@ -28,8 +28,13 @@
   - an **AGPL §7 additional permission** for app-store distribution.
   - Tactus should adopt the same; to be recorded in that repo.
 - **D3 [settled 2026-10-11]:** a meal-planner entry *is* a planned Cook (G12).
-- **D4 [open, discussing] Build, don't join** (see [technical-design](technical-design.md) ADR-014).
-  - **Proposed:** continue grapheaty and interoperate with RecipeSage and Cooklang through data.
+- **D4 [settled 2026-10-11] Build, with hedges against abandonware** (option A; see [technical-design](technical-design.md) ADR-014 to ADR-016).
+  - **Hedges:**
+    - a public `recipe-graph` repo when R4 lands;
+    - a design essay after R4;
+    - start M0 from a copy-and-paste Tactus scaffold;
+    - one-way borrowing under license tiers;
+    - a sunset protocol.
   - **Revisit before M0 starts**, or sooner if any of these happens:
     - Cooklang adopts explicit edges and typed intermediates;
     - RecipeSage's maintainer wants a graph-based recipe model *and* relaxes the no-AI-code policy;
@@ -130,14 +135,20 @@
   1. **Cooklang:** open a spec discussion proposing optional DAG extensions (explicit edges, multi-output, Product-typed references), with a working converter as the demo.
   2. **RecipeSage maintainer:** compare hosting and donation economics; agree an import/export bridge (their JSON-LD export into our importer).
 
+- **R13 [ready, after R4] Design essay:** "Recipes as code: Products, Implementations, and versioned recipe graphs."
+  - Covers the model, the reasons behind it, what we borrowed, and open problems (G13).
+  - Published alongside the public `recipe-graph` repo.
+
 ### Housekeeping
-- **H1 [deferred]** Create a GitHub Project "grapheaty", with R1–R8 and R10–R12 as issues and D1–D5 as discussion issues.
+- **H1 [deferred]** Create a GitHub Project "grapheaty", with R1–R8 and R10–R13 as issues and D1–D5 as discussion issues.
   - Do this only after **all planning stages are finished and refined**. Until then the backlog lives in this doc.
   - The repo stays private until about v1, or until an enthusiastic collaborator joins.
-- **H2 [ready]** Add CONTRIBUTING.md only after D2 is decided.
+- **H2 [ready, when R4 lands]** Create the public `recipe-graph` repo (ADR-015).
+  - Add licenses for each package (ADR-008), CLA-assistant, CONTRIBUTING.md, and a `THIRD_PARTY.md` per package (ADR-016).
+  - Move `recipe-schema`, fixtures, and the lexicon there.
 
 ## Phase M0: dogfood (after Tactus cutover; depends on D1)
-- Monorepo scaffold, following Tactus ADR-002.
+- Monorepo scaffold, copied from Tactus (ADR-015; no shared packages).
 - Household and auth.
 - Paprika import and URL import.
 - LLM conversion with a review UI.

@@ -12,7 +12,7 @@ It follows the same "Lichess model" as [../tactus](../tactus/AGENTS.md): one fla
 - Concept interview: **done** (2026-10-11).
 - Domain model v0 sketch, technical design v0, and competitor landscape: **done** (2026-10-11).
 - Academic prior-art review: **done** (2026-10-11).
-- **Tactus has priority until Sept 2027.** Work here is limited to design, research, and pure-engine prototypes. See [docs/roadmap.md](docs/roadmap.md) for the next steps (R1–R12) and decisions (D1–D3 and D5 settled; D4 open).
+- **Tactus has priority until Sept 2027.** Work here is limited to design, research, and pure-engine prototypes. See [docs/roadmap.md](docs/roadmap.md) for the next steps (R1–R13) and decisions (D1–D5, all settled).
 
 ## Read first
 - [docs/product-requirements.md](docs/product-requirements.md): positioning, pillars, v1 scope, the content and legal posture, licensing, and **open design gaps G1–G13**.
@@ -29,4 +29,8 @@ It follows the same "Lichess model" as [../tactus](../tactus/AGENTS.md): one fla
   - the **history graph** (commits, branches, merges).
 - Engines (`recipe-core`, `units`, `scale`, `schedule`, `lint`, `render`) are **pure TypeScript with no I/O**, tested against the golden fixtures in `fixtures/recipes/`.
 - Never put verbatim third-party recipe prose or images into fixtures, commits, or public content. Paraphrase it and record provenance.
+- **Borrowing code or data:** follow the license tiers in technical-design ADR-016.
+  - Record every source in that package's `THIRD_PARTY.md`.
+  - Never copy RecipeSage code.
+  - Never commit NC, ND, or unlicensed data.
 - Mark claims about competitors ✅ (verified on a date) or ⚠️ (unverified).
