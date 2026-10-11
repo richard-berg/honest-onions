@@ -185,5 +185,9 @@ The last row is a target, not a result: the drafts were written to exercise ever
 3. **IDs:** `sha-256:<hex>` with RFC 6920 algorithm names; `ni:` and CID conversions non-normative. ✅
 4. **JSON-LD context** as a projection; PROV-O names in provenance fields. ✅
 5. **Authoring: JSON only**, with the WYSIWYG editor for humans. This overrides the YAML recommendation in §4: fixtures and the mirror are pretty-printed JSON. ✅
-6. **Quantity grammar and units:** pending. The operator asks whether UCUM can be used directly if it is only referenced and not modified. See the follow-up.
+6. **Units:** measurement units are **UCUM codes referenced unmodified** (`1/2 [cup_us]`). Clove, stick, pinch, and slice are Product-scoped named units. Conversion factors come from NIST. No UCUM files are vendored.
+   - The UCUM license §1.3 and §2 allow software that interoperates with an unmodified UCUM ✅ ([license](https://ucum.org/license)). ucumvert uses the same reading ✅ ([ucumvert](https://github.com/dalito/ucumvert)).
+   - This avoids §3(a)'s "different standard" restriction, which our own unit lexicon might have triggered. ✅
+   - The same rule applies to edges: written inline on the consuming node, with no separate edge list. ✅
+   - The YAML probes moved to `fixtures/probes-yaml/` as historical; conformance fixtures start fresh in JSON. ✅
 7. **Outreach** stays after R4 (R11/R12). ✅

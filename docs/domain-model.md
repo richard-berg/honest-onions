@@ -142,6 +142,15 @@ erDiagram
 - **Units:**
   - Dimensional (mass, volume, count, and named units), with US customary and metric both first-class.
   - Conversions *across* dimensions (volume ↔ mass ↔ count) only go through Product facts. Never use a global density.
+  - **Quantity grammar** (*Settled* 2026-10-11, R4a): compact strings everywhere, including the canonical form: `[~]<n>[/<d>][-<n>[/<d>]] <unit>`.
+    - Numbers are exact, reduced rationals; no decimals or mixed numbers in the canonical form.
+    - So `½ cup`, `1/2 cup`, and `0.5 cup` all become `1/2 [cup_us]`. Renderers display "½ cup".
+  - **Unit identity** (*Settled* 2026-10-11, R4a):
+    - **Measurement units are UCUM codes**, referenced unmodified: `[cup_us]`, `[tbs_us]`, `[lb_av]`, `g`, `mL`, `[degF]`.
+    - Regional variants are explicit (`[cup_us]` vs `[cup_m]`), so fixtures can match the source's units.
+    - **Named units** (clove, stick, slice, pinch, can) are **Product-scoped** conversion facts, not units of measure.
+    - Conversion factors come from NIST (public domain), not from UCUM's tables.
+    - No UCUM files are vendored into MIT packages. The UCUM license forbids modification and "a different standard", but allows software that interoperates with an unmodified UCUM.
 
 ## Time model (on `op`; *Settled*: all of the following are in the v1 data model)
 - **Attention class:**
@@ -244,7 +253,28 @@ erDiagram
 5. Content that is public or in the commons has no verbatim third-party prose and has provenance on every node.
 6. A Version is immutable. Every mutation creates a new Version and moves a ref.
 
+## Decisions from the first fixture probes (*Settled* 2026-10-11)
+The two YAML probes are in `fixtures/probes-yaml/`.
+- **Edges are inline on the consuming node:** `in: [...]`. Each item is a port reference or `{from, qty}`. There is no separate edge list.
+- **Flavored or sweetened variants** (sweetened whipped cream): the child declares optional **open inputs** (sweetener, flavoring) that the parent's `use` binds. A lint suggests a named Product once a variant becomes common.
+- **Hold limits:** the Product carries a default. A parent's `use` may only **tighten** it.
+- **State-dependent steps:** an op may carry a `when` guard on the requested state (e.g. stop whipping before high speed for "pourable"). A skipped op passes its input through.
+- **Discards are explicit** `discard` nodes.
+- **"As needed" amounts** mean anything from 0 to the remainder; the shopping list uses the maximum.
+- **Ratio groups:** inputs that must keep a ratio (eggs and yolks in an emulsion) declare a `ratio_group`. They scale and round together, with a warning.
+
 ## Open questions
+- **From the fixture probes** (Q numbers refer to the probe headers):
+  - staple Product stubs and where they live (Q6);
+  - source-span addressing without committing source text (Q7);
+  - whether Implementation applicability (minimum or maximum quantity) is declared or derived from equipment capacity (Q8);
+  - one op per mixer speed stage vs one op with stages (Q9);
+  - equipment as named slots per Implementation (Q10);
+  - keeping the as-written unit next to the resolved one (Q11);
+  - side-effect equipment state, e.g. draining hot water warms the bowl (Q14);
+  - how utility inputs such as boiling water scale (Q15);
+  - recording dropped source content (Q17);
+  - compound quantities ("1 cup plus 2 tbsp").
 - **Product taxonomy and state algebra (G13).** This blocks L3.
 - **Parameterized child prose (G7).** Options:
   - template slots bound by the parent (`{ingredients}`, `{vessel}`);

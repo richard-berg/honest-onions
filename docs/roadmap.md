@@ -63,7 +63,7 @@
     - the paraphrase-and-publish flow with a CC0 dedication, plus the relicense clause;
     - the EU database right;
     - ToS for public submissions;
-    - whether a CC0 unit lexicon that maps to UCUM codes conflicts with the UCUM license's "different standard" clause (R4a);
+    - (low priority) residual UCUM licensing risk: R4a settled on referencing unmodified UCUM codes, which §1.3 and §2 allow;
     - whether ODbL §4.5 (Collective Database) lets the linked Open Food Facts dataset sit next to our CC0 data (ADR-011).
   - Then find a cheap, scoped consult. EFF's resources or a law-school clinic are options.
   - **Output:** `docs/legal-posture.md`.
@@ -118,16 +118,17 @@
     - interjections ("add the garlic halfway");
     - pan reuse with residue ("cook the mushrooms in the bacon fat").
   - **Output:** `packages/recipe-schema` (including canonicalization and hashing), `fixtures/recipes/`.
-- **R4a [in progress 2026-10-11; blocks the rest of R4] Schema adoption and serialization review.**
-  - Two fixtures were drafted before we asked whether an existing schema should be adopted. They stay as **requirements probes**; no more fixtures until this review is done.
-  - **Candidates:** the Kyoto/Tokyo flow graph (r-FG), the Ashoka Action-Graph DSL, MILK, Corel, Peterson's DAG JSON, Cooklang, schema.org. **Ideas from:** CWL, PDDL, PROV-O.
-  - **Method:** score each on the Kumbhakern 2/1/0 rubric, extended with the features the two drafts exercise. Then decide: adopt wholesale, profile and extend, or build our own with mappings.
-  - **Serialization questions:**
-    1. content addressing: JCS plus our own prefix vs IPLD DAG-JSON/DAG-CBOR with CIDs;
-    2. whether to publish a JSON-LD context;
-    3. the authoring form: YAML vs JSON5, KDL, or a text DSL (decided: JSON only, with the WYSIWYG editor for humans);
-    4. a canonical rendering for the quantity grammar (the Q5 answer).
-  - **Output:** [docs/research/schema-adoption.md](research/schema-adoption.md) (draft done 2026-10-11), plus revised ADR-002/003 for the operator to review.
+- **R4a [done 2026-10-11] Schema adoption and serialization review.**
+  - **Outcome:**
+    - our own JSON format (adopt nothing wholesale);
+    - JCS plus canonicalization rules;
+    - IDs written `sha-256:<hex>`;
+    - a JSON-LD context as a projection;
+    - JSON-only authoring;
+    - UCUM unit codes;
+    - inline edges.
+  - See [schema-adoption](research/schema-adoption.md), ADR-002/003, and the [domain model](domain-model.md).
+  - The YAML drafts moved to `fixtures/probes-yaml/` as historical probes. Not done: a FODA feature diagram, and ideas from CWL and PDDL (both folded back into R4).
 - **R5 [ready, after R4] Engine prototypes**, as pure TS with golden tests:
   - `units` + `scale`: demand-driven scaling over the fixtures;
   - `schedule`: single cook, equipment lanes, oven temperature state, backward from the deadline, automatic preheat and cleaning;
