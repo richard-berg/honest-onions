@@ -1,0 +1,605 @@
+# Fixture: whipped cream — one Product, three Implementations, three parents.
+# Status: DRAFT 1 for shape iteration (roadmap R4). Not schema-valid; the schema is derived from fixtures.
+# Prose is paraphrased; quantities are facts. Values marked "authored" are our estimates, not from a source.
+#
+# Exercises:
+#   - Products vs Implementations: parents `use` whipped-cream; three interchangeable Implementations.
+#   - Product state requested by the parent: peak = pourable (Irish Coffee), soft (Fool, Pots de Crème).
+#   - Measured before transform: parents state raw-cream amounts, as their sources do.
+#   - Yield (volume gain) varies by Implementation and requested state; blender has loss.
+#   - Implementation applicability: 1 fl oz of cream rules out the mixer and blender.
+#   - Open inputs: parents feed sugar/vanilla into the child (sweetened without a new Product).
+#   - Hold windows: whipped cream "just before serving" vs pots 4–72 h ahead vs assembled fool <= 6 h.
+#   - Input split with remainder (Fool sugar: 3/4 cup to the rhubarb, the rest to the cream).
+#   - Choice with per-alternative quantity (60% vs 70% chocolate); optional garnish choice.
+#   - Endpoint with an overshoot bound (custard 175–180 °F; curdles above 180 °F).
+#   - Equipment pre-state (chilled bowl), vessel counts that scale with servings (glasses, ramekins).
+#   - Lints: hidden sub-recipe (demerara syrup), unconsumed byproduct (egg whites), unquantified garnish.
+#
+# Design questions this draft raises (answer before drafting the other ten fixtures):
+#   Q1  Sweetened/flavored whipped cream: child "open inputs" bound by parent edges (this draft),
+#       or distinct Products ("whipped cream, sweetened"), or both?
+#   Q2  Where hold limits live: Product default (this draft) + tighter parent override on the `use`?
+#   Q3  State-dependent steps: pourable stops after the medium stage. This draft uses a `when:` guard;
+#       a skipped op passes its input through. Alternative: endpoint table only, no guards.
+#   Q4  Edges inline on the consuming node (`in:`, this draft) vs a separate edge list.
+#       Canonical JSON could normalize either form.
+#   Q5  Quantities: structured maps with rational strings ("1/3") to avoid float hashing issues
+#       (this draft), vs compact strings ("1/3 cup") with a grammar.
+#   Q6  Staple Products (heavy-cream, sugar…) referenced by slug; stubs to live in fixtures/products.yaml.
+#       Opaque IDs are minted in R7.
+#   Q7  Source spans point to source step / ingredient-line numbers, since source text is never committed.
+#   Q8  Applicability (min/max quantity): declared on the Implementation (this draft), or derived from
+#       equipment capacity (mixer bowl minimum fill, blender blade height)?
+#   Q9  Mixer speed stages as separate ops (this draft; focus mode shows each) vs one op with stages.
+#   Q10 Equipment declared once per Implementation as named slots; ops reference slots (this draft).
+#   Q11 "oz" in a cocktail is fl oz; in chocolate it's mass. The importer resolves by Product dimension;
+#       should the fixture keep the as-written unit too?
+
+format: grapheaty-recipe/0-draft
+fixture: whipped-cream
+
+sources:
+  - id: src-irish
+    title: Irish Coffee
+    publisher: The Dead Rabbit (bar spec, as recorded in the operator's library)
+    retrieved: 2026-10-11
+    via: paprika-export
+    license_status: paraphrased
+  - id: src-fool
+    title: Rhubarb Fool
+    publisher: Cook's Illustrated
+    url: https://www.cooksillustrated.com/recipes/371-rhubarb-fool
+    retrieved: 2026-10-11
+    via: paprika-export
+    license_status: paraphrased
+  - id: src-pots
+    title: Chocolate Pots de Crème
+    publisher: Cook's Illustrated
+    url: https://www.cooksillustrated.com/recipes/3196-chocolate-pots-de-creme
+    retrieved: 2026-10-11
+    via: paprika-export
+    license_status: paraphrased
+
+products:
+  - id: whipped-cream
+    name: whipped cream
+    base: heavy-cream
+    state:
+      peak:
+        values: [pourable, soft, stiff]
+        doc: "pourable = thickened, flows, no peaks; soft = peaks slump over; stiff = peaks stand upright"
+    hold: # Q2: Product default; a parent `use` may tighten it
+      - { condition: fridge, max: 2h, note: "weeps and loosens; rewhisk briefly" } # authored
+    provenance: { status: original }
+  - { id: irish-coffee, name: Irish coffee }
+  - { id: rhubarb-fool, name: rhubarb fool }
+  - { id: chocolate-pots-de-creme, name: chocolate pots de crème }
+
+implementations:
+  # ---------------------------------------------------------------- children
+  - id: whipped-cream-electric-mixer
+    produces:
+      - { port: out, product: whipped-cream, state: { peak: $peak } }
+    params:
+      peak: { kind: state, of: whipped-cream.peak, default: soft }
+      cream: { kind: quantity, dimension: volume, default: { amount: "1/2", unit: cup } }
+    applies:
+      cream: { min: { amount: "1/2", unit: cup } } # Q8; authored
+    provenance:
+      status: paraphrased
+      sources: [{ ref: src-pots, spans: [step 5] }, { ref: src-fool, spans: [step 3] }]
+      note: Extracted from two parents whose inline whipping steps agree (low, medium, high).
+    equipment: # Q10
+      mixer:
+        choice:
+          - { type: stand-mixer, attachment: whisk }
+          - { type: hand-mixer }
+      bowl: { type: bowl, note: "the stand mixer's bowl, or any deep bowl for a hand mixer" }
+    nodes:
+      - { id: cream, kind: input, product: heavy-cream, state: { temp: cold }, qty: { param: cream } }
+      - { id: sweetener, kind: input, open: true, optional: true, product: sugar-granulated } # Q1
+      - { id: flavoring, kind: input, open: true, optional: true, product: vanilla-extract } # Q1
+      - id: low
+        kind: op
+        technique: whip
+        in: [cream, sweetener, flavoring]
+        uses: [mixer, bowl]
+        settings: { mixer: low }
+        text: "Beat {cream}{ with sweetener}{ and flavoring} on low until fine bubbles appear."
+        time:
+          attention: active
+          duration: { min: 30s, max: 45s }
+          endpoint: { sensory: fine bubbles throughout }
+        src: [src-pots step 5, src-fool step 3]
+      - id: medium
+        kind: op
+        technique: whip
+        in: [low]
+        uses: [mixer, bowl]
+        settings: { mixer: medium }
+        text: "Switch to medium and beat until the whisk leaves tracks."
+        time:
+          attention: active
+          duration: { min: 30s, max: 45s }
+          endpoint: { sensory: whisk leaves a visible trail }
+        src: [src-pots step 5, src-fool step 3]
+      - id: high
+        kind: op
+        technique: whip
+        when: { peak: [soft, stiff] } # Q3; skipped for pourable
+        in: [medium]
+        uses: [mixer, bowl]
+        settings: { mixer: high }
+        text: "Switch to high and beat to {peak} peaks, nearly doubled in volume."
+        time:
+          attention: active
+          duration:
+            by: peak
+            soft: { min: 30s, max: 45s }
+            stiff: { min: 45s, max: 90s } # authored
+          endpoint: { sensory: "{peak} peaks", overshoot: "grainy, separating toward butter" }
+        src: [src-pots step 5, src-fool step 3]
+    outputs:
+      out:
+        from: high
+        vessel: bowl
+        yield: # volume out per volume of cream in
+          by: peak
+          pourable: "3/2" # authored
+          soft: "19/10" # "nearly doubled"
+          stiff: 2 # authored
+
+  - id: whipped-cream-by-hand
+    produces:
+      - { port: out, product: whipped-cream, state: { peak: $peak } }
+    params:
+      peak: { kind: state, of: whipped-cream.peak, default: soft }
+      cream: { kind: quantity, dimension: volume, default: { amount: 1, unit: cup } }
+    applies:
+      cream: { max: { amount: 2, unit: cup } } # authored; arm fatigue
+    provenance:
+      status: original
+      note: Authored for the fixture. The Irish Coffee source says only "whip".
+    equipment:
+      bowl: { type: bowl, material: metal, min_volume: { amount: 2, unit: qt } }
+      whisk: { type: whisk, style: balloon }
+    nodes:
+      - { id: cream, kind: input, product: heavy-cream, state: { temp: cold }, qty: { param: cream } }
+      - { id: sweetener, kind: input, open: true, optional: true, product: sugar-granulated }
+      - { id: flavoring, kind: input, open: true, optional: true, product: vanilla-extract }
+      - id: chill
+        kind: op
+        technique: chill
+        actor: appliance
+        optional: true
+        uses: [bowl, whisk]
+        equipment_state: { bowl: cold, whisk: cold } # an equipment pre-state, like preheating
+        text: "Chill the bowl and whisk in the freezer."
+        time: { attention: passive, duration: { min: 10min, max: 15min } }
+      - id: whisk
+        kind: op
+        technique: whip
+        in: [cream, sweetener, flavoring]
+        after: [chill]
+        uses: [bowl, whisk]
+        text: "Whisk {cream} briskly to {peak} peaks{; pourable means stop while it still flows}."
+        time:
+          attention: active
+          duration:
+            by: peak
+            model: { kind: linear, per: { amount: 1, unit: cup } } # longer for more cream
+            pourable: { min: 1min, max: 2min }
+            soft: { min: 2min, max: 4min }
+            stiff: { min: 4min, max: 6min } # all authored
+          endpoint: { sensory: "{peak} peaks", overshoot: grainy }
+    outputs:
+      out:
+        from: whisk
+        vessel: bowl
+        yield: { by: peak, pourable: "3/2", soft: 2, stiff: 2 } # authored; hand whipping holds more air
+
+  - id: whipped-cream-blender
+    produces:
+      - { port: out, product: whipped-cream, state: { peak: $peak } }
+    params:
+      peak: { kind: state, of: whipped-cream.peak, default: soft }
+      cream: { kind: quantity, dimension: volume, default: { amount: 1, unit: cup } }
+    applies:
+      cream: { min: { amount: 1, unit: cup }, max: { amount: 3, unit: cup } } # authored; blade coverage, jar size
+    provenance:
+      status: original
+      note: Authored for the fixture, to contrast yield and loss.
+    equipment:
+      blender: { type: blender }
+    nodes:
+      - { id: cream, kind: input, product: heavy-cream, state: { temp: cold }, qty: { param: cream } }
+      - { id: sweetener, kind: input, open: true, optional: true, product: sugar-granulated }
+      - { id: flavoring, kind: input, open: true, optional: true, product: vanilla-extract }
+      - id: blend
+        kind: op
+        technique: whip
+        in: [cream, sweetener, flavoring]
+        uses: [blender]
+        settings: { blender: medium }
+        text: "Blend {cream} on medium, stopping every few seconds to check, until {peak} peaks."
+        time:
+          attention: active
+          duration:
+            by: peak
+            pourable: { min: 10s, max: 20s }
+            soft: { min: 20s, max: 40s }
+            stiff: { min: 30s, max: 60s } # all authored
+          endpoint: { sensory: "{peak} peaks; the vortex closes over", overshoot: turns to butter within seconds }
+    outputs:
+      out:
+        from: blend
+        vessel: blender
+        yield: { by: peak, pourable: "13/10", soft: "3/2", stiff: "8/5" } # authored; denser than whisked
+        loss: { fraction: "1/10", note: clings under the blades } # authored
+
+  # ---------------------------------------------------------------- parents
+  - id: irish-coffee
+    produces:
+      - { port: out, product: irish-coffee, qty: { amount: 1, unit: drink } }
+    params:
+      drinks: { kind: scale, default: 1, unit: drink }
+    provenance: { status: paraphrased, sources: [{ ref: src-irish }] }
+    equipment:
+      glass: { type: glass, volume: { amount: 8, unit: fl oz }, count: { per: drink } }
+    nodes:
+      - { id: coffee, kind: input, product: coffee-brewed, state: { temp: hot }, qty: { amount: 4, unit: fl oz }, src: [src-irish ing 1] }
+      - { id: whiskey, kind: input, product: whiskey, qty: { amount: "3/2", unit: fl oz }, src: [src-irish ing 2] }
+      - id: syrup
+        kind: input
+        product: demerara-syrup-2-1 # expect lint: hidden sub-recipe (2:1 sugar:water)
+        qty: { amount: "1/2", unit: fl oz }
+        src: [src-irish ing 3]
+      - id: cream
+        kind: use
+        product: whipped-cream
+        state: { peak: pourable }
+        qty: { amount: 1, unit: fl oz, measured: before } # 1 fl oz of heavy cream, before whipping
+        select: { implementation: any } # household default among applicable ones
+        src: [src-irish ing 4, src-irish step 2]
+      - id: mix
+        kind: op
+        technique: combine
+        in: [coffee, whiskey, syrup]
+        uses: [glass]
+        text: "Stir {coffee}, {whiskey}, and {syrup} together in the glass."
+        time: { attention: active, duration: { min: 10s, max: 20s } }
+        src: [src-irish step 1, src-irish step 3]
+      - id: float
+        kind: op
+        technique: layer
+        inferred: true # source says "assemble"; floating the cream is implied
+        in: [mix, cream]
+        uses: [glass]
+        text: "Pour {cream} gently over the back of a spoon so it floats on top."
+        time: { attention: active, duration: { min: 10s, max: 20s } }
+        src: [src-irish step 3]
+    outputs:
+      out: { from: float, vessel: glass, hold: { max: 0min, note: serve at once } }
+
+  - id: rhubarb-fool
+    produces:
+      - { port: out, product: rhubarb-fool, qty: { amount: 8, unit: serving } }
+    params:
+      servings: { kind: scale, default: 8, unit: serving }
+    provenance: { status: paraphrased, sources: [{ ref: src-fool }] }
+    notes:
+      - For one large fool, double everything and layer in a 12-cup glass bowl instead of 16 glasses.
+        Not modeled yet; it needs a vessel choice coupled to the scale (open question on multiple params).
+    equipment:
+      soak_vessel: { type: bowl, min_volume: { amount: 6, unit: qt } } # authored; holds 1 gal water + rhubarb
+      board: { type: cutting-board }
+      knife: { type: chef-knife }
+      saucepan: { type: saucepan, size: medium, material: nonreactive }
+      burner: { type: burner }
+      cooling_bowl: { type: bowl, material: nonreactive }
+      glasses: { type: glass, volume: { amount: 8, unit: fl oz }, count: { per: serving } }
+    nodes:
+      - id: rhubarb
+        kind: input
+        product: rhubarb
+        qty: { amount: "9/4", unit: lb, measured: before } # weighed before trimming
+        src: [src-fool ing 1]
+      - id: soak_water
+        kind: input
+        product: water
+        utility: true # not on the shopping list
+        qty: { amount: 1, unit: gal, scaling: fixed } # authored: one soak covers up to 2x
+        state: { temp: cold }
+        src: [src-fool step 1]
+      - { id: oj, kind: input, product: orange-juice, qty: { amount: "1/3", unit: cup }, src: [src-fool ing 2] }
+      - id: sugar
+        kind: input
+        product: sugar-granulated
+        qty: { sum: [{ amount: 1, unit: cup }, { amount: 2, unit: tbsp }] }
+        src: [src-fool ing 3]
+      - { id: salt, kind: input, product: salt-table, qty: { amount: 1, unit: pinch, scaling: fixed }, src: [src-fool ing 4] }
+      - id: cream
+        kind: use
+        product: whipped-cream
+        state: { peak: soft }
+        qty: { amount: 2, unit: cup, measured: before }
+        bind: { sweetener: { from: sugar, qty: remainder } } # Q1: open input fed by a parent edge
+        select: { implementation: any }
+        src: [src-fool ing 5, src-fool step 3]
+      - id: trim
+        kind: op
+        technique: cut
+        in: [rhubarb]
+        uses: [board, knife]
+        text: "Trim the ends of {rhubarb} and cut it into 6-inch lengths."
+        time: { attention: active, duration: { min: 3min, max: 5min } } # authored
+        src: [src-fool ing 1]
+      - id: soak
+        kind: op
+        technique: soak
+        actor: food
+        in: [trim, soak_water]
+        uses: [soak_vessel]
+        text: "Soak the rhubarb in the cold water to draw out some acid."
+        time: { attention: passive, duration: { typical: 20min } }
+        src: [src-fool step 1]
+      - id: dry_slice
+        kind: op
+        technique: cut
+        in: [soak]
+        uses: [board, knife]
+        text: "Drain, pat dry, and slice crosswise 1/2 inch thick."
+        time: { attention: active, duration: { min: 4min, max: 6min } } # authored
+        src: [src-fool step 1]
+      - id: syrup
+        kind: op
+        technique: boil
+        in: [oj, { from: sugar, qty: { amount: "3/4", unit: cup } }, salt]
+        uses: [saucepan, burner]
+        settings: { burner: medium-high }
+        text: "Bring {oj}, the sugar, and {salt} to a boil."
+        time: { attention: intermittent, duration: { min: 2min, max: 4min }, endpoint: { sensory: boiling } } # duration authored
+        src: [src-fool step 2]
+      - id: simmer
+        kind: op
+        technique: simmer
+        in: [syrup, dry_slice]
+        uses: [saucepan, burner]
+        settings: { burner: medium-low }
+        text: "Add the rhubarb, return to a boil, then simmer. Stir only two or three times or it turns mushy."
+        time:
+          attention: { class: intermittent, polls: { min: 2, max: 3 } }
+          duration: { min: 7min, max: 10min }
+          endpoint: { sensory: tender and starting to break down }
+        src: [src-fool step 2]
+      - id: transfer
+        kind: op
+        technique: transfer
+        in: [simmer]
+        uses: [cooling_bowl]
+        text: "Move the rhubarb to a nonreactive bowl."
+        time: { attention: active, duration: { typical: 1min } }
+        src: [src-fool step 2]
+      - id: cool
+        kind: op
+        technique: cool
+        actor: food
+        in: [transfer]
+        uses: [cooling_bowl]
+        text: "Cool to room temperature."
+        time: { attention: passive, duration: { min: 30min, max: 60min } } # authored
+        src: [src-fool step 2]
+      - id: chill
+        kind: op
+        technique: chill
+        actor: food
+        in: [cool]
+        uses: [cooling_bowl]
+        text: "Cover and refrigerate until cold."
+        time: { attention: passive, duration: { min: 1h } }
+        hold: { condition: fridge, max: 24h } # make-ahead
+        src: [src-fool step 2]
+      - id: assemble
+        kind: op
+        technique: layer
+        in: [chill, cream]
+        uses: [glasses]
+        text: "In each glass, layer about 1/4 cup rhubarb, then 1/4 cup cream; repeat and finish with a spoonful of cream."
+        time: { attention: active, duration: { min: 5min, max: 8min } } # authored
+        src: [src-fool step 4]
+    outputs:
+      out: { from: assemble, vessel: glasses, hold: { condition: fridge, max: 6h, note: covered } }
+
+  - id: chocolate-pots-de-creme
+    produces:
+      - { port: out, product: chocolate-pots-de-creme, qty: { amount: 8, unit: serving } }
+    params:
+      servings: { kind: scale, default: 8, unit: serving }
+    provenance: { status: paraphrased, sources: [{ ref: src-pots }] }
+    equipment:
+      choc_bowl: { type: bowl, size: medium, heatproof: true }
+      strainer: { type: strainer, mesh: fine }
+      mix_bowl: { type: bowl, size: medium }
+      saucepan: { type: saucepan, size: medium }
+      spoon: { type: wooden-spoon }
+      thermometer: { type: thermometer, style: instant-read }
+      burner: { type: burner }
+      ramekins: { type: ramekin, volume: { amount: 5, unit: fl oz }, count: { per: serving } }
+      fridge: { type: refrigerator }
+    nodes:
+      - id: chocolate
+        kind: choice
+        default: bittersweet-60
+        options:
+          bittersweet-60: { product: chocolate-bittersweet, state: { cacao: 60% }, qty: { amount: 10, unit: oz } }
+          bittersweet-70: { product: chocolate-bittersweet, state: { cacao: 70% }, qty: { amount: 8, unit: oz } }
+        prep: chopped fine # expect lint: hidden sub-recipe candidate (chocolate, chopped)
+        src: [src-pots ing 1, src-pots note]
+      - id: yolks
+        kind: input
+        product: egg-yolk # expect lint: hidden sub-recipe (separate eggs) with unconsumed byproduct (whites)
+        qty: { amount: 5, unit: count, size: large }
+        src: [src-pots ing 2]
+      - { id: sugar, kind: input, product: sugar-granulated, qty: { amount: 5, unit: tbsp }, src: [src-pots ing 3] }
+      - { id: salt, kind: input, product: salt-table, qty: { amount: "1/4", unit: tsp }, src: [src-pots ing 4] }
+      - { id: heavy, kind: input, product: heavy-cream, qty: { amount: "3/2", unit: cup }, src: [src-pots ing 5] }
+      - { id: half, kind: input, product: half-and-half, qty: { amount: "3/4", unit: cup }, src: [src-pots ing 6] }
+      - { id: vanilla, kind: input, product: vanilla-extract, qty: { amount: 1, unit: tbsp }, src: [src-pots ing 7] }
+      - id: espresso
+        kind: choice
+        default: instant
+        options:
+          instant:
+            inputs:
+              - { product: espresso-powder-instant, qty: { amount: "1/2", unit: tsp } }
+              - { product: water, utility: true, qty: { amount: 1, unit: tbsp } }
+          brewed: { product: coffee-brewed, state: { strength: strong }, qty: { amount: 1, unit: tbsp } }
+        src: [src-pots ing 8, src-pots note]
+      - id: cream
+        kind: use
+        product: whipped-cream
+        state: { peak: soft }
+        qty: { amount: "1/2", unit: cup, measured: before }
+        bind:
+          sweetener: { product: sugar-granulated, qty: { amount: 2, unit: tsp } }
+          flavoring: { product: vanilla-extract, qty: { amount: "1/2", unit: tsp } }
+        hold: { max: 15min, note: "source: make just before serving" } # Q2: parent tightens the Product default
+        select: { implementation: any }
+        src: [src-pots ing 9-11, src-pots step 5, src-pots note]
+      - id: garnish
+        kind: choice
+        optional: true
+        default: cocoa
+        options:
+          cocoa: { product: cocoa-powder, qty: { unquantified: for dusting } }
+          shavings: { product: chocolate-shavings, qty: { unquantified: for sprinkling } }
+        src: [src-pots ing 12-13]
+      - id: stage
+        kind: op
+        technique: arrange
+        in: [chocolate]
+        uses: [choc_bowl, strainer]
+        text: "Put {chocolate} in the heatproof bowl and set the strainer over it."
+        time: { attention: active, duration: { typical: 1min } }
+        src: [src-pots step 1]
+      - id: base
+        kind: op
+        technique: whisk
+        in: [yolks, sugar, salt, heavy, half]
+        uses: [mix_bowl]
+        text: "Whisk {yolks}, {sugar}, and {salt}; then whisk in {heavy} and {half}."
+        time: { attention: active, duration: { min: 1min, max: 2min } } # authored
+        src: [src-pots step 2]
+      - id: custard
+        kind: op
+        technique: cook
+        in: [base]
+        uses: [saucepan, burner, spoon, thermometer]
+        settings: { burner: medium-low }
+        text: "Cook in the saucepan, stirring and scraping the bottom constantly, until thick and silky. Never let it simmer."
+        time:
+          attention: active
+          duration: { min: 8min, max: 12min }
+          endpoint:
+            measurable: { temp: { min: 175, max: 180, unit: degF } }
+            sensory: coats the spoon; a line drawn through it keeps clean edges
+            undershoot: { below: { temp: 170, unit: degF }, sign: thin; the line does not hold }
+            overshoot: { above: { temp: 180, unit: degF }, sign: curdles into visible lumps }
+        hold: { max: 0min, note: strain immediately }
+        src: [src-pots step 2, src-pots photo notes]
+      - id: strain
+        kind: op
+        technique: strain
+        in: [custard, stage]
+        uses: [strainer, choc_bowl]
+        text: "Pour the custard through the strainer onto the chocolate."
+        time: { attention: active, duration: { typical: 1min } }
+        src: [src-pots step 3]
+      - id: melt
+        kind: op
+        technique: rest
+        actor: food
+        in: [strain]
+        uses: [choc_bowl]
+        text: "Let it sit to melt the chocolate."
+        time: { attention: passive, duration: { typical: 5min } }
+        src: [src-pots step 3]
+      - id: finish
+        kind: op
+        technique: whisk
+        in: [melt, vanilla, espresso]
+        uses: [choc_bowl]
+        text: "Whisk gently until smooth, then whisk in {vanilla} and {espresso}."
+        time: { attention: active, duration: { min: 1min, max: 2min } } # authored
+        src: [src-pots step 3]
+      - id: portion
+        kind: op
+        technique: portion
+        in: [finish]
+        uses: [ramekins]
+        text: "Divide among the ramekins and tap each on the counter to release bubbles."
+        time: { attention: active, duration: { min: 2min, max: 4min } } # authored
+        src: [src-pots step 3]
+      - id: cool
+        kind: op
+        technique: cool
+        actor: food
+        in: [portion]
+        uses: [ramekins]
+        text: "Cool to room temperature."
+        time: { attention: passive, duration: { min: 45min, max: 90min } } # authored
+        src: [src-pots step 4]
+      - id: chill
+        kind: op
+        technique: chill
+        actor: food
+        in: [cool]
+        uses: [ramekins, fridge]
+        text: "Cover and refrigerate until chilled."
+        time: { attention: passive, duration: { min: 4h } }
+        hold: { condition: fridge, max: 72h } # make-ahead
+        src: [src-pots step 4, src-pots note]
+      - id: temper
+        kind: op
+        technique: rest
+        actor: food
+        in: [chill]
+        uses: [ramekins]
+        text: "Let stand at room temperature before serving."
+        time: { attention: passive, duration: { min: 20min, max: 30min } }
+        src: [src-pots step 4]
+      - id: serve
+        kind: op
+        technique: garnish
+        in: [temper, cream, garnish]
+        uses: [ramekins]
+        text: "Top each with about 2 tablespoons of {cream}{, and dust with garnish}."
+        time: { attention: active, duration: { min: 1min, max: 3min } } # authored
+        src: [src-pots step 6]
+    outputs:
+      out: { from: serve, vessel: ramekins, hold: { max: 0min, note: serve at once } }
+
+# Expected engine behavior (becomes the conformance suite in R5).
+expect:
+  scale:
+    - case: chocolate-pots-de-creme at 8 servings, electric mixer, soft peaks
+      then: "cream use demands 1/2 cup heavy cream; output about 0.95 cup, matching 8 x 2 tbsp per pot"
+    - case: rhubarb-fool at 16 servings
+      then: "sugar input 2 1/4 cup; 1 1/2 cup to the syrup and 3/4 cup (remainder) bound to the cream's sweetener; soak water stays 1 gal"
+  select:
+    - case: irish-coffee at 1 drink
+      then: "only whipped-cream-by-hand applies (1 fl oz is below the mixer and blender minimums)"
+    - case: irish-coffee at 4 drinks
+      then: "4 fl oz = 1/2 cup; electric mixer and by-hand apply; blender does not"
+    - case: irish-coffee with whipped-cream-electric-mixer forced, pourable
+      then: "op `high` is skipped; output comes from `medium`"
+  schedule:
+    - case: chocolate-pots-de-creme, serve-by T
+      then: "chill must start by about T - 4h35m (4 h chill + 20-30 min temper + serve); pots may be made up to about 3 days ahead; whipping finishes within 15 min of T, overlapping temper"
+    - case: rhubarb-fool, serve-by T, assembled at T - 6h
+      then: "valid: within the assembled fool's 6 h fridge hold"
+  lint:
+    - { rule: hidden-sub-recipe, at: irish-coffee/syrup, suggest: extract demerara-syrup-2-1 }
+    - { rule: hidden-sub-recipe, at: chocolate-pots-de-creme/yolks, suggest: "separate eggs; byproduct egg whites has no consumer" }
+    - { rule: unquantified-input, at: chocolate-pots-de-creme/garnish }

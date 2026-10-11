@@ -1,0 +1,321 @@
+# Fixture: spaghetti carbonara (bacon) — split edges, multi-output nodes, vessel reuse, zero-hold chain.
+# Status: DRAFT 1 for shape iteration (roadmap R4). Same conventions as whipped-cream.yaml.
+#
+# Exercises:
+#   - Multi-output op: strain -> (bacon-garlic solids, rendered fat). Each consumer edges from a port.
+#   - Split edges: fat (1 tbsp used, rest discarded); cooking water (1 cup kept, rest discarded;
+#     then 1/2 cup to the sauce base + remainder "as needed").
+#   - Optional consumption: an "as needed" remainder edge may consume zero.
+#   - Interjection: repeated additions into a running op (rest-and-toss).
+#   - Vessel occupancy and reuse: the large bowl catches the water, is emptied, then receives the pasta.
+#   - Equipment state as a side effect: draining hot water warms the bowl (the source's "warm the bowl").
+#   - Zero-hold chain: drain -> temper -> toss must happen at once (the eggs cook from residual heat).
+#   - Stage change within one technique: render with water, then brown dry (two ops).
+#   - Dual measurement as written (2 1/2 oz = 1 1/4 cup grated) -> a state-specific density fact.
+#   - Ratio-sensitive scaling: eggs, yolks, and water are emulsion-critical; whole-egg rounding warns.
+#   - Equipment capacity: a 10-inch skillet bounds the bacon batch.
+#
+# Design questions this draft raises (in addition to Q1-Q11 in whipped-cream.yaml):
+#   Q12 Discards: an explicit `discard` edge (this draft), or leave the output unconsumed and lint it?
+#   Q13 "As needed" quantities: `{ remainder, as_needed: true }` = 0..remainder (this draft). Should the
+#       scheduler and shopping list treat it as the max?
+#   Q14 Side-effect equipment state (`effects: { bowl: warm }`): is that worth modeling, or a prose note?
+#   Q15 Utility inputs (water for boiling): scale them? Here the pasta water scales linearly because the
+#       starch concentration matters. A boil-only pot would be `scaling: fixed` or step.
+#   Q16 Ratio groups: declare emulsion-critical inputs as a group that scales together and rounds jointly
+#       (this draft: `ratio_group`), vs per-input rounding plus a lint.
+#   Q17 Dropped source content: brand recommendations are dropped; record the drop in provenance?
+
+format: grapheaty-recipe/0-draft
+fixture: carbonara
+
+sources:
+  - id: src
+    title: Foolproof Spaghetti Carbonara
+    publisher: Cook's Illustrated
+    url: https://www.cooksillustrated.com/recipes/7325-foolproof-spaghetti-carbonara
+    retrieved: 2026-10-11
+    via: paprika-export
+    license_status: paraphrased
+    dropped: [brand recommendations, headnote rationale] # Q17
+
+products:
+  - { id: spaghetti-carbonara, name: spaghetti carbonara }
+
+implementations:
+  - id: spaghetti-carbonara-bacon
+    produces:
+      - { port: out, product: spaghetti-carbonara, qty: { amount: 4, unit: serving } }
+    params:
+      servings: { kind: scale, default: 4, unit: serving }
+    provenance: { status: paraphrased, sources: [{ ref: src }] }
+    equipment:
+      board: { type: cutting-board }
+      knife: { type: chef-knife }
+      skillet:
+        type: skillet
+        size: { amount: 10, unit: in }
+        surface: nonstick
+        capacity: { product: bacon, max: { amount: 10, unit: slice } } # authored
+      burner_a: { type: burner }
+      burner_b: { type: burner }
+      strainer: { type: strainer, mesh: fine }
+      fat_bowl: { type: bowl, size: small, note: under the strainer }
+      sauce_bowl: { type: bowl, size: medium }
+      whisk: { type: whisk }
+      pot: { type: dutch-oven, min_volume: { amount: 4, unit: qt } } # authored
+      colander: { type: colander }
+      big_bowl: { type: bowl, size: large, note: "holds the colander, then serves as the mixing bowl" }
+      cup: { type: measuring-cup, style: liquid, volume: { amount: 2, unit: cup } }
+      tongs: { type: tongs }
+    nodes:
+      # ------------------------------------------------------------ inputs
+      - id: bacon
+        kind: input
+        product: bacon
+        qty: { amount: 8, unit: slice, round: whole }
+        src: [src ing 1]
+      - id: render_water
+        kind: input
+        product: water
+        utility: true
+        qty: { amount: "1/2", unit: cup }
+        src: [src ing 2]
+      - id: garlic
+        kind: input
+        product: garlic # expect lint: hidden sub-recipe (garlic, minced)
+        qty: { amount: 3, unit: clove, round: whole }
+        prep: minced
+        src: [src ing 3]
+      - id: pecorino
+        kind: input
+        product: pecorino-romano
+        state: { form: grated }
+        qty:
+          amount: "5/2"
+          unit: oz
+          as_written_alt: { amount: "5/4", unit: cup } # -> density fact for pecorino-romano, grated
+        src: [src ing 4]
+      - id: eggs
+        kind: input
+        product: egg
+        qty: { amount: 3, unit: count, size: large, round: whole }
+        ratio_group: emulsion # Q16
+        src: [src ing 5]
+      - id: yolk
+        kind: input
+        product: egg-yolk # expect lint: hidden sub-recipe (separate egg), byproduct white unconsumed
+        qty: { amount: 1, unit: count, size: large, round: whole }
+        ratio_group: emulsion
+        src: [src ing 5]
+      - { id: pepper, kind: input, product: black-pepper, state: { form: ground }, qty: { amount: 1, unit: tsp }, src: [src ing 6] }
+      - { id: spaghetti, kind: input, product: spaghetti-dried, qty: { amount: 1, unit: lb }, src: [src ing 7] }
+      - { id: salt, kind: input, product: salt-table, qty: { amount: 1, unit: tsp }, src: [src ing 8] }
+      - id: boil_water
+        kind: input
+        product: water
+        utility: true
+        qty: { amount: 2, unit: qt } # Q15: linear on purpose; half the usual water concentrates starch
+        ratio_group: emulsion
+        src: [src step 2]
+
+      # ------------------------------------------------------------ bacon
+      - id: cut_bacon
+        kind: op
+        technique: cut
+        in: [bacon]
+        uses: [board, knife]
+        text: "Cut {bacon} into 1/2-inch pieces."
+        time: { attention: active, duration: { min: 2min, max: 4min } } # authored
+        src: [src ing 1]
+      - id: render
+        kind: op
+        technique: simmer
+        in: [cut_bacon, render_water]
+        uses: [skillet, burner_a]
+        settings: { burner_a: medium }
+        text: "Simmer the bacon with the water in the skillet until the water is gone and the bacon sizzles."
+        time:
+          attention: intermittent
+          duration: { typical: 8min }
+          endpoint: { sensory: water evaporated; bacon sizzling }
+        src: [src step 1]
+      - id: brown
+        kind: op
+        technique: fry
+        in: [render]
+        uses: [skillet, burner_a]
+        settings: { burner_a: medium-low }
+        text: "Lower the heat and cook until the fat renders and the bacon browns."
+        time:
+          attention: intermittent
+          duration: { min: 5min, max: 8min }
+          endpoint: { sensory: browned; fat rendered }
+        src: [src step 1]
+      - id: bloom
+        kind: op
+        technique: saute
+        in: [brown, garlic]
+        uses: [skillet, burner_a]
+        text: "Add {garlic} and stir constantly until fragrant."
+        time: { attention: active, duration: { typical: 30s }, endpoint: { sensory: fragrant } }
+        src: [src step 1]
+      - id: strain
+        kind: op
+        technique: strain
+        in: [bloom]
+        uses: [strainer, fat_bowl]
+        text: "Strain through the fine-mesh strainer set over a bowl."
+        time: { attention: active, duration: { typical: 1min } }
+        out:
+          solids: { vessel: strainer, product_hint: bacon-garlic }
+          fat: { vessel: fat_bowl, product: bacon-fat }
+        src: [src step 1]
+
+      # ------------------------------------------------------------ sauce base
+      - id: base
+        kind: op
+        technique: whisk
+        in:
+          - { from: strain.fat, qty: { amount: 1, unit: tbsp } }
+          - pecorino
+          - eggs
+          - yolk
+          - pepper
+        uses: [sauce_bowl, whisk]
+        text: "Whisk 1 tablespoon of the fat with {pecorino}, {eggs}, {yolk}, and {pepper} until smooth."
+        time: { attention: active, duration: { min: 1min, max: 2min } } # authored
+        hold: { condition: room, max: 30min } # authored
+        src: [src step 1]
+      - id: discard_fat
+        kind: discard
+        in: [{ from: strain.fat, qty: remainder }] # Q12
+        note: or save it for another use
+
+      # ------------------------------------------------------------ pasta
+      - id: heat_water
+        kind: op
+        technique: boil
+        in: [boil_water]
+        uses: [pot, burner_b]
+        settings: { burner_b: high }
+        text: "Bring the water to a boil in the Dutch oven."
+        time:
+          attention: passive
+          duration: { model: { kind: linear, per: { amount: 1, unit: qt } }, min: 8min, max: 12min } # authored
+          endpoint: { sensory: rolling boil }
+        src: [src step 2]
+      - id: set_colander
+        kind: op
+        technique: arrange
+        uses: [colander, big_bowl]
+        text: "Set the colander in the large bowl."
+        time: { attention: active, duration: { typical: 10s } }
+        src: [src step 2]
+      - id: cook_pasta
+        kind: op
+        technique: boil
+        in: [heat_water, spaghetti, salt]
+        uses: [pot, burner_b]
+        text: "Add {spaghetti} and {salt}; cook, stirring often, until al dente."
+        time:
+          attention: { class: intermittent, poll_every: 1min }
+          duration: { min: 9min, max: 12min } # authored; the package governs
+          endpoint: { sensory: al dente }
+        hold: { max: 0min }
+        src: [src step 2]
+      - id: drain
+        kind: op
+        technique: drain
+        in: [cook_pasta]
+        after: [set_colander]
+        uses: [colander, big_bowl]
+        text: "Drain into the colander, catching the cooking water in the bowl below."
+        time: { attention: active, duration: { typical: 30s } }
+        effects: { big_bowl: warm } # Q14: the hot water warms the mixing bowl
+        out:
+          pasta: { vessel: colander }
+          water: { vessel: big_bowl, product: pasta-cooking-water }
+        src: [src step 2]
+      - id: reserve
+        kind: op
+        technique: measure
+        in: [{ from: drain.water, qty: { amount: 1, unit: cup } }]
+        uses: [cup]
+        text: "Pour 1 cup of the cooking water into the measuring cup."
+        time: { attention: active, duration: { typical: 15s } }
+        src: [src step 2]
+      - id: discard_water
+        kind: discard
+        in: [{ from: drain.water, qty: remainder }]
+        frees: big_bowl # the bowl is empty and warm
+        src: [src step 2]
+      - id: return_pasta
+        kind: op
+        technique: transfer
+        in: [drain.pasta]
+        after: [discard_water]
+        uses: [big_bowl]
+        text: "Tip the spaghetti back into the warm, empty bowl."
+        time: { attention: active, duration: { typical: 10s } }
+        hold: { max: 1min }
+        src: [src step 2]
+
+      # ------------------------------------------------------------ finish
+      - id: temper
+        kind: op
+        technique: whisk
+        in: [base, { from: reserve, qty: { amount: "1/2", unit: cup } }]
+        uses: [sauce_bowl, whisk]
+        text: "Slowly whisk 1/2 cup of the hot cooking water into the cheese mixture."
+        time: { attention: active, duration: { typical: 30s } }
+        hold: { max: 0min }
+        src: [src step 3]
+      - id: toss
+        kind: op
+        technique: toss
+        in: [return_pasta, temper, strain.solids]
+        uses: [big_bowl, tongs]
+        text: "Pour the sauce over the spaghetti a little at a time, tossing to coat; then add the bacon and garlic and toss."
+        time: { attention: active, duration: { min: 30s, max: 1min } }
+        src: [src step 3]
+      - id: rest
+        kind: op
+        technique: toss
+        in:
+          - toss
+          - from: reserve
+            qty: { remainder: true, as_needed: true } # Q13
+            interject: { repeat: as needed }
+        uses: [big_bowl, tongs]
+        text: "Let it sit, tossing often, until the sauce thickens slightly and clings; loosen with the remaining water if needed."
+        time:
+          attention: { class: intermittent, poll_every: 20s }
+          duration: { min: 2min, max: 4min }
+          endpoint: { sensory: sauce lightly thickened and coating the strands }
+        src: [src step 3]
+    outputs:
+      out:
+        from: rest
+        vessel: big_bowl
+        hold: { condition: room, max: 15min, note: "serve at once; texture holds for about 15 minutes" }
+        src: [src step 3, src note]
+
+expect:
+  scale:
+    - case: 4 -> 2 servings
+      then: "eggs 1.5 and yolk 0.5 are in ratio_group emulsion; round jointly (e.g. 1 egg + 1 yolk, or 2 eggs) and warn"
+    - case: 4 -> 8 servings
+      then: "bacon 16 slices exceeds the skillet capacity (10): suggest a 12-inch skillet or two batches; boil water 4 qt"
+  units:
+    - case: pecorino as_written_alt
+      then: "derives density for pecorino-romano, grated: 2.5 oz / 1.25 cup = 2 oz/cup (about 0.24 g/ml); never applies it to the block form"
+  schedule:
+    - case: serve-by T
+      then: "drain, reserve, return_pasta, temper, toss, and rest run back to back; base and the bacon finish before drain; the burners overlap"
+    - case: one burner only
+      then: "bacon runs first; water starts after bloom; base waits up to 30 min"
+  lint:
+    - { rule: hidden-sub-recipe, at: garlic, suggest: "use garlic, minced" }
+    - { rule: hidden-sub-recipe, at: yolk, suggest: "separate egg; byproduct egg white has no consumer" }
+    - { rule: discard, at: discard_fat, info: "rendered bacon fat discarded; suggest save as an output" }
