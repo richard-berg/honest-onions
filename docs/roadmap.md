@@ -97,9 +97,10 @@
     - an L0 raw import of the same dish as one of the above (maturity contrast);
     - a fork with an upstream update (merge).
   - **Method:**
-    1. An agent drafts one or two fixtures.
+    1. An agent drafts one or two fixtures: **whipped cream** and **pasta with reserved water and sauce** first.
     2. Iterate on their shape with the operator.
     3. Then draft the rest.
+  - **Sources:** the operator's Paprika recipes, paraphrased, with provenance recorded. The Paprika export blocks this, so it's needed for R4 as well as R3.
   - **Units:** always match the source recipe's own units and locale.
   - Then derive the Zod schema from the fixtures, not the other way around.
   - Score the result with Kumbhakern et al.'s **2/1/0 coverage rubric** against Cooklang, Corel, MILK, and the Action-Graph DSL. Draw a **FODA feature diagram** (Corel's method) to audit scope.
