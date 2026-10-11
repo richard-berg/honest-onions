@@ -9,7 +9,7 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
 - **Lichess model**, the same as [Tactus](../../tactus/README.md):
   - one flagship hosted instance, free and funded by donations;
   - self-hosting is possible but secondary;
-  - licenses: AGPL-3.0 code, MIT schema/SDK, CC BY-SA 4.0 public recipe data (see [Licensing](#licensing-and-content)).
+  - licenses: AGPL-3.0 code, MIT schema/SDK, CC0 public recipe and reference data (see [Licensing](#licensing-and-content)).
 - **Beachhead (Settled): households first.** The first goal is to get the operator's family off Paprika. A public commons grows later on top of the same data model.
   - Day one is private-first, offline-capable, and family-shared.
   - A wiki/GitHub-style commons comes after.
@@ -128,7 +128,7 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
     - Store **no instruction prose and no images**.
     - The index helps users find the original. It's a search pointer.
     - Obey robots.txt, crawl politely, and honor opt-out requests.
-  - **Publishing to the commons** requires a refactor to at least L2 and paraphrased prose. A human must take the publish action, and attribution and provenance are mandatory.
+  - **Publishing to the commons** requires a refactor to at least L2 and paraphrased prose. A human must take the publish action. Provenance is mandatory and shown as attribution. This is a platform norm: CC0 doesn't require attribution downstream.
   - **Narrative prose** (origin stories, headnotes) is always dropped from published content.
   - **Instructional non-recipe prose** (variations, substitutions, make-ahead notes, sourcing) is paraphrased, then folded into the data model as alternatives, hold windows, and product notes.
   - **Provenance** is recorded per node, not just per recipe: which source span produced it, the source URL and author, and the retrieval date.
@@ -137,8 +137,14 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
 - **Code:** AGPL-3.0.
 - **Schema, SDK, format spec, and converters:** MIT. Other apps should be able to adopt the format freely. That is how it becomes a de facto standard.
 - **Engines:** MPL-2.0 (*Settled*, roadmap D5). See [technical-design](technical-design.md) ADR-008.
-- **Public recipe data:** CC BY-SA 4.0 (*Settled*). The attribution chain matches provenance.
-- **Private recipes:** owned by the user. The ToS grants only the licenses needed to operate the service, plus CC BY-SA on an explicit publish action.
+- **Public recipe data:** **CC0** (*Settled* 2026-10-11; replaces CC BY-SA 4.0). This is the Lichess model: Lichess publishes its game database under CC0. The moat is the community and the service, not the license.
+  - Attribution is a platform norm, shown through provenance, not a legal condition.
+  - Content that must stay share-alike (e.g. Wikibooks Cookbook, CC BY-SA) can't be published to the commons. It can be linked to, or imported privately.
+- **Reference data** (Products, conversion facts, equipment types): **CC0**. **Technique lexicon:** CC BY 4.0. See [technical-design](technical-design.md) ADR-008.
+- **Private recipes:** owned by the user. The ToS grants only the licenses needed to operate the service, plus a CC0 dedication on an explicit publish action.
+- **Relicense clause in the data contributor terms** (*Settled* 2026-10-11): contributors also grant the operator the right to relicense their contributions under any other free and open license, as in the OSM contributor terms.
+  - Why: OSM's 2012 move from CC BY-SA to ODbL had to drop data from contributors who didn't agree.
+  - Code contributions are covered by the CLA instead.
 - **Open (G3):**
   - **App store distribution vs AGPL:** use an AGPL §7 additional permission for app-store distribution, and/or a CLA. This must be decided **before the first outside contribution**.
   - A CLA also keeps relicensing or sale possible, which addresses the interview concern about selling the project later. **Tactus has the same gap.**
@@ -147,7 +153,7 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
 *Settled* 2026-10-11 (D4). This is a commitment made up front, so users and contributors are never stranded.
 1. **Notice:** the hosted instance gives **at least 90 days' notice** before shutting down, in the app and by email.
 2. **Export:** throughout the notice period and afterwards, every user can export everything: the native format with full history, schema.org JSON-LD, and Cooklang. Export already works at any time (pillar 1).
-3. **Commons:** a full dump of the public data (CC BY-SA) and the reference data (Products, Techniques, conversion facts) is deposited in a durable archive, e.g. Zenodo or the Internet Archive, with a DOI.
+3. **Commons:** a full dump of the public recipe data and reference data (CC0) and the Technique lexicon (CC BY) is deposited in a durable archive, e.g. Zenodo or the Internet Archive, with a DOI.
 4. **Code:** the repos are archived with a clear status note. The public `recipe-graph` repo is already open (ADR-015). The app repo is made public at sunset if it isn't already.
 5. **Handoff:** if a credible maintainer or organization offers to continue the hosted instance, prefer a handoff to shutting down. The CLA makes relicensing to them possible.
 
@@ -181,7 +187,7 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
     - Treat the "v1" list as a **v1.0 store launch**, staged after M0.
     - Move voice and video per step to v1.x unless a cheap path appears. Video drives storage and egress cost.
   - **Settled by roadmap D1 (2026-10-11):** M0 dogfood → v1.0 store launch → v1.x (voice, video per step).
-- **G2. Legal review** of the crawl posture, EU database right, ToS, and CC BY-SA publish flow. Get a cheap, scoped consult before crawling anything at scale.
+- **G2. Legal review** of the crawl posture, EU database right, ToS (including the CC0 publish dedication and the relicense clause), and the paraphrase-and-publish flow. Get a cheap, scoped consult before crawling anything at scale.
 - **G3. Licensing:** *Settled* (roadmap D2): a CLA plus an AGPL §7 app-store permission. Tactus should follow.
 - **G4. Shared mutable household state.**
   - Grocery lists, pantry, and meal plans are edited concurrently, e.g. two people in a store, so they need near-real-time sync.

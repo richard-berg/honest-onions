@@ -29,6 +29,7 @@ Not accepting code contributions yet. When we do, contributors will sign a CLA.
 [AGPL-3.0](LICENSE) for the app and servers. Planned licenses for the other parts:
 - recipe format spec, schema, and converters: MIT;
 - engines: MPL-2.0;
-- public recipe data: CC BY-SA 4.0.
+- public recipe data and reference data (Products, conversion facts, equipment types): CC0;
+- technique lexicon: CC BY 4.0.
 
 See [technical-design ADR-008](docs/technical-design.md).

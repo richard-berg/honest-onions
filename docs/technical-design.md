@@ -158,7 +158,8 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 ## ADR-008 Licensing mechanics (Settled 2026-10-11; roadmap D2, D5)
 - **Code:** AGPL-3.0.
 - **Schema and SDK:** MIT.
-- **Commons data:** CC BY-SA 4.0.
+- **Commons data:** CC0 (recipes and reference data). The Technique lexicon is CC BY 4.0.
+- **Data contributor terms:** a CC0 dedication on publish, plus a **relicense clause** that lets the operator relicense contributions under any other free and open license (the OSM contributor-terms model).
 - **Contributor terms (D2):**
   1. an AGPL §7 additional permission for app-store distribution;
   2. a **CLA**: a lightweight, Apache-style individual agreement through CLA-assistant, which keeps relicensing or sale possible.
@@ -170,7 +171,10 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   | Format spec, JSON Schema, conformance fixtures | MIT (spec text CC BY) | Maximum adoption; this is how the format becomes the standard |
   | Converters (schema.org, Cooklang, Paprika, RecipeSage, r-FG) | MIT | Other apps adopt our format through these |
   | Engines (`packages/engines`: `core`, `units`, `scale`, `schedule`, `lint`, `render`) | **MPL-2.0** | File-level copyleft: improvements to the engines come back, while closed apps and app stores can still embed them. The moat is the commons, not the engines |
-  | Product registry, Technique lexicon, Equipment types | CC BY 4.0 (lexicon), CC BY-SA 4.0 (Products and conversion facts) | Open reference data; the lexicon is co-developed with academics (R10) |
+  | Product registry, conversion facts, Equipment types | **CC0** | Maximum adoption; data can flow both ways with Wikidata (CC0 only). Facts carry little copyright anyway |
+  | Technique lexicon | CC BY 4.0 | Co-developed with academics (R10), who expect credit |
+  | Public recipe commons | **CC0** | The Lichess model (its game database is CC0 ✅ 2026-10-11). Attribution is a platform norm, shown through provenance |
+  | Linked datasets from sources that require attribution or share-alike (Open Food Facts: ODbL; CIQUAL: Etalab) | The source's license, kept separate | Joined to Products by ID, never merged into the CC0 layers (ADR-011) |
   | App, API server, sync server | AGPL-3.0 | Lichess model |
 
 - **Precedent:** RecipeSage uses a CLA plus a separate commercial license (see ADR-014). Its "AGPL for non-commercial use only" wording conflicts with AGPL's own terms; avoid that ambiguity.
@@ -190,14 +194,15 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 - **Open:** the SSR framework (React Router framework mode vs Next vs Astro islands). Not needed for M0.
 
 ## ADR-011 Nutrition and food data (Settled 2026-10-11)
+- **Rule:** the CC0 reference data takes in only CC0 and public-domain sources. Any source that requires attribution or share-alike stays in a **separate, linked dataset** under its own license, joined to Products by ID and shown with its attribution.
 - **Sources:**
-  - **USDA FoodData Central** (public domain ✅): nutrients and portion weights; seeds Product conversion facts.
-  - **CIQUAL** (France; Etalab Open Licence 2.0 ⚠️, attribution only): non-US generic foods. It can be merged into CC BY-SA reference data with attribution. Verify the license in R7.
-  - Other national tables (e.g. UK CoFID, Canada CNF): add when the license allows a merge; check each one.
-  - **Open Food Facts:** branded, barcoded products only (pantry and barcode features, v1.0). Used as a **per-item lookup with attribution, never bulk-merged**.
-    - ✅ verified 2026-10-11 on its terms page: the database is ODbL, individual contents are DbCL, and images are CC BY-SA 3.0.
-    - Single facts (DbCL) are fine to use. Extracting a substantial part makes a derived database under ODbL, and ODbL's share-alike conflicts with our CC BY-SA 4.0 reference data.
-    - Attribution links to the OFF product page.
+  - **USDA FoodData Central** (public domain ✅): nutrients and portion weights; seeds Product conversion facts. Merged.
+  - **Wikidata** (CC0 ✅): Product seeds and multilingual labels. Merged.
+  - **CIQUAL** (France; Etalab Open Licence 2.0 ⚠️, attribution required): non-US generic foods. A **linked dataset**, not merged. Verify the license in R7.
+  - Other national tables (e.g. UK CoFID, Canada CNF): merged only if public domain or CC0; otherwise linked. Check each one.
+  - **Open Food Facts:** branded, barcoded products (pantry and barcode features, v1.0). A **linked ODbL dataset**, never merged into the CC0 layers.
+    - ✅ verified 2026-10-11 on its terms page: the database is ODbL, individual contents are DbCL, and images are CC BY-SA 3.0. Attribution must link to OFF or the product page.
+    - ODbL §4.5 should allow it inside a Collective Database next to our independent CC0 databases without share-alike spreading to them ⚠️ (to verify in the R1 legal brief).
 - **Exposure:** in the data model from L1. The UI follows the scope decision (G1).
 
 ## ADR-012 Telemetry privacy (Settled posture)
@@ -294,7 +299,9 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 | MIT packages (spec, schema, converters) | MIT, BSD, ISC, Apache-2.0 (keep NOTICE), CC0, public domain | Any copyleft |
 | MPL-2.0 engines | All of the above, plus MPL-2.0 | GPL/AGPL |
 | AGPL app tier | All of the above, plus GPL-3.0/AGPL-3.0 | NC, ND, or unlicensed code |
-| CC BY-SA reference data | CC0, public domain, CC BY, CC BY-SA, Etalab Open Licence; single DbCL facts | Bulk extracts of ODbL databases (share-alike conflict), NC, ND |
+| CC0 reference data and recipe commons | CC0, public domain; uncopyrightable facts (verify database rights) | Anything that requires attribution or share-alike (CC BY, CC BY-SA, Etalab, ODbL): keep it in a linked dataset. NC, ND |
+| CC BY Technique lexicon | CC0, public domain, CC BY, Etalab Open Licence | Share-alike (CC BY-SA, ODbL), NC, ND |
+| Linked datasets (ADR-011) | The source's own license, kept as is | Merging into the CC0 layers |
 | Evaluation only (local, never committed) | Anything we may lawfully access, including NC/ND and unlicensed research data | — |
 
 - **Always excluded:** RecipeSage code (ADR-014).
@@ -314,10 +321,12 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   | Paprika and other app importers | Mealie, Tandoor importers ⚠️ | AGPL ⚠️ | app tier, separable module |
   | Product registry seed | Wikidata food items | CC0 ✅ | reference data |
   | Conversion facts, nutrition | USDA FoodData Central | public domain ✅ | reference data |
-  | Food and process ontology (for G13) | FoodOn ⚠️ | ⚠️ | reference data |
-  | Ingredient taxonomy | Open Food Facts taxonomies ⚠️ | ODbL / ⚠️ | probably ideas only |
-  | Branded product nutrition | Open Food Facts products | ODbL (DB) / DbCL (items) ✅ | per-item lookup with attribution, app tier (ADR-011) |
-  | Non-US generic nutrition | CIQUAL ⚠️ | Etalab Open Licence 2.0 ⚠️ | reference data |
+  | Food and process ontology (for G13) | FoodOn ⚠️ | ⚠️ | lexicon if CC BY; ideas only for CC0 reference data |
+  | Ingredient taxonomy | Open Food Facts taxonomies ⚠️ | ODbL / ⚠️ | ideas only, or a linked dataset |
+  | Branded product nutrition | Open Food Facts products | ODbL (DB) / DbCL (items) ✅ | linked ODbL dataset (ADR-011) |
+  | Non-US generic nutrition | CIQUAL ⚠️ | Etalab Open Licence 2.0 ⚠️ | linked dataset (ADR-011) |
+  | Synonyms and multilingual names | Wiktionary, ConceptNet | CC BY-SA ✅ | ideas only; use Wikidata labels (CC0) instead |
+  | Seed recipes | Wikibooks Cookbook | CC BY-SA 4.0 ✅ | never in the commons or fixtures; private import only |
   | Technique lexicon seed | flow-graph Ac verbs; UQAC vocabulary ⚠️ | ideas / ⚠️ | lexicon |
   | Graph view and layout | React Flow ⚠️, dagre ⚠️, ELK.js (EPL-2.0 ⚠️) | ⚠️ | app tier |
   | Rich-text prose | ProseMirror or TipTap ⚠️ | ⚠️ | app tier |

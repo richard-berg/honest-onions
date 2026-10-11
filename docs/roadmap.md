@@ -39,9 +39,16 @@
     - Cooklang adopts explicit edges and typed intermediates;
     - RecipeSage's maintainer wants a graph-based recipe model *and* relaxes the no-AI-code policy;
     - an open-source app ships reusable shared sub-recipes.
-- **D5 [settled 2026-10-11] License for each public surface** (ADR-008 table): MIT for the spec and converters, **MPL-2.0 for engines**, CC BY/BY-SA for reference data, AGPL for the app.
+- **D5 [settled 2026-10-11, revised the same day] License for each public surface** (ADR-008 table):
+  - MIT for the spec and converters;
+  - **MPL-2.0 for engines**;
+  - **CC0 for reference data and the recipe commons**;
+  - CC BY for the Technique lexicon;
+  - AGPL for the app.
+  - Data from sources that require attribution or share-alike (Open Food Facts, CIQUAL) lives in separate linked datasets.
+  - The data contributor terms include a relicense clause.
 - **ADR review [2026-10-11]:**
-  - Settled: ADR-004 (three packages, one per license tier), ADR-006 (Python still Open until R3), ADR-009, ADR-011 (adds CIQUAL; Open Food Facts as a per-item lookup only), ADR-013, ADR-014.
+  - Settled: ADR-004 (three packages, one per license tier), ADR-006 (Python still Open until R3), ADR-009, ADR-011 (CIQUAL and Open Food Facts as linked datasets, never merged), ADR-013, ADR-014.
   - Still Proposed: ADR-005 (R6), ADR-007 (G2), ADR-010 (later).
 - **Working mode [2026-10-11]:**
   - a few hours per week of operator time;
@@ -53,7 +60,7 @@
   - Write a one-page brief covering:
     - the crawl posture (index-only);
     - private user imports;
-    - the paraphrase-and-publish flow under CC BY-SA;
+    - the paraphrase-and-publish flow with a CC0 dedication, plus the relicense clause;
     - the EU database right;
     - ToS for public submissions.
   - Then find a cheap, scoped consult. EFF's resources or a law-school clinic are options.
