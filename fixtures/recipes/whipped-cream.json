@@ -1,0 +1,547 @@
+{
+  "format": "grapheaty-recipe/0-draft",
+  "fixture": {
+    "id": "whipped-cream",
+    "status": "draft-2: first JSON fixture after R4a; shape under review",
+    "exercises": [
+      "Products vs Implementations: three parents use whipped-cream; three interchangeable Implementations",
+      "Product state requested by the parent: peak = pourable | soft | stiff",
+      "Quantity measured before the transform (parents give raw-cream amounts)",
+      "Yield by Implementation and state; blender loss",
+      "Implementation applicability bounds (1 fl oz rules out mixer and blender)",
+      "Open inputs bound by the parent (sweetener, flavoring)",
+      "Hold windows: Product default, parent tightens; make-ahead vs serve-at-once",
+      "Split with remainder (Fool sugar)",
+      "Choice with per-option quantity; optional garnish choice; unquantified inputs",
+      "Measurable endpoint with undershoot and overshoot bounds",
+      "Equipment pre-state (chilled bowl); vessels counted per serving",
+      "State guard: op skipped for pourable",
+      "Lints: hidden sub-recipes, unconsumed byproduct",
+      "Proposal: named units as UCUM annotations ({pinch}, {drink}, {serving}); compound quantity with '+'"
+    ]
+  },
+  "sources": [
+    {
+      "id": "src-irish",
+      "title": "Irish Coffee",
+      "publisher": "The Dead Rabbit (bar spec, as recorded in the operator's library)",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-fool",
+      "title": "Rhubarb Fool",
+      "publisher": "Cook's Illustrated",
+      "url": "https://www.cooksillustrated.com/recipes/371-rhubarb-fool",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-pots",
+      "title": "Chocolate Pots de Crème",
+      "publisher": "Cook's Illustrated",
+      "url": "https://www.cooksillustrated.com/recipes/3196-chocolate-pots-de-creme",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased"
+    }
+  ],
+  "products": [
+    {
+      "id": "whipped-cream",
+      "name": "whipped cream",
+      "base": "heavy-cream",
+      "state": {
+        "peak": {
+          "values": ["pourable", "soft", "stiff"],
+          "doc": "pourable: thickened but flows, no peaks; soft: peaks slump; stiff: peaks stand"
+        }
+      },
+      "hold": { "condition": "fridge", "max": "2 h", "note": "weeps and loosens; rewhisk briefly" },
+      "provenance": { "status": "original", "authored": ["hold"] }
+    },
+    { "id": "irish-coffee", "name": "Irish coffee" },
+    { "id": "rhubarb-fool", "name": "rhubarb fool" },
+    { "id": "chocolate-pots-de-creme", "name": "chocolate pots de crème" }
+  ],
+  "implementations": [
+    {
+      "id": "whipped-cream-electric-mixer",
+      "name": "Whipped cream (electric mixer)",
+      "produces": [{ "port": "out", "product": "whipped-cream", "state": { "peak": "$peak" } }],
+      "params": {
+        "peak": { "kind": "state", "of": "whipped-cream.peak", "default": "soft" },
+        "cream": { "kind": "quantity", "default": "1/2 [cup_us]" }
+      },
+      "applies": { "cream": { "min": "1/2 [cup_us]" } },
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [
+          { "ref": "src-pots", "spans": ["step 5"] },
+          { "ref": "src-fool", "spans": ["step 3"] }
+        ],
+        "authored": ["applies"],
+        "note": "Extracted from two parents whose inline whipping steps agree: low, medium, high."
+      },
+      "equipment": {
+        "mixer": {
+          "choice": [
+            { "type": "stand-mixer", "attachment": "whisk" },
+            { "type": "hand-mixer" }
+          ]
+        },
+        "bowl": { "type": "bowl", "note": "the stand mixer's bowl, or any deep bowl" }
+      },
+      "nodes": [
+        { "id": "cream", "kind": "input", "product": "heavy-cream", "state": { "temp": "cold" }, "qty": "$cream" },
+        { "id": "sweetener", "kind": "input", "open": true, "optional": true, "product": "sugar-granulated" },
+        { "id": "flavoring", "kind": "input", "open": true, "optional": true, "product": "vanilla-extract" },
+        {
+          "id": "low",
+          "kind": "op",
+          "technique": "whip",
+          "in": ["cream", "sweetener", "flavoring"],
+          "uses": ["mixer", "bowl"],
+          "settings": { "mixer": "low" },
+          "text": "Beat {cream} (with any sweetener and flavoring) on low until fine bubbles appear.",
+          "time": { "attention": "active", "duration": "30-45 s", "endpoint": { "sensory": "fine bubbles throughout" } },
+          "provenance": { "spans": ["src-pots step 5", "src-fool step 3"] }
+        },
+        {
+          "id": "medium",
+          "kind": "op",
+          "technique": "whip",
+          "in": ["low"],
+          "uses": ["mixer", "bowl"],
+          "settings": { "mixer": "medium" },
+          "text": "Switch to medium and beat until the whisk leaves tracks.",
+          "time": { "attention": "active", "duration": "30-45 s", "endpoint": { "sensory": "whisk leaves a visible trail" } },
+          "provenance": { "spans": ["src-pots step 5", "src-fool step 3"] }
+        },
+        {
+          "id": "high",
+          "kind": "op",
+          "technique": "whip",
+          "when": { "peak": ["soft", "stiff"] },
+          "in": ["medium"],
+          "uses": ["mixer", "bowl"],
+          "settings": { "mixer": "high" },
+          "text": "Switch to high and beat to {peak} peaks, nearly doubled in volume.",
+          "time": {
+            "attention": "active",
+            "duration": { "by": "peak", "soft": "30-45 s", "stiff": "45-90 s" },
+            "endpoint": { "sensory": "{peak} peaks", "overshoot": "grainy, separating toward butter" }
+          },
+          "provenance": { "spans": ["src-pots step 5", "src-fool step 3"], "authored": ["time.duration.stiff"] }
+        }
+      ],
+      "outputs": {
+        "out": {
+          "from": "high",
+          "vessel": "bowl",
+          "yield": { "by": "peak", "pourable": "3/2", "soft": "19/10", "stiff": "2" },
+          "provenance": { "authored": ["yield.pourable", "yield.stiff"], "note": "soft: source says nearly doubled" }
+        }
+      }
+    },
+    {
+      "id": "whipped-cream-by-hand",
+      "name": "Whipped cream (by hand)",
+      "produces": [{ "port": "out", "product": "whipped-cream", "state": { "peak": "$peak" } }],
+      "params": {
+        "peak": { "kind": "state", "of": "whipped-cream.peak", "default": "soft" },
+        "cream": { "kind": "quantity", "default": "1 [cup_us]" }
+      },
+      "applies": { "cream": { "max": "2 [cup_us]" } },
+      "provenance": { "status": "original", "note": "Authored for the fixture; the Irish Coffee source only says to whip." },
+      "equipment": {
+        "bowl": { "type": "bowl", "material": "metal", "min_volume": "2 [qt_us]" },
+        "whisk": { "type": "whisk", "style": "balloon" }
+      },
+      "nodes": [
+        { "id": "cream", "kind": "input", "product": "heavy-cream", "state": { "temp": "cold" }, "qty": "$cream" },
+        { "id": "sweetener", "kind": "input", "open": true, "optional": true, "product": "sugar-granulated" },
+        { "id": "flavoring", "kind": "input", "open": true, "optional": true, "product": "vanilla-extract" },
+        {
+          "id": "chill",
+          "kind": "op",
+          "technique": "chill",
+          "actor": "appliance",
+          "optional": true,
+          "uses": ["bowl", "whisk"],
+          "effects": { "bowl": "cold", "whisk": "cold" },
+          "text": "Chill the bowl and whisk in the freezer.",
+          "time": { "attention": "passive", "duration": "10-15 min" }
+        },
+        {
+          "id": "whisk",
+          "kind": "op",
+          "technique": "whip",
+          "in": ["cream", "sweetener", "flavoring"],
+          "after": ["chill"],
+          "uses": ["bowl", "whisk"],
+          "text": "Whisk {cream} briskly to {peak} peaks.",
+          "time": {
+            "attention": "active",
+            "duration": { "by": "peak", "per": "1 [cup_us]", "pourable": "1-2 min", "soft": "2-4 min", "stiff": "4-6 min" },
+            "endpoint": { "sensory": "{peak} peaks", "overshoot": "grainy" }
+          }
+        }
+      ],
+      "outputs": {
+        "out": { "from": "whisk", "vessel": "bowl", "yield": { "by": "peak", "pourable": "3/2", "soft": "2", "stiff": "2" } }
+      }
+    },
+    {
+      "id": "whipped-cream-blender",
+      "name": "Whipped cream (blender)",
+      "produces": [{ "port": "out", "product": "whipped-cream", "state": { "peak": "$peak" } }],
+      "params": {
+        "peak": { "kind": "state", "of": "whipped-cream.peak", "default": "soft" },
+        "cream": { "kind": "quantity", "default": "1 [cup_us]" }
+      },
+      "applies": { "cream": { "min": "1 [cup_us]", "max": "3 [cup_us]" } },
+      "provenance": { "status": "original", "note": "Authored for the fixture, to contrast yield and loss." },
+      "equipment": { "blender": { "type": "blender" } },
+      "nodes": [
+        { "id": "cream", "kind": "input", "product": "heavy-cream", "state": { "temp": "cold" }, "qty": "$cream" },
+        { "id": "sweetener", "kind": "input", "open": true, "optional": true, "product": "sugar-granulated" },
+        { "id": "flavoring", "kind": "input", "open": true, "optional": true, "product": "vanilla-extract" },
+        {
+          "id": "blend",
+          "kind": "op",
+          "technique": "whip",
+          "in": ["cream", "sweetener", "flavoring"],
+          "uses": ["blender"],
+          "settings": { "blender": "medium" },
+          "text": "Blend {cream} on medium, stopping every few seconds to check, until {peak} peaks.",
+          "time": {
+            "attention": "active",
+            "duration": { "by": "peak", "pourable": "10-20 s", "soft": "20-40 s", "stiff": "30-60 s" },
+            "endpoint": { "sensory": "{peak} peaks; the vortex closes over", "overshoot": "turns to butter within seconds" }
+          }
+        }
+      ],
+      "outputs": {
+        "out": {
+          "from": "blend",
+          "vessel": "blender",
+          "yield": { "by": "peak", "pourable": "13/10", "soft": "3/2", "stiff": "8/5" },
+          "loss": { "fraction": "1/10", "note": "clings under the blades" }
+        }
+      }
+    },
+    {
+      "id": "irish-coffee",
+      "name": "Irish coffee",
+      "produces": [{ "port": "out", "product": "irish-coffee", "qty": "1 {drink}" }],
+      "params": { "drinks": { "kind": "scale", "default": "1 {drink}" } },
+      "provenance": { "status": "paraphrased", "hadPrimarySource": [{ "ref": "src-irish" }] },
+      "equipment": { "glass": { "type": "glass", "volume": "8 [foz_us]", "count": "1 per {drink}" } },
+      "nodes": [
+        { "id": "coffee", "kind": "input", "product": "coffee-brewed", "state": { "temp": "hot" }, "qty": "4 [foz_us]", "provenance": { "spans": ["src-irish ing 1"] } },
+        { "id": "whiskey", "kind": "input", "product": "whiskey", "qty": "3/2 [foz_us]", "provenance": { "spans": ["src-irish ing 2"] } },
+        { "id": "syrup", "kind": "input", "product": "demerara-syrup-2-1", "qty": "1/2 [foz_us]", "provenance": { "spans": ["src-irish ing 3"] } },
+        {
+          "id": "cream",
+          "kind": "use",
+          "product": "whipped-cream",
+          "state": { "peak": "pourable" },
+          "qty": "1 [foz_us]",
+          "measured": "before",
+          "select": { "implementation": "any" },
+          "provenance": { "spans": ["src-irish ing 4", "src-irish step 2"] }
+        },
+        {
+          "id": "mix",
+          "kind": "op",
+          "technique": "combine",
+          "in": ["coffee", "whiskey", "syrup"],
+          "uses": ["glass"],
+          "text": "Stir {coffee}, {whiskey}, and {syrup} together in the glass.",
+          "time": { "attention": "active", "duration": "10-20 s" },
+          "provenance": { "spans": ["src-irish step 1", "src-irish step 3"] }
+        },
+        {
+          "id": "float",
+          "kind": "op",
+          "technique": "layer",
+          "in": ["mix", "cream"],
+          "uses": ["glass"],
+          "text": "Pour {cream} gently over the back of a spoon so it floats on top.",
+          "time": { "attention": "active", "duration": "10-20 s" },
+          "provenance": { "spans": ["src-irish step 3"], "inferred": true, "note": "source says assemble; floating is implied" }
+        }
+      ],
+      "outputs": { "out": { "from": "float", "vessel": "glass", "hold": { "max": "0 s", "note": "serve at once" } } }
+    },
+    {
+      "id": "rhubarb-fool",
+      "name": "Rhubarb fool",
+      "produces": [{ "port": "out", "product": "rhubarb-fool", "qty": "8 {serving}" }],
+      "params": { "servings": { "kind": "scale", "default": "8 {serving}" } },
+      "provenance": { "status": "paraphrased", "hadPrimarySource": [{ "ref": "src-fool" }] },
+      "notes": ["For one large fool, double everything and layer it in a 12-cup glass bowl. Not modeled: it needs a vessel choice coupled to the scale."],
+      "equipment": {
+        "soak_vessel": { "type": "bowl", "min_volume": "6 [qt_us]" },
+        "board": { "type": "cutting-board" },
+        "knife": { "type": "chef-knife" },
+        "saucepan": { "type": "saucepan", "size": "medium", "material": "nonreactive" },
+        "burner": { "type": "burner" },
+        "cooling_bowl": { "type": "bowl", "material": "nonreactive" },
+        "glasses": { "type": "glass", "volume": "8 [foz_us]", "count": "1 per {serving}" }
+      },
+      "nodes": [
+        { "id": "rhubarb", "kind": "input", "product": "rhubarb", "qty": "9/4 [lb_av]", "measured": "before", "provenance": { "spans": ["src-fool ing 1"] } },
+        { "id": "soak_water", "kind": "input", "product": "water", "utility": true, "state": { "temp": "cold" }, "qty": "1 [gal_us]", "scaling": "fixed", "provenance": { "spans": ["src-fool step 1"], "authored": ["scaling"] } },
+        { "id": "oj", "kind": "input", "product": "orange-juice", "qty": "1/3 [cup_us]", "provenance": { "spans": ["src-fool ing 2"] } },
+        { "id": "sugar", "kind": "input", "product": "sugar-granulated", "qty": "1 [cup_us] + 2 [tbs_us]", "provenance": { "spans": ["src-fool ing 3"] } },
+        { "id": "salt", "kind": "input", "product": "salt-table", "qty": "1 {pinch}", "scaling": "fixed", "provenance": { "spans": ["src-fool ing 4"] } },
+        {
+          "id": "cream",
+          "kind": "use",
+          "product": "whipped-cream",
+          "state": { "peak": "soft" },
+          "qty": "2 [cup_us]",
+          "measured": "before",
+          "bind": { "sweetener": { "from": "sugar", "qty": "remainder" } },
+          "select": { "implementation": "any" },
+          "provenance": { "spans": ["src-fool ing 5", "src-fool step 3"] }
+        },
+        {
+          "id": "trim", "kind": "op", "technique": "cut", "in": ["rhubarb"], "uses": ["board", "knife"],
+          "text": "Trim the ends of {rhubarb} and cut it into 6-inch lengths.",
+          "time": { "attention": "active", "duration": "3-5 min" },
+          "provenance": { "spans": ["src-fool ing 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "soak", "kind": "op", "technique": "soak", "actor": "food", "in": ["trim", "soak_water"], "uses": ["soak_vessel"],
+          "text": "Soak the rhubarb in {soak_water} to draw out some acid.",
+          "time": { "attention": "passive", "duration": "20 min" },
+          "provenance": { "spans": ["src-fool step 1"] }
+        },
+        {
+          "id": "dry_slice", "kind": "op", "technique": "cut", "in": ["soak"], "uses": ["board", "knife"],
+          "text": "Drain, pat dry, and slice crosswise 1/2 inch thick.",
+          "time": { "attention": "active", "duration": "4-6 min" },
+          "provenance": { "spans": ["src-fool step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "syrup", "kind": "op", "technique": "boil",
+          "in": ["oj", { "from": "sugar", "qty": "3/4 [cup_us]" }, "salt"],
+          "uses": ["saucepan", "burner"], "settings": { "burner": "medium-high" },
+          "text": "Bring {oj}, 3/4 cup of the sugar, and {salt} to a boil.",
+          "time": { "attention": "intermittent", "duration": "2-4 min", "endpoint": { "sensory": "boiling" } },
+          "provenance": { "spans": ["src-fool step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "simmer", "kind": "op", "technique": "simmer", "in": ["syrup", "dry_slice"],
+          "uses": ["saucepan", "burner"], "settings": { "burner": "medium-low" },
+          "text": "Add the rhubarb, return to a boil, then simmer. Stir only two or three times or it turns mushy.",
+          "time": {
+            "attention": { "class": "intermittent", "polls": "2-3" },
+            "duration": "7-10 min",
+            "endpoint": { "sensory": "tender and starting to break down" }
+          },
+          "provenance": { "spans": ["src-fool step 2"] }
+        },
+        {
+          "id": "transfer", "kind": "op", "technique": "transfer", "in": ["simmer"], "uses": ["cooling_bowl"],
+          "text": "Move the rhubarb to a nonreactive bowl.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "spans": ["src-fool step 2"] }
+        },
+        {
+          "id": "cool", "kind": "op", "technique": "cool", "actor": "food", "in": ["transfer"], "uses": ["cooling_bowl"],
+          "text": "Cool to room temperature.",
+          "time": { "attention": "passive", "duration": "30-60 min" },
+          "provenance": { "spans": ["src-fool step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "chill", "kind": "op", "technique": "chill", "actor": "food", "in": ["cool"], "uses": ["cooling_bowl"],
+          "text": "Cover and refrigerate until cold.",
+          "time": { "attention": "passive", "duration": ">=1 h" },
+          "hold": { "condition": "fridge", "max": "24 h" },
+          "provenance": { "spans": ["src-fool step 2"] }
+        },
+        {
+          "id": "assemble", "kind": "op", "technique": "layer", "in": ["chill", "cream"], "uses": ["glasses"],
+          "text": "In each glass, layer about 1/4 cup rhubarb, then 1/4 cup {cream}; repeat and finish with a spoonful of cream.",
+          "time": { "attention": "active", "duration": "5-8 min" },
+          "provenance": { "spans": ["src-fool step 4"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": { "out": { "from": "assemble", "vessel": "glasses", "hold": { "condition": "fridge", "max": "6 h", "note": "covered" } } }
+    },
+    {
+      "id": "chocolate-pots-de-creme",
+      "name": "Chocolate pots de crème",
+      "produces": [{ "port": "out", "product": "chocolate-pots-de-creme", "qty": "8 {serving}" }],
+      "params": { "servings": { "kind": "scale", "default": "8 {serving}" } },
+      "provenance": { "status": "paraphrased", "hadPrimarySource": [{ "ref": "src-pots" }] },
+      "equipment": {
+        "choc_bowl": { "type": "bowl", "size": "medium", "heatproof": true },
+        "strainer": { "type": "strainer", "mesh": "fine" },
+        "mix_bowl": { "type": "bowl", "size": "medium" },
+        "saucepan": { "type": "saucepan", "size": "medium" },
+        "spoon": { "type": "wooden-spoon" },
+        "thermometer": { "type": "thermometer", "style": "instant-read" },
+        "burner": { "type": "burner" },
+        "ramekins": { "type": "ramekin", "volume": "5 [foz_us]", "count": "1 per {serving}" },
+        "fridge": { "type": "refrigerator" }
+      },
+      "nodes": [
+        {
+          "id": "chocolate", "kind": "choice", "default": "bittersweet-60", "prep": "chopped fine",
+          "options": {
+            "bittersweet-60": { "product": "chocolate-bittersweet", "state": { "cacao": "60 %" }, "qty": "10 [oz_av]" },
+            "bittersweet-70": { "product": "chocolate-bittersweet", "state": { "cacao": "70 %" }, "qty": "8 [oz_av]" }
+          },
+          "provenance": { "spans": ["src-pots ing 1", "src-pots headnote"] }
+        },
+        { "id": "yolks", "kind": "input", "product": "egg-yolk", "state": { "size": "large" }, "qty": "5", "provenance": { "spans": ["src-pots ing 2"] } },
+        { "id": "sugar", "kind": "input", "product": "sugar-granulated", "qty": "5 [tbs_us]", "provenance": { "spans": ["src-pots ing 3"] } },
+        { "id": "salt", "kind": "input", "product": "salt-table", "qty": "1/4 [tsp_us]", "provenance": { "spans": ["src-pots ing 4"] } },
+        { "id": "heavy", "kind": "input", "product": "heavy-cream", "qty": "3/2 [cup_us]", "provenance": { "spans": ["src-pots ing 5"] } },
+        { "id": "half", "kind": "input", "product": "half-and-half", "qty": "3/4 [cup_us]", "provenance": { "spans": ["src-pots ing 6"] } },
+        { "id": "vanilla", "kind": "input", "product": "vanilla-extract", "qty": "1 [tbs_us]", "provenance": { "spans": ["src-pots ing 7"] } },
+        {
+          "id": "espresso", "kind": "choice", "default": "instant",
+          "options": {
+            "instant": { "inputs": [
+              { "product": "espresso-powder-instant", "qty": "1/2 [tsp_us]" },
+              { "product": "water", "utility": true, "qty": "1 [tbs_us]" }
+            ] },
+            "brewed": { "product": "coffee-brewed", "state": { "strength": "strong" }, "qty": "1 [tbs_us]" }
+          },
+          "provenance": { "spans": ["src-pots ing 8", "src-pots headnote"] }
+        },
+        {
+          "id": "cream",
+          "kind": "use",
+          "product": "whipped-cream",
+          "state": { "peak": "soft" },
+          "qty": "1/2 [cup_us]",
+          "measured": "before",
+          "bind": {
+            "sweetener": { "product": "sugar-granulated", "qty": "2 [tsp_us]" },
+            "flavoring": { "product": "vanilla-extract", "qty": "1/2 [tsp_us]" }
+          },
+          "hold": { "max": "15 min", "note": "source: make just before serving" },
+          "select": { "implementation": "any" },
+          "provenance": { "spans": ["src-pots ing 9-11", "src-pots step 5", "src-pots headnote"] }
+        },
+        {
+          "id": "garnish", "kind": "choice", "optional": true, "default": "cocoa",
+          "options": {
+            "cocoa": { "product": "cocoa-powder", "qty_text": "for dusting" },
+            "shavings": { "product": "chocolate-shavings", "qty_text": "for sprinkling" }
+          },
+          "provenance": { "spans": ["src-pots ing 12-13"] }
+        },
+        {
+          "id": "stage", "kind": "op", "technique": "arrange", "in": ["chocolate"], "uses": ["choc_bowl", "strainer"],
+          "text": "Put {chocolate} in the heatproof bowl and set the strainer over it.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "spans": ["src-pots step 1"] }
+        },
+        {
+          "id": "base", "kind": "op", "technique": "whisk", "in": ["yolks", "sugar", "salt", "heavy", "half"], "uses": ["mix_bowl"],
+          "text": "Whisk {yolks}, {sugar}, and {salt}; then whisk in {heavy} and {half}.",
+          "time": { "attention": "active", "duration": "1-2 min" },
+          "provenance": { "spans": ["src-pots step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "custard", "kind": "op", "technique": "cook", "in": ["base"],
+          "uses": ["saucepan", "burner", "spoon", "thermometer"], "settings": { "burner": "medium-low" },
+          "text": "Cook in the saucepan, stirring and scraping the bottom constantly, until thick and silky. Never let it simmer.",
+          "time": {
+            "attention": "active",
+            "duration": "8-12 min",
+            "endpoint": {
+              "measurable": "175-180 [degF]",
+              "sensory": "coats the spoon; a line drawn through it keeps clean edges",
+              "undershoot": { "below": "170 [degF]", "sign": "thin; the line does not hold" },
+              "overshoot": { "above": "180 [degF]", "sign": "curdles into visible lumps" }
+            }
+          },
+          "hold": { "max": "0 s", "note": "strain immediately" },
+          "provenance": { "spans": ["src-pots step 2", "src-pots photo notes"] }
+        },
+        {
+          "id": "strain", "kind": "op", "technique": "strain", "in": ["custard", "stage"], "uses": ["strainer", "choc_bowl"],
+          "text": "Pour the custard through the strainer onto the chocolate.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "spans": ["src-pots step 3"] }
+        },
+        {
+          "id": "melt", "kind": "op", "technique": "rest", "actor": "food", "in": ["strain"], "uses": ["choc_bowl"],
+          "text": "Let it sit to melt the chocolate.",
+          "time": { "attention": "passive", "duration": "5 min" },
+          "provenance": { "spans": ["src-pots step 3"] }
+        },
+        {
+          "id": "finish", "kind": "op", "technique": "whisk", "in": ["melt", "vanilla", "espresso"], "uses": ["choc_bowl"],
+          "text": "Whisk gently until smooth, then whisk in {vanilla} and {espresso}.",
+          "time": { "attention": "active", "duration": "1-2 min" },
+          "provenance": { "spans": ["src-pots step 3"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "portion", "kind": "op", "technique": "portion", "in": ["finish"], "uses": ["ramekins"],
+          "text": "Divide among the ramekins and tap each on the counter to release bubbles.",
+          "time": { "attention": "active", "duration": "2-4 min" },
+          "provenance": { "spans": ["src-pots step 3"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "cool", "kind": "op", "technique": "cool", "actor": "food", "in": ["portion"], "uses": ["ramekins"],
+          "text": "Cool to room temperature.",
+          "time": { "attention": "passive", "duration": "45-90 min" },
+          "provenance": { "spans": ["src-pots step 4"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "chill", "kind": "op", "technique": "chill", "actor": "food", "in": ["cool"], "uses": ["ramekins", "fridge"],
+          "text": "Cover and refrigerate until chilled.",
+          "time": { "attention": "passive", "duration": ">=4 h" },
+          "hold": { "condition": "fridge", "max": "72 h" },
+          "provenance": { "spans": ["src-pots step 4", "src-pots headnote"] }
+        },
+        {
+          "id": "temper", "kind": "op", "technique": "rest", "actor": "food", "in": ["chill"], "uses": ["ramekins"],
+          "text": "Let stand at room temperature before serving.",
+          "time": { "attention": "passive", "duration": "20-30 min" },
+          "provenance": { "spans": ["src-pots step 4"] }
+        },
+        {
+          "id": "serve", "kind": "op", "technique": "garnish", "in": ["temper", "cream", "garnish"], "uses": ["ramekins"],
+          "text": "Top each with about 2 tablespoons of {cream}, then the {garnish} if using.",
+          "time": { "attention": "active", "duration": "1-3 min" },
+          "provenance": { "spans": ["src-pots step 6"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": { "out": { "from": "serve", "vessel": "ramekins", "hold": { "max": "0 s", "note": "serve at once" } } }
+    }
+  ],
+  "expect": {
+    "scale": [
+      { "case": "chocolate-pots-de-creme at 8 servings, electric mixer, soft", "then": "cream use demands 1/2 [cup_us] heavy cream; output about 19/20 [cup_us], close to 8 x 2 [tbs_us]" },
+      { "case": "rhubarb-fool at 16 servings", "then": "sugar 9/4 [cup_us]; syrup gets 3/2 [cup_us]; the remainder 3/4 [cup_us] binds to the cream's sweetener; soak water stays 1 [gal_us]; salt stays 1 {pinch}" }
+    ],
+    "select": [
+      { "case": "irish-coffee at 1 drink", "then": "only whipped-cream-by-hand applies (1 [foz_us] is below the mixer and blender minimums)" },
+      { "case": "irish-coffee at 4 drinks", "then": "4 [foz_us] = 1/2 [cup_us]: electric mixer and by hand apply; blender does not" },
+      { "case": "irish-coffee forcing whipped-cream-electric-mixer", "then": "op high is skipped for pourable; the output comes from medium" }
+    ],
+    "schedule": [
+      { "case": "chocolate-pots-de-creme, serve by T", "then": "chill starts by about T - 4h35m; the pots may be made up to about 3 days ahead; whipping finishes within 15 min of T, overlapping temper" },
+      { "case": "rhubarb-fool, serve by T, assembled at T - 6h", "then": "valid: within the assembled fool's 6 h fridge hold" }
+    ],
+    "lint": [
+      { "rule": "hidden-sub-recipe", "at": "irish-coffee/syrup", "suggest": "extract demerara-syrup-2-1 (2:1 sugar:water)" },
+      { "rule": "hidden-sub-recipe", "at": "chocolate-pots-de-creme/yolks", "suggest": "separate eggs; byproduct egg whites has no consumer" },
+      { "rule": "hidden-sub-recipe", "at": "chocolate-pots-de-creme/chocolate", "suggest": "use chocolate, chopped fine" },
+      { "rule": "unquantified-input", "at": "chocolate-pots-de-creme/garnish" }
+    ]
+  }
+}
