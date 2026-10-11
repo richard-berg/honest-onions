@@ -182,6 +182,11 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 ## ADR-009 Media (Settled 2026-10-11)
 - **Storage:** R2-style object storage with presigned direct upload and download, as in Tactus.
 - **Images:** server-side resizing; per-household quotas.
+- **Licensing of published media (photos and video links)** (*Settled* 2026-10-11):
+  - each file carries its own license, author, and source in its metadata;
+  - **CC0 by default** for the user's own uploads on publish;
+  - third-party CC BY or CC BY-SA files (e.g. Wikimedia Commons) are allowed, with attribution shown next to the media;
+  - NC, ND, and unlicensed media are never published.
 - **Video per step:** deferred to v1.x (D1).
   - If kept: links to external hosts (YouTube or the user's own) rather than our own storage.
   - Hosted video only for patrons.
@@ -302,6 +307,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 | CC0 reference data and recipe commons | CC0, public domain; uncopyrightable facts (verify database rights) | Anything that requires attribution or share-alike (CC BY, CC BY-SA, Etalab, ODbL): keep it in a linked dataset. NC, ND |
 | CC BY Technique lexicon | CC0, public domain, CC BY, Etalab Open Licence | Share-alike (CC BY-SA, ODbL), NC, ND |
 | Linked datasets (ADR-011) | The source's own license, kept as is | Merging into the CC0 layers |
+| Published media (ADR-009) | CC0, public domain, CC BY, CC BY-SA, licensed per file with attribution | NC, ND, unlicensed |
 | Evaluation only (local, never committed) | Anything we may lawfully access, including NC/ND and unlicensed research data | — |
 
 - **Always excluded:** RecipeSage code (ADR-014).
