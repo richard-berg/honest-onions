@@ -64,7 +64,7 @@ erDiagram
 
 ## Version (immutable, content-addressed)
 - **Identity:**
-  - SHA-256 over **RFC 8785 (JCS)** canonical JSON, with a multihash-style algorithm prefix so the algorithm can change later (*Settled* 2026-10-11);
+  - SHA-256 over **RFC 8785 (JCS)** canonical JSON plus our canonicalization rules (technical-design ADR-002), written as `sha-256:<hex>` so the algorithm can change later (*Settled* 2026-10-11; ID format revised after R4a);
   - frozen within a format major version.
 - **Parents:** one for an edit, two for a merge.
 - **Contents:**

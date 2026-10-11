@@ -92,7 +92,7 @@
     - **Warn the operator when cumulative spend crosses $50.**
   - **Output:** `docs/research/conversion-spike.md` plus scripts in `research/`.
 - **R4 [ready] Schema v0 and golden fixtures.**
-  - Hand-author about 12 fixtures in YAML that exercise every domain-model feature:
+  - Hand-author about 12 fixtures in JSON (ADR-002) that exercise every domain-model feature:
     - Thanksgiving menu (a meal as a recipe, oven conflicts, make-ahead);
     - marinated chicken (a multi-output marinade);
     - pasta with reserved pasta water and reserved sauce (split edges);
@@ -125,7 +125,7 @@
   - **Serialization questions:**
     1. content addressing: JCS plus our own prefix vs IPLD DAG-JSON/DAG-CBOR with CIDs;
     2. whether to publish a JSON-LD context;
-    3. the authoring form: YAML vs JSON5, KDL, or a text DSL;
+    3. the authoring form: YAML vs JSON5, KDL, or a text DSL (decided: JSON only, with the WYSIWYG editor for humans);
     4. a canonical rendering for the quantity grammar (the Q5 answer).
   - **Output:** [docs/research/schema-adoption.md](research/schema-adoption.md) (draft done 2026-10-11), plus revised ADR-002/003 for the operator to review.
 - **R5 [ready, after R4] Engine prototypes**, as pure TS with golden tests:

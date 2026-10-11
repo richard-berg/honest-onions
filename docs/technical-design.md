@@ -34,21 +34,45 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - Tactus is an org-tenant SaaS (`org_id` leads every key). grapheaty instead has **namespaces** (user, household, org, canonical) plus a **public commons**.
   - Treat a household namespace like a Tactus tenant: RLS plus app checks. Commons reads are public.
 
-## ADR-002 Canonical format: JSON AST, Zod-defined, MIT-licensed (Settled; under review in R4a)
+## ADR-002 Canonical format: our own JSON format, Zod-defined, MIT-licensed (Settled; revised 2026-10-11 after R4a)
+- **Adopt nothing wholesale** (R4a, [schema-adoption](research/schema-adoption.md)).
+  - No existing representation models Products/Implementations, choices, hold windows, or versions.
+  - The most expressive candidate (Ashoka's Action-Graph) has no spec or code, and its paper is CC BY-NC-ND.
+  - We borrow ideas from Action-Graph (Process/Transfer, interjections) and MILK (`separate`, `set`, `leave`, `chefcheck`), and map to the others through converters.
 - **Package:** `packages/recipe-schema`. It holds Zod schemas → a published JSON Schema → generated types, plus canonicalization and hashing (ADR-004).
 - **License:** MIT, so other apps can adopt the format.
-- **Serializations:**
-  - canonical JSON, used for hashing (sorted keys, normalized numbers);
-  - a readable YAML form for the GitHub mirror and hand authoring.
+- **Serialization: JSON only** (*Settled* 2026-10-11).
+  - **Canonical form,** used for hashing: RFC 8785 JCS, plus these rules:
+    - NFC-normalize all strings;
+    - no non-integer JSON numbers (quantities are grammar strings, integers stay below 2^53);
+    - reject duplicate keys before parsing;
+    - sort set-like arrays (nodes, edges) by a key the spec defines;
+    - fixed omit-if-default rules;
+    - the format version sits inside the hashed document;
+    - publish golden vectors (document → canonical bytes → digest) in the conformance suite;
+    - library: `canonicalize` (Apache-2.0; keep its NOTICE).
+  - **Pretty-printed JSON** for fixtures and the GitHub mirror.
+  - **Humans author through the WYSIWYG editor.** No YAML, KDL, or text DSL.
+- **Linked data:** publish a versioned, `@protected` **JSON-LD context as a projection only**.
+  - It maps to schema.org, PROV-O, and QUDT, using `@list` wherever order matters.
+  - It is never hashed through RDF canonicalization.
+  - Provenance fields use PROV-O names (`wasDerivedFrom`, `wasRevisionOf`, `hadPrimarySource`, `wasAttributedTo`).
 - **Interop:**
-  - import and export **Cooklang**, which is lossy on export: the DAG flattens to sections and references;
+  - import and export **Cooklang**, which is lossy on export: the DAG flattens to sections and step-output references (`@&(~1)…`);
   - import **schema.org/Recipe** JSON-LD;
-  - export schema.org on public pages.
-- **Rejected:** extending Cooklang as the canonical form. Cooklang is built around prose and linear steps, with markup attached to the text. Explicit edges, multi-output ports, and stable node IDs would be awkward add-ons. Interop is enough.
+  - export schema.org on public pages;
+  - **import r-FG** flow graphs, for evaluation only.
+- **Rejected:**
+  - extending Cooklang as the canonical form. Cooklang is built around prose and linear steps, with markup attached to the text. Explicit edges, multi-output ports, and stable node IDs would be awkward add-ons. Interop is enough.
+  - IPLD DAG-JSON or DAG-CBOR: DAG-JSON isn't JCS-compatible, and its specs are ecosystem-governed.
+  - YAML authoring (implicit typing pitfalls; a second serialization to maintain).
 
-## ADR-003 Versioning: content-addressed objects in our own DB; GitHub as a mirror (Settled; hash encoding under review in R4a)
+## ADR-003 Versioning: content-addressed objects in our own DB; GitHub as a mirror (Settled; ID format revised 2026-10-11 after R4a)
 - **Objects:**
-  - Versions are immutable, hashed (SHA-256 over RFC 8785 JCS canonical JSON, with a multihash-style prefix; *Settled* 2026-10-11), and stored in Postgres as an `objects` table plus a `refs` table.
+  - Versions are immutable and hashed: SHA-256 over canonical JSON (ADR-002).
+  - **ID format:** `sha-256:<64 lowercase hex>`, using algorithm names from the RFC 6920 IANA registry. Like SWHID (ISO/IEC 18670), the algorithm is part of the ID, so it can change later. Short forms truncate like git hashes.
+  - Conversions to `ni:///sha-256;<b64url>` (RFC 6920) and to CIDv1 are defined but **non-normative**. Freeze the CID codec once multicodec `json-jcs` is permanent.
+  - Stored in Postgres as an `objects` table plus a `refs` table.
   - Moving a ref uses compare-and-swap.
   - The **same model runs on devices** (ADR-005).
 - **Why not GitHub as the source of truth:**
@@ -62,7 +86,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - an **optional mirror and export** (one-way first, then two-way for power users);
   - the home of the code, issues, and the format spec;
   - an OAuth login option.
-- **Format of the mirror:** one YAML file per Implementation, with the Version hash and parents recorded in front matter.
+- **Format of the mirror:** one pretty-printed JSON file per Implementation, with the Version hash and parent hashes as fields.
 
 ## ADR-004 Engines are pure TS, in one package per license (Settled 2026-10-11)
 - **Packages (one per license tier, ADR-008):**

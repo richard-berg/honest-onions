@@ -179,11 +179,11 @@ The last row is a target, not a result: the drafts were written to exercise ever
   - **Reference UCUM codes only, never ship UCUM content.** Added to the R1 legal brief: does a lexicon mapping to UCUM codes count as "a different standard"? ⚠️
 - **QUDT** (CC BY 4.0 ✅) unit IRIs are the safer target for the JSON-LD context.
 
-## Decisions requested (feed into ADR-002/003)
-1. **Own format with mappings** (adopt nothing wholesale).
-2. **Canonical form:** JCS plus the canonicalization rules in §2.
-3. **IDs:** `sha-256:<hex>`, with RFC 6920 algorithm names; `ni:` and CID conversions are non-normative.
-4. **JSON-LD context** as a projection; PROV-O names in provenance fields.
-5. **YAML 1.2 restricted profile** for authoring and the mirror.
-6. **Quantity grammar** with the canonical rational form, plus a CC0 unit lexicon mapped to UCUM and QUDT.
-7. **Outreach:** offer Ashoka a joint spec, and propose to Cooklang that DAG extensions build on step-output references (R11/R12).
+## Decisions (operator, 2026-10-11)
+1. **Own format with mappings.** Adopt nothing wholesale. ✅
+2. **Canonical form:** JCS plus the canonicalization rules in §2. ✅
+3. **IDs:** `sha-256:<hex>` with RFC 6920 algorithm names; `ni:` and CID conversions non-normative. ✅
+4. **JSON-LD context** as a projection; PROV-O names in provenance fields. ✅
+5. **Authoring: JSON only**, with the WYSIWYG editor for humans. This overrides the YAML recommendation in §4: fixtures and the mirror are pretty-printed JSON. ✅
+6. **Quantity grammar and units:** pending. The operator asks whether UCUM can be used directly if it is only referenced and not modified. See the follow-up.
+7. **Outreach** stays after R4 (R11/R12). ✅
