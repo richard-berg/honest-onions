@@ -203,7 +203,10 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 - **Sources:**
   - **USDA FoodData Central** (public domain ✅): nutrients and portion weights; seeds Product conversion facts. Merged.
   - **Wikidata** (CC0 ✅): Product seeds and multilingual labels. Merged.
-  - **CIQUAL** (France; Etalab Open Licence 2.0 ⚠️, attribution required): non-US generic foods. A **linked dataset**, not merged. Verify the license in R7.
+  - **CIQUAL** (France; Etalab Open Licence 2.0 ⚠️, attribution required): non-US generic foods. **Deferred to v1.x+**, when EU demand appears.
+    - Why: it has no household measures (per 100 g only ⚠️), it overlaps heavily with FDC for generic ingredients, and M0 users are in the US.
+    - When added, it becomes a **linked dataset**, not merged. Verify the license then.
+    - FDC is the only nutrition source through v1.0.
   - Other national tables (e.g. UK CoFID, Canada CNF): merged only if public domain or CC0; otherwise linked. Check each one.
   - **Open Food Facts:** branded, barcoded products (pantry and barcode features, v1.0). A **linked ODbL dataset**, never merged into the CC0 layers.
     - ✅ verified 2026-10-11 on its terms page: the database is ODbL, individual contents are DbCL, and images are CC BY-SA 3.0. Attribution must link to OFF or the product page.
@@ -330,7 +333,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   | Food and process ontology (for G13) | FoodOn ⚠️ | ⚠️ | lexicon if CC BY; ideas only for CC0 reference data |
   | Ingredient taxonomy | Open Food Facts taxonomies ⚠️ | ODbL / ⚠️ | ideas only, or a linked dataset |
   | Branded product nutrition | Open Food Facts products | ODbL (DB) / DbCL (items) ✅ | linked ODbL dataset (ADR-011) |
-  | Non-US generic nutrition | CIQUAL ⚠️ | Etalab Open Licence 2.0 ⚠️ | linked dataset (ADR-011) |
+  | Non-US generic nutrition | CIQUAL ⚠️ | Etalab Open Licence 2.0 ⚠️ | linked dataset, v1.x+ (ADR-011) |
   | Synonyms and multilingual names | Wiktionary, ConceptNet | CC BY-SA ✅ | ideas only; use Wikidata labels (CC0) instead |
   | Seed recipes | Wikibooks Cookbook | CC BY-SA 4.0 ✅ | never in the commons or fixtures; private import only |
   | Technique lexicon seed | flow-graph Ac verbs; UQAC vocabulary ⚠️ | ideas / ⚠️ | lexicon |

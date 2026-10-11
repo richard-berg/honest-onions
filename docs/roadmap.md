@@ -48,7 +48,7 @@
   - Data from sources that require attribution or share-alike (Open Food Facts, CIQUAL) lives in separate linked datasets.
   - The data contributor terms include a relicense clause.
 - **ADR review [2026-10-11]:**
-  - Settled: ADR-004 (three packages, one per license tier), ADR-006 (Python still Open until R3), ADR-009, ADR-011 (CIQUAL and Open Food Facts as linked datasets, never merged), ADR-013, ADR-014.
+  - Settled: ADR-004 (three packages, one per license tier), ADR-006 (Python still Open until R3), ADR-009, ADR-011 (FDC only through v1.0; CIQUAL deferred to v1.x+; Open Food Facts as a linked dataset, never merged), ADR-013, ADR-014.
   - Still Proposed: ADR-005 (R6), ADR-007 (G2), ADR-010 (later).
 - **Working mode [2026-10-11]:**
   - a few hours per week of operator time;
