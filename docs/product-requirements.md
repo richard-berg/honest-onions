@@ -1,0 +1,214 @@
+# grapheaty — product requirements (v0, from interview 2026-10-11)
+
+`grapheaty` is a **codename**. Naming is deferred until there's UX to name (see [Branding](#branding)).
+
+Decisions marked **Settled** stand unless the user reopens them. Items marked **Open** are listed in [Open design gaps](#open-design-gaps).
+
+## Positioning
+- **Recipes as code.** Recipes are versioned, composable, typed dependency graphs, but most users never see that. They see a cooking experience that is calmer and more accurate than a flat list of steps.
+- **Lichess model**, the same as [Tactus](../../tactus/README.md):
+  - one flagship hosted instance, free and funded by donations;
+  - self-hosting is possible but secondary;
+  - licenses: AGPL-3.0 code, MIT schema/SDK, CC BY-SA 4.0 public recipe data (see [Licensing](#licensing-and-content)).
+- **Beachhead (Settled): households first.** The first goal is to get the operator's family off Paprika. A public commons grows later on top of the same data model.
+  - Day one is private-first, offline-capable, and family-shared.
+  - A wiki/GitHub-style commons comes after.
+- **Effort (Settled):** Tactus has priority until its Sept 2027 cutover. Until then grapheaty is **design and research only**. After that it's a side project with heavy AI delegation, like Tactus.
+- **TAM caveat:**
+  - The addressable market is large, but recipe apps are crowded, free, and hard to monetize.
+  - The differentiators appeal to a niche: engineers and Wikipedia-editor-level hobbyists. That niche is the contributor base.
+  - The mass audience will only notice what the graph produces: focus mode, accurate timelines, smart mise-en-place, and shopping lists.
+  - **Every pillar must pay off in plain UX, or it is just a hobby.**
+
+## Pillars (the differentiators)
+1. **First-class versioning:**
+   - history, branches, forks, change requests ("PRs"), and merges;
+   - sub-recipe dependencies are **pinned by default**, in a lockfile;
+   - upstream updates arrive as suggestions;
+   - floating is opt-in.
+2. **Generality and composition:**
+   - A multi-course meal is a recipe whose nodes are dishes.
+   - Any inline step can be **extracted** into a sub-recipe, and a sub-recipe can be **inlined** back. These are refactors, like extract-function in code.
+   - *Settled:* a step is not automatically a first-class versioned entity (option A in the interview). It gains its own identity only when it is extracted.
+3. **The recipe is a DAG, not a list.**
+   - Operations consume and produce typed intermediates.
+   - Explicit edges remove ambiguity, as in "add the marinade" (meat? liquid? both?).
+   - This unlocks:
+     - accurate sequencing and timing;
+     - resource conflict detection (oven, burners);
+     - dependency visualization;
+     - zooming from meal overview to step detail.
+4. **Import, then refactor gradually.**
+   - A traditional recipe imports into a valid, low-maturity graph (L0).
+   - A refactor "linter" suggests improvements step by step. See [maturity levels](domain-model.md#maturity-levels).
+5. **A DRY culture around Products and Implementations** (*Settled*).
+   - Parents depend on an abstract **Product** ("whipped cream, soft peaks"), not on a specific recipe.
+   - Each **Implementation** (by hand, in a stand mixer, in a blender) is a recipe that produces that Product. It has its own time, equipment, yield, and technique.
+   - The parent decides which implementation to use, which version, and whether to pin or float.
+   - Buying is an implementation too: store-bought stock vs homemade.
+6. **Real units and scaling.**
+   - Conversion facts live on the Product: "cups of chopped onion ↔ grams ↔ medium onions".
+   - Yield loss lives on the Implementation.
+   - The parent's demand sets the quantity it needs from each child.
+   - Time can depend on quantity: constant, linear, or stepping up by batch capacity.
+7. **Focus mode and real timing data.**
+   - Topological scheduling lets the app show one step at a time without hiding parallel work.
+   - Taps into and out of a step can record its real duration. This is opt-in.
+   - That data feeds per-user and commons time estimates.
+8. **Intelligent grouping:**
+   - mise en place grouped by scale-taring and shared bowls;
+   - container counts;
+   - burner and oven concurrency;
+   - missing implicit steps ("wash the spatula, it's needed again").
+9. **First-class equipment.** Households declare what they own, e.g. N spatulas, 1 oven, 4 burners.
+
+## v1 scope (Settled at interview; see gap G1 on scope risk)
+- **Platforms:**
+  - responsive web;
+  - native iOS and Android (Expo), listed in the app stores;
+  - **offline-first**, with the full library on the device.
+- **Paprika floor:**
+  - a family-shared library;
+  - URL import (schema.org JSON-LD);
+  - **Paprika export import** (`.paprikarecipes`);
+  - scaling and unit conversion;
+  - timers;
+  - grocery list;
+  - meal planner;
+  - pantry;
+  - photo/OCR import (a cookbook page).
+- **Also in v1** (they were not marked "out" at the interview; flagged in G1):
+  - nutrition;
+  - voice control;
+  - video per step.
+- **Editor:** WYSIWYG is required. The DSL/AST is never required reading for users.
+- **Locale:** English only, with US customary and metric units both first-class.
+- **Scheduling:**
+  - single cook, with equipment constraints: burners, oven temperature and capacity, containers, and cleaning;
+  - multiple cooks later.
+- **Collaboration:** no live co-editing of recipes. Collaboration works like git: branches and merges (see G4 on shared lists).
+- **AI:**
+  - The operator's budget pays for imports and conversion.
+  - Each user has a fair-use quota; patrons get higher quotas.
+  - Every vendor sits behind an adapter, and self-hosting defaults to open-weight models.
+- **Timing telemetry:**
+  - opt-in and private by default;
+  - an anonymized aggregate feeds commons time estimates.
+
+## v2+ backlog (track, don't build in v1)
+- Cost and price tracking
+- Grocery delivery integration
+- Social features: follow, comments, ratings
+- Ads (would need a reasoned change to the Lichess positioning)
+- Assigning work across multiple cooks
+- Live shared Cook sessions (family devices following one Cook's progress and timers)
+- Import from social video (TikTok, Reels, YouTube)
+- Multilingual support and translation of commons content
+- A public commons with SEO-rendered pages, curation, and moderation tooling
+- A commercial-scale fork workflow (batching, new equipment)
+
+## Content, scraping, and legal
+- **Correction to an interview premise:** "Recipes cannot be copyrighted" is only partly true. Treat the following as the working model until a lawyer confirms it (see G2):
+  - **Not protected (US):**
+    - ingredient lists;
+    - quantities;
+    - the bare facts of a procedure.
+  - **Protected:**
+    - expressive prose (headnotes, stories, and arguably vivid instructions);
+    - photos and video;
+    - arguably the selection and arrangement of a compilation.
+  - **Other constraints:**
+    - the **EU sui generis database right**, which applies to substantial extraction from EU-hosted collections;
+    - site **terms of service and anti-bot measures** (a contract claim, not copyright);
+    - **reputation:** food bloggers are openly hostile to aggregators. Since the generative-AI answer boxes arrived, this is a live grievance.
+- **Settled posture:**
+  - **User-initiated imports** keep the original text in the user's private library, the way Paprika and every other app does. They are private by default and can be shared within the household.
+  - **Bulk crawl is index-only:**
+    - Store the URL, title, parsed ingredient facts, a fingerprint, and crawl metadata.
+    - Store **no instruction prose and no images**.
+    - The index helps users find the original. It's a search pointer.
+    - Obey robots.txt, crawl politely, and honor opt-out requests.
+  - **Publishing to the commons** requires a refactor to at least L2 and paraphrased prose. A human must take the publish action, and attribution and provenance are mandatory.
+  - **Narrative prose** (origin stories, headnotes) is always dropped from published content.
+  - **Instructional non-recipe prose** (variations, substitutions, make-ahead notes, sourcing) is paraphrased, then folded into the data model as alternatives, hold windows, and product notes.
+  - **Provenance** is recorded per node, not just per recipe: which source span produced it, the source URL and author, and the retrieval date.
+
+## Licensing and content
+- **Code:** AGPL-3.0.
+- **Schema, SDK, format spec, and converters:** MIT. Other apps should be able to adopt the format freely. That is how it becomes a de facto standard.
+- **Engines:** MPL-2.0 is *proposed*. See [technical-design](technical-design.md) ADR-008 and [roadmap](roadmap.md) D5.
+- **Public recipe data:** CC BY-SA 4.0 (*Settled*). The attribution chain matches provenance.
+- **Private recipes:** owned by the user. The ToS grants only the licenses needed to operate the service, plus CC BY-SA on an explicit publish action.
+- **Open (G3):**
+  - **App store distribution vs AGPL:** use an AGPL §7 additional permission for app-store distribution, and/or a CLA. This must be decided **before the first outside contribution**.
+  - A CLA also keeps relicensing or sale possible, which addresses the interview concern about selling the project later. **Tactus has the same gap.**
+
+## Branding
+- **Owned domains:** grapheaty.com and sporkanddagger.com. The operator likes them but doesn't love them.
+- **Settled:** `grapheaty` is the codename. Naming is deferred until the UX exists.
+- **Constraint when naming:** the general audience doesn't care about graph theory, so the name should sell calm and accurate cooking, not data structures. Nerd puns can live in sub-brands, e.g. the CLI or the format name.
+- When naming, check trademarks in class 9/42 and app-store collisions. "Fork"-based names are crowded (Forkable, forkify, Recipe-Fork…).
+
+## Open design gaps
+- **G1. v1 scope is far too large for a hobby project.**
+  - **What it adds up to:**
+    - the Paprika floor;
+    - six new engines: graph, versioning, units, scaling, scheduler, linter;
+    - native apps;
+    - offline-first;
+    - OCR;
+    - nutrition;
+    - voice;
+    - video.
+
+    That isn't a v1; it's a roadmap.
+  - **Proposal:**
+    - Define **M0 "dogfood"**:
+      - web plus PWA;
+      - one household;
+      - Paprika import;
+      - LLM conversion to L2;
+      - focus mode with a scheduler;
+      - a grocery list.
+    - Treat the "v1" list as a **v1.0 store launch**, staged after M0.
+    - Move voice and video per step to v1.x unless a cheap path appears. Video drives storage and egress cost.
+  - **Needs a decision.**
+- **G2. Legal review** of the crawl posture, EU database right, ToS, and CC BY-SA publish flow. Get a cheap, scoped consult before crawling anything at scale.
+- **G3. Licensing:** §7 app-store permission vs CLA vs DCO. Shared with Tactus.
+- **G4. Shared mutable household state.**
+  - Grocery lists, pantry, and meal plans are edited concurrently, e.g. two people in a store, so they need near-real-time sync.
+  - Git-style branch and merge is wrong for them.
+  - Recipes and lists need **different sync models** (see [technical-design](technical-design.md) ADR-005).
+- **G5. Cold start of the commons.**
+  - DRY only pays once canonical Products exist.
+  - **Hypothesis:** usage follows a Zipf curve. A few hundred Products ("onion, diced", "garlic, minced", "butter, softened", "whipped cream, soft peaks") cover most recipe intermediates.
+  - Validate this with corpus analysis ([roadmap](roadmap.md) R3).
+- **G6. LLMs undercut the curated-DAG value.**
+  - Competitors (KitchenCadence) already convert a URL into an overlap-aware plan at import time.
+  - **Our answer:**
+    - LLM conversion is the *importer*, not the product.
+    - What persists:
+      - human corrections, versioned;
+      - real timing data;
+      - DRY sub-recipes that improve everywhere they're used;
+      - household equipment and preferences;
+      - reproducibility, since the same version gives the same plan.
+  - The day-one auto-conversion still has to be good enough to compete with those apps.
+- **G7. Readability under composition.**
+  - Transcluding "sweat onions" into a parent must read naturally ("sweat the onions and celery in the Dutch oven"). That needs parameterized child prose and a renderer that compiles to a flat, printable recipe.
+  - Over-DRY is also a risk, the "left-pad problem". Commons norms should discourage trivial extractions.
+- **G8. Scaling non-linearity.**
+  - Problem areas: baking chemistry, pan geometry and bake time, seasoning, and discrete units (eggs).
+  - **v1:** linear by default, with rules declared by the child (fixed, step-function, round to a practical unit) and warnings. Make no accuracy promises for baking scale-ups.
+- **G9. Equipment entry burden.** Users won't enter an inventory. Offer kitchen profile templates ("typical US apartment kitchen") with quick edits, and infer from Cooks where possible.
+- **G10. Timing-model data sparsity.**
+  - Per-user models need a lot of data.
+  - **v1:** a commons prior × a per-user speed multiplier, with Bayesian shrinkage.
+  - Off-app distraction shows up as outliers, so use robust estimators.
+- **G11. Hands-free in the kitchen.** Tapping to time steps conflicts with messy hands. Voice is in v1 per the interview, but see G1. The alternatives are large tap targets, a knuckle-friendly "next" area, and possibly proximity or gesture input.
+- **G12. Meal planner = planned Cooks.** Confirm that a planner entry *is* a Cook (with a scheduled serve time) and not a separate entity. Proposed yes; see [domain-model](domain-model.md).
+- **G13. Product taxonomy design.**
+  - Is "diced onion" a specialization of "chopped onion"?
+  - How are states (raw, chopped, sweated) composed?
+  - How does it map to USDA FoodData Central foods?
+  - This is the hardest data-modeling problem and the biggest risk to DRY.

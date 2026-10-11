@@ -1,0 +1,34 @@
+# grapheaty (codename)
+
+A free, open-source recipe app that treats **recipes as code**:
+- **versioned:** history, forks, change requests, and pinned or floating sub-recipes;
+- **composable:** a meal is a recipe, and any step can become a reusable sub-recipe;
+- **structured as a dependency graph:** that graph drives accurate timelines, a one-step-at-a-time focus mode, smart mise en place, and equipment-aware scheduling.
+
+Most users never see the graph. They just cook more calmly.
+
+The goal is a "Lichess model": one free, donation-funded hosted instance, with self-hosting also possible.
+
+## Status
+
+Early design. No code yet. See [docs/roadmap.md](docs/roadmap.md).
+
+Not accepting code contributions yet. Contributor licensing (CLA or DCO) is still undecided.
+
+## Docs
+
+- [Product requirements](docs/product-requirements.md)
+- [Domain model](docs/domain-model.md)
+- [Technical design](docs/technical-design.md)
+- [Competitor landscape and prior art](docs/competitor-landscape.md)
+- [Academic prior art](docs/academic-prior-art.md)
+- [Roadmap](docs/roadmap.md)
+
+## License
+
+[AGPL-3.0](LICENSE) for the app and servers. Planned licenses for the other parts:
+- recipe format spec, schema, and converters: MIT;
+- engines: MPL-2.0 (proposed);
+- public recipe data: CC BY-SA 4.0.
+
+See [technical-design ADR-008](docs/technical-design.md).

@@ -1,0 +1,269 @@
+# grapheaty — technical design (v0, 2026-10-11)
+
+**Statuses:**
+- **Settled:** decided in the interview; stands unless the user reopens it.
+- **Proposed:** a recommendation awaiting the user's review.
+- **Open:** needs a spike or research.
+
+Prices and limits are order-of-magnitude figures as of 2026-10. Verify them before relying on them.
+
+## Guiding constraints
+- **One operator, side project, heavy AI delegation.** Tactus has priority until Sept 2027, so this repo is design and research only until then.
+- **Optimize for AI fluency and verifiability:**
+  - strict types;
+  - schema-first contracts;
+  - **pure, deterministic engines** with golden tests.
+- **AGPL self-hosting.** Every vendor (LLM, OCR, storage, email) sits behind an adapter with an open default.
+- **The free host's costs** scale with media, LLM tokens, and the commons' public read traffic.
+- **Households first**, offline-capable. The public commons comes later.
+
+---
+
+## ADR-001 Inherit Tactus defaults (Settled)
+- **Default to the [Tactus ADRs](../../tactus/docs/technical-design.md).** Diverge only with a reason recorded here.
+- **The defaults:**
+  - TypeScript strict everywhere;
+  - a pnpm and Turborepo monorepo on GitHub;
+  - Hono with zod-openapi, API-first;
+  - Postgres with Drizzle;
+  - graphile-worker;
+  - Better Auth;
+  - Expo for native;
+  - OpenTofu.
+- **Known divergences:** listed in ADR-004, ADR-005, ADR-006 (possibly Python in the import path), ADR-010, ADR-011, and ADR-013 (public packages under non-AGPL licenses).
+  - Tactus is an org-tenant SaaS (`org_id` leads every key). grapheaty instead has **namespaces** (user, household, org, canonical) plus a **public commons**.
+  - Treat a household namespace like a Tactus tenant: RLS plus app checks. Commons reads are public.
+
+## ADR-002 Canonical format: JSON AST, Zod-defined, MIT-licensed (Settled)
+- **Package:** `packages/recipe-schema`. It holds Zod schemas → a published JSON Schema → generated types.
+- **License:** MIT, so other apps can adopt the format.
+- **Serializations:**
+  - canonical JSON, used for hashing (sorted keys, normalized numbers);
+  - a readable YAML form for the GitHub mirror and hand authoring.
+- **Interop:**
+  - import and export **Cooklang**, which is lossy on export: the DAG flattens to sections and references;
+  - import **schema.org/Recipe** JSON-LD;
+  - export schema.org on public pages.
+- **Rejected:** extending Cooklang as the canonical form. Cooklang is built around prose and linear steps, with markup attached to the text. Explicit edges, multi-output ports, and stable node IDs would be awkward add-ons. Interop is enough.
+
+## ADR-003 Versioning: content-addressed objects in our own DB; GitHub as a mirror (Settled)
+- **Objects:**
+  - Versions are immutable, hashed (SHA-256 of the canonical JSON), and stored in Postgres as an `objects` table plus a `refs` table.
+  - Moving a ref uses compare-and-swap.
+  - The **same model runs on devices** (ADR-005).
+- **Why not GitHub as the source of truth:**
+  - every user would need a GitHub account;
+  - API rate limits apply per user or installation;
+  - search, reverse-dependency queries, and offline use need a database anyway;
+  - git line-merges of structured data produce semantic conflicts;
+  - repo size norms rule out a monorepo of millions of recipes;
+  - the in-app PR UI has to be built either way.
+- **GitHub's role:**
+  - an **optional mirror and export** (one-way first, then two-way for power users);
+  - the home of the code, issues, and the format spec;
+  - an OAuth login option.
+- **Format of the mirror:** one YAML file per Implementation, with the Version hash and parents recorded in front matter.
+
+## ADR-004 Engines are pure TS packages that run on device (Proposed)
+- **Engines:**
+  - `packages/recipe-core`: graph model, validation, invariants, interface diff, **semantic diff and merge**;
+  - `packages/units`: dimensions, Product conversion facts, practical rounding;
+  - `packages/scale`: the demand-driven scaling solver;
+  - `packages/schedule`: resource-constrained list scheduling, working backward from the deadline, with live replanning;
+  - `packages/lint`: maturity levels and refactor suggestions;
+  - `packages/render`: graph → flat printable recipe, focus-mode steps, mise-en-place grouping.
+- **Rules:**
+  - no I/O in engines;
+  - deterministic;
+  - golden tests and property-based tests (fast-check).
+- **Why:** offline-first needs them on the device, and pure engines are the best target for unsupervised AI agents.
+- **Golden corpus:** `fixtures/recipes/`, hand-authored hard cases ([roadmap](roadmap.md) R4).
+
+## ADR-005 Two sync models (Proposed; spike in R6)
+1. **Recipes and history:**
+   - git-like sync of immutable objects: have/want negotiation, then a CAS on refs;
+   - a concurrent offline ref move becomes an auto-created branch that the user merges;
+   - no CRDT is needed (*Settled*: no live co-editing).
+2. **Mutable household state** (grocery list, pantry, meal plan, Cook progress later):
+   - needs near-real-time multi-device sync with field-level merge (G4);
+   - **Options:**
+     - a hosted local-first sync engine on Postgres (PowerSync, ElectricSQL, Zero);
+     - a CRDT library (Automerge, Yjs, Loro);
+     - hand-rolled LWW-per-field with server ordering;
+   - **Open:** pick one after the spike. The choice must be self-hostable under the AGPL.
+- **Storage:**
+  - device: SQLite (expo-sqlite);
+  - web: SQLite-WASM on OPFS.
+  - **Open:** web PWA vs. web as thin online client for M0.
+
+## ADR-006 Import and conversion pipeline (Proposed)
+- **Stages:**
+  1. **Fetch.**
+  2. **Extract:**
+     - schema.org JSON-LD/microdata first (borrow ideas from MIT-licensed `recipe-scrapers` for site quirks);
+     - fall back to an LLM over readable HTML;
+     - `.paprikarecipes` (a zip of gzipped JSON);
+     - photo or PDF through a vision LLM.
+  3. **L0 graph.**
+  4. **Ingredient lines → L1:** a deterministic first pass with `ingredient-parser` (MIT, a CRF model). It extracts amount, unit, preparation, the `PREPARED_INGREDIENT` flag (whether the amount is measured before or after a transform), and FDC links. The LLM handles the leftovers.
+  5. **LLM conversion to L2,** in the stages Kumbhakern et al. 2025 proposed (see [academic-prior-art](academic-prior-art.md)):
+     1. **simplify** into atomic steps and resolve coreference;
+     2. **standardize** against the Product registry and the Technique lexicon;
+     3. **build the graph** as structured output validated against the Zod schema, with a repair loop on validation errors;
+     4. **recover implicit steps** (preheat, a missing transfer, cleaning). These are marked `inferred` in provenance.
+  6. **Lint.**
+  7. **The user reviews the diff.**
+     - The review UI **highlights identity edges**: "is 'the batter' the output of step 2?" and splits.
+     - The flow-graph literature shows these are the least reliable to extract (12–37% recall).
+- **Open: Python in the import path.** recipe-scrapers and ingredient-parser are Python. The options are:
+  - a Python sidecar import worker (a divergence from Tactus ADR-001; contained behind the `Importer` adapter);
+  - TS ports;
+  - LLM only.
+
+  Decide after R3.
+- **Rules:**
+  - Every LLM-produced node carries **source-span provenance**.
+  - Narrative prose is dropped at extraction; instructional asides are kept as notes to fold in later.
+- **Eval harness (required before shipping a conversion prompt):**
+  - a gold set made of the operator's Paprika library (dogfood) plus hand-converted fixtures;
+  - the **English Recipe Flow Graph corpus** (300 recipes; label mapping in [academic-prior-art](academic-prior-art.md)). It is for **local eval only**: the license is unstated and the source text is Allrecipes', so never commit it;
+  - metrics:
+    - edge precision and recall, **per label**, with identity and coreference edges reported separately;
+    - quantity and unit accuracy;
+    - Product resolution;
+    - time-model plausibility;
+  - baselines:
+    - edge F1 71.1 with gold entities and 43.3 end-to-end (Yamakata 2020);
+    - ingredient-parser on ingredient lines.
+  - Evaluate against **partial orders, not one gold sequence**. Nevens et al. 2024 show that a single gold plan penalizes valid alternative orderings.
+- **Cost:**
+  - order of $0.001–0.01 per recipe with a small model;
+  - charged against the per-user quota; patrons get higher quotas (*Settled*).
+- **Self-host:** an LLM adapter with an OpenAI-compatible default, so an open-weight model can be pointed at it.
+
+## ADR-007 Crawl index (Proposed; blocked on legal review G2)
+- **Crawler:**
+  - polite: robots.txt, per-host rate limits, an honest UA with a contact URL, and an opt-out registry;
+  - stores only facts and pointers (see the domain model's crawl index section);
+  - no instruction prose and no images.
+- **Search:** Postgres full-text search first, as in Tactus ADR-008, which leaves room to move to a dedicated search engine later.
+- **Scope:** start small, with the sites the operator's family actually imports from.
+
+## ADR-008 Licensing mechanics (Open, G3)
+- **Code:** AGPL-3.0.
+- **Schema and SDK:** MIT.
+- **Commons data:** CC BY-SA 4.0.
+- **Decision needed before the first outside PR:**
+  1. an AGPL §7 additional permission for app-store distribution;
+  2. a CLA (which keeps relicensing or sale possible) vs a DCO (lower friction, but no relicensing).
+- Apply the same decision to Tactus.
+- **Proposed license for each public surface** (roadmap D5; see ADR-013):
+
+  | Surface | License | Why |
+  |---|---|---|
+  | Format spec, JSON Schema, conformance fixtures | MIT (spec text CC BY) | Maximum adoption; this is how the format becomes the standard |
+  | Converters (schema.org, Cooklang, Paprika, RecipeSage, r-FG) | MIT | Other apps adopt our format through these |
+  | Engines (`units`, `scale`, `schedule`, `lint`, `render`, `recipe-core`) | **MPL-2.0** | File-level copyleft: improvements to the engines come back, while closed apps and app stores can still embed them. The moat is the commons, not the engines |
+  | Product registry, Technique lexicon, Equipment types | CC BY 4.0 (lexicon), CC BY-SA 4.0 (Products and conversion facts) | Open reference data; the lexicon is co-developed with academics (R10) |
+  | App, API server, sync server | AGPL-3.0 | Lichess model |
+
+- **Precedent:** RecipeSage uses a CLA plus a separate commercial license (see ADR-014). Its "AGPL for non-commercial use only" wording conflicts with AGPL's own terms; avoid that ambiguity.
+
+## ADR-009 Media (Proposed)
+- **Storage:** R2-style object storage with presigned direct upload and download, as in Tactus.
+- **Images:** server-side resizing; per-household quotas.
+- **Video per step:** v1 per the interview, but with **a recommendation to defer** (G1).
+  - If kept: links to external hosts (YouTube or the user's own) rather than our own storage.
+  - Hosted video only for patrons.
+
+## ADR-010 Public commons web: SSR (Proposed, later phase)
+- **Divergence from Tactus's SPA:**
+  - Public recipe pages need server rendering, structured data (schema.org), and edge caching for SEO.
+  - SEO is how recipe sites acquire users.
+- The household app can stay an SPA/PWA.
+- **Open:** the SSR framework (React Router framework mode vs Next vs Astro islands). Not needed for M0.
+
+## ADR-011 Nutrition and food data (Proposed)
+- **Source:** USDA FoodData Central, which is public domain. It supplies nutrients and portion weights and seeds Product conversion facts.
+- **Exposure:** in the data model from L1. The UI follows the scope decision (G1).
+
+## ADR-012 Telemetry privacy (Settled posture)
+- Timing samples are opt-in and private to the household by default.
+- Anything aggregated into the commons is anonymized and thresholded (k-anonymity on implementation × node).
+- No third-party analytics SDKs in the apps.
+
+## ADR-013 Public surfaces and extension points, early (Proposed, 2026-10-11)
+**Principle:** publish early anything other projects would need to depend on, especially anything whose **identifiers or encodings become impossible to change later**. Our own apps consume exactly the same surfaces (API-first, as in Tactus ADR-003).
+
+| # | Surface | Hard to change because… | When |
+|---|---|---|---|
+| 1 | **Format spec**, versioned independently (semver) from the app: JSON Schema plus a **conformance suite** (golden fixtures and expected engine outputs) | Other tools and papers encode against it | R4 (schema v0) |
+| 2 | **Canonicalization and hashing** of Versions | Changing it breaks every content address, lock, and mirror | R4; frozen per format major version |
+| 3 | **Stable IDs for shared reference data:** Products, Techniques, EquipmentTypes. Resolvable IRIs (e.g. `https://grapheaty.org/p/…`); never reuse an ID | External datasets, the lexicon co-authors, and other apps will link to them | R7 and R10 |
+| 4 | **Converters** (import and export): schema.org, Cooklang, Paprika, RecipeSage JSON-LD, r-FG flow graphs | They are the on-ramp for other apps and for academic evaluation | R3 and R4 |
+| 5 | **Object sync protocol** (have/want of objects plus CAS on refs; ADR-005) as a documented API | CLIs, an Obsidian plugin, the GitHub mirror, and self-hosted instances all speak it; it also makes later federation cheap | M0 |
+| 6 | **Engine APIs** (`scale`, `schedule`, `lint`, `render`) published as packages | Third parties embed them. Mark them `@experimental` until v1.0 | R5 |
+| 7 | **Lint-rule plugin interface:** pure functions over the AST that return suggestions or patches (ESLint-style) | Community refactoring rules are the long tail of maturity work | After R5 |
+| 8 | **Importer interface:** declarative site extractors (data, not code) plus a sandboxed escape hatch | Untrusted community code must never run in-process on the server | M0 |
+| 9 | **Timing-telemetry export schema:** anonymized and keyed by stable node IDs | Research partners (NAIST) need a stable shape | v1.0 |
+
+- **Not extension points (yet):** UI plugins, scheduler-strategy plugins, appliance integrations. They're expensive to stabilize and nobody is asking.
+- **Federation (ActivityPub or object-level):** not committed. Content-addressed objects plus surface #5 keep it possible.
+
+## ADR-014 No code-level coupling with RecipeSage; interoperate through data (Proposed, 2026-10-11)
+**What RecipeSage is, verified 2026-10-11:**
+- **License:** dual. It describes itself as "AGPL-3.0 for non-commercial usage", with commercial use only under a paid license.
+- **CLA:** contributors irrevocably grant RecipeSage *all rights*.
+- **No AI-assisted code or PRs.**
+- **Stack:**
+  - an nx + pnpm monorepo;
+  - Angular/Ionic PWA;
+  - an Express backend migrating to **tRPC + Prisma**;
+  - Postgres;
+  - Vitest;
+  - an Astro landing site;
+  - its own `@recipesage/unitz-ts` units package and the RecipeClipper import service.
+
+**Decision:** don't vendor, fork, or share code with RecipeSage, and don't contribute upstream.
+
+**Why:**
+1. **License:**
+   - The non-commercial restriction is ambiguous next to AGPL's terms.
+   - It would cloud our own non-donation revenue (app-store sales are commercial).
+   - Untangling it would need a lawyer.
+2. **No AI-assisted code:** our dev model is mostly AI-delegated, so upstream contributions are ruled out by their policy.
+3. **The CLA** would assign our work to a single other owner.
+4. **Stack mismatch:**
+   - Angular vs React/Expo;
+   - tRPC vs OpenAPI;
+   - Prisma vs Drizzle.
+
+   Sharing UI or server code would cost more than writing it.
+5. **Model mismatch:** RecipeSage stores flat recipes and we store graphs, so shared backend code would bend one product to fit the other.
+
+**Do instead:**
+- **Interoperate through data:**
+  - a RecipeSage export importer (JSON-LD);
+  - a schema.org export from us;
+  - optional MIT engines they could choose to adopt.
+- **Talk to the maintainer** about hosting and donation economics (R12).
+- **Revisit only if** one of the D4 triggers fires ([roadmap](roadmap.md)).
+
+---
+
+## Hard rules (draft)
+- Recipe content is only mutated by creating new Versions; refs move by CAS.
+- Version canonicalization and hashing are frozen within a format major version (ADR-013 #2).
+- Shared reference IDs (Products, Techniques, EquipmentTypes) are never reused or repurposed. Deprecate them and redirect instead.
+- Engines are pure; all I/O goes through adapters.
+- Every LLM call is behind the `Llm` adapter, has a schema-validated output, and is logged with token cost against a quota.
+- Verbatim third-party prose never leaves a private or household namespace.
+- No cross-request cache without namespace and viewer in the key (inherited from Tactus ADR-006).
+
+## Open items (in phase order)
+1. Corpus analysis and conversion-quality spike (R3).
+2. Golden fixtures and schema v0 (R4).
+3. Prototype engines: scale and schedule (R5).
+4. Sync spike for mutable household state (R6).
+5. Legal consult (G2) and licensing mechanics (G3).
+6. Choosing an SSR framework for the commons (later).

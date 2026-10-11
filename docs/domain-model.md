@@ -1,0 +1,253 @@
+# grapheaty — domain model (v0 sketch, 2026-10-11)
+
+This is the conceptual model, not yet a schema. Names are provisional. Where the user settled something in the interview, it is marked *Settled*. Everything else is a proposal for review.
+
+**Terminology.**
+- There are two different graphs:
+  - The **recipe graph** is the DAG of operations inside a recipe version.
+  - The **history graph** is the version DAG of commits, branches, and merges.
+- Never say just "the graph" in specs.
+
+## Entity overview
+
+```mermaid
+erDiagram
+  PRODUCT ||--o{ IMPLEMENTATION : "implemented by"
+  IMPLEMENTATION ||--o{ VERSION : "has history"
+  VERSION ||--o{ NODE : contains
+  NODE ||--o{ EDGE : "from/to ports"
+  VERSION ||--|| LOCK : "pins deps"
+  NODE }o--o| PRODUCT : "uses (dependency)"
+  NAMESPACE ||--o{ IMPLEMENTATION : owns
+  HOUSEHOLD ||--|| NAMESPACE : "private library"
+  HOUSEHOLD ||--o{ EQUIPMENT_ITEM : owns
+  HOUSEHOLD ||--o{ COOK : plans
+  COOK }o--|| VERSION : executes
+  COOK ||--o{ COOK_EVENT : records
+```
+
+## Product (the "interface")
+- **What it is:** a kind of food in a specific state. Examples:
+  - `onion` (whole, raw)
+  - `onion, diced ¼"`
+  - `onion, sweated`
+  - `whipped cream, soft peaks`
+  - `chicken breast, dry-brined`
+- **The contract between parent and child** (*Settled*: Products plus Implementations):
+  - A parent depends on a Product.
+  - An Implementation produces one.
+- **Fields:**
+  - name and aliases;
+  - base food (a link to USDA FoodData Central where one exists);
+  - state descriptors;
+  - **conversion facts:** density (g/ml), per-count weights with a size distribution (e.g. small, medium, large onion), and named units ("1 stick", "1 clove");
+  - storage and hold characteristics (shelf life by storage condition);
+  - allergens;
+  - a nutrition link.
+  - *Settled:* conversion facts live **on the Product**, seeded from USDA FDC portion data and editable by the community.
+- **Purchasable flag:** a Product can be bought, made, or both. Buying is modeled as a trivial Implementation, `purchase`.
+- **Taxonomy (Open, G13):**
+  - specialization ("diced" is-a "chopped");
+  - state composition (raw → chopped → sweated);
+  - substitution relationships;
+  - how these map to FDC.
+- **Identity is a functional role plus a state and sensory spec, not a composition** (proposed, 2026-10-11).
+  - **Evidence:** Peterson 2025 found that intermediates with the same name across recipes share about 5% of their ingredients (see [academic-prior-art](academic-prior-art.md)).
+  - So "batter" is not one Product, but "whipped cream, soft peaks" is: its role and its endpoint are well defined.
+
+## Implementation (a recipe)
+- **What it is:** a named, owned recipe that **produces one or more Products**: a primary output plus byproducts, e.g. stock → stock + cooked chicken.
+- **Owner:** a namespace (`user/…`, `household/…`, `org/…`, `canonical/…`), with a visibility of private, household, or public.
+- **Contents:** a set of branches (mutable refs) pointing into the history graph of Versions.
+- **Forks** record their upstream ref and base version (*Settled*: forks track upstream, with semantic merge).
+- **A whole meal is an Implementation too.** Its output is "Thanksgiving dinner for 12", and its nodes use the dish Products.
+
+## Version (immutable, content-addressed)
+- **Identity:** canonical JSON → hash.
+- **Parents:** one for an edit, two for a merge.
+- **Contents:**
+  - metadata;
+  - **params** (the scale variable or variables);
+  - nodes, edges, and outputs;
+  - prose;
+  - media references;
+  - provenance;
+  - **the Lock**: the resolved Versions of every dependency, so the content hash covers the resolution and a version is reproducible.
+- **Human label:** a per-branch counter (v12) for display. The hash is the identity.
+- **Interface diff:**
+  - Comparing a version's outputs, scaling behavior, and required inputs with its parent's classifies the change as **compatible** or **breaking**.
+  - Floating dependents auto-advance only across compatible changes. Breaking changes always come in as suggestions.
+
+## Nodes (inside the recipe graph)
+**Stable node IDs (invariant):** a node keeps its ID across edits, so diffs, merges, timing telemetry, and provenance can follow it through history. Only extract, split, and merge refactors mint new IDs, and they record lineage.
+
+| Kind | Meaning |
+|---|---|
+| `input` | Requires a Product at a quantity expression. It is resolved from the pantry, the shopping list, or a `use`. |
+| `op` | An operation: a **Technique** reference plus a prose template. It consumes input ports and produces **one or more** output ports. It carries equipment requirements, a time model, an endpoint, and a hold window. The **actor** is the cook (default), the food ("let rise", "cool"), or the appliance ("rice cooker runs", "bread machine program"). These correspond to the flow-graph tags Ac, Af, and At. |
+| `use` | A dependency on a Product, with an **implementation selector**: a namespace/implementation, a branch, pinned or floating, and an optional version constraint. At compile time it expands to the child's graph. |
+| `choice` | A set of alternatives inside one recipe (butter OR oil), with a default. Picking one is a Cook-time binding. |
+
+- **Optional:** any node can be optional (garnish). Optional subtrees drop out of the shopping list unless the user picks them.
+- **Anonymous intermediates:**
+  - Ports don't need a named Product. "The dry mix" can stay local.
+  - Extracting a sub-recipe promotes the intermediate to a Product, or matches it to an existing one.
+
+## Technique (lexicon; proposed 2026-10-11)
+- **What it is:** a controlled vocabulary of cooking verbs (`sweat`, `whip`, `baste`, `sear`, `fold`, `transfer`…).
+- **Each entry has:**
+  - **parameter slots** (e.g. `baste(target, frequency)`);
+  - defaults for attention class and duration model;
+  - typical equipment;
+  - pre- and postconditions (e.g. postcondition "surface browned");
+  - synonyms for LLM normalization.
+- **Effect:** ops reference a Technique, which makes import normalization, lints, time priors, and translation tractable.
+- **Seed sources:**
+  - flow-graph Ac verbs;
+  - the UQAC action vocabulary;
+  - Kumbhakern et al.'s planned lexicon.
+- **Collaboration:** this is a candidate open (CC BY) lexicon to co-develop. See [academic-prior-art](academic-prior-art.md) and [roadmap](roadmap.md) R10.
+
+## Edges
+- **Data edges** go from an output port to an input port.
+- An edge carries a **quantity**: all, a fraction, an absolute amount, or the remainder. This covers splitting, e.g. "reserve ¼ cup of the sauce for serving".
+- **Several outputs from one node:** for example, marinate → (meat, used marinade). Each consumer edges from the specific port it uses. That removes the "add the marinade" ambiguity.
+- **Control edges** (proposed 2026-10-11; the flow-graph `V-tm` label):
+  - **start-when:** op B starts when op A reaches a state ("when the water boils, add the pasta"), without consuming A's output;
+  - **finish-together:** align end times ("time the sauce to finish with the pasta").
+  - Data edges imply finish-to-start. Control edges add the other dependencies the scheduler needs.
+- **Interjections** (proposed 2026-10-11; from Kumbhakern et al.):
+  - A data edge can enter a *running* op at a relative point:
+    - at an offset ("add the garlic for the last 1 min");
+    - at a fraction ("halfway through");
+    - repeating ("add water every 2 min").
+  - This models mid-op additions without splitting the op into fragments.
+
+## Quantities, units, and scaling
+- **Quantity expressions** are relative to the recipe params. They support:
+  - **linear** (the default);
+  - **fixed** ("1 packet of yeast");
+  - **piecewise or step** functions;
+  - **rounding to a practical unit** (whole eggs, sticks of butter).
+- **Measured before or after a transform** (*Settled* for v1): "1 onion, chopped" measures the whole onion; "1 cup chopped onion" measures the result. The edge records which, and conversion goes through the Product's facts and the Implementation's yield.
+- **Yield:**
+  - Belongs to the Implementation: outputs as a function of inputs, including loss.
+  - Example: a blender loses more than a bowl.
+- **Demand-driven scaling:**
+  - The parent asks for a quantity of Product P.
+  - The scaler solves for the child's scale factor in reverse topological order, from sinks to sources.
+  - In the linear case this is closed-form. With discrete or piecewise rules it iterates and may produce surplus, which is shown to the user.
+- **Units:**
+  - Dimensional (mass, volume, count, and named units), with US customary and metric both first-class.
+  - Conversions *across* dimensions (volume ↔ mass ↔ count) only go through Product facts. Never use a global density.
+
+## Time model (on `op`; *Settled*: all of the following are in the v1 data model)
+- **Attention class:**
+  - `active`: hands busy;
+  - `passive`: walk away;
+  - `intermittent`: "stir occasionally", with a polling interval and a per-poll cost.
+- **Duration:**
+  - a range or distribution (min / typical / max, or distribution parameters);
+  - **a function of quantity:** constant, linear, or batched (capacity C per batch, time per batch, optional overhead per batch).
+- **Endpoint:**
+  - sensory ("until golden") or measurable ("internal temp 165 °F");
+  - the time estimate is advisory when an endpoint exists.
+- **Hold window:**
+  - how long the output can wait before the next consumer, and in what condition (warm, room temperature, fridge);
+  - min/max rests ("rest 10–30 min");
+  - make-ahead ("up to 3 days, refrigerated").
+- **Loops:** represented as batched or periodic durations on one op ("sear in batches", "baste every 15 min"). The recipe graph stays acyclic.
+- **Vessel occupancy** (proposed 2026-10-11; inspired by Kumbhakern et al.'s Transfer/environment lineage):
+  - Each output port records **which vessel holds it**.
+  - A vessel stays occupied until a consumer moves the contents out, through an op with Technique `transfer`.
+  - It then becomes *dirty-with-residue* (fat, fond). The next op can **reuse** the residue as an input ("cook the mushrooms in the bacon fat") or require a clean step.
+  - This is how the scheduler knows when a pan becomes free.
+- **Equipment state:**
+  - ops declare equipment with properties (oven @ 425 °F, burner ≥ medium, 12" skillet);
+  - the scheduler inserts **preheat** and **cleaning** ops and detects conflicts, such as two oven temperatures at once or not enough clean spatulas.
+
+## Equipment
+- **EquipmentType:** an oven, a burner, a stand mixer, a 12" skillet, a 3 qt bowl, a spatula, and so on. Each type has capacity attributes (volume, burner count, rack count) and substitution rules (a 5 qt bowl satisfies a 3 qt requirement).
+- **EquipmentItem:** a household's inventory (count, attributes). It is seeded from kitchen-profile templates (G9).
+
+## Household
+- Members and roles.
+- A private namespace, which is the library.
+- Equipment.
+- Pantry.
+- Grocery list(s).
+- Meal plan, made of planned Cooks.
+- Preferences: units and default kitchen profile.
+- **Note:** the grocery list, pantry, and meal plan are **mutable shared state** with a different sync model from recipes (G4).
+
+## Cook (an execution instance)
+- *Settled:* separate from the Recipe definition, like a workflow run vs. a workflow definition.
+- **Bindings:**
+  - the Version, through its Lock;
+  - the scale or demanded quantity;
+  - the **serve-by deadline**;
+  - choice and implementation overrides;
+  - an equipment snapshot;
+  - the cook or cooks (one in v1).
+- **Schedule:** computed with list scheduling, constrained by resources and working backward from the deadline. It replans live when a step runs late.
+- **CookEvents:** step start and stop, timer events, notes, photos, a rating, and deviations ("used 2 onions").
+- **Meal planner entries are planned Cooks** (proposed; G12).
+
+## Timing telemetry
+- **TimingSample:** derived from CookEvents and keyed by (implementation, stable node ID, version, quantity, equipment, user).
+- *Settled:* opt-in, private by default. An anonymized aggregate feeds commons estimates.
+- **Estimator v1:** commons prior × a per-user speed multiplier, with shrinkage and robust outlier handling (G10).
+
+## Provenance
+- **Per Version:** source URL, author, publication, retrieval date, import method, and license status (`private-source`, `paraphrased`, `original`).
+- **Per node:** the source span(s) the node came from, and whether its prose is original, paraphrased, or verbatim (verbatim is allowed in private only).
+- Publishing to the commons requires there be no verbatim prose (see [product-requirements](product-requirements.md#content-scraping-and-legal)).
+
+## Maturity levels
+*Settled:* explicit levels plus lint suggestions. Levels gate features.
+
+| Level | Meaning | Unlocks |
+|---|---|---|
+| L0 | Raw import: an ordered chain of `op` nodes, with ingredients as unparsed text | Display, basic timers |
+| L1 | Structured ingredients: quantities, units, and resolved Products | Scaling, shopping list, nutrition |
+| L2 | Explicit DAG edges, time models, equipment | Scheduler, focus mode, conflict detection |
+| L3 | Uses canonical Products and Implementations; full conversion facts; paraphrased prose | DRY updates, publishing to the commons |
+
+**Lint examples:**
+- "4 cups onions, chopped" is a hidden sub-recipe → extract a `use` of `onion, chopped`.
+- "Chicken breasts, dry-brined overnight" → extract it, and note the 12–24 h make-ahead window that moves the start of the Cook.
+- An op lacks equipment.
+- An oven temperature is missing.
+- A spatula is reused without a cleaning step.
+- An output has no consumer.
+- An op has no attention class.
+
+## Change requests ("PRs")
+- **What a change request is:** a source branch, a target ref, a semantic diff, a discussion, and a merge.
+- **Merge:**
+  - a semantic three-way merge at the AST level, using node IDs;
+  - conflicts are reported per node and per field;
+  - text fields merge line by line within a field.
+
+## Crawl index (not recipes)
+- **IndexEntry:** URL, title, site, parsed ingredient facts, fingerprint, and crawl metadata (robots status, last fetched, opt-out).
+- **Never stored:** instruction prose or images.
+- **Purpose:** discovery. "Import" re-fetches the page on the user's behalf into their private library.
+
+## Invariants
+1. The recipe graph is acyclic. Loops are expressed as batched or periodic durations.
+2. Every `use` in a Version is resolved in that Version's Lock.
+3. Node IDs are stable across edits. Refactors that mint IDs record lineage.
+4. Cross-dimension conversions go only through Product facts.
+5. Content that is public or in the commons has no verbatim third-party prose and has provenance on every node.
+6. A Version is immutable. Every mutation creates a new Version and moves a ref.
+
+## Open questions
+- **Product taxonomy and state algebra (G13).** This blocks L3.
+- **Parameterized child prose (G7).** Options:
+  - template slots bound by the parent (`{ingredients}`, `{vessel}`);
+  - LLM rendering at compile time, cached per Version;
+  - both.
+- **Multiple params per recipe.** Can a recipe scale by servings *and* by pan size?
+- **Floating range.** Do floating dependents float over compatible changes only on the same branch, or also across forks?
+- **Namespacing for canonical Products vs Implementations.** Should Products be global (one shared registry, as in Wikidata) while Implementations stay namespaced (as on GitHub)?
