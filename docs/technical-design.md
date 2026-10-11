@@ -48,7 +48,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 
 ## ADR-003 Versioning: content-addressed objects in our own DB; GitHub as a mirror (Settled)
 - **Objects:**
-  - Versions are immutable, hashed (SHA-256 of the canonical JSON), and stored in Postgres as an `objects` table plus a `refs` table.
+  - Versions are immutable, hashed (SHA-256 over RFC 8785 JCS canonical JSON, with a multihash-style prefix; *Settled* 2026-10-11), and stored in Postgres as an `objects` table plus a `refs` table.
   - Moving a ref uses compare-and-swap.
   - The **same model runs on devices** (ADR-005).
 - **Why not GitHub as the source of truth:**
@@ -94,7 +94,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 - **Storage:**
   - device: SQLite (expo-sqlite);
   - web: SQLite-WASM on OPFS.
-  - **Open:** web PWA vs. web as thin online client for M0.
+  - **M0 (*Settled* 2026-10-11, D1):** the web client is online-only. Offline storage arrives with the Expo apps in v1.0. A web PWA with offline support is reconsidered after v1.0.
 
 ## ADR-006 Import and conversion pipeline (Proposed)
 - **Stages:**
@@ -149,15 +149,15 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 - **Search:** Postgres full-text search first, as in Tactus ADR-008, which leaves room to move to a dedicated search engine later.
 - **Scope:** start small, with the sites the operator's family actually imports from.
 
-## ADR-008 Licensing mechanics (Open, G3)
+## ADR-008 Licensing mechanics (Settled 2026-10-11; roadmap D2, D5)
 - **Code:** AGPL-3.0.
 - **Schema and SDK:** MIT.
 - **Commons data:** CC BY-SA 4.0.
-- **Decision needed before the first outside PR:**
+- **Contributor terms (D2):**
   1. an AGPL §7 additional permission for app-store distribution;
-  2. a CLA (which keeps relicensing or sale possible) vs a DCO (lower friction, but no relicensing).
-- Apply the same decision to Tactus.
-- **Proposed license for each public surface** (roadmap D5; see ADR-013):
+  2. a **CLA**: a lightweight, Apache-style individual agreement through CLA-assistant, which keeps relicensing or sale possible.
+- Tactus should adopt the same.
+- **License for each public surface** (D5; see ADR-013):
 
   | Surface | License | Why |
   |---|---|---|
@@ -172,7 +172,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 ## ADR-009 Media (Proposed)
 - **Storage:** R2-style object storage with presigned direct upload and download, as in Tactus.
 - **Images:** server-side resizing; per-household quotas.
-- **Video per step:** v1 per the interview, but with **a recommendation to defer** (G1).
+- **Video per step:** deferred to v1.x (D1).
   - If kept: links to external hosts (YouTube or the user's own) rather than our own storage.
   - Hosted video only for patrons.
 
@@ -199,7 +199,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 |---|---|---|---|
 | 1 | **Format spec**, versioned independently (semver) from the app: JSON Schema plus a **conformance suite** (golden fixtures and expected engine outputs) | Other tools and papers encode against it | R4 (schema v0) |
 | 2 | **Canonicalization and hashing** of Versions | Changing it breaks every content address, lock, and mirror | R4; frozen per format major version |
-| 3 | **Stable IDs for shared reference data:** Products, Techniques, EquipmentTypes. Resolvable IRIs (e.g. `https://grapheaty.org/p/…`); never reuse an ID | External datasets, the lexicon co-authors, and other apps will link to them | R7 and R10 |
+| 3 | **Stable IDs for shared reference data:** Products, Techniques, EquipmentTypes.<br>*Settled* 2026-10-11:<ul><li>**opaque IDs** in the Wikidata style (e.g. `P-7Q3K…`)</li><li>mutable human slugs and aliases that redirect</li><li>resolvable IRIs (e.g. `https://grapheaty.org/p/…`)</li><li>an ID is never reused</li></ul> | External datasets, the lexicon co-authors, and other apps will link to them | R7 and R10 |
 | 4 | **Converters** (import and export): schema.org, Cooklang, Paprika, RecipeSage JSON-LD, r-FG flow graphs | They are the on-ramp for other apps and for academic evaluation | R3 and R4 |
 | 5 | **Object sync protocol** (have/want of objects plus CAS on refs; ADR-005) as a documented API | CLIs, an Obsidian plugin, the GitHub mirror, and self-hosted instances all speak it; it also makes later federation cheap | M0 |
 | 6 | **Engine APIs** (`scale`, `schedule`, `lint`, `render`) published as packages | Third parties embed them. Mark them `@experimental` until v1.0 | R5 |

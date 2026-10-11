@@ -13,7 +13,7 @@ The goal is a "Lichess model": one free, donation-funded hosted instance, with s
 
 Early design. No code yet. See [docs/roadmap.md](docs/roadmap.md).
 
-Not accepting code contributions yet. Contributor licensing (CLA or DCO) is still undecided.
+Not accepting code contributions yet. When we do, contributors will sign a CLA.
 
 ## Docs
 
@@ -28,7 +28,7 @@ Not accepting code contributions yet. Contributor licensing (CLA or DCO) is stil
 
 [AGPL-3.0](LICENSE) for the app and servers. Planned licenses for the other parts:
 - recipe format spec, schema, and converters: MIT;
-- engines: MPL-2.0 (proposed);
+- engines: MPL-2.0;
 - public recipe data: CC BY-SA 4.0.
 
 See [technical-design ADR-008](docs/technical-design.md).

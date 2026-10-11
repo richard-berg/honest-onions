@@ -12,7 +12,7 @@ It follows the same "Lichess model" as [../tactus](../tactus/AGENTS.md): one fla
 - Concept interview: **done** (2026-10-11).
 - Domain model v0 sketch, technical design v0, and competitor landscape: **done** (2026-10-11).
 - Academic prior-art review: **done** (2026-10-11).
-- **Tactus has priority until Sept 2027.** Work here is limited to design, research, and pure-engine prototypes. See [docs/roadmap.md](docs/roadmap.md) for the next steps (R1–R12) and pending decisions (D1–D5).
+- **Tactus has priority until Sept 2027.** Work here is limited to design, research, and pure-engine prototypes. See [docs/roadmap.md](docs/roadmap.md) for the next steps (R1–R12) and decisions (D1–D3 and D5 settled; D4 open).
 
 ## Read first
 - [docs/product-requirements.md](docs/product-requirements.md): positioning, pillars, v1 scope, the content and legal posture, licensing, and **open design gaps G1–G13**.

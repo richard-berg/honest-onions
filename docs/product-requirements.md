@@ -136,7 +136,7 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
 ## Licensing and content
 - **Code:** AGPL-3.0.
 - **Schema, SDK, format spec, and converters:** MIT. Other apps should be able to adopt the format freely. That is how it becomes a de facto standard.
-- **Engines:** MPL-2.0 is *proposed*. See [technical-design](technical-design.md) ADR-008 and [roadmap](roadmap.md) D5.
+- **Engines:** MPL-2.0 (*Settled*, roadmap D5). See [technical-design](technical-design.md) ADR-008.
 - **Public recipe data:** CC BY-SA 4.0 (*Settled*). The attribution chain matches provenance.
 - **Private recipes:** owned by the user. The ToS grants only the licenses needed to operate the service, plus CC BY-SA on an explicit publish action.
 - **Open (G3):**
@@ -172,9 +172,9 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
       - a grocery list.
     - Treat the "v1" list as a **v1.0 store launch**, staged after M0.
     - Move voice and video per step to v1.x unless a cheap path appears. Video drives storage and egress cost.
-  - **Needs a decision.**
+  - **Settled by roadmap D1 (2026-10-11):** M0 dogfood → v1.0 store launch → v1.x (voice, video per step).
 - **G2. Legal review** of the crawl posture, EU database right, ToS, and CC BY-SA publish flow. Get a cheap, scoped consult before crawling anything at scale.
-- **G3. Licensing:** §7 app-store permission vs CLA vs DCO. Shared with Tactus.
+- **G3. Licensing:** *Settled* (roadmap D2): a CLA plus an AGPL §7 app-store permission. Tactus should follow.
 - **G4. Shared mutable household state.**
   - Grocery lists, pantry, and meal plans are edited concurrently, e.g. two people in a store, so they need near-real-time sync.
   - Git-style branch and merge is wrong for them.
@@ -206,7 +206,7 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
   - **v1:** a commons prior × a per-user speed multiplier, with Bayesian shrinkage.
   - Off-app distraction shows up as outliers, so use robust estimators.
 - **G11. Hands-free in the kitchen.** Tapping to time steps conflicts with messy hands. Voice is in v1 per the interview, but see G1. The alternatives are large tap targets, a knuckle-friendly "next" area, and possibly proximity or gesture input.
-- **G12. Meal planner = planned Cooks.** Confirm that a planner entry *is* a Cook (with a scheduled serve time) and not a separate entity. Proposed yes; see [domain-model](domain-model.md).
+- **G12. Meal planner = planned Cooks.** *Settled* (roadmap D3): a planner entry *is* a Cook with a scheduled serve time. See [domain-model](domain-model.md).
 - **G13. Product taxonomy design.**
   - Is "diced onion" a specialization of "chopped onion"?
   - How are states (raw, chopped, sweated) composed?

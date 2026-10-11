@@ -51,7 +51,7 @@ erDiagram
   - state composition (raw → chopped → sweated);
   - substitution relationships;
   - how these map to FDC.
-- **Identity is a functional role plus a state and sensory spec, not a composition** (proposed, 2026-10-11).
+- **Identity is a functional role plus a state and sensory spec, not a composition** (*Settled* 2026-10-11).
   - **Evidence:** Peterson 2025 found that intermediates with the same name across recipes share about 5% of their ingredients (see [academic-prior-art](academic-prior-art.md)).
   - So "batter" is not one Product, but "whipped cream, soft peaks" is: its role and its endpoint are well defined.
 
@@ -63,7 +63,9 @@ erDiagram
 - **A whole meal is an Implementation too.** Its output is "Thanksgiving dinner for 12", and its nodes use the dish Products.
 
 ## Version (immutable, content-addressed)
-- **Identity:** canonical JSON → hash.
+- **Identity:**
+  - SHA-256 over **RFC 8785 (JCS)** canonical JSON, with a multihash-style algorithm prefix so the algorithm can change later (*Settled* 2026-10-11);
+  - frozen within a format major version.
 - **Parents:** one for an edit, two for a merge.
 - **Contents:**
   - metadata;
@@ -93,7 +95,7 @@ erDiagram
   - Ports don't need a named Product. "The dry mix" can stay local.
   - Extracting a sub-recipe promotes the intermediate to a Product, or matches it to an existing one.
 
-## Technique (lexicon; proposed 2026-10-11)
+## Technique (lexicon; *Settled* 2026-10-11)
 - **What it is:** a controlled vocabulary of cooking verbs (`sweat`, `whip`, `baste`, `sear`, `fold`, `transfer`…).
 - **Each entry has:**
   - **parameter slots** (e.g. `baste(target, frequency)`);
@@ -112,11 +114,11 @@ erDiagram
 - **Data edges** go from an output port to an input port.
 - An edge carries a **quantity**: all, a fraction, an absolute amount, or the remainder. This covers splitting, e.g. "reserve ¼ cup of the sauce for serving".
 - **Several outputs from one node:** for example, marinate → (meat, used marinade). Each consumer edges from the specific port it uses. That removes the "add the marinade" ambiguity.
-- **Control edges** (proposed 2026-10-11; the flow-graph `V-tm` label):
+- **Control edges** (*Settled* 2026-10-11; the flow-graph `V-tm` label):
   - **start-when:** op B starts when op A reaches a state ("when the water boils, add the pasta"), without consuming A's output;
   - **finish-together:** align end times ("time the sauce to finish with the pasta").
   - Data edges imply finish-to-start. Control edges add the other dependencies the scheduler needs.
-- **Interjections** (proposed 2026-10-11; from Kumbhakern et al.):
+- **Interjections** (*Settled* 2026-10-11; from Kumbhakern et al.):
   - A data edge can enter a *running* op at a relative point:
     - at an offset ("add the garlic for the last 1 min");
     - at a fraction ("halfway through");
@@ -157,7 +159,7 @@ erDiagram
   - min/max rests ("rest 10–30 min");
   - make-ahead ("up to 3 days, refrigerated").
 - **Loops:** represented as batched or periodic durations on one op ("sear in batches", "baste every 15 min"). The recipe graph stays acyclic.
-- **Vessel occupancy** (proposed 2026-10-11; inspired by Kumbhakern et al.'s Transfer/environment lineage):
+- **Vessel occupancy** (*Settled* 2026-10-11; inspired by Kumbhakern et al.'s Transfer/environment lineage):
   - Each output port records **which vessel holds it**.
   - A vessel stays occupied until a consumer moves the contents out, through an op with Technique `transfer`.
   - It then becomes *dirty-with-residue* (fat, fond). The next op can **reuse** the residue as an input ("cook the mushrooms in the bacon fat") or require a clean step.
@@ -191,7 +193,7 @@ erDiagram
   - the cook or cooks (one in v1).
 - **Schedule:** computed with list scheduling, constrained by resources and working backward from the deadline. It replans live when a step runs late.
 - **CookEvents:** step start and stop, timer events, notes, photos, a rating, and deviations ("used 2 onions").
-- **Meal planner entries are planned Cooks** (proposed; G12).
+- **Meal planner entries are planned Cooks** (*Settled* 2026-10-11; G12, roadmap D3).
 
 ## Timing telemetry
 - **TimingSample:** derived from CookEvents and keyed by (implementation, stable node ID, version, quantity, equipment, user).

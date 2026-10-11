@@ -12,28 +12,29 @@
 
 ## Phase R: research and design (now → Sept 2027)
 
-### Decisions needed from the user
-- **D1 [decide] Scope staging (G1):**
-  - Accept **M0 "dogfood"**:
-    - web/PWA;
+### Decisions
+- **D1 [settled 2026-10-11] Scope staging (G1):**
+  - **M0 "dogfood":**
+    - an **online-only** web client;
     - one household;
-    - Paprika import;
-    - LLM conversion to L2;
+    - Paprika and URL import;
+    - LLM conversion to L2 plus a review UI;
     - focus mode with the scheduler;
     - grocery list.
-  - Accept **v1.0 store launch** = the rest of the v1 list.
-  - Defer voice and video per step to v1.x.
-- **D2 [decide] Licensing mechanics (G3):** AGPL §7 app-store permission, plus CLA vs DCO. Apply the same answer to Tactus.
-- **D3 [decide] Planner entries are planned Cooks (G12).**
-- **D4 [decide] Build, don't join** (see [technical-design](technical-design.md) ADR-014).
+  - **v1.0 store launch** = the rest of the v1 list, including offline (with the Expo apps).
+  - **v1.x:** voice and video per step.
+- **D2 [settled 2026-10-11] Licensing mechanics (G3):**
+  - a **CLA**: a lightweight, Apache-style individual agreement through CLA-assistant;
+  - an **AGPL §7 additional permission** for app-store distribution.
+  - Tactus should adopt the same; to be recorded in that repo.
+- **D3 [settled 2026-10-11]:** a meal-planner entry *is* a planned Cook (G12).
+- **D4 [open, discussing] Build, don't join** (see [technical-design](technical-design.md) ADR-014).
   - **Proposed:** continue grapheaty and interoperate with RecipeSage and Cooklang through data.
   - **Revisit before M0 starts**, or sooner if any of these happens:
     - Cooklang adopts explicit edges and typed intermediates;
     - RecipeSage's maintainer wants a graph-based recipe model *and* relaxes the no-AI-code policy;
     - an open-source app ships reusable shared sub-recipes.
-- **D5 [decide] License for each public surface** (ADR-008 table).
-  - MIT for the spec and converters, **MPL-2.0 for engines**, CC BY/BY-SA for reference data, AGPL for the app.
-  - **Must be settled before R4 publishes anything.**
+- **D5 [settled 2026-10-11] License for each public surface** (ADR-008 table): MIT for the spec and converters, **MPL-2.0 for engines**, CC BY/BY-SA for reference data, AGPL for the app.
 
 ### Research and spikes
 - **R1 [ready] Legal consult brief (G2).**
@@ -143,7 +144,7 @@
 - WYSIWYG graph editor for L0–L2.
 - Focus mode with the scheduler and timers.
 - Grocery list.
-- Offline PWA.
+- Online-only web client (D1). Offline arrives with the Expo apps in v1.0.
 - **Exit criterion:** the operator's family cooks from grapheaty instead of Paprika for 4 weeks.
 
 ## Phase v1.0: store launch
