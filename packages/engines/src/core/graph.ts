@@ -43,7 +43,7 @@ export function graphIssues(impl: Implementation): string[] {
     if (n.kind === "input" && n.open && n.qty) at(n, "open inputs take their quantity from the parent's bind");
   }
   for (const [port, out] of Object.entries(impl.outputs)) {
-    if (!ids.has(out.from)) issues.push(`${impl.id}: output ${port} from unknown node ${out.from}`);
+    if (!ids.has(nodeOfRef(out.from))) issues.push(`${impl.id}: output ${port} from unknown node ${out.from}`);
   }
   for (const p of impl.produces) if (!impl.outputs[p.port]) issues.push(`${impl.id}: produces port ${p.port} has no output`);
   if (impl.purchase) {

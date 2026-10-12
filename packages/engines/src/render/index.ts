@@ -25,7 +25,7 @@ export function fillText(
       const p = n.options[n.default]?.product;
       return named(p ? productName(lib, p) : id);
     }
-    return `the ${id.replace(/_/g, " ")}`;
+    return amount ? `${amount} ${id.replace(/_/g, " ")}` : `the ${id.replace(/_/g, " ")}`;
   });
 }
 
@@ -93,7 +93,7 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
     L.push("", "sub-recipe choices:");
     for (const s of exp.selections) {
       const tag = s.override ? " (what-if override)" : "";
-      L.push(`  ${s.at}: ${productName(lib, s.product)}${Object.keys(s.state).length ? ` [${Object.values(s.state).join(", ")}]` : ""}, ${displayQuantity(s.demand)} (${s.measured}) → ${s.impl}${tag}${s.problems.length ? `\n      problems: ${s.problems.join("; ")}` : ""}`);
+      L.push(`  ${s.at}: ${productName(lib, s.product)}${Object.keys(s.state).length ? ` [${Object.values(s.state).join(", ")}]` : ""}, ${s.written ? `${displayQuantity(s.written)} = ` : ""}${displayQuantity(s.demand)} (${s.measured}) → ${s.impl}${tag}${s.problems.length ? `\n      problems: ${s.problems.join("; ")}` : ""}`);
     }
   }
   L.push("", "steps:");

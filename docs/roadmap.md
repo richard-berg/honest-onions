@@ -182,7 +182,13 @@
         - scaling outside a pinned Implementation's `applies` range is an issue, never a silent switch.
       - **Workflow:** `pnpm hon check`, `pnpm hon expand <impl> [--set k=v --select product=impl --choose path=opt --optional]`, `pnpm hon deps <product>`, `pnpm test`, `pnpm typecheck`. Engine changes go in `packages/engines` with tests; schema changes in `packages/recipe-schema`. If the content of `chocolate-pots-de-creme` changes, recompute its hash independently (the Python check: sorted-key compact JSON, SHA-256) before updating the test.
       - **Finish:** put open questions for the operator in the fixture's `expect.open`, update this handoff list and the domain model (*Proposed* for new notation), and commit with explicit paths (other sessions edit this repo). Never push without the operator's OK.
-    - **H1. Pie-dough and crust cluster** → `fixtures/recipes/pie-dough.json`.
+    - **H1. Pie-dough and crust cluster** → `fixtures/recipes/pie-dough.json`. **Done 2026-10-11, awaiting operator review** (questions in the fixture's `expect.open`).
+      - **Outcome:**
+        - Products by role plus state: `pie-dough` (`{crust}`; hold fridge 2 d, authored) and `pie-shell-baked` (`{shell}`); crumb vs pastry is the pin, not a Product. Plus `sugar-toasted` (a byproduct) and three pie Products.
+        - 10 Implementations: three doughs (Easy, Old-Fashioned, gluten-free), three shells (graham crumb and cocoa crumb, extracted; blind-baked from the flaky dough, which also yields toasted sugar), and four pies (two apple pies pinned to Easy; lemon chiffon and peanut butter pinned to their crumb crusts, with whipped cream stiff/folded-in and optional/soft).
+        - Engine: `{recipe}` demand unit resolved against the pin; optional `use`s and optional ops (pass-through); byproduct output ports; reverse deps follow pins and show the first pin; the library rejects a hold that loosens the Product's. 51 tests.
+        - Multiple outputs per use: one `use` of 2 crusts with split edges (1 crust, then the rest) works. Two parents sharing one batch does not; that is H3's batching.
+        - Holds recorded (Product, op, and output) with `expect.schedule` cases; the scheduler is R5.
       - **Sources** (Serious Eats unless noted):
         - doughs: Easy Pie Dough; Old-Fashioned Flaky Pie Dough; Flaky and Crisp Gluten-Free Pie Crust. All yield "2 single crusts or 1 double crust" for a 9-inch pie;
         - parents of the doughs: Apple-Pecan Bourbon-Caramel Pie ("1 recipe Easy Pie Dough"); Gooey Apple Pie ("1 recipe easy pie dough");

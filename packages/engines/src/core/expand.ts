@@ -54,6 +54,8 @@ export interface Selection {
   readonly product: string;
   readonly state: Readonly<Record<string, string>>;
   readonly demand: Quantity;
+  /** The demand as the parent wrote it, when it was in `{recipe}` units of the pinned Implementation. */
+  readonly written?: Quantity;
   readonly measured: "before" | "after";
   readonly impl: string;
   /** Replaced by ExpandOptions.select rather than the parent's pin. */
@@ -210,8 +212,10 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
             if (first !== undefined) aliases.set(path, prefix + refOf(first));
             continue;
           }
-          if (node.optional && !opts.includeOptional && !(node.in?.length)) {
+          if (node.optional && !opts.includeOptional) {
             dropped.push({ path, impl: impl.id, node, reason: "optional" });
+            const first = node.in?.[0];
+            if (first !== undefined) aliases.set(path, prefix + refOf(first));
             continue;
           }
           nodes.push(base);
@@ -221,6 +225,10 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
           nodes.push(base);
           continue;
         case "use":
+          if (node.optional && !opts.includeOptional) {
+            dropped.push({ path, impl: impl.id, node, reason: "optional" });
+            continue;
+          }
           expandUse(node, path, f, base);
           continue;
       }
@@ -228,7 +236,8 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
   }
 
   function expandUse(use: UseNode, path: string, f: Frame, base: XNode): void {
-    const demand = qty(use.qty, f, false);
+    const written = qty(use.qty, f, false);
+    const demand = inRecipes(written, lib.implementations.get(use.select.implementation), use.measured) ?? written;
     const state: Record<string, string> = Object.fromEntries(
       Object.entries(use.state ?? {}).map(([k, v]) => [k, Array.isArray(v) ? v[0]! : v]),
     );
@@ -240,6 +249,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       product: use.product,
       state,
       demand,
+      ...(demand !== written ? { written } : {}),
       measured: use.measured,
       impl: implId,
       override: implId !== use.select.implementation,
@@ -326,6 +336,19 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
 function scaled(q: Quantity, factor: Rational, approx: boolean): Quantity {
   const s = scaleQuantity(q, factor);
   return approx ? { terms: s.terms.map((t) => ({ ...t, approx: true })) } : s;
+}
+
+/**
+ * "n {recipe}" ("1 recipe Easy Pie Dough") means n batches of the *pinned* Implementation, so a
+ * what-if re-pin still asks for the same amount of the Product.
+ */
+function inRecipes(q: Quantity, pinned: Implementation | undefined, measured: "before" | "after"): Quantity | undefined {
+  const [t, ...rest] = q.terms;
+  if (!t || rest.length || t.hi || t.unit !== "{recipe}" || !pinned) return undefined;
+  const dp = demandParam(pinned, measured);
+  if (!dp) return undefined;
+  const batch = scaleQuantity(parseQuantity(dp[1].default), t.lo);
+  return t.approx ? { terms: batch.terms.map((x) => ({ ...x, approx: true })) } : batch;
 }
 
 function stateKey(name: string, of: string | undefined): string {

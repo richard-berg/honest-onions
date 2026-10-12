@@ -72,7 +72,13 @@ describe("whipped-cream composition", () => {
   });
 
   it("reverse dependencies", () => {
-    expect(dependents(lib, "whipped-cream").map((d) => d.impl).sort()).toEqual(["chocolate-pots-de-creme", "irish-coffee", "rhubarb-fool"]);
+    expect(dependents(lib, "whipped-cream").map((d) => d.impl).sort()).toEqual([
+      "chocolate-pots-de-creme",
+      "irish-coffee",
+      "lemon-chiffon-pie",
+      "peanut-butter-pie",
+      "rhubarb-fool",
+    ]);
   });
 });
 
@@ -168,5 +174,94 @@ describe("buttermilk composition", () => {
     const good = lib.implementations.get("buttermilk-purchase")!;
     const bad = { ...good, nodes: [{ id: "x", kind: "input" as const, product: "nut-milk", qty: "$buttermilk" }], outputs: { out: { from: "x" } } };
     expect(graphIssues(bad)).toEqual(["buttermilk-purchase: a purchase has exactly one node, an input of the Product it produces"]);
+  });
+});
+
+describe("pie-dough composition", () => {
+  const edgeInto = (exp: ReturnType<typeof expand>, path: string) => exp.nodes.find((n) => n.path === path)!.inputs;
+
+  it("'1 recipe' means one batch of the pinned dough, and a double crust takes both pieces through one use", () => {
+    const exp = expand(lib, "apple-pie-gooey");
+    expect(exp.issues).toEqual([]);
+    const sel = exp.selections[0]!;
+    expect(sel).toMatchObject({ product: "pie-dough", impl: "pie-dough-easy", override: false });
+    expect(displayQuantity(sel.written!)).toBe("1 recipe");
+    expect(displayQuantity(sel.demand)).toBe("2 crusts");
+    expect(edgeInto(exp, "roll_bottom")).toEqual([{ from: "dough/chill", qty: { terms: [{ approx: false, lo: { n: 1n, d: 1n }, unit: "{crust}" }] } }]);
+    expect(edgeInto(exp, "roll_top")).toEqual([{ from: "dough/chill", qty: "remainder" }]);
+    expect(line(exp, "butter-unsalted")).toBe("3 sticks (need 2½)");
+  });
+
+  it("{recipe} resolves against the pin, so a what-if re-pin asks for the same 2 crusts", () => {
+    const exp = expand(lib, "apple-pie-gooey", { select: { "pie-dough": "pie-dough-gluten-free" } });
+    expect(exp.issues).toEqual([]);
+    expect(displayQuantity(exp.selections[0]!.demand)).toBe("2 crusts");
+    expect(line(exp, "white-rice-flour")).toBe("4 oz");
+    expect(Object.keys(Object.fromEntries(allergens(exp, lib)))).toEqual(["dairy", "egg"]);
+    expect(Object.keys(Object.fromEntries(allergens(expand(lib, "apple-pie-gooey"), lib)))).toEqual(["dairy", "egg", "gluten", "wheat"]);
+  });
+
+  it("scaling in whole pies scales the dough in crusts", () => {
+    const exp = expand(lib, "apple-pie-gooey", { params: { pies: "2 {pie}" } });
+    expect(displayQuantity(exp.selections[0]!.demand)).toBe("4 crusts");
+    expect(line(exp, "butter-unsalted")).toBe("5 sticks");
+  });
+
+  it("three levels: a crumb-crust pie re-pinned to the blind-baked shell pulls half the flaky dough", () => {
+    const exp = expand(lib, "lemon-chiffon-pie", { select: { "pie-shell-baked": "pie-shell-blind-baked" } });
+    expect(exp.issues).toEqual([]);
+    expect(exp.selections.map((s) => [s.at, s.impl, displayQuantity(s.demand)])).toEqual([
+      ["shell", "pie-shell-blind-baked", "1 shell"],
+      ["shell/dough", "pie-dough-old-fashioned", "1 crust"],
+    ]);
+    expect(line(exp, "flour-all-purpose")).toBe("4 oz");
+    expect(line(exp, "graham-crackers")).toBeUndefined();
+    // The optional brown-the-bottom step passes the shell straight through.
+    expect(edgeInto(exp, "layer").map((e) => e.from)).toContain("shell/unload.shell");
+  });
+
+  it("an optional use drops out, and is listed as optional", () => {
+    const exp = expand(lib, "lemon-chiffon-pie");
+    expect(exp.selections.map((s) => s.product)).toEqual(["pie-shell-baked"]);
+    expect(shoppingList(exp).optional.map((o) => o.product)).toEqual(["whipped-cream"]);
+    expect(edgeInto(exp, "serve").map((e) => e.from)).toEqual(["set"]);
+    const all = expand(lib, "lemon-chiffon-pie", { includeOptional: true });
+    expect(all.selections[1]).toMatchObject({ product: "whipped-cream", impl: "whipped-cream-electric-mixer", problems: [] });
+    expect(line(all, "heavy-cream")).toBe("2 cups (need 1¼)");
+  });
+
+  it("optional ops drop out with their optional inputs; the output passes through", () => {
+    const exp = expand(lib, "peanut-butter-pie");
+    expect(exp.issues).toEqual([]);
+    expect(exp.dropped.map((d) => d.path)).toEqual(expect.arrayContaining(["melt", "drizzle", "chocolate"]));
+    expect(exp.nodes.at(-1)!.path).toBe("set");
+    expect(exp.selections.find((s) => s.at === "cream")).toMatchObject({ state: { peak: "stiff" }, problems: [] });
+  });
+
+  it("a choice option with several inputs swaps the crust's flour", () => {
+    const gf = expand(lib, "peanut-butter-pie", { choose: { "shell/flour": "gf-blend" } });
+    expect(line(gf, "xanthan-gum")).toBe("1 tsp (need ⅛)");
+    expect(Object.fromEntries(allergens(gf, lib)).gluten).toBeUndefined();
+    expect(Object.fromEntries(allergens(expand(lib, "peanut-butter-pie"), lib)).gluten).toEqual(["flour-all-purpose"]);
+  });
+
+  it("reverse dependencies follow pins, not just Products", () => {
+    const deps = Object.fromEntries(dependents(lib, "pie-dough").map((d) => [d.impl, d.pin]));
+    expect(deps).toEqual({
+      "apple-pie-gooey": "pie-dough-easy",
+      "apple-pie-pecan-bourbon-caramel": "pie-dough-easy",
+      "pie-shell-blind-baked": "pie-dough-old-fashioned",
+    });
+  });
+
+  it("a use or an output may only tighten the Product's hold", () => {
+    const gooey = lib.implementations.get("apple-pie-gooey")!;
+    const loose = {
+      ...gooey,
+      id: "gooey-loose",
+      nodes: gooey.nodes.map((n) => (n.kind === "use" ? { ...n, hold: { max: "3 d" } } : n)),
+    };
+    const issues = buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [loose] }]).issues;
+    expect(issues).toEqual(["gooey-loose/dough: hold 3 d loosens pie-dough's 2 d"]);
   });
 });

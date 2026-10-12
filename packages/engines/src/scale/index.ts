@@ -74,7 +74,7 @@ export function shoppingList(exp: Expansion): ShoppingList {
     if (d.node.kind === "choice") {
       const opt = d.node.options[d.node.default];
       optional.push({ path: d.path, ...(opt?.product ? { product: opt.product } : {}), ...(opt?.qty_text ? { text: opt.qty_text } : {}) });
-    } else if (d.node.kind === "input") optional.push({ path: d.path, product: d.node.product });
+    } else if (d.node.kind === "input" || d.node.kind === "use") optional.push({ path: d.path, product: d.node.product });
   }
   const lines = [...groups.entries()]
     .map(([product, g]) => ({ product, totals: [...g.acc.entries()].map(([key, a]) => showTotal(key, a)), parts: g.parts, unquantified: g.unq }))

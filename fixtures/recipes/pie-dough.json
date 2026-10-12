@@ -1,0 +1,1809 @@
+{
+  "format": "recipe-graph/0-draft",
+  "fixture": {
+    "id": "pie-dough",
+    "status": "draft-1: R4b composition corpus, handoff H1 (pie dough and crusts); for operator review",
+    "exercises": [
+      "Product identity by role plus state: pie dough (raw, one piece per crust, ready to roll) vs pie shell, fully baked; 'crumb crust' is a composition, so it is not a Product",
+      "Count demand in Product named units: a dough yields 2 {crust}; a double-crust pie takes both through one use and two split edges",
+      "Demand in recipe units: '1 recipe Easy Pie Dough' is written 1 {recipe} and means one batch of the pinned Implementation",
+      "Three Implementations of pie dough (food processor, hand-laminated, gluten-free); only Easy is pinned by a parent, the others serve what-ifs",
+      "Two inline crumb crusts extracted as Implementations of pie shell, fully baked; a third, blind-baked from the flaky dough, gives a three-level chain",
+      "A byproduct port: blind-baking with sugar as pie weights yields toasted sugar",
+      "Uses of whipped cream from new parents: stiff, folded in, pinned to the mixer; an optional serving use, soft and lightly sweetened",
+      "Optional use and optional ops (a drizzle topping) drop out unless --optional",
+      "Holds across a use: the dough's Product hold (fridge, 2 d) vs the parent's own timing; the shaped shell's overnight limit",
+      "A choice with a multi-input option: the operator's gluten-free swap for the cocoa crust's flour (blend + xanthan)",
+      "Op with several output ports: two bowls of bloomed gelatin; separating eggs; unloading sugar weights from a baked shell",
+      "Split edges on op outputs: 1 1/4 cups of the curd, then the rest",
+      "Lints: a recipe-unit demand that is only half consumed, hidden sub-recipes, unconsumed byproducts"
+    ]
+  },
+  "sources": [
+    {
+      "id": "src-dough-easy",
+      "title": "Easy Pie Dough",
+      "publisher": "Serious Eats",
+      "url": "http://www.seriouseats.com/recipes/2011/07/easy-pie-dough-recipe.html",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-dough-flaky",
+      "title": "Old-Fashioned Flaky Pie Dough",
+      "publisher": "Serious Eats",
+      "url": "http://www.seriouseats.com/recipes/2016/06/old-fashioned-flaky-pie-dough-recipe.html",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-dough-gf",
+      "title": "Flaky and Crisp Gluten-Free Pie Crust",
+      "publisher": "Serious Eats",
+      "url": "https://www.seriouseats.com/recipes/2016/07/best-gluten-free-pie-crust-recipe.html",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-apple-pecan",
+      "title": "Apple-Pecan Bourbon-Caramel Pie",
+      "publisher": "Serious Eats",
+      "url": "http://www.seriouseats.com/recipes/2014/11/apple-pecan-bourbon-caramel-pie-recipe.html",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-apple-gooey",
+      "title": "Gooey Apple Pie",
+      "publisher": "Serious Eats",
+      "url": "http://www.seriouseats.com/recipes/2015/11/gooey-deep-dish-apple-pie-recipe.html",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-lemon-chiffon",
+      "title": "Lemon Chiffon Pie",
+      "publisher": "Cook's Illustrated",
+      "url": "https://www.cooksillustrated.com/recipes/7336-lemon-chiffon-pie",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-pb-pie",
+      "title": "Peanut Butter Pie",
+      "publisher": "NYT Cooking",
+      "url": "https://cooking.nytimes.com/recipes/1018635-peanut-butter-pie",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased"
+    }
+  ],
+  "products": [
+    {
+      "id": "pie-dough",
+      "name": "pie dough",
+      "hold": { "condition": "fridge, wrapped", "max": "2 d", "note": "freeze for longer" },
+      "provenance": {
+        "status": "original",
+        "authored": ["hold"],
+        "note": "Role: raw pastry for a 9-inch pie, divided into one piece per crust and ready to roll. Counted in {crust}; every source here yields 2 (two single crusts or one double crust)."
+      }
+    },
+    {
+      "id": "pie-shell-baked",
+      "name": "pie shell, fully baked",
+      "provenance": {
+        "status": "original",
+        "note": "Role: a 9-inch shell, baked through in its plate and ready for a filling that isn't baked again. Pastry or crumb is composition, which the pin decides, not identity. Counted in {shell}."
+      }
+    },
+    { "id": "sugar-toasted", "name": "toasted sugar", "provenance": { "spans": ["src-dough-flaky step 5"], "note": "the sugar used as pie weights; reusable" } },
+    { "id": "apple-pie", "name": "apple pie" },
+    { "id": "lemon-chiffon-pie", "name": "lemon chiffon pie" },
+    { "id": "peanut-butter-pie", "name": "peanut butter pie" }
+  ],
+  "implementations": [
+    {
+      "id": "pie-dough-easy",
+      "name": "Easy pie dough (food processor)",
+      "produces": [{ "port": "out", "product": "pie-dough", "qty": "2 {crust}" }],
+      "params": { "crusts": { "kind": "scale", "default": "2 {crust}" } },
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-dough-easy" }],
+        "note": "The source's pick-this-crust notes: for beginners, for food-processor owners, for an extra-tender crust."
+      },
+      "equipment": {
+        "processor": { "type": "food-processor" },
+        "spatula": { "type": "rubber-spatula" },
+        "bowl": { "type": "bowl", "size": "large" },
+        "wrap": { "type": "plastic-wrap" },
+        "fridge": { "type": "refrigerator" }
+      },
+      "nodes": [
+        { "id": "flour", "kind": "input", "product": "flour-all-purpose", "qty": "5/2 [cup_us]", "note": "12 1/2 oz; 350 g", "provenance": { "spans": ["src-dough-easy ing 1"] } },
+        { "id": "sugar", "kind": "input", "product": "sugar-granulated", "qty": "2 [tbs_us]", "provenance": { "spans": ["src-dough-easy ing 2"] } },
+        { "id": "salt", "kind": "input", "product": "salt-kosher", "qty": "1 [tsp_us]", "provenance": { "spans": ["src-dough-easy ing 3"] } },
+        { "id": "butter", "kind": "input", "product": "butter-unsalted", "qty": "5/2 {stick}", "prep": "cut into 1/4-inch pats", "note": "10 oz; 280 g", "provenance": { "spans": ["src-dough-easy ing 4"] } },
+        { "id": "water", "kind": "input", "product": "water", "utility": true, "state": { "temp": "cold" }, "qty": "6 [tbs_us]", "provenance": { "spans": ["src-dough-easy ing 5"] } },
+        {
+          "id": "base",
+          "kind": "op",
+          "technique": "pulse",
+          "in": [{ "from": "flour", "qty": "5/3 [cup_us]" }, "sugar", "salt"],
+          "uses": ["processor"],
+          "text": "Pulse {flour} with {sugar} and {salt} twice in the food processor.",
+          "time": { "attention": "active", "duration": "10 s" },
+          "provenance": { "spans": ["src-dough-easy step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "cut_in",
+          "kind": "op",
+          "technique": "pulse",
+          "in": ["base", "butter"],
+          "uses": ["processor", "spatula"],
+          "text": "Scatter {butter} evenly over the flour and pulse until no dry flour is left and the dough starts to clump, about 25 short pulses. Spread the dough evenly around the bowl with the spatula.",
+          "time": { "attention": "active", "duration": "30-60 s", "endpoint": { "sensory": "no dry flour; just starting to clump" } },
+          "provenance": { "spans": ["src-dough-easy step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "break_up",
+          "kind": "op",
+          "technique": "pulse",
+          "in": ["cut_in", { "from": "flour", "qty": "remainder" }],
+          "uses": ["processor", "bowl"],
+          "text": "Sprinkle on {flour} and pulse until the dough is just barely broken up, about 5 short pulses. Tip it into the large bowl.",
+          "time": { "attention": "active", "duration": "15-30 s" },
+          "provenance": { "spans": ["src-dough-easy step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "hydrate",
+          "kind": "op",
+          "technique": "fold",
+          "in": ["break_up", "water"],
+          "uses": ["bowl", "spatula"],
+          "text": "Sprinkle {water} over the dough, then fold and press it with the spatula until it comes together in a ball.",
+          "time": { "attention": "active", "duration": "1-2 min", "endpoint": { "sensory": "holds together as a ball" } },
+          "provenance": { "spans": ["src-dough-easy step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "divide",
+          "kind": "op",
+          "technique": "portion",
+          "in": ["hydrate"],
+          "uses": ["wrap"],
+          "text": "Divide the ball into one piece per crust (halves, for the full recipe), shape each into a 4-inch disk, and wrap each tightly in plastic.",
+          "time": { "attention": "active", "duration": "2-3 min" },
+          "provenance": { "spans": ["src-dough-easy step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "chill",
+          "kind": "op",
+          "technique": "chill",
+          "actor": "food",
+          "in": ["divide"],
+          "uses": ["wrap", "fridge"],
+          "text": "Refrigerate before rolling.",
+          "time": { "attention": "passive", "duration": ">=2 h" },
+          "provenance": { "spans": ["src-dough-easy step 2"] }
+        }
+      ],
+      "outputs": { "out": { "from": "chill", "vessel": "wrap" } }
+    },
+    {
+      "id": "pie-dough-old-fashioned",
+      "name": "Old-fashioned flaky pie dough (by hand)",
+      "produces": [{ "port": "out", "product": "pie-dough", "qty": "2 {crust}" }],
+      "params": { "crusts": { "kind": "scale", "default": "2 {crust}" } },
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-dough-flaky", "spans": ["ing 1-5", "step 1-2"] }],
+        "note": "Steps 1-2 only. Step 3 (single crust) and step 5 (blind bake) are pie-shell-blind-baked; step 4 (double crust: bottom shell plus a top sheet or lattice) is left to the parent pie. Pick-this-crust notes: for working by hand, extra-flaky layers, wet fillings, good looks."
+      },
+      "equipment": {
+        "bowl": { "type": "bowl", "size": "medium" },
+        "thermometer": { "type": "thermometer", "style": "instant-read" },
+        "counter": { "type": "work-surface" },
+        "pin": { "type": "rolling-pin" },
+        "scraper": { "type": "bench-scraper", "note": "or a sharp knife" }
+      },
+      "nodes": [
+        { "id": "flour", "kind": "input", "product": "flour-all-purpose", "qty": "8 [oz_av]", "note": "1 2/3 cups; 225 g", "provenance": { "spans": ["src-dough-flaky ing 1"] } },
+        { "id": "sugar", "kind": "input", "product": "sugar-granulated", "qty": "1/2 [oz_av]", "note": "1 tbsp; 15 g", "provenance": { "spans": ["src-dough-flaky ing 2"] } },
+        { "id": "salt", "kind": "input", "product": "salt-kosher", "qty": "1 [tsp_us]", "note": "4 g; with table salt, use half the volume or the same weight", "provenance": { "spans": ["src-dough-flaky ing 3"] } },
+        { "id": "butter", "kind": "input", "product": "butter-unsalted", "state": { "temp": "cold" }, "qty": "8 [oz_av]", "note": "2 sticks; 225 g", "provenance": { "spans": ["src-dough-flaky ing 4"] } },
+        { "id": "water", "kind": "input", "product": "water", "utility": true, "state": { "temp": "cold" }, "qty": "4 [oz_av]", "note": "1/2 cup; 115 g", "provenance": { "spans": ["src-dough-flaky ing 5"] } },
+        { "id": "bench_flour", "kind": "input", "product": "flour-all-purpose", "utility": true, "note": "for the counter", "provenance": { "spans": ["src-dough-flaky ing 1", "src-dough-flaky step 2"] } },
+        {
+          "id": "dry",
+          "kind": "op",
+          "technique": "whisk",
+          "in": ["flour", "sugar", "salt"],
+          "uses": ["bowl"],
+          "text": "Whisk {flour}, {sugar}, and {salt} in the medium bowl.",
+          "time": { "attention": "active", "duration": "30 s" },
+          "provenance": { "spans": ["src-dough-flaky step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "toss",
+          "kind": "op",
+          "technique": "toss",
+          "in": ["dry", "butter"],
+          "uses": ["bowl"],
+          "text": "Cut {butter} into 1/2-inch cubes and toss them in the flour to separate them. Keep to that size: smaller pieces melt too fast.",
+          "time": { "attention": "active", "duration": "2-3 min" },
+          "provenance": { "spans": ["src-dough-flaky step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "smash",
+          "kind": "op",
+          "technique": "press",
+          "in": ["toss"],
+          "uses": ["bowl"],
+          "text": "Flatten each cube between your fingertips. No rubbing and no cutting in.",
+          "time": { "attention": "active", "duration": "3-5 min" },
+          "provenance": { "spans": ["src-dough-flaky step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "knead",
+          "kind": "op",
+          "technique": "knead",
+          "in": ["smash", "water"],
+          "uses": ["bowl", "thermometer"],
+          "text": "Stir in {water}, then knead the dough against the side of the bowl until it forms a shaggy ball. If it is warmer than 70 °F, refrigerate it briefly.",
+          "time": { "attention": "active", "duration": "1-2 min", "endpoint": { "measurable": "65-70 [degF]", "sensory": "a shaggy ball" } },
+          "provenance": { "spans": ["src-dough-flaky step 1", "src-dough-flaky headnote"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "laminate",
+          "kind": "op",
+          "technique": "fold",
+          "in": ["knead", "bench_flour"],
+          "uses": ["counter", "pin"],
+          "text": "On a well-floured counter, roll into a rough 10 x 15-inch rectangle. Fold the 10-inch ends to the middle, close it like a book, then fold it in half again into a thick block.",
+          "time": { "attention": "active", "duration": "3-5 min" },
+          "provenance": { "spans": ["src-dough-flaky step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "divide",
+          "kind": "op",
+          "technique": "portion",
+          "in": ["laminate"],
+          "uses": ["counter", "scraper"],
+          "text": "Cut the block into one piece per crust (halves, for the full recipe). It should still be 65-70 °F; if not, refrigerate briefly before rolling.",
+          "time": { "attention": "active", "duration": "30 s", "endpoint": { "measurable": "65-70 [degF]" } },
+          "provenance": { "spans": ["src-dough-flaky step 2"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": {
+        "out": {
+          "from": "divide",
+          "vessel": "counter",
+          "hold": { "condition": "65-70 °F", "note": "roll right away; the source chills after shaping, in the pie plate" }
+        }
+      }
+    },
+    {
+      "id": "pie-dough-gluten-free",
+      "name": "Flaky gluten-free pie dough",
+      "produces": [{ "port": "out", "product": "pie-dough", "qty": "2 {crust}" }],
+      "params": { "crusts": { "kind": "scale", "default": "2 {crust}" } },
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-dough-gf", "spans": ["ing 1-9", "step 1-2"] }],
+        "note": "Steps 1-2 only. Steps 3-4 shape single and double crusts (rolled to 12 inches, quartered into the plate, chilled at least 2 h and up to overnight); a parent would do that. Yield: 2 single crusts or 1 double crust, regular or deep-dish."
+      },
+      "equipment": {
+        "bowl": { "type": "bowl", "size": "medium" },
+        "counter": { "type": "work-surface" },
+        "pin": { "type": "rolling-pin" },
+        "scraper": { "type": "bench-scraper", "note": "or a sharp knife" },
+        "fridge": { "type": "refrigerator" }
+      },
+      "nodes": [
+        { "id": "rice_flour", "kind": "input", "product": "white-rice-flour", "qty": "4 [oz_av]", "note": "3/4 cup; 113 g", "provenance": { "spans": ["src-dough-gf ing 1"] } },
+        { "id": "cornstarch", "kind": "input", "product": "cornstarch", "qty": "5/2 [oz_av]", "note": "1/2 cup; 70 g", "provenance": { "spans": ["src-dough-gf ing 2"] } },
+        { "id": "tapioca", "kind": "input", "product": "tapioca-flour", "qty": "3/2 [oz_av]", "note": "1/3 cup; 42 g", "provenance": { "spans": ["src-dough-gf ing 3"] } },
+        { "id": "coconut", "kind": "input", "product": "coconut-flour", "qty": "1 [oz_av]", "note": "1/4 cup; 28 g", "provenance": { "spans": ["src-dough-gf ing 4"] } },
+        { "id": "sugar", "kind": "input", "product": "sugar-granulated", "qty": "1/2 [oz_av]", "note": "1 tbsp; 15 g", "provenance": { "spans": ["src-dough-gf ing 5"] } },
+        { "id": "salt", "kind": "input", "product": "salt-kosher", "qty": "5/4 [tsp_us]", "note": "Diamond Crystal, 5 g; with table salt, use half the volume or the same weight", "provenance": { "spans": ["src-dough-gf ing 6"] } },
+        { "id": "xanthan", "kind": "input", "product": "xanthan-gum", "qty": "1/2 [tsp_us]", "provenance": { "spans": ["src-dough-gf ing 7"] } },
+        { "id": "butter", "kind": "input", "product": "butter-unsalted", "state": { "temp": "cold" }, "qty": "8 [oz_av]", "note": "2 sticks; 225 g", "provenance": { "spans": ["src-dough-gf ing 8"] } },
+        { "id": "water", "kind": "input", "product": "water", "utility": true, "state": { "temp": "cold" }, "qty": "4 [oz_av]", "note": "1/2 cup; 115 g", "provenance": { "spans": ["src-dough-gf ing 9"] } },
+        { "id": "bench_starch", "kind": "input", "product": "cornstarch", "utility": true, "note": "for dusting, generously", "provenance": { "spans": ["src-dough-gf ing 2", "src-dough-gf step 2"] } },
+        {
+          "id": "dry",
+          "kind": "op",
+          "technique": "whisk",
+          "in": ["rice_flour", "cornstarch", "tapioca", "coconut", "sugar", "salt", "xanthan"],
+          "uses": ["bowl"],
+          "text": "Whisk {rice_flour}, {cornstarch}, {tapioca}, {coconut}, {sugar}, {salt}, and {xanthan} in the medium bowl.",
+          "time": { "attention": "active", "duration": "30-60 s", "endpoint": { "sensory": "uniform" } },
+          "provenance": { "spans": ["src-dough-gf step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "toss",
+          "kind": "op",
+          "technique": "toss",
+          "in": ["dry", "butter"],
+          "uses": ["bowl"],
+          "text": "Cut {butter} into 1/2-inch cubes and toss them in the flour mixture to separate them.",
+          "time": { "attention": "active", "duration": "2-3 min" },
+          "provenance": { "spans": ["src-dough-gf step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "smash",
+          "kind": "op",
+          "technique": "press",
+          "in": ["toss"],
+          "uses": ["bowl"],
+          "text": "Press each cube into a thin sheet between your fingertips.",
+          "time": { "attention": "active", "duration": "3-5 min" },
+          "provenance": { "spans": ["src-dough-gf step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "knead",
+          "kind": "op",
+          "technique": "knead",
+          "in": ["smash", "water"],
+          "uses": ["bowl"],
+          "text": "Stir in {water}, then knead the dough against the side of the bowl until it forms a shaggy ball.",
+          "time": { "attention": "active", "duration": "1-2 min", "endpoint": { "sensory": "a shaggy ball" } },
+          "provenance": { "spans": ["src-dough-gf step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "laminate",
+          "kind": "op",
+          "technique": "fold",
+          "in": ["knead", "bench_starch"],
+          "uses": ["counter", "pin"],
+          "text": "On a counter dusted very generously with {bench_starch}, gently roll into a rough 10 x 15-inch rectangle, dusting above and below as you go. Fold the 10-inch ends to the middle, close it like a book, then fold it in half again into a thick block. Cracks along the folds are fine.",
+          "time": { "attention": "active", "duration": "3-5 min" },
+          "provenance": { "spans": ["src-dough-gf step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "divide",
+          "kind": "op",
+          "technique": "portion",
+          "in": ["laminate"],
+          "uses": ["counter", "scraper"],
+          "text": "Cut the block into one piece per crust (halves, for the full recipe). If it is very soft or the kitchen is hot, refrigerate 15 minutes before rolling.",
+          "time": { "attention": "active", "duration": "30 s" },
+          "provenance": { "spans": ["src-dough-gf step 2"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": { "out": { "from": "divide", "vessel": "counter", "hold": { "condition": "cool room", "note": "roll right away; the source chills after shaping, in the pie plate" } } }
+    },
+    {
+      "id": "pie-shell-blind-baked",
+      "name": "Blind-baked pie shell (sugar weights)",
+      "produces": [
+        { "port": "out", "product": "pie-shell-baked", "qty": "1 {shell}" },
+        { "port": "sugar", "product": "sugar-toasted" }
+      ],
+      "params": { "shells": { "kind": "scale", "default": "1 {shell}" } },
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-dough-flaky", "spans": ["step 3", "step 5"] }],
+        "note": "Single-crust shaping (step 3) plus the blind bake (step 5) of the flaky dough source. Its dough is pinned to the same source."
+      },
+      "equipment": {
+        "counter": { "type": "work-surface" },
+        "pin": { "type": "rolling-pin" },
+        "plate": { "type": "pie-plate", "diameter": "9 [in_i]" },
+        "brush": { "type": "pastry-brush" },
+        "shears": { "type": "kitchen-shears" },
+        "wrap": { "type": "plastic-wrap" },
+        "fridge": { "type": "refrigerator" },
+        "oven": { "type": "oven" },
+        "foil": { "type": "aluminum-foil", "note": "a large sheet; a second may be needed" },
+        "sheet": { "type": "rimmed-baking-sheet", "size": "half" },
+        "bowl": { "type": "bowl", "heatproof": true }
+      },
+      "nodes": [
+        {
+          "id": "dough",
+          "kind": "use",
+          "product": "pie-dough",
+          "qty": "1 {crust}",
+          "measured": "after",
+          "select": { "implementation": "pie-dough-old-fashioned" },
+          "provenance": { "spans": ["src-dough-flaky step 3"] }
+        },
+        { "id": "bench_flour", "kind": "input", "product": "flour-all-purpose", "utility": true, "note": "as much as needed", "provenance": { "spans": ["src-dough-flaky step 3"] } },
+        {
+          "id": "weights",
+          "kind": "input",
+          "product": "sugar-granulated",
+          "utility": true,
+          "note": "enough to fill the lined shell to the brim; it comes back as toasted sugar",
+          "provenance": { "spans": ["src-dough-flaky step 5"] }
+        },
+        {
+          "id": "roll",
+          "kind": "op",
+          "technique": "roll",
+          "in": ["dough", "bench_flour"],
+          "uses": ["counter", "pin"],
+          "text": "Roll {dough} into a 14-inch circle, using as much flour as needed.",
+          "time": { "attention": "active", "duration": "3-5 min" },
+          "provenance": { "spans": ["src-dough-flaky step 3"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "fit",
+          "kind": "op",
+          "technique": "fit",
+          "in": ["roll"],
+          "uses": ["plate", "brush"],
+          "text": "Drape it over the 9-inch pie plate, then brush off the excess flour, using the brush to ease the dough into the corners.",
+          "time": { "attention": "active", "duration": "1-2 min" },
+          "provenance": { "spans": ["src-dough-flaky step 3"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "trim",
+          "kind": "op",
+          "technique": "cut",
+          "in": ["fit"],
+          "uses": ["shears"],
+          "out": { "shell": { "vessel": "plate" }, "scraps": {} },
+          "text": "Trim the edge to a 1 1/4-inch overhang all around.",
+          "time": { "attention": "active", "duration": "1-2 min" },
+          "provenance": { "spans": ["src-dough-flaky step 3"], "authored": ["time.duration"] }
+        },
+        { "id": "scraps", "kind": "discard", "in": ["trim.scraps"], "provenance": { "spans": ["src-dough-flaky step 3"], "inferred": true } },
+        {
+          "id": "crimp",
+          "kind": "op",
+          "technique": "crimp",
+          "in": ["trim.shell"],
+          "uses": ["plate"],
+          "text": "Fold the overhang under itself into a thick border on the rim, then crimp or shape it as you like.",
+          "time": { "attention": "active", "duration": "3-5 min" },
+          "provenance": { "spans": ["src-dough-flaky step 3"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "chill",
+          "kind": "op",
+          "technique": "chill",
+          "actor": "food",
+          "in": ["crimp"],
+          "uses": ["plate", "wrap", "fridge"],
+          "text": "Wrap in plastic and refrigerate.",
+          "time": { "attention": "passive", "duration": ">=2 h" },
+          "hold": { "condition": "fridge, wrapped", "max": "1 d", "note": "the source says up to overnight" },
+          "provenance": { "spans": ["src-dough-flaky step 3"], "authored": ["hold.max"] }
+        },
+        {
+          "id": "preheat",
+          "kind": "op",
+          "technique": "preheat",
+          "actor": "appliance",
+          "uses": ["oven"],
+          "settings": { "oven": "350 [degF]", "rack": "lower-middle" },
+          "effects": { "oven": "350 [degF]" },
+          "text": "Set a rack in the lower-middle position and heat the oven to 350 °F.",
+          "time": { "attention": "passive", "duration": "15-20 min" },
+          "provenance": { "spans": ["src-dough-flaky step 5"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "line",
+          "kind": "op",
+          "technique": "line",
+          "in": ["chill", "weights"],
+          "uses": ["plate", "foil"],
+          "text": "Line the cold shell with foil pressed into its curves, and fill it to the brim with {weights}.",
+          "time": { "attention": "active", "duration": "2-3 min" },
+          "provenance": { "spans": ["src-dough-flaky step 5"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "bake",
+          "kind": "op",
+          "technique": "bake",
+          "in": ["line"],
+          "after": ["preheat"],
+          "uses": ["plate", "sheet", "oven"],
+          "settings": { "oven": "350 [degF]" },
+          "text": "Set the plate on the half sheet pan and bake until the crust is fully set and golden around the edges.",
+          "time": { "attention": "passive", "duration": "60-75 min", "endpoint": { "sensory": "fully set; golden around the edges" } },
+          "provenance": { "spans": ["src-dough-flaky step 5"] }
+        },
+        {
+          "id": "unload",
+          "kind": "op",
+          "technique": "transfer",
+          "in": ["bake"],
+          "uses": ["foil", "bowl"],
+          "out": { "shell": { "vessel": "plate" }, "sugar": { "vessel": "bowl" } },
+          "text": "Fold the long sides of the foil toward the middle, gather the short sides, and lift the sugar out with both hands into the heatproof bowl.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "spans": ["src-dough-flaky step 5"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "brown",
+          "kind": "op",
+          "technique": "bake",
+          "optional": true,
+          "in": ["unload.shell"],
+          "uses": ["plate", "oven"],
+          "settings": { "oven": "350 [degF]" },
+          "text": "If the bottom is pale, bake a few minutes more to brown it.",
+          "time": { "attention": "intermittent", "duration": "3-10 min", "endpoint": { "sensory": "bottom browned" } },
+          "provenance": { "spans": ["src-dough-flaky step 5"], "authored": ["time.duration"], "note": "the source's 'if needed', modeled as an optional op" }
+        },
+        {
+          "id": "cool_sugar",
+          "kind": "op",
+          "technique": "cool",
+          "actor": "food",
+          "in": ["unload.sugar"],
+          "uses": ["bowl"],
+          "text": "Let the sugar cool to room temperature.",
+          "time": { "attention": "passive", "duration": "30-60 min" },
+          "provenance": { "spans": ["src-dough-flaky step 5"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": {
+        "out": { "from": "brown", "vessel": "plate" },
+        "sugar": { "from": "cool_sugar", "vessel": "bowl" }
+      }
+    },
+    {
+      "id": "pie-shell-graham-crumb",
+      "name": "Graham cracker crust",
+      "produces": [{ "port": "out", "product": "pie-shell-baked", "qty": "1 {shell}" }],
+      "params": { "shells": { "kind": "scale", "default": "1 {shell}" } },
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-lemon-chiffon", "spans": ["ing crust 1-4", "step 1-2"] }],
+        "note": "Extracted from the Lemon Chiffon Pie, which makes it inline."
+      },
+      "equipment": {
+        "oven": { "type": "oven" },
+        "processor": { "type": "food-processor" },
+        "plate": { "type": "pie-plate", "diameter": "9 [in_i]" }
+      },
+      "nodes": [
+        { "id": "crackers", "kind": "input", "product": "graham-crackers", "qty": "9", "measured": "before", "note": "whole crackers; about 1 1/4 cups crumbs", "provenance": { "spans": ["src-lemon-chiffon ing crust 1", "src-lemon-chiffon step 1"] } },
+        { "id": "sugar", "kind": "input", "product": "sugar-granulated", "qty": "3 [tbs_us]", "provenance": { "spans": ["src-lemon-chiffon ing crust 2"] } },
+        { "id": "salt", "kind": "input", "product": "salt-table", "qty": "1/8 [tsp_us]", "provenance": { "spans": ["src-lemon-chiffon ing crust 3"] } },
+        { "id": "butter", "kind": "input", "product": "butter-unsalted", "qty": "5 [tbs_us]", "prep": "melted", "provenance": { "spans": ["src-lemon-chiffon ing crust 4"] } },
+        {
+          "id": "preheat",
+          "kind": "op",
+          "technique": "preheat",
+          "actor": "appliance",
+          "uses": ["oven"],
+          "settings": { "oven": "325 [degF]", "rack": "lower-middle" },
+          "effects": { "oven": "325 [degF]" },
+          "text": "Set a rack in the lower-middle position and heat the oven to 325 °F.",
+          "time": { "attention": "passive", "duration": "15 min" },
+          "provenance": { "spans": ["src-lemon-chiffon step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "grind",
+          "kind": "op",
+          "technique": "grind",
+          "in": ["crackers"],
+          "uses": ["processor"],
+          "text": "Process {crackers} in the food processor until finely ground.",
+          "time": { "attention": "active", "duration": "~30 s", "endpoint": { "sensory": "fine crumbs" } },
+          "provenance": { "spans": ["src-lemon-chiffon step 1"] }
+        },
+        {
+          "id": "season",
+          "kind": "op",
+          "technique": "pulse",
+          "in": ["grind", "sugar", "salt"],
+          "uses": ["processor"],
+          "text": "Add {sugar} and {salt} and pulse to combine.",
+          "time": { "attention": "active", "duration": "5-10 s" },
+          "provenance": { "spans": ["src-lemon-chiffon step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "moisten",
+          "kind": "op",
+          "technique": "pulse",
+          "in": ["season", "butter"],
+          "uses": ["processor"],
+          "text": "Add {butter} and pulse until the mixture looks like wet sand.",
+          "time": { "attention": "active", "duration": "15-30 s", "endpoint": { "sensory": "like wet sand" } },
+          "provenance": { "spans": ["src-lemon-chiffon step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "press",
+          "kind": "op",
+          "technique": "press",
+          "in": ["moisten"],
+          "uses": ["plate"],
+          "text": "Press the crumbs evenly over the bottom and up the sides of the 9-inch pie plate.",
+          "time": { "attention": "active", "duration": "2-3 min" },
+          "provenance": { "spans": ["src-lemon-chiffon step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "bake",
+          "kind": "op",
+          "technique": "bake",
+          "in": ["press"],
+          "after": ["preheat"],
+          "uses": ["plate", "oven"],
+          "settings": { "oven": "325 [degF]" },
+          "text": "Bake until lightly browned.",
+          "time": { "attention": "passive", "duration": "15-18 min", "endpoint": { "sensory": "lightly browned" } },
+          "provenance": { "spans": ["src-lemon-chiffon step 2"] }
+        },
+        {
+          "id": "cool",
+          "kind": "op",
+          "technique": "cool",
+          "actor": "food",
+          "in": ["bake"],
+          "uses": ["plate"],
+          "text": "Let the crust cool completely.",
+          "time": { "attention": "passive", "duration": "30-60 min", "endpoint": { "sensory": "room temperature" } },
+          "provenance": { "spans": ["src-lemon-chiffon step 2"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": { "out": { "from": "cool", "vessel": "plate" } }
+    },
+    {
+      "id": "pie-shell-cocoa-crumb",
+      "name": "Cocoa crumb crust",
+      "produces": [{ "port": "out", "product": "pie-shell-baked", "qty": "1 {shell}" }],
+      "params": { "shells": { "kind": "scale", "default": "1 {shell}" } },
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-pb-pie", "spans": ["ing 1-5", "crust steps"] }],
+        "note": "Extracted from the Peanut Butter Pie, which makes it inline. The gluten-free option is the operator's annotation on the flour line."
+      },
+      "equipment": {
+        "oven": { "type": "oven" },
+        "plate": { "type": "pie-plate", "diameter": "9 [in_i]", "note": "standard depth; nonstick or buttered" },
+        "bowl": { "type": "bowl", "size": "medium" },
+        "whisk": { "type": "whisk" },
+        "fork": { "type": "fork" },
+        "rack": { "type": "wire-rack" }
+      },
+      "nodes": [
+        { "id": "butter", "kind": "input", "product": "butter-unsalted", "qty": "6 [tbs_us]", "prep": "melted", "note": "85 g", "provenance": { "spans": ["src-pb-pie ing 1"] } },
+        {
+          "id": "plate_prep",
+          "kind": "choice",
+          "default": "nonstick",
+          "options": {
+            "nonstick": {},
+            "buttered": { "product": "butter-unsalted", "qty_text": "generously, for the plate" }
+          },
+          "provenance": { "spans": ["src-pb-pie ing 1", "src-pb-pie crust step 1"] }
+        },
+        { "id": "sugar", "kind": "input", "product": "sugar-granulated", "qty": "3/4 [cup_us]", "note": "150 g", "provenance": { "spans": ["src-pb-pie ing 2"] } },
+        { "id": "cocoa", "kind": "input", "product": "cocoa-powder", "state": { "process": "natural" }, "qty": "3/4 [cup_us]", "note": "75 g; unsweetened, not Dutch-processed", "provenance": { "spans": ["src-pb-pie ing 3"] } },
+        {
+          "id": "flour",
+          "kind": "choice",
+          "default": "all-purpose",
+          "options": {
+            "all-purpose": { "product": "flour-all-purpose", "qty": "1/2 [cup_us]" },
+            "gf-blend": {
+              "inputs": [
+                { "product": "flour-gluten-free", "qty": "1/2 [cup_us]" },
+                { "product": "xanthan-gum", "qty": "1/8 [tsp_us]" }
+              ]
+            }
+          },
+          "note": "60 g",
+          "provenance": { "spans": ["src-pb-pie ing 4"], "note": "the gf-blend option is the operator's annotation in the library" }
+        },
+        { "id": "salt", "kind": "input", "product": "salt-kosher", "qty": "1/2 [tsp_us]", "provenance": { "spans": ["src-pb-pie ing 5"] } },
+        {
+          "id": "preheat",
+          "kind": "op",
+          "technique": "preheat",
+          "actor": "appliance",
+          "uses": ["oven"],
+          "settings": { "oven": "350 [degF]" },
+          "effects": { "oven": "350 [degF]" },
+          "text": "Heat the oven to 350 °F.",
+          "time": { "attention": "passive", "duration": "15 min" },
+          "provenance": { "spans": ["src-pb-pie crust step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "prep_pan",
+          "kind": "op",
+          "technique": "grease",
+          "in": ["plate_prep"],
+          "uses": ["plate"],
+          "text": "Butter the pie plate generously, unless it's nonstick.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "spans": ["src-pb-pie crust step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "dry",
+          "kind": "op",
+          "technique": "whisk",
+          "in": ["sugar", "cocoa", "flour", "salt"],
+          "uses": ["bowl", "whisk"],
+          "text": "Whisk {sugar}, {cocoa}, {flour}, and {salt} in the medium bowl.",
+          "time": { "attention": "active", "duration": "30-60 s", "endpoint": { "sensory": "uniform" } },
+          "provenance": { "spans": ["src-pb-pie crust step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "moisten",
+          "kind": "op",
+          "technique": "stir",
+          "in": ["dry", "butter"],
+          "uses": ["bowl", "fork"],
+          "text": "Add {butter}, stirring and mashing with a fork until the crumbs are evenly moistened.",
+          "time": { "attention": "active", "duration": "1-2 min", "endpoint": { "sensory": "evenly moistened crumbs" } },
+          "provenance": { "spans": ["src-pb-pie crust step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "press",
+          "kind": "op",
+          "technique": "press",
+          "in": ["moisten", "prep_pan"],
+          "uses": ["plate"],
+          "text": "Press the crumbs evenly over the bottom and up the sides, about 1/4 inch thick.",
+          "time": { "attention": "active", "duration": "2-3 min" },
+          "provenance": { "spans": ["src-pb-pie crust step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "bake",
+          "kind": "op",
+          "technique": "bake",
+          "in": ["press"],
+          "after": ["preheat"],
+          "uses": ["plate", "oven"],
+          "settings": { "oven": "350 [degF]" },
+          "text": "Bake until the crust looks dry and set.",
+          "time": { "attention": "passive", "duration": "10-12 min", "endpoint": { "sensory": "dry and set" } },
+          "provenance": { "spans": ["src-pb-pie crust step 2"] }
+        },
+        {
+          "id": "cool",
+          "kind": "op",
+          "technique": "cool",
+          "actor": "food",
+          "in": ["bake"],
+          "uses": ["plate", "rack"],
+          "text": "Cool completely on a rack.",
+          "time": { "attention": "passive", "duration": "~30 min" },
+          "provenance": { "spans": ["src-pb-pie crust step 2"] }
+        }
+      ],
+      "outputs": { "out": { "from": "cool", "vessel": "plate" } }
+    },
+    {
+      "id": "apple-pie-pecan-bourbon-caramel",
+      "name": "Apple-pecan bourbon-caramel pie",
+      "produces": [{ "port": "out", "product": "apple-pie", "qty": "1 {pie}" }],
+      "params": { "pies": { "kind": "scale", "default": "1 {pie}" } },
+      "provenance": { "status": "paraphrased", "hadPrimarySource": [{ "ref": "src-apple-pecan" }] },
+      "notes": [
+        "One 9-inch pie: 8 large or 12 small slices.",
+        "Leftover caramel-pecan can be spooned onto a lined sheet and cooled into turtles (source); not modeled as an output."
+      ],
+      "equipment": {
+        "oven": { "type": "oven" },
+        "counter": { "type": "work-surface" },
+        "pin": { "type": "rolling-pin" },
+        "flat_plate": { "type": "plate", "note": "any flat plate that fits in the fridge" },
+        "fridge": { "type": "refrigerator" },
+        "pie_plate": { "type": "pie-plate", "diameter": "9 [in_i]" },
+        "shears": { "type": "kitchen-shears", "note": "or a paring knife" },
+        "wash_bowl": { "type": "bowl", "size": "small" },
+        "fork": { "type": "fork" },
+        "brush": { "type": "pastry-brush" },
+        "paper": { "type": "wax-paper" },
+        "weights": { "type": "pie-weights", "note": "or dried beans" },
+        "peeler": { "type": "vegetable-peeler" },
+        "board": { "type": "cutting-board" },
+        "knife": { "type": "paring-knife" },
+        "apple_bowl": { "type": "bowl", "size": "large" },
+        "paste_bowl": { "type": "bowl", "size": "small" },
+        "pot": { "type": "pot", "size": "large", "note": "wide, heavy bottom" },
+        "burner": { "type": "burner" },
+        "saucepan": { "type": "saucepan", "note": "heavy-bottomed" },
+        "thermometer": { "type": "thermometer", "style": "candy" },
+        "spoon": { "type": "spoon" }
+      },
+      "nodes": [
+        { "id": "bench_flour", "kind": "input", "product": "flour-all-purpose", "utility": true, "note": "for dusting", "provenance": { "spans": ["src-apple-pecan ing crust 1"] } },
+        {
+          "id": "dough",
+          "kind": "use",
+          "product": "pie-dough",
+          "qty": "1 {recipe}",
+          "measured": "after",
+          "select": { "implementation": "pie-dough-easy" },
+          "note": "the source names Easy Pie Dough but rolls only one disk",
+          "provenance": { "spans": ["src-apple-pecan ing crust 2", "src-apple-pecan step 1"] }
+        },
+        { "id": "yolk", "kind": "input", "product": "egg-yolk", "state": { "size": "large" }, "qty": "1", "provenance": { "spans": ["src-apple-pecan ing crust 3"] } },
+        { "id": "wash_cream", "kind": "input", "product": "heavy-cream", "qty": "1 [tbs_us]", "provenance": { "spans": ["src-apple-pecan ing crust 4"] } },
+        { "id": "demerara", "kind": "input", "product": "sugar-demerara", "note": "for sprinkling", "provenance": { "spans": ["src-apple-pecan ing crust 5"] } },
+        {
+          "id": "apples",
+          "kind": "input",
+          "product": "apples-baking",
+          "qty": "7/2 [lb_av]",
+          "measured": "before",
+          "note": "tart, e.g. Braeburn, Golden Delicious, Jonathan, or Jonagold",
+          "provenance": { "spans": ["src-apple-pecan ing filling 1"] }
+        },
+        { "id": "lemon_juice", "kind": "input", "product": "lemon-juice", "qty": "4 [foz_us]", "note": "from 2 lemons", "provenance": { "spans": ["src-apple-pecan ing filling 2"] } },
+        { "id": "butter", "kind": "input", "product": "butter-unsalted", "qty": "2 [tbs_us]", "prep": "softened", "provenance": { "spans": ["src-apple-pecan ing filling 3"] } },
+        { "id": "flour", "kind": "input", "product": "flour-all-purpose", "qty": "2 [tbs_us]", "provenance": { "spans": ["src-apple-pecan ing filling 4"] } },
+        { "id": "brown_sugar", "kind": "input", "product": "sugar-brown-dark", "qty": "1/3 [cup_us]", "provenance": { "spans": ["src-apple-pecan ing filling 5"] } },
+        { "id": "sugar", "kind": "input", "product": "sugar-granulated", "qty": "2 [tbs_us]", "provenance": { "spans": ["src-apple-pecan ing filling 6"] } },
+        { "id": "cinnamon", "kind": "input", "product": "cinnamon-ground", "qty": "1/4 [tsp_us]", "provenance": { "spans": ["src-apple-pecan ing filling 7"] } },
+        { "id": "ginger", "kind": "input", "product": "ginger-fresh", "qty": "1/4 [tsp_us]", "measured": "after", "prep": "grated", "provenance": { "spans": ["src-apple-pecan ing filling 8"] } },
+        { "id": "salt", "kind": "input", "product": "salt-kosher", "qty": "1/4 [tsp_us]", "provenance": { "spans": ["src-apple-pecan ing filling 9"] } },
+        { "id": "allspice", "kind": "input", "product": "allspice-ground", "qty": "1 {pinch}", "provenance": { "spans": ["src-apple-pecan ing filling 10"] } },
+        { "id": "nutmeg", "kind": "input", "product": "nutmeg-whole", "qty": "1 {pinch}", "measured": "after", "prep": "freshly grated", "provenance": { "spans": ["src-apple-pecan ing filling 11"] } },
+        { "id": "caramel_sugar", "kind": "input", "product": "sugar-granulated", "qty": "1 [cup_us]", "provenance": { "spans": ["src-apple-pecan ing caramel 1"] } },
+        { "id": "caramel_butter", "kind": "input", "product": "butter-unsalted", "qty": "1/2 [cup_us]", "note": "1 stick", "provenance": { "spans": ["src-apple-pecan ing caramel 2"] } },
+        { "id": "cream", "kind": "input", "product": "heavy-cream", "qty": "2/3 [cup_us]", "provenance": { "spans": ["src-apple-pecan ing caramel 3"] } },
+        { "id": "corn_syrup", "kind": "input", "product": "corn-syrup-light", "qty": "1/4 [cup_us]", "provenance": { "spans": ["src-apple-pecan ing caramel 4"] } },
+        {
+          "id": "syrup",
+          "kind": "choice",
+          "default": "maple",
+          "options": {
+            "maple": { "product": "maple-syrup", "qty": "2 [tbs_us]" },
+            "sorghum": { "product": "sorghum-syrup", "qty": "2 [tbs_us]" }
+          },
+          "provenance": { "spans": ["src-apple-pecan ing caramel 5"] }
+        },
+        { "id": "bourbon", "kind": "input", "product": "bourbon", "qty": "2 [tbs_us]", "provenance": { "spans": ["src-apple-pecan ing caramel 6"] } },
+        { "id": "molasses", "kind": "input", "product": "molasses-blackstrap", "qty": "1 [tbs_us]", "provenance": { "spans": ["src-apple-pecan ing caramel 7"] } },
+        { "id": "caramel_salt", "kind": "input", "product": "salt-kosher", "qty": "1/2 [tsp_us]", "provenance": { "spans": ["src-apple-pecan ing caramel 8"] } },
+        { "id": "pecans", "kind": "input", "product": "pecans", "state": { "form": "whole" }, "qty": "5/2 [cup_us]", "prep": "toasted", "provenance": { "spans": ["src-apple-pecan ing caramel 9"] } },
+        {
+          "id": "preheat",
+          "kind": "op",
+          "technique": "preheat",
+          "actor": "appliance",
+          "uses": ["oven"],
+          "settings": { "oven": "350 [degF]" },
+          "effects": { "oven": "350 [degF]" },
+          "text": "Heat the oven to 350 °F.",
+          "time": { "attention": "passive", "duration": "15 min" },
+          "provenance": { "spans": ["src-apple-pecan step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "roll",
+          "kind": "op",
+          "technique": "roll",
+          "in": [{ "from": "dough", "qty": "1 {crust}" }, "bench_flour"],
+          "uses": ["counter", "pin"],
+          "text": "Roll {dough} on a lightly floured counter into a circle about 12 inches across.",
+          "time": { "attention": "active", "duration": "3-5 min" },
+          "provenance": { "spans": ["src-apple-pecan step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "rest",
+          "kind": "op",
+          "technique": "chill",
+          "actor": "food",
+          "in": ["roll"],
+          "uses": ["flat_plate", "fridge"],
+          "text": "Slide it onto a plate, roll up the overhanging edge, and refrigerate.",
+          "time": { "attention": "passive", "duration": "30 min" },
+          "provenance": { "spans": ["src-apple-pecan step 1"] }
+        },
+        {
+          "id": "wash",
+          "kind": "op",
+          "technique": "whisk",
+          "in": ["yolk", "wash_cream"],
+          "uses": ["wash_bowl", "fork"],
+          "text": "Whisk {yolk} with {wash_cream}.",
+          "time": { "attention": "active", "duration": "30 s" },
+          "provenance": { "spans": ["src-apple-pecan step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "fit",
+          "kind": "op",
+          "technique": "fit",
+          "in": ["rest"],
+          "uses": ["pie_plate", "shears"],
+          "text": "Move the dough into the 9-inch pie plate, trim it at the rim, and crimp the edge.",
+          "time": { "attention": "active", "duration": "3-5 min" },
+          "provenance": { "spans": ["src-apple-pecan step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "glaze",
+          "kind": "op",
+          "technique": "brush",
+          "in": ["fit", "wash", "demerara"],
+          "uses": ["pie_plate", "brush"],
+          "text": "Brush only the crimped edge with the egg wash and sprinkle it with {demerara}. Keep both off the bottom, or the wax paper will stick.",
+          "time": { "attention": "active", "duration": "1-2 min" },
+          "provenance": { "spans": ["src-apple-pecan step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "weigh_down",
+          "kind": "op",
+          "technique": "line",
+          "in": ["glaze"],
+          "uses": ["pie_plate", "paper", "weights"],
+          "text": "Line the bottom with a round of wax paper and fill with pie weights or dried beans.",
+          "time": { "attention": "active", "duration": "1-2 min" },
+          "provenance": { "spans": ["src-apple-pecan step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "bake_edge",
+          "kind": "op",
+          "technique": "bake",
+          "in": ["weigh_down"],
+          "after": ["preheat"],
+          "uses": ["pie_plate", "oven"],
+          "settings": { "oven": "350 [degF]" },
+          "text": "Bake until the edge is golden.",
+          "time": { "attention": "passive", "duration": "~15 min", "endpoint": { "sensory": "edge golden" } },
+          "provenance": { "spans": ["src-apple-pecan step 1"] }
+        },
+        {
+          "id": "unweight",
+          "kind": "op",
+          "technique": "transfer",
+          "in": ["bake_edge"],
+          "uses": ["pie_plate", "paper", "weights"],
+          "text": "Lift out the weights and the paper.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "spans": ["src-apple-pecan step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "bake_bottom",
+          "kind": "op",
+          "technique": "bake",
+          "in": ["unweight"],
+          "uses": ["pie_plate", "oven"],
+          "settings": { "oven": "350 [degF]" },
+          "text": "Bake until the bottom and sides are golden.",
+          "time": { "attention": "passive", "duration": "~5 min", "endpoint": { "sensory": "bottom and sides golden" } },
+          "provenance": { "spans": ["src-apple-pecan step 1"] }
+        },
+        {
+          "id": "cool_shell",
+          "kind": "op",
+          "technique": "cool",
+          "actor": "food",
+          "in": ["bake_bottom"],
+          "uses": ["pie_plate"],
+          "text": "Let the shell cool slightly.",
+          "time": { "attention": "passive", "duration": "5-10 min" },
+          "provenance": { "spans": ["src-apple-pecan step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "peel",
+          "kind": "op",
+          "technique": "peel",
+          "in": ["apples"],
+          "uses": ["peeler"],
+          "text": "Peel {apples} partway, in a spiral from stem to base, taking off about half the skin and leaving a stripe on each.",
+          "time": { "attention": "active", "duration": "8-12 min" },
+          "provenance": { "spans": ["src-apple-pecan step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "slice",
+          "kind": "op",
+          "technique": "cut",
+          "in": ["peel"],
+          "uses": ["board", "knife"],
+          "text": "Core the apples and cut them into 1/4-inch slices.",
+          "time": { "attention": "active", "duration": "8-12 min" },
+          "provenance": { "spans": ["src-apple-pecan step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "acidulate",
+          "kind": "op",
+          "technique": "toss",
+          "in": ["slice", "lemon_juice"],
+          "uses": ["apple_bowl"],
+          "text": "Toss the slices with {lemon_juice} in the large bowl.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "spans": ["src-apple-pecan step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "paste",
+          "kind": "op",
+          "technique": "stir",
+          "in": ["butter", "flour"],
+          "uses": ["paste_bowl"],
+          "text": "Mash {butter} and {flour} into a smooth paste.",
+          "time": { "attention": "active", "duration": "1 min", "endpoint": { "sensory": "smooth paste" } },
+          "provenance": { "spans": ["src-apple-pecan step 3"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "season",
+          "kind": "op",
+          "technique": "stir",
+          "in": ["acidulate", "paste", "brown_sugar", "sugar", "cinnamon", "ginger", "salt", "allspice", "nutmeg"],
+          "uses": ["apple_bowl"],
+          "text": "Add the paste, {brown_sugar}, {sugar}, {cinnamon}, {ginger}, {salt}, {allspice}, and {nutmeg} to the apples and stir to combine.",
+          "time": { "attention": "active", "duration": "1-2 min" },
+          "provenance": { "spans": ["src-apple-pecan step 4"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "cook_apples",
+          "kind": "op",
+          "technique": "cook",
+          "in": ["season"],
+          "uses": ["pot", "burner"],
+          "settings": { "burner": "medium" },
+          "text": "Scrape into the wide pot and cook, stirring now and then, until the apples are soft but not falling apart.",
+          "time": { "attention": { "class": "intermittent", "polls": "4-6" }, "duration": "~20 min", "endpoint": { "sensory": "soft but holding their shape" } },
+          "provenance": { "spans": ["src-apple-pecan step 4"], "authored": ["time.attention.polls"] }
+        },
+        {
+          "id": "cool_apples",
+          "kind": "op",
+          "technique": "cool",
+          "actor": "food",
+          "in": ["cook_apples"],
+          "uses": ["pot"],
+          "text": "Let the apples cool slightly.",
+          "time": { "attention": "passive", "duration": "10 min" },
+          "provenance": { "spans": ["src-apple-pecan step 4", "src-apple-pecan step 5"], "authored": ["time.duration"], "note": "the caramel is made meanwhile" }
+        },
+        {
+          "id": "fill",
+          "kind": "op",
+          "technique": "transfer",
+          "in": ["cool_apples", "cool_shell"],
+          "uses": ["pie_plate"],
+          "text": "Scrape the apples into the baked shell.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "spans": ["src-apple-pecan step 4"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "caramel",
+          "kind": "op",
+          "technique": "cook",
+          "in": ["caramel_sugar", "caramel_butter", "cream", "corn_syrup", "syrup", "bourbon", "molasses", "caramel_salt"],
+          "uses": ["saucepan", "burner"],
+          "settings": { "burner": "medium" },
+          "text": "Cook {caramel_sugar}, {caramel_butter}, {cream}, {corn_syrup}, {syrup}, {bourbon}, {molasses}, and {caramel_salt} in the heavy saucepan, stirring, until fully combined.",
+          "time": { "attention": "active", "duration": "~2 min", "endpoint": { "sensory": "fully combined" } },
+          "provenance": { "spans": ["src-apple-pecan step 5"] }
+        },
+        {
+          "id": "boil",
+          "kind": "op",
+          "technique": "boil",
+          "in": ["caramel"],
+          "uses": ["saucepan", "burner", "thermometer"],
+          "settings": { "burner": "medium-high" },
+          "text": "Stop stirring, raise the heat to medium-high, and cook to 236 °F.",
+          "time": { "attention": "active", "duration": "~5 min", "endpoint": { "measurable": "236 [degF]" } },
+          "provenance": { "spans": ["src-apple-pecan step 5"] }
+        },
+        {
+          "id": "cool_caramel",
+          "kind": "op",
+          "technique": "cool",
+          "actor": "food",
+          "in": ["boil"],
+          "uses": ["saucepan", "thermometer"],
+          "text": "Off the heat, let the caramel cool to 190 °F.",
+          "time": { "attention": "passive", "duration": "~3 min", "endpoint": { "measurable": "190 [degF]" } },
+          "provenance": { "spans": ["src-apple-pecan step 5"] }
+        },
+        {
+          "id": "add_pecans",
+          "kind": "op",
+          "technique": "stir",
+          "in": ["cool_caramel", "pecans"],
+          "uses": ["saucepan", "spoon"],
+          "text": "Stir in {pecans}.",
+          "time": { "attention": "active", "duration": "30 s" },
+          "provenance": { "spans": ["src-apple-pecan step 5"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "top",
+          "kind": "op",
+          "technique": "spread",
+          "in": ["fill", "add_pecans"],
+          "uses": ["pie_plate", "spoon"],
+          "text": "Spoon the caramel and pecans over the apples, patting them into an even layer. Use as much as you like.",
+          "time": { "attention": "active", "duration": "2-3 min" },
+          "provenance": { "spans": ["src-apple-pecan step 5"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "cool",
+          "kind": "op",
+          "technique": "cool",
+          "actor": "food",
+          "in": ["top"],
+          "uses": ["pie_plate"],
+          "text": "Let the pie cool to room temperature, then slice and serve.",
+          "time": { "attention": "passive", "duration": "2-3 h", "endpoint": { "sensory": "room temperature" } },
+          "provenance": { "spans": ["src-apple-pecan step 5"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": { "out": { "from": "cool", "vessel": "pie_plate" } }
+    },
+    {
+      "id": "apple-pie-gooey",
+      "name": "Gooey deep-dish apple pie",
+      "produces": [{ "port": "out", "product": "apple-pie", "qty": "1 {pie}" }],
+      "params": { "pies": { "kind": "scale", "default": "1 {pie}" } },
+      "provenance": { "status": "paraphrased", "hadPrimarySource": [{ "ref": "src-apple-gooey" }] },
+      "notes": [
+        "Serves 8 to 12.",
+        "The source's headnote picks the apples and sets the sugar by their sweetness (not in the operator's copy).",
+        "The source also gives a sous-vide method for the first cooking stage (160 °F for 1 h in a bag, then thickened on the stove). Not modeled: a choice can't swap op sequences yet."
+      ],
+      "equipment": {
+        "oven": { "type": "oven" },
+        "hot_sheet": { "type": "rimmed-baking-sheet", "note": "heavy; heats with the oven" },
+        "bowl": { "type": "bowl", "size": "large" },
+        "pot": { "type": "dutch-oven" },
+        "burner": { "type": "burner" },
+        "thermometer": { "type": "thermometer", "style": "instant-read" },
+        "spatula": { "type": "rubber-spatula" },
+        "cool_sheet": { "type": "rimmed-baking-sheet" },
+        "counter": { "type": "work-surface" },
+        "pin": { "type": "rolling-pin" },
+        "plate": { "type": "pie-plate", "diameter": "9 [in_i]" },
+        "shears": { "type": "kitchen-shears" },
+        "knife": { "type": "paring-knife" },
+        "brush": { "type": "pastry-brush" }
+      },
+      "nodes": [
+        { "id": "apples", "kind": "input", "product": "apples-baking", "qty": "5 [lb_av]", "measured": "before", "prep": "peeled, cored, and sliced 1/2 inch thick", "note": "2.25 kg", "provenance": { "spans": ["src-apple-gooey ing 1"] } },
+        { "id": "sugar", "kind": "input", "product": "sugar-granulated", "qty": "1/2-3/4 [cup_us]", "note": "100-150 g, by the apples' sweetness", "provenance": { "spans": ["src-apple-gooey ing 2"] } },
+        { "id": "cornstarch", "kind": "input", "product": "cornstarch", "qty": "2 [tbs_us]", "note": "1/2 oz; 15 g", "provenance": { "spans": ["src-apple-gooey ing 3"] } },
+        { "id": "cinnamon", "kind": "input", "product": "cinnamon-ground", "qty": "1/2 [tsp_us]", "provenance": { "spans": ["src-apple-gooey ing 4"] } },
+        { "id": "lemon", "kind": "input", "product": "lemon", "qty": "1", "prep": "2 tsp juice and 1 tsp grated zest", "provenance": { "spans": ["src-apple-gooey ing 5"] } },
+        {
+          "id": "dough",
+          "kind": "use",
+          "product": "pie-dough",
+          "qty": "1 {recipe}",
+          "measured": "after",
+          "select": { "implementation": "pie-dough-easy" },
+          "provenance": { "spans": ["src-apple-gooey ing 6"] }
+        },
+        { "id": "white", "kind": "input", "product": "egg-white", "qty": "1", "prep": "lightly beaten", "provenance": { "spans": ["src-apple-gooey ing 7", "src-apple-gooey step 6"] } },
+        { "id": "top_sugar", "kind": "input", "product": "sugar-granulated", "qty": "1 [tbs_us]", "provenance": { "spans": ["src-apple-gooey ing 2", "src-apple-gooey step 6"] } },
+        {
+          "id": "preheat",
+          "kind": "op",
+          "technique": "preheat",
+          "actor": "appliance",
+          "uses": ["oven", "hot_sheet"],
+          "settings": { "oven": "425 [degF]", "rack": "lower-middle" },
+          "effects": { "oven": "425 [degF]", "hot_sheet": "hot" },
+          "text": "Set a rack in the lower-middle position with the heavy rimmed baking sheet on it, and heat the oven to 425 °F.",
+          "time": { "attention": "passive", "duration": "20-30 min" },
+          "provenance": { "spans": ["src-apple-gooey step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "toss",
+          "kind": "op",
+          "technique": "toss",
+          "in": ["apples", "sugar", "cornstarch", "cinnamon", "lemon"],
+          "uses": ["bowl"],
+          "text": "Toss {apples} with {sugar}, {cornstarch}, {cinnamon}, and the juice and zest of {lemon} until well coated.",
+          "time": { "attention": "active", "duration": "1-2 min", "endpoint": { "sensory": "well coated" } },
+          "provenance": { "spans": ["src-apple-gooey step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "macerate",
+          "kind": "op",
+          "technique": "rest",
+          "actor": "food",
+          "in": ["toss"],
+          "uses": ["bowl"],
+          "text": "Let rest.",
+          "time": { "attention": "passive", "duration": "10 min" },
+          "provenance": { "spans": ["src-apple-gooey step 1"] }
+        },
+        {
+          "id": "warm",
+          "kind": "op",
+          "technique": "heat",
+          "in": ["macerate"],
+          "uses": ["pot", "burner", "spatula"],
+          "settings": { "burner": "low" },
+          "text": "Move the apples and their juices to the Dutch oven and heat over low, stirring constantly, until lightly steaming.",
+          "time": { "attention": "active", "duration": "3-5 min", "endpoint": { "sensory": "lightly steaming" } },
+          "provenance": { "spans": ["src-apple-gooey step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "steep",
+          "kind": "op",
+          "technique": "cook",
+          "in": ["warm"],
+          "uses": ["pot", "burner", "thermometer", "spatula"],
+          "settings": { "burner": "lowest" },
+          "text": "Cover and cook on the lowest setting, stirring often and keeping it below 160 °F. Don't let the liquid boil.",
+          "time": { "attention": { "class": "intermittent", "poll_every": "2-3 min" }, "duration": "20 min", "endpoint": { "sensory": "below 160 °F throughout; never boiling" } },
+          "provenance": { "spans": ["src-apple-gooey step 2"], "authored": ["time.attention.poll_every"] }
+        },
+        {
+          "id": "thicken",
+          "kind": "op",
+          "technique": "cook",
+          "in": ["steep"],
+          "uses": ["pot", "burner", "spatula"],
+          "settings": { "burner": "medium-high" },
+          "text": "Raise the heat to medium-high and cook, stirring often, until a spatula dragged across the bottom leaves a trail that closes very slowly.",
+          "time": { "attention": "active", "duration": "~10 min", "endpoint": { "sensory": "a trail across the bottom closes very slowly" } },
+          "provenance": { "spans": ["src-apple-gooey step 2"] }
+        },
+        {
+          "id": "spread",
+          "kind": "op",
+          "technique": "transfer",
+          "in": ["thicken"],
+          "uses": ["cool_sheet", "spatula"],
+          "text": "Spread the apples in a single layer on a rimmed baking sheet.",
+          "time": { "attention": "active", "duration": "1-2 min" },
+          "provenance": { "spans": ["src-apple-gooey step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "cool_filling",
+          "kind": "op",
+          "technique": "cool",
+          "actor": "food",
+          "in": ["spread"],
+          "uses": ["cool_sheet"],
+          "text": "Let cool completely.",
+          "time": { "attention": "passive", "duration": "~1 h", "endpoint": { "sensory": "completely cool" } },
+          "provenance": { "spans": ["src-apple-gooey step 2"] }
+        },
+        {
+          "id": "roll_bottom",
+          "kind": "op",
+          "technique": "roll",
+          "in": [{ "from": "dough", "qty": "1 {crust}" }],
+          "uses": ["counter", "pin"],
+          "text": "Roll {dough} into a circle about 12 inches across.",
+          "time": { "attention": "active", "duration": "3-5 min" },
+          "provenance": { "spans": ["src-apple-gooey step 4"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "line_plate",
+          "kind": "op",
+          "technique": "fit",
+          "in": ["roll_bottom"],
+          "uses": ["plate"],
+          "text": "Move it into the 9-inch pie plate.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "spans": ["src-apple-gooey step 4"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "fill",
+          "kind": "op",
+          "technique": "transfer",
+          "in": ["line_plate", "cool_filling"],
+          "uses": ["plate"],
+          "text": "Pile in the filling until it all fits.",
+          "time": { "attention": "active", "duration": "2-3 min" },
+          "provenance": { "spans": ["src-apple-gooey step 4"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "roll_top",
+          "kind": "op",
+          "technique": "roll",
+          "in": [{ "from": "dough", "qty": "remainder" }],
+          "uses": ["counter", "pin"],
+          "text": "Roll {dough} into a circle about 12 inches across.",
+          "time": { "attention": "active", "duration": "3-5 min" },
+          "provenance": { "spans": ["src-apple-gooey step 4"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "cover",
+          "kind": "op",
+          "technique": "layer",
+          "in": ["fill", "roll_top"],
+          "uses": ["plate"],
+          "text": "Lay it over the filling.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "spans": ["src-apple-gooey step 4"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "seal",
+          "kind": "op",
+          "technique": "crimp",
+          "in": ["cover"],
+          "uses": ["plate", "shears"],
+          "text": "Trim both crusts to a 1/2-inch overhang. Fold the edges down together, tucking them between the bottom crust and the plate all the way around, then crimp.",
+          "time": { "attention": "active", "duration": "4-6 min" },
+          "provenance": { "spans": ["src-apple-gooey step 5"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "vent",
+          "kind": "op",
+          "technique": "cut",
+          "in": ["seal"],
+          "uses": ["knife"],
+          "text": "Cut 5 slits in the top.",
+          "time": { "attention": "active", "duration": "30 s" },
+          "provenance": { "spans": ["src-apple-gooey step 5"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "glaze",
+          "kind": "op",
+          "technique": "brush",
+          "in": ["vent", "white", "top_sugar"],
+          "uses": ["brush"],
+          "text": "Brush the top evenly with {white} and sprinkle with {top_sugar}.",
+          "time": { "attention": "active", "duration": "1-2 min" },
+          "provenance": { "spans": ["src-apple-gooey step 6"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "bake_hot",
+          "kind": "op",
+          "technique": "bake",
+          "in": ["glaze"],
+          "after": ["preheat"],
+          "uses": ["plate", "hot_sheet", "oven"],
+          "settings": { "oven": "425 [degF]" },
+          "text": "Set the pie on the hot sheet and bake until light golden brown.",
+          "time": { "attention": "passive", "duration": "~20 min", "endpoint": { "sensory": "light golden brown" } },
+          "provenance": { "spans": ["src-apple-gooey step 6"] }
+        },
+        {
+          "id": "bake_low",
+          "kind": "op",
+          "technique": "bake",
+          "in": ["bake_hot"],
+          "uses": ["plate", "hot_sheet", "oven"],
+          "settings": { "oven": "375 [degF]" },
+          "effects": { "oven": "375 [degF]" },
+          "text": "Lower the oven to 375 °F and bake until deep golden brown.",
+          "time": { "attention": "passive", "duration": "~25 min", "endpoint": { "sensory": "deep golden brown" } },
+          "provenance": { "spans": ["src-apple-gooey step 6"] }
+        },
+        {
+          "id": "cool",
+          "kind": "op",
+          "technique": "cool",
+          "actor": "food",
+          "in": ["bake_low"],
+          "uses": ["plate"],
+          "text": "Let cool at room temperature before serving.",
+          "time": { "attention": "passive", "duration": ">=4 h" },
+          "provenance": { "spans": ["src-apple-gooey step 6"] }
+        }
+      ],
+      "outputs": { "out": { "from": "cool", "vessel": "plate" } }
+    },
+    {
+      "id": "lemon-chiffon-pie",
+      "name": "Lemon chiffon pie",
+      "produces": [{ "port": "out", "product": "lemon-chiffon-pie", "qty": "1 {pie}" }],
+      "params": { "pies": { "kind": "scale", "default": "1 {pie}" } },
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-lemon-chiffon" }],
+        "note": "Headnote: whisk the curd base well so no cornstarch clumps or streaks of white remain; pasteurized whites can replace the 3 raw whites."
+      },
+      "notes": ["Serves 8 to 10."],
+      "equipment": {
+        "gel_bowls": { "type": "bowl", "size": "small", "count": "2" },
+        "saucepan": { "type": "saucepan", "size": "medium" },
+        "whisk": { "type": "whisk" },
+        "burner": { "type": "burner" },
+        "thermometer": { "type": "thermometer", "style": "instant-read" },
+        "strainer": { "type": "strainer", "mesh": "fine" },
+        "strain_bowl": { "type": "bowl" },
+        "freezer": { "type": "freezer" },
+        "mixer": { "type": "stand-mixer", "attachment": "whisk" },
+        "spatula": { "type": "rubber-spatula" },
+        "fridge": { "type": "refrigerator" },
+        "zester": { "type": "rasp-grater" },
+        "juicer": { "type": "citrus-juicer" }
+      },
+      "nodes": [
+        {
+          "id": "shell",
+          "kind": "use",
+          "product": "pie-shell-baked",
+          "qty": "1 {shell}",
+          "measured": "after",
+          "select": { "implementation": "pie-shell-graham-crumb" },
+          "provenance": { "spans": ["src-lemon-chiffon ing crust 1-4", "src-lemon-chiffon step 1-2"] }
+        },
+        { "id": "gelatin", "kind": "input", "product": "gelatin-unflavored", "qty": "1 [tsp_us]", "provenance": { "spans": ["src-lemon-chiffon ing filling 1"] } },
+        { "id": "water", "kind": "input", "product": "water", "utility": true, "qty": "4 [tbs_us]", "provenance": { "spans": ["src-lemon-chiffon ing filling 2"] } },
+        { "id": "eggs", "kind": "input", "product": "egg", "state": { "size": "large" }, "qty": "5", "note": "2 whole, 3 separated", "provenance": { "spans": ["src-lemon-chiffon ing filling 3"] } },
+        { "id": "sugar", "kind": "input", "product": "sugar-granulated", "qty": "5/4 [cup_us]", "note": "8 3/4 oz", "provenance": { "spans": ["src-lemon-chiffon ing filling 4"] } },
+        { "id": "cornstarch", "kind": "input", "product": "cornstarch", "qty": "1 [tbs_us]", "provenance": { "spans": ["src-lemon-chiffon ing filling 5"] } },
+        { "id": "salt", "kind": "input", "product": "salt-table", "qty": "1/8 [tsp_us]", "provenance": { "spans": ["src-lemon-chiffon ing filling 6"] } },
+        { "id": "lemons", "kind": "input", "product": "lemon", "qty": "4", "measured": "before", "prep": "1 tbsp grated zest and 3/4 cup juice", "provenance": { "spans": ["src-lemon-chiffon ing filling 7"] } },
+        { "id": "cream", "kind": "input", "product": "heavy-cream", "qty": "1/4 [cup_us]", "provenance": { "spans": ["src-lemon-chiffon ing filling 8"] } },
+        { "id": "cream_cheese", "kind": "input", "product": "cream-cheese", "qty": "4 [oz_av]", "prep": "cut into 1/2-inch pieces, softened", "provenance": { "spans": ["src-lemon-chiffon ing filling 9"] } },
+        {
+          "id": "whipped",
+          "kind": "use",
+          "optional": true,
+          "product": "whipped-cream",
+          "state": { "peak": "soft" },
+          "qty": "1 [cup_us]",
+          "measured": "before",
+          "bind": { "sweetener": { "product": "sugar-granulated", "qty": "1 [tbs_us]" } },
+          "select": { "implementation": "whipped-cream-electric-mixer" },
+          "provenance": {
+            "spans": ["src-lemon-chiffon headnote"],
+            "authored": ["qty", "bind.sweetener.qty", "state.peak", "select"],
+            "note": "The source only says to serve it with lightly sweetened whipped cream. The mixer is pinned because the pie already uses the stand mixer."
+          }
+        },
+        {
+          "id": "bloom",
+          "kind": "op",
+          "technique": "bloom",
+          "actor": "food",
+          "in": ["gelatin", "water"],
+          "uses": ["gel_bowls"],
+          "out": { "first": { "vessel": "gel_bowls" }, "second": { "vessel": "gel_bowls" } },
+          "text": "Divide {water} between the two small bowls and sprinkle half of {gelatin} over each. Let sit until softened.",
+          "time": { "attention": "passive", "duration": "~5 min", "endpoint": { "sensory": "gelatin softened" } },
+          "provenance": { "spans": ["src-lemon-chiffon step 3"] }
+        },
+        {
+          "id": "separate",
+          "kind": "op",
+          "technique": "separate",
+          "in": [{ "from": "eggs", "qty": "3" }],
+          "uses": ["saucepan", "mixer"],
+          "out": { "yolk": { "vessel": "saucepan" }, "white": { "vessel": "mixer" } },
+          "text": "Separate {eggs}: the yolks into the saucepan, the whites into the mixer bowl.",
+          "time": { "attention": "active", "duration": "1-2 min" },
+          "provenance": { "spans": ["src-lemon-chiffon ing filling 3", "src-lemon-chiffon step 4"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "base",
+          "kind": "op",
+          "technique": "whisk",
+          "in": [{ "from": "eggs", "qty": "remainder" }, "separate.yolk"],
+          "uses": ["saucepan", "whisk"],
+          "text": "Whisk {eggs} into the yolks until thoroughly combined.",
+          "time": { "attention": "active", "duration": "30-60 s", "endpoint": { "sensory": "no streaks of white" } },
+          "provenance": { "spans": ["src-lemon-chiffon step 4", "src-lemon-chiffon headnote"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "sweeten",
+          "kind": "op",
+          "technique": "whisk",
+          "in": ["base", { "from": "sugar", "qty": "1 [cup_us]" }, "cornstarch", "salt"],
+          "uses": ["saucepan", "whisk"],
+          "text": "Whisk in {sugar}, {cornstarch}, and {salt} until no clumps of cornstarch remain.",
+          "time": { "attention": "active", "duration": "1 min", "endpoint": { "sensory": "no cornstarch clumps" } },
+          "provenance": { "spans": ["src-lemon-chiffon step 4", "src-lemon-chiffon headnote"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "zest_juice",
+          "kind": "op",
+          "technique": "zest",
+          "in": ["lemons"],
+          "uses": ["zester", "juicer"],
+          "text": "Grate the zest of {lemons} and squeeze their juice.",
+          "time": { "attention": "active", "duration": "5-8 min" },
+          "provenance": { "spans": ["src-lemon-chiffon ing filling 7"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "flavor",
+          "kind": "op",
+          "technique": "whisk",
+          "in": ["sweeten", "zest_juice", "cream"],
+          "uses": ["saucepan", "whisk"],
+          "text": "Whisk in the lemon zest and juice and {cream}.",
+          "time": { "attention": "active", "duration": "30 s" },
+          "provenance": { "spans": ["src-lemon-chiffon step 4"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "thicken",
+          "kind": "op",
+          "technique": "cook",
+          "in": ["flavor"],
+          "uses": ["saucepan", "burner", "whisk", "thermometer"],
+          "settings": { "burner": "medium-low" },
+          "text": "Cook, stirring constantly, until thickened and slightly translucent.",
+          "time": { "attention": "active", "duration": "4-5 min", "endpoint": { "measurable": "170 [degF]", "sensory": "thickened and slightly translucent" } },
+          "provenance": { "spans": ["src-lemon-chiffon step 4"] }
+        },
+        {
+          "id": "curd",
+          "kind": "op",
+          "technique": "stir",
+          "in": ["thicken", "bloom.first"],
+          "uses": ["saucepan"],
+          "text": "Stir in one bowl of softened gelatin until dissolved, then take the pan off the heat and let stand.",
+          "time": { "attention": "passive", "duration": "2 min" },
+          "provenance": { "spans": ["src-lemon-chiffon step 4"] }
+        },
+        {
+          "id": "strain_layer",
+          "kind": "op",
+          "technique": "strain",
+          "in": [{ "from": "curd", "qty": "5/4 [cup_us]" }],
+          "uses": ["strainer", "strain_bowl"],
+          "text": "Pour {curd} through the fine-mesh strainer set over a bowl.",
+          "time": { "attention": "active", "duration": "1-2 min" },
+          "provenance": { "spans": ["src-lemon-chiffon step 5"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "layer",
+          "kind": "op",
+          "technique": "transfer",
+          "in": ["strain_layer", "shell"],
+          "uses": ["strain_bowl"],
+          "text": "Pour the strained curd into {shell}. Don't wash the strainer or the bowl.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "spans": ["src-lemon-chiffon step 5"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "freeze",
+          "kind": "op",
+          "technique": "chill",
+          "actor": "food",
+          "in": ["layer"],
+          "uses": ["freezer"],
+          "text": "Put the pie in the freezer while you make the chiffon.",
+          "time": { "attention": "passive", "duration": "10-15 min" },
+          "provenance": { "spans": ["src-lemon-chiffon step 5", "src-lemon-chiffon step 6"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "enrich",
+          "kind": "op",
+          "technique": "whisk",
+          "in": [{ "from": "curd", "qty": "remainder" }, "bloom.second", "cream_cheese"],
+          "uses": ["saucepan", "whisk", "burner"],
+          "text": "Whisk the second bowl of gelatin and {cream_cheese} into {curd}. If the cream cheese doesn't melt, set the pan over low heat briefly.",
+          "time": { "attention": "active", "duration": "1-2 min", "endpoint": { "sensory": "smooth; cream cheese melted" } },
+          "provenance": { "spans": ["src-lemon-chiffon step 5"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "strain_rest",
+          "kind": "op",
+          "technique": "strain",
+          "in": ["enrich"],
+          "after": ["layer"],
+          "uses": ["strainer", "strain_bowl"],
+          "text": "Pour it through the strainer into the now-empty bowl.",
+          "time": { "attention": "active", "duration": "1-2 min" },
+          "provenance": { "spans": ["src-lemon-chiffon step 5"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "foam",
+          "kind": "op",
+          "technique": "whip",
+          "in": ["separate.white"],
+          "uses": ["mixer"],
+          "settings": { "mixer": "medium-low" },
+          "text": "Whip the whites on medium-low until foamy.",
+          "time": { "attention": "active", "duration": "~2 min", "endpoint": { "sensory": "foamy" } },
+          "provenance": { "spans": ["src-lemon-chiffon step 6"] }
+        },
+        {
+          "id": "meringue",
+          "kind": "op",
+          "technique": "whip",
+          "in": ["foam", { "from": "sugar", "qty": "remainder" }],
+          "uses": ["mixer"],
+          "settings": { "mixer": "medium-high" },
+          "text": "Raise the speed to medium-high, slowly add {sugar}, and whip until stiff and glossy.",
+          "time": { "attention": "active", "duration": "~4 min", "endpoint": { "sensory": "stiff, glossy peaks" } },
+          "provenance": { "spans": ["src-lemon-chiffon step 6"] }
+        },
+        {
+          "id": "chiffon",
+          "kind": "op",
+          "technique": "fold",
+          "in": ["meringue", "strain_rest"],
+          "uses": ["mixer", "spatula"],
+          "settings": { "mixer": "medium" },
+          "text": "Add the curd and cream cheese mixture and whip on medium until only a few streaks remain. Take the bowl off, scrape it down, and stir by hand until no streaks remain.",
+          "time": { "attention": "active", "duration": "~1 min", "endpoint": { "sensory": "no streaks" } },
+          "provenance": { "spans": ["src-lemon-chiffon step 6"] }
+        },
+        {
+          "id": "assemble",
+          "kind": "op",
+          "technique": "transfer",
+          "in": ["freeze", "chiffon"],
+          "uses": ["spatula"],
+          "text": "Take the pie out of the freezer and gently pour the chiffon over the curd, letting it mound slightly in the center.",
+          "time": { "attention": "active", "duration": "1-2 min" },
+          "provenance": { "spans": ["src-lemon-chiffon step 6"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "set",
+          "kind": "op",
+          "technique": "chill",
+          "actor": "food",
+          "in": ["assemble"],
+          "uses": ["fridge"],
+          "text": "Refrigerate until set.",
+          "time": { "attention": "passive", "duration": ">=4 h" },
+          "hold": { "condition": "fridge", "max": "2 d" },
+          "provenance": { "spans": ["src-lemon-chiffon step 6"] }
+        },
+        {
+          "id": "serve",
+          "kind": "op",
+          "technique": "serve",
+          "in": ["set", "whipped"],
+          "text": "Slice and serve with {whipped}.",
+          "time": { "attention": "active", "duration": "2-3 min" },
+          "provenance": { "spans": ["src-lemon-chiffon headnote"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": { "out": { "from": "serve" } }
+    },
+    {
+      "id": "peanut-butter-pie",
+      "name": "Peanut butter pie",
+      "produces": [{ "port": "out", "product": "peanut-butter-pie", "qty": "1 {pie}" }],
+      "params": { "pies": { "kind": "scale", "default": "1 {pie}" } },
+      "provenance": { "status": "paraphrased", "hadPrimarySource": [{ "ref": "src-pb-pie" }] },
+      "notes": ["Serves 8 to 10."],
+      "equipment": {
+        "bowl": { "type": "bowl", "size": "large" },
+        "mixer": { "choice": [{ "type": "hand-mixer" }, { "type": "stand-mixer", "attachment": "paddle" }] },
+        "spatula": { "type": "rubber-spatula", "size": "large" },
+        "fridge": { "type": "refrigerator" },
+        "melt_bowl": { "type": "bowl", "microwave_safe": true },
+        "microwave": { "type": "microwave" },
+        "bag": { "type": "plastic-bag", "size": "small", "note": "a piping bag" }
+      },
+      "nodes": [
+        {
+          "id": "shell",
+          "kind": "use",
+          "product": "pie-shell-baked",
+          "qty": "1 {shell}",
+          "measured": "after",
+          "select": { "implementation": "pie-shell-cocoa-crumb" },
+          "provenance": { "spans": ["src-pb-pie ing 1-5", "src-pb-pie crust steps"] }
+        },
+        {
+          "id": "cream",
+          "kind": "use",
+          "product": "whipped-cream",
+          "state": { "peak": "stiff" },
+          "qty": "5/4 [cup_us]",
+          "measured": "before",
+          "select": { "implementation": "whipped-cream-electric-mixer" },
+          "note": "304 g",
+          "provenance": { "spans": ["src-pb-pie ing 6", "src-pb-pie filling step"] }
+        },
+        { "id": "pb", "kind": "input", "product": "peanut-butter", "qty": "3/2 [cup_us]", "note": "405 g; smooth and sweetened, like Jif or Skippy", "provenance": { "spans": ["src-pb-pie ing 7"] } },
+        { "id": "cream_cheese", "kind": "input", "product": "cream-cheese", "state": { "temp": "room" }, "qty": "8 [oz_av]", "note": "one full-fat block; 226 g", "provenance": { "spans": ["src-pb-pie ing 8"] } },
+        { "id": "brown_sugar", "kind": "input", "product": "sugar-brown-light", "qty": "2/3 [cup_us]", "note": "133 g", "provenance": { "spans": ["src-pb-pie ing 9"] } },
+        { "id": "vanilla", "kind": "input", "product": "vanilla-extract", "qty": "1 [tsp_us]", "provenance": { "spans": ["src-pb-pie ing 10"] } },
+        { "id": "salt", "kind": "input", "product": "salt-kosher", "qty": "1/2 [tsp_us]", "provenance": { "spans": ["src-pb-pie ing 11"] } },
+        { "id": "chocolate", "kind": "input", "product": "chocolate-semisweet", "optional": true, "qty": "2 [oz_av]", "prep": "chopped", "note": "57 g", "provenance": { "spans": ["src-pb-pie ing 12"] } },
+        { "id": "topping_butter", "kind": "input", "product": "butter-unsalted", "optional": true, "qty": "1 [tbs_us]", "note": "14 g", "provenance": { "spans": ["src-pb-pie ing 13"] } },
+        {
+          "id": "beat",
+          "kind": "op",
+          "technique": "beat",
+          "in": ["pb", "cream_cheese", "brown_sugar", "vanilla", "salt"],
+          "uses": ["bowl", "mixer"],
+          "settings": { "mixer": "medium" },
+          "text": "In a second large bowl, beat {pb}, {cream_cheese}, {brown_sugar}, {vanilla}, and {salt} on medium until fluffy.",
+          "time": { "attention": "active", "duration": "~2 min", "endpoint": { "sensory": "fluffy" } },
+          "provenance": { "spans": ["src-pb-pie filling step"] }
+        },
+        {
+          "id": "fold",
+          "kind": "op",
+          "technique": "fold",
+          "in": ["beat", "cream"],
+          "uses": ["bowl", "spatula"],
+          "text": "Gently fold {cream} into the peanut butter mixture with the large spatula.",
+          "time": { "attention": "active", "duration": "1-2 min", "endpoint": { "sensory": "no streaks" } },
+          "provenance": { "spans": ["src-pb-pie filling step"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "fill",
+          "kind": "op",
+          "technique": "spread",
+          "in": ["fold", "shell"],
+          "uses": ["spatula"],
+          "text": "Spread the filling in {shell} and smooth the top.",
+          "time": { "attention": "active", "duration": "1-2 min" },
+          "provenance": { "spans": ["src-pb-pie filling step"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "set",
+          "kind": "op",
+          "technique": "chill",
+          "actor": "food",
+          "in": ["fill"],
+          "uses": ["fridge"],
+          "text": "Refrigerate, uncovered, until the filling is set.",
+          "time": { "attention": "passive", "duration": "4-6 h", "endpoint": { "sensory": "filling set" } },
+          "provenance": { "spans": ["src-pb-pie filling step"] }
+        },
+        {
+          "id": "melt",
+          "kind": "op",
+          "technique": "melt",
+          "optional": true,
+          "in": ["chocolate", "topping_butter"],
+          "uses": ["melt_bowl", "microwave"],
+          "text": "Melt {chocolate} and {topping_butter} together in the microwave in short bursts, stirring often.",
+          "time": { "attention": "active", "duration": "1-2 min", "endpoint": { "sensory": "smooth" } },
+          "provenance": { "spans": ["src-pb-pie topping step"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "drizzle",
+          "kind": "op",
+          "technique": "drizzle",
+          "optional": true,
+          "in": ["set", "melt"],
+          "uses": ["bag"],
+          "text": "Scrape the chocolate into the bag, snip a 1/8-inch hole in one corner, and drizzle a pattern over the pie. Some may be left over.",
+          "time": { "attention": "active", "duration": "2-3 min" },
+          "provenance": { "spans": ["src-pb-pie topping step"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": { "out": { "from": "drizzle", "hold": { "note": "with the topping, serve immediately" } } }
+    }
+  ],
+  "expect": {
+    "select": [
+      { "case": "every use is pinned (invariant 2)", "then": "both apple pies: pie-dough-easy (the sources name Easy Pie Dough); lemon chiffon: graham crumb; peanut butter: cocoa crumb; the blind-baked shell: the flaky dough (same source); whipped cream: the electric mixer (PB says so; lemon chiffon already runs the stand mixer)" },
+      { "case": "pie-dough-old-fashioned and pie-dough-gluten-free", "then": "no apple pie pins them; they serve what-ifs (--select pie-dough=...) and the blind-baked shell pins the flaky one" },
+      { "case": "--select pie-shell-baked=pie-shell-blind-baked on lemon-chiffon-pie", "then": "three levels: pie → blind-baked shell → flaky dough, 1 {shell} → 1 {crust} → half the dough recipe" }
+    ],
+    "allergens": [
+      { "case": "apple-pie-gooey", "then": "dairy (butter), egg (white), gluten and wheat (dough flour)" },
+      { "case": "apple-pie-gooey --select pie-dough=pie-dough-gluten-free", "then": "dairy and egg only: the filling is thickened with cornstarch" },
+      { "case": "peanut-butter-pie", "then": "dairy, gluten, peanut, wheat; with --choose shell/flour=gf-blend, no gluten or wheat" },
+      { "case": "lemon-chiffon-pie", "then": "dairy, egg, gluten and wheat (graham crackers)" },
+      { "case": "pie-dough-gluten-free", "then": "dairy only. Coconut flour carries no tag (FDA dropped coconut from its tree-nut list in Jan 2025; verify)" }
+    ],
+    "scale": [
+      { "case": "apple-pie-gooey: 1 {recipe} pinned to pie-dough-easy", "then": "2 {crust}: the bottom edge takes 1 crust, the top the rest; butter 3 sticks (need 2 1/2)" },
+      { "case": "apple-pie-gooey at 2 pies", "then": "4 crusts, 2 batches of dough; sugar 1/2-3/4 cup per pie stays a range on the list" },
+      { "case": "apple-pie-pecan-bourbon-caramel", "then": "1 recipe = 2 crusts are made; the roll edge takes 1; one crust is left over (lint)" },
+      { "case": "lemon chiffon what-if with the blind-baked shell", "then": "half the flaky dough: 4 oz flour, 4 oz butter; the sugar weights are utility (not bought) and come back as toasted sugar" },
+      { "case": "peanut-butter-pie", "then": "5/4 cup cream, stiff, within the mixer's minimum (1/2 cup)" },
+      { "case": "lemon-chiffon-pie --optional", "then": "1 cup cream (soft) + 1 tbsp sugar bound into the mixer method" }
+    ],
+    "schedule": [
+      { "case": "apple pie, serve by T", "then": "the dough may be made up to 2 days before it is rolled (Product hold); 3 days ahead is an issue (freeze it instead)" },
+      { "case": "pie-dough-easy vs pie-dough-old-fashioned", "then": "Easy rests at least 2 h before rolling; the flaky dough is rolled at once (65-70 °F) and chilled after shaping" },
+      { "case": "pie-shell-blind-baked", "then": "the shaped shell chills at least 2 h and at most overnight before baking" },
+      { "case": "apple-pie-pecan-bourbon-caramel", "then": "the caramel cooks while the apples cool; the shell bakes while the apples are prepared" },
+      { "case": "lemon-chiffon-pie", "then": "the pie holds up to 2 days in the fridge; the optional whipped cream is made just before serving (Product hold 2 h)" },
+      { "case": "apple-pie-gooey", "then": "the filling must cool completely (about 1 h) before the bottom crust is filled; the pie cools at least 4 h" }
+    ],
+    "lint": [
+      { "rule": "partly-consumed", "at": "apple-pie-pecan-bourbon-caramel/dough", "suggest": "1 recipe makes 2 crusts and the pie rolls 1: demand 1 {crust}, or keep the spare disk (fridge 2 d, or freeze)" },
+      { "rule": "recipe-unit", "at": "apple-pie-gooey/dough", "suggest": "{recipe} ties the amount to the pinned Implementation's batch; prefer the Product unit (2 {crust}) once the author confirms it" },
+      { "rule": "hidden-sub-recipe", "at": "apple-pie-pecan-bourbon-caramel/fit", "suggest": "fit through bake_bottom is a blind-baked shell (pie-shell-baked), except the egg-washed, sugared rim; an open input on the shell could carry the rim finish" },
+      { "rule": "hidden-sub-recipe", "at": "apple-pie-pecan-bourbon-caramel/pecans", "suggest": "use pecans, toasted" },
+      { "rule": "hidden-sub-recipe", "at": "lemon-chiffon-pie/lemons", "suggest": "lemon zest and lemon juice; same in apple-pie-gooey/lemon" },
+      { "rule": "unconsumed-byproduct", "at": "pie-shell-blind-baked/cool_sugar", "suggest": "toasted sugar is a declared byproduct; nothing in the library uses it yet" },
+      { "rule": "unconsumed-byproduct", "at": "apple-pie-gooey/white", "suggest": "the yolk left from separating the egg" },
+      { "rule": "unquantified-input", "at": "apple-pie-pecan-bourbon-caramel/demerara" }
+    ],
+    "open": [
+      "Product identity (role plus state): pie-dough (raw, one piece per crust, ready to roll) and pie-shell-baked (baked through in its plate, ready for a filling that isn't baked again). Crumb vs pastry is composition, which the pin picks, so there is no 'crumb crust' Product and no 'unbaked shell' Product yet (no parent needs one). Agree?",
+      "The flaky and gluten-free doughs are rolled at once at 65-70 °F and chilled after shaping; Easy is chilled as disks first. Is that the same Product state, 'ready to roll', with different holds?",
+      "Apple-Pecan says '1 recipe Easy Pie Dough' but rolls only one crust. Keep the source's 1 {recipe} (and the spare crust) or correct the demand to 1 {crust}?",
+      "Keep {recipe} as a demand unit (resolved against the pin; H2 needs '0.25 recipe' too), or rewrite it to Product units on import?",
+      "Lemon chiffon's 'lightly sweetened whipped cream': the rule says a source that just names X pins X-purchase, but there is no bought whipped cream with a peak state, and sweetening implies making it. Pinned to the mixer; amount (1 cup cream, 1 tbsp sugar) and soft peaks are authored. OK?",
+      "Coconut flour has no allergen tag: FDA's January 2025 guidance (edition 5) removed coconut from the tree-nut list. Verify before relying on it.",
+      "Two single-crust pies from one batch of dough (two parents, one batch) needs batching across parents: H3.",
+      "Gooey apple pie's sous-vide alternative: a choice between op sequences, not modeled. Worth a notation?",
+      "Pies scale in {pie}; servings are notes only. H3's menu needs per-guest portions (8-12 slices per pie)."
+    ]
+  }
+}

@@ -60,9 +60,11 @@ erDiagram
 - **Identity is a functional role plus a state and sensory spec, not a composition** (*Settled* 2026-10-11).
   - **Evidence:** Peterson 2025 found that intermediates with the same name across recipes share about 5% of their ingredients (see [academic-prior-art](academic-prior-art.md)).
   - So "batter" is not one Product, but "whipped cream, soft peaks" is: its role and its endpoint are well defined.
+  - *Proposed* (R4b H1, pie cluster): `pie-dough` (raw, one piece per crust, ready to roll; counted in `{crust}`) and `pie-shell-baked` (baked through in its plate, ready for a filling that isn't baked again; counted in `{shell}`) are two Products. Pastry vs crumb is composition, so a graham or cocoa crumb crust is an Implementation of `pie-shell-baked`, picked by the parent's pin, not a Product of its own.
 
 ## Implementation (a recipe)
 - **What it is:** a named, owned recipe that **produces one or more Products**: a primary output plus byproducts, e.g. stock → stock + cooked chicken.
+  - *Proposed* (R4b H1): a byproduct is a second `produces` entry with its own output port, e.g. the blind-baked shell's sugar weights → `sugar-toasted`. Expansion uses the port of the Product the parent asked for.
 - **Owner:** a namespace (`user/…`, `household/…`, `org/…`, `canonical/…`), with a visibility of private, household, or public.
 - **Contents:** a set of branches (mutable refs) pointing into the history graph of Versions.
 - **Forks** record their upstream ref and base version (*Settled*: forks track upstream, with semantic merge).
@@ -97,6 +99,7 @@ erDiagram
 | `choice` | A set of alternatives inside one recipe (butter OR oil), with a default. Picking one is a Cook-time binding. |
 
 - **Optional:** any node can be optional (garnish). Optional subtrees drop out of the shopping list unless the user picks them.
+  - *Proposed* (R4b H1): an optional `use` ("serve with whipped cream") drops out and is listed as optional. An optional `op` drops out and passes its first input through, so a topping or an "if needed" step doesn't break the chain.
 - **Anonymous intermediates:**
   - Ports don't need a named Product. "The dry mix" can stay local.
   - Extracting a sub-recipe promotes the intermediate to a Product, or matches it to an existing one.
@@ -106,6 +109,7 @@ erDiagram
   - The author pins what the source implies: the cornbread's note makes its buttermilk from powder; a source that just says "buttermilk" pins `purchase`.
   - When an author refactors and has to pick among variants, **use frequency** ("used in N parents") and later social signals such as stars are hints in that workflow. They are never an engine order, and there is no a-priori make-before-buy.
   - Scaling a pinned Implementation outside its `applies` range is an **issue** for the author or cook. The engine doesn't silently switch methods.
+  - **Reverse dependencies follow pins** (R4b H1): a recipe depends on Product P if it uses P, or if a sub-recipe it pins does. A pie pinned to a graham crust doesn't depend on pie dough, even though another crust Implementation uses it.
 
 ## Technique (lexicon; *Settled* 2026-10-11)
 - **What it is:** a controlled vocabulary of cooking verbs (`sweat`, `whip`, `baste`, `sear`, `fold`, `transfer`…).
@@ -168,6 +172,7 @@ erDiagram
     - compound amounts are joined with ` + `: `1 [cup_us] + 2 [tbs_us]`. They are stored as the source wrote them, but **never displayed as compounds**: renderers merge them into the largest unit ("1⅛ cups"; operator preference, 2026-10-11);
     - plain counts have no unit (`5`), with size in the node's state;
     - per-unit counts for equipment: `1 per {serving}`.
+    - *Proposed* (R4b H1): `{recipe}` is a reserved demand unit for sources that say "1 recipe Easy Pie Dough". `n {recipe}` means n batches of the **pinned** Implementation (its demand param's default), so a what-if re-pin still asks for the same amount of the Product. A lint should suggest the Product unit (`2 {crust}`) once the author confirms it.
 
 ## Time model (on `op`; *Settled*: all of the following are in the v1 data model)
 - **Attention class:**
@@ -274,7 +279,7 @@ erDiagram
 The two YAML probes are in `fixtures/probes-yaml/`.
 - **Edges are inline on the consuming node:** `in: [...]`. Each item is a port reference or `{from, qty}`. There is no separate edge list.
 - **Flavored or sweetened variants** (sweetened whipped cream): the child declares optional **open inputs** (sweetener, flavoring) that the parent's `use` binds. A lint suggests a named Product once a variant becomes common.
-- **Hold limits:** the Product carries a default. A parent's `use` may only **tighten** it.
+- **Hold limits:** the Product carries a default. A parent's `use` may only **tighten** it. (R4b H1: the library check enforces this for `use` holds and for Implementation output holds.)
 - **State-dependent steps:** an op may carry a `when` guard on the requested state (e.g. stop whipping before high speed for "pourable"). A skipped op passes its input through.
 - **Discards are explicit** `discard` nodes.
 - **"As needed" amounts** mean anything from 0 to the remainder; the shopping list uses the maximum.

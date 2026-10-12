@@ -10,7 +10,7 @@ const USAGE = `usage: pnpm hon <command> [options]
   check                        validate every fixture (strict JSON, schema, canonical rules, graph)
   show <impl>                  one recipe as a card
   expand <impl> [opts]         inline sub-recipes, scaled, plus a shopping list
-  deps <product>               recipes that depend on a Product (directly or transitively)
+  deps <product>               recipes that depend on a Product (directly or through pinned sub-recipes) [first pin]
 options:
   --fixtures <dir>             default: fixtures/recipes
   --set k=v                    root param (state value or canonical quantity, e.g. servings="16 {serving}")
@@ -83,7 +83,7 @@ function main(argv: string[]): number {
     case "deps": {
       const product = opts.args[0] ?? "";
       console.log(`depends on ${productName(lib, product)}:`);
-      for (const d of dependents(lib, product)) console.log(`  ${d.impl}${d.via.length > 1 ? `  (via ${d.via.slice(1).join(" → ")})` : ""}`);
+      for (const d of dependents(lib, product)) console.log(`  ${d.impl}  [${d.pin}]${d.via.length > 1 ? `  (via ${d.via.slice(1).join(" → ")})` : ""}`);
       return 0;
     }
     default:
