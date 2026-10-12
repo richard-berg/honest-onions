@@ -166,29 +166,71 @@
       - optional `input` nodes now drop out of the shopping list (they didn't before);
     - 42 tests.
     - **Operator review (2026-10-11):** the powder ratios agree; substitution is one way (powder recipes can't take buttermilk); Implementation choice is authoring and every `use` must name one (frequency and stars are refactoring hints only); tag allergens present, never `x-free` (an `--avoid` selection policy was built and removed). Recorded in the fixture's `expect.resolved` and the [domain model](domain-model.md).
-  - **Next (handoff):**
-    1. **The pie-dough cluster,** as `fixtures/recipes/pie-dough.json`.
-    - **Sources (operator's library):**
-      - **Implementations:** Easy, Old-Fashioned Flaky, and Flaky & Crisp Gluten-Free pie dough;
-      - **Parents:** Apple-Pecan Bourbon-Caramel Pie, Peanut Butter Pie, Lemon Chiffon Pie, plus a `use` of whipped cream where a pie calls for it.
-      - Shared children go to full L2; parents to L1+.
-    - **Paprika export:** `C:\Users\passp\OneDrive\Backup\Cloud\Paprika 2026-10-11.paprikarecipes` (a zip of gzipped JSON, one recipe per entry).
-      - Read it in place and never copy it into the repo. A throwaway reader lives at `%TEMP%\gy-paprika\dump.py <title words>` (recreate it if `%TEMP%` was cleaned).
-      - Paraphrase all prose; quantities are facts.
-      - Record `sources` and per-node `provenance.spans`; list every value you estimated in `provenance.authored`.
-      - Units always match the source.
-      - Write split amounts as `{node}` placeholders, not literal numbers, so the prose scales.
-    - **Engine features this cluster likely needs:**
-      1. **Hold windows across `use`:** "pie dough made 3 days ahead" (the Product hold vs the parent's tighter hold);
-      2. **Gluten-free variants:** the gluten-free dough is just another Implementation; parents pin it only if their source says so, and allergens show the difference;
-      3. **Count demand** ("1 crust", "double crust") against a dough param.
-    - **Then:**
-      - the stock cluster (Pressure-Cooked Brown Chicken, Beef, Hearty Vegetable, purchase → risottos, soups, "…Pan Sauce" recipes); the broccoli soup's stock `choice` becomes `use`s then;
-      - a dinner menu as a meal-as-recipe;
-      - complex recipes (ChefSteps, Fat Duck, etc.).
-    - **Workflow:**
-      - `pnpm hon check`, `pnpm hon expand <impl> [--set k=v --select product=impl]`, `pnpm hon deps <product>`, `pnpm test`, `pnpm typecheck`;
-      - commit with explicit paths (other sessions edit this repo); never push without the operator's OK.
+  - **Next: four handoffs (H1–H4), one agent each, in order.** Take the first one not marked done; mark it done (with a short outcome) in this list when you finish. H3 needs H1 and H2; H4 needs H2.
+    - **Rules for every handoff:**
+      - **Paprika export:** `C:\Users\passp\OneDrive\Backup\Cloud\Paprika 2026-10-11.paprikarecipes` is a zip of gzipped JSON, one recipe per entry, with keys `name`, `source`, `source_url`, `servings`, `ingredients`, `directions`, `notes`. Read it in place and never copy it (or any recipe text) into the repo. Throwaway readers may live in `%TEMP%\gy-paprika\` (`dump.py <title words>` prints whole recipes; `titles.py <regex> [ingredient-regex]` lists titles); recreate them if `%TEMP%` was cleaned.
+      - **Fixture conventions** (copy `fixtures/recipes/buttermilk.json`):
+        - paraphrase all prose; quantities are facts; units always match the source;
+        - record `sources` plus per-node `provenance.spans`, and list every value you estimated in `provenance.authored`;
+        - write split amounts as `{node}` placeholders, not literal numbers, so the prose scales;
+        - shared children at full L2 (edges, times, equipment), parents at L1+;
+        - verify any conversion fact (density, per-count weight) against USDA FDC (the API works with `api_key=DEMO_KEY`); new staples go in `staples.json` with `allergens` for their bought form.
+      - **Operator rules (settled 2026-10-11; see the [domain model](domain-model.md)):**
+        - every `use` pins one Implementation, whichever the source implies; a source that just says "X" pins `X-purchase`. There is no `any`, and no engine ranking;
+        - substitution is one way (buttermilk can come from powder + water, never the reverse);
+        - tag the allergens a recipe has, never `x-free`;
+        - scaling outside a pinned Implementation's `applies` range is an issue, never a silent switch.
+      - **Workflow:** `pnpm hon check`, `pnpm hon expand <impl> [--set k=v --select product=impl --choose path=opt --optional]`, `pnpm hon deps <product>`, `pnpm test`, `pnpm typecheck`. Engine changes go in `packages/engines` with tests; schema changes in `packages/recipe-schema`. If the content of `chocolate-pots-de-creme` changes, recompute its hash independently (the Python check: sorted-key compact JSON, SHA-256) before updating the test.
+      - **Finish:** put open questions for the operator in the fixture's `expect.open`, update this handoff list and the domain model (*Proposed* for new notation), and commit with explicit paths (other sessions edit this repo). Never push without the operator's OK.
+    - **H1. Pie-dough and crust cluster** → `fixtures/recipes/pie-dough.json`.
+      - **Sources** (Serious Eats unless noted):
+        - doughs: Easy Pie Dough; Old-Fashioned Flaky Pie Dough; Flaky and Crisp Gluten-Free Pie Crust. All yield "2 single crusts or 1 double crust" for a 9-inch pie;
+        - parents of the doughs: Apple-Pecan Bourbon-Caramel Pie ("1 recipe Easy Pie Dough"); Gooey Apple Pie ("1 recipe easy pie dough");
+        - crumb-crust pies: Lemon Chiffon Pie (Cook's Illustrated; graham-cracker crust; "serve with lightly sweetened whipped cream"); Peanut Butter Pie (NYT Cooking; cocoa crumb crust; folds stiff whipped cream into the filling).
+      - **Modeling questions to settle, then record:**
+        - Product identity: is "pie dough" (unbaked) one Product, with "pie shell, blind-baked" and "crumb crust" as others? Use the role-plus-state rule in the domain model. Extract the two inline crumb crusts as Implementations of whatever Product you choose.
+        - Peanut Butter Pie's folded-in whipped cream is a `use` of `whipped-cream` (stiff), pinned to the electric mixer (the source says so); Lemon Chiffon's serving cream is an optional `use` (soft, sweetened).
+        - The Old-Fashioned and gluten-free doughs have no parents that pin them. That's fine: they are valid Implementations for authoring what-ifs (`--select`). Check that `deps` and allergens show the difference (gluten, wheat).
+      - **Engine features this likely needs:**
+        1. **Count demand in recipe units:** "1 recipe", "1 double crust" vs a dough that yields "2 single crusts". Probably named units on the Product (`{crust}`), with a double crust = 2.
+        2. **Holds across `use`:** dough made days ahead (Product hold) vs the parent's tighter hold; the scheduler is R5, so just record holds and add `expect.schedule` cases.
+        3. **Multiple outputs per use:** a 2-crust dough feeding a double-crust pie (one `use`, both crusts) vs two single-crust pies (two parents, one batch). Record which you support; batching across parents belongs to H3.
+    - **H2. Stock cluster** → `fixtures/recipes/stock.json`.
+      - **Sources:**
+        - stocks: Pressure-Cooked Brown Chicken Stock (ChefSteps, 3000 g); Pressure-Cooked Beef Stock (ChefSteps, 3000 g); Hearty Vegetable Stock (Vegan) (Serious Eats, about 2 qt); plus `purchase` Implementations;
+        - parents, pick about six: Perfect Risotto (1 qt chicken broth); Pressure Cooker Corn Risotto ("chicken or vegetable stock"); Pressure Cooker Butternut Squash Risotto with Frizzled Sage and Brown Butter (vegetable broth, divided); Chicken Breasts with Bourbon-Mustard Pan Sauce; French Onion Soup (Cook's Illustrated; chicken *and* beef broth); Beef Demi-Glace (ChefSteps; "0.25 recipe Beef Stock, or 1.3 L store-bought stock");
+        - re-pin the broccoli soup in `buttermilk.json`: its stock `choice` becomes a choice between `use`s.
+      - **Modeling questions:**
+        - "Stock" vs "broth" vs "low-sodium broth": one Product or several? A source's "chicken or vegetable stock" is an author-level choice between two `use`s (choice options can't be `use`s yet; add that).
+        - Units: ChefSteps works in grams, Serious Eats in quarts, so stock needs a density fact (FDC).
+        - Beef Demi-Glace states its own fallback ("or 1.3 L store-bought"). Model it as a choice of two pinned `use`s with different quantities, which also checks that 0.25 recipe and 1.3 L are consistent.
+      - **Engine features this likely needs:**
+        1. **`choice` options that are `use`s**, each pinned, with a per-option quantity.
+        2. **Demand in recipe fractions** ("0.25 recipe") against a child yield of 3000 g.
+        3. **Byproducts:** stock yields cooked meat or fat that nothing consumes; add a lint case.
+    - **H3. Dinner menu (R4b exit)** → `fixtures/recipes/menu.json`. Needs H1 and H2.
+      - **Goal:** one meal as an Implementation whose nodes `use` the dishes, for the operator to review. This closes R4b: the operator confirms or revises the notation and the composition rules.
+      - **Suggested menu** (confirm with the operator first): Creamy Roasted Broccoli Soup with Buttermilk (homemade stock) → Chicken Breasts with a pan sauce (same stock) plus Flaky Buttermilk Biscuits → Apple-Pecan Bourbon-Caramel Pie with whipped cream. That shares stock, buttermilk, butter, and cream across courses.
+      - **Modeling questions:**
+        - The menu's param is guests; each course scales to it. Courses have different yield units (soup in cups, biscuits in count), so the menu needs per-guest portions per course, or per-course `use` quantities written per guest.
+        - Shared sub-recipes: two courses that pin the same stock Implementation. Make it once in a combined batch (needs a merge pass in expansion) or twice?
+      - **Engine features this likely needs:**
+        1. **Batching shared sub-recipes** across a menu (same Implementation, compatible state): one batch, summed demand, split edges.
+        2. **Shopping-list merge across dimensions** through Product conversion facts (575 g + 1½ cups buttermilk).
+        3. **Review output:** a `pnpm hon` view the operator can read in one pass: the expanded menu, the combined shopping list, allergens per course, and `deps` for each shared Product.
+    - **H4. Complex recipes** → `fixtures/recipes/complex.json`. Needs H2 (beef stock).
+      - **Goal:** stress-test depth and fan-in with sources whose sub-recipes are explicit in the text.
+      - **Sources (ChefSteps unless noted):**
+        - a three-level chain: Boeuf Bourguignon → Beef Demi-Glace (H2) → Pressure-Cooked Beef Stock, plus Scallion Ash and Baby Root Vegetables;
+        - fan-in: Poutine (Modern) → Beef Demi-Glace + Cheddar Cheese Sauce + Thin-Cut French Fries (Demi-Glace is shared with Bourguignon);
+        - many components: Duck Breast, Beet, and Chocolate (Pickled Beets, Roasted Beets, Duck Breast 135 °F and Duck Skin Crumble); Beet-Caviar Blini (Buckwheat Blini + Beet Fluid Gel, both in the library);
+        - books (private library; paraphrase only, provenance `private-source`): Alinea p. 280, Savory Granola plus Cherry Sauce (veal stock); Fat Duck, Red Cabbage Gazpacho with Mustard Ice Cream (transcribed on a blog; trace the original book page);
+        - Modernist Cuisine at Home: Pressure-Cooked Polenta (Toasted Corn Stock).
+      - **Note:** several referenced sub-recipes (Scallion Ash, Cheddar Cheese Sauce, Thin-Cut French Fries, Pickled Beets, Toasted Corn Stock) aren't in the library. Fetch the source pages if they're public, paraphrase them, and record provenance; otherwise pin `purchase` placeholders and list them in `expect.open`.
+      - **Engine features this likely needs:**
+        1. depth beyond 3 and fan-in (the same sub-recipe used twice in one tree);
+        2. sub-recipes in grams scaled from servings (ChefSteps works in grams throughout);
+        3. a lint for a sub-recipe made but only partly consumed (the leftover demi-glace).
 - **R5 [ready, after R4] Engine prototypes**, as pure TS with golden tests:
   - `units` + `scale`: demand-driven scaling over the fixtures;
   - `schedule`: single cook, equipment lanes, oven temperature state, backward from the deadline, automatic preheat and cleaning;
