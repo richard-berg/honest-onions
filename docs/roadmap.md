@@ -241,6 +241,7 @@
 - **R5 [ready, after R4] Engine prototypes**, as pure TS with golden tests:
   - `units` + `scale`: demand-driven scaling over the fixtures;
   - `schedule`: single cook, equipment lanes, oven temperature state, backward from the deadline, automatic preheat and cleaning;
+    - and automatic bridging to required states: e.g. pie dough must be 65-70 °F when rolled, so the scheduler picks "roll at once" or "fridge, then temper on the counter" from the deadline (domain model, *Required states, not timings*; `pie-dough.json` `expect.schedule`);
   - `render`: a flat printable recipe and a sequence of focus-mode steps.
   - A CLI is enough; no UI.
   - Validate `schedule` against an **exact branch-and-bound oracle** on small fixtures (after Nakabe et al. 2021).
