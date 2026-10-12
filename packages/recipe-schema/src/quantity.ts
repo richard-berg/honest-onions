@@ -1,4 +1,4 @@
-import { type Rational, add, cmp, displayRational, div, formatRational, mul, parseRational } from "./rational.ts";
+import { type Rational, ONE, add, cmp, displayRational, div, formatRational, mul, parseRational, roundKitchen } from "./rational.ts";
 import { type Dimension, isNamedUnit, unitDef } from "./units.ts";
 
 /**
@@ -112,6 +112,42 @@ export function quantityRatio(a: Quantity, b: Quantity): Rational | undefined {
   return div(x.lo, y.lo);
 }
 
+/** A Product conversion fact: `qty` of the Product weighs or measures `equals`. */
+export interface Conversion {
+  readonly qty: string;
+  readonly equals: string;
+}
+
+/**
+ * Re-expresses a single-term quantity in the unit of `like`. Across dimensions it goes only
+ * through the given Product facts, and the result is marked approximate.
+ */
+export function convertQuantity(q: Quantity, like: Quantity, facts: readonly Conversion[]): Quantity | undefined {
+  if (q.terms.length !== 1 || like.terms.length !== 1) return undefined;
+  const [t, target] = [q.terms[0]!, like.terms[0]!];
+  const [from, to] = [termToBase(t), termToBase(target)];
+  if (!from || !to) return undefined;
+  let perBase: Rational | undefined = from.key === to.key ? ONE : undefined;
+  for (const f of facts) {
+    if (perBase) break;
+    const [a, b] = [termToBase(parseQuantity(f.qty).terms[0]!), termToBase(parseQuantity(f.equals).terms[0]!)];
+    if (!a || !b) continue;
+    if (a.key === from.key && b.key === to.key) perBase = div(b.lo, a.lo);
+    else if (b.key === from.key && a.key === to.key) perBase = div(a.lo, b.lo);
+  }
+  if (!perBase) return undefined;
+  const unitBase = target.unit && !isNamedUnit(target.unit) ? unitDef(target.unit)!.toBase! : ONE;
+  const conv = (r: Rational) => div(mul(r, perBase), unitBase);
+  const term: Term = {
+    approx: t.approx || from.key !== to.key,
+    ...(t.bound ? { bound: t.bound } : {}),
+    lo: conv(from.lo),
+    ...(from.hi ? { hi: conv(from.hi) } : {}),
+    ...(target.unit ? { unit: target.unit } : {}),
+  };
+  return { terms: [term] };
+}
+
 /** Sum of all terms in base units, per measure key. */
 export function quantityToBase(q: Quantity): Map<MeasureKey, Rational> {
   const out = new Map<MeasureKey, Rational>();
@@ -145,7 +181,8 @@ function collapse(q: Quantity): Quantity {
 
 export function displayQuantity(q: Quantity): string {
   return collapse(q).terms
-    .map((t) => {
+    .map((raw) => {
+      const t = raw.approx ? { ...raw, lo: roundKitchen(raw.lo), ...(raw.hi ? { hi: roundKitchen(raw.hi) } : {}) } : raw;
       const big = t.hi ?? t.lo;
       const many = cmp(big, { n: 1n, d: 1n }) > 0;
       let n = displayRational(t.lo) + (t.hi ? `–${displayRational(t.hi)}` : "");

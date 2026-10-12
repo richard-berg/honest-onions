@@ -7,6 +7,7 @@ import {
   type UseNode,
   ONE,
   compareQuantities,
+  convertQuantity,
   formatQuantity,
   parseQuantity,
   quantityRatio,
@@ -23,6 +24,8 @@ export interface ExpandOptions {
   /** Choice node path -> option key. */
   readonly choose?: Readonly<Record<string, string>>;
   readonly includeOptional?: boolean;
+  /** Diet policy: "dairy" admits only sub-recipes tagged "dairy-free". A root tagged "x-free" adds "x". */
+  readonly avoid?: readonly string[];
 }
 
 export interface XEdge {
@@ -90,6 +93,9 @@ interface Frame {
   readonly state: Readonly<Record<string, string>>;
   readonly bindings: Readonly<Record<string, Binding>>;
   readonly stack: readonly string[];
+  readonly avoid: readonly string[];
+  /** The scale factor came through a Product conversion fact. */
+  readonly approx: boolean;
 }
 
 const MAX_DEPTH = 12;
@@ -105,7 +111,9 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
   const aliases = new Map<string, string>();
 
   const rootParams = initParams(root, opts.params ?? {}, issues);
-  visit({ impl: root, prefix: "", factor: rootParams.factor, quantities: rootParams.quantities, state: rootParams.state, bindings: {}, stack: [root.id] });
+  for (const x of opts.avoid ?? []) if (!root.tags?.includes(`${x}-free`)) issues.push(`${root.id} itself is not tagged ${x}-free`);
+  const avoid = union(opts.avoid ?? [], freeOf(root));
+  visit({ impl: root, prefix: "", factor: rootParams.factor, quantities: rootParams.quantities, state: rootParams.state, bindings: {}, stack: [root.id], avoid, approx: false });
 
   const present = new Set(nodes.map((n) => n.path));
   const resolve = (ref: string): string | undefined => {
@@ -164,6 +172,10 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       };
       switch (node.kind) {
         case "input": {
+          if (node.optional && !node.open && !opts.includeOptional) {
+            dropped.push({ path, impl: impl.id, node, reason: "optional" });
+            continue;
+          }
           if (node.open) {
             const b = f.bindings[node.id];
             if (!b) {
@@ -195,7 +207,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
             continue;
           }
           const xn: XNode = { ...base, option: key, ...(option.product ? { product: option.product } : {}) };
-          if (option.qty) xn.qty = scaleQuantity(parseQuantity(option.qty), f.factor);
+          if (option.qty) xn.qty = scaled(parseQuantity(option.qty), f.factor, f.approx);
           nodes.push(xn);
           continue;
         }
@@ -232,45 +244,53 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     const forced = opts.select?.[use.product] ?? (use.select.implementation !== "any" ? use.select.implementation : undefined);
     const pool = forced ? [lib.implementations.get(forced)].filter((x) => x !== undefined) : (lib.byProduct.get(use.product) ?? []);
     if (forced && pool.length === 0) issues.push(`${path}: selected implementation ${forced} not found`);
-    const candidates = pool.map((impl) => check(impl, use, demand, state, f.stack, forced !== undefined));
+    const candidates = pool.map((impl) => check(impl, use, demand, state, f, forced !== undefined));
     const chosenId = candidates.find((c) => c.ok)?.impl;
     selections.push({ at: path, product: use.product, state, demand, measured: use.measured, ...(chosenId ? { chosen: chosenId } : {}), candidates });
     if (!chosenId) {
+      if (f.avoid.length) issues.push(`${path}: no ${use.product} implementation is ${f.avoid.map((x) => `${x}-free`).join(" and ")}`);
       nodes.push({ ...base, product: use.product, qty: demand, unresolved: true });
       return;
     }
     const child = lib.implementations.get(chosenId)!;
     const [pname, param] = demandParam(child, use.measured)!;
-    const factor = quantityRatio(demand, parseQuantity(param.default))!;
+    const measure = inParamUnits(demand, param.default, use)!;
+    const factor = quantityRatio(measure, parseQuantity(param.default))!;
+    const approx = f.approx || measure.terms[0]!.approx;
     const quantities = new Map<string, Quantity>([[pname, demand]]);
     const childState: Record<string, string> = {};
     for (const [k, p] of Object.entries(child.params)) {
       if (p.kind === "state") childState[k] = state[stateKey(k, p.of)] ?? p.default;
-      else if (k !== pname) quantities.set(k, scaleQuantity(parseQuantity(p.default), factor));
+      else if (k !== pname) quantities.set(k, scaled(parseQuantity(p.default), factor, approx));
     }
     const bindings: Record<string, Binding> = {};
     for (const [k, b] of Object.entries(use.bind ?? {})) {
       bindings[k] = {
         ...(b.from ? { from: f.prefix + b.from } : {}),
         ...(b.product ? { product: b.product } : {}),
-        ...(b.qty ? { qty: b.qty === "remainder" ? "remainder" : scaleQuantity(parseQuantity(b.qty), f.factor) } : {}),
+        ...(b.qty ? { qty: b.qty === "remainder" ? "remainder" : scaled(parseQuantity(b.qty), f.factor, f.approx) } : {}),
       };
     }
-    visit({ impl: child, prefix: `${path}/`, factor, quantities, state: childState, bindings, stack: [...f.stack, child.id] });
+    visit({ impl: child, prefix: `${path}/`, factor, quantities, state: childState, bindings, stack: [...f.stack, child.id], avoid: union(f.avoid, freeOf(child)), approx });
     const port = child.produces.find((p) => p.product === use.product)?.port ?? child.produces[0]!.port;
     aliases.set(path, `${path}/${child.outputs[port]!.from}`);
   }
 
-  function check(impl: Implementation, use: UseNode, demand: Quantity, state: Record<string, string>, stack: readonly string[], forced: boolean): Candidate {
+  /** The parent's demand in the child's param units; only output measures convert through the Product's facts. */
+  function inParamUnits(demand: Quantity, paramDefault: string, use: UseNode): Quantity | undefined {
+    const facts = use.measured === "after" ? (lib.products.get(use.product)?.conversions ?? []) : [];
+    return convertQuantity(demand, parseQuantity(paramDefault), facts);
+  }
+
+  function check(impl: Implementation, use: UseNode, demand: Quantity, state: Record<string, string>, f: Frame, forced: boolean): Candidate {
     const no = (reason: string): Candidate => ({ impl: impl.id, ok: false, reason });
-    if (stack.includes(impl.id)) return no("cycle");
-    if (stack.length >= MAX_DEPTH) return no("too deep");
+    if (f.stack.includes(impl.id)) return no("cycle");
+    if (f.stack.length >= MAX_DEPTH) return no("too deep");
     const dp = demandParam(impl, use.measured);
     if (!dp) return no(`no param measuring the ${use.measured === "before" ? "input" : "output"}`);
     const [pname, param] = dp;
-    if (compareQuantities(demand, parseQuantity(param.default)) === undefined) {
-      return no(`demand ${formatQuantity(demand)} not comparable with ${pname} ${param.default}`);
-    }
+    const measure = inParamUnits(demand, param.default, use);
+    if (!measure) return no(`demand ${formatQuantity(demand)} not comparable with ${pname} ${param.default}`);
     for (const [k, v] of Object.entries(state)) {
       const sp = Object.entries(impl.params).find(([name, p]) => p.kind === "state" && stateKey(name, p.of) === k);
       if (!sp) return no(`cannot make state ${k}=${v}`);
@@ -278,19 +298,20 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       if (values && !values.includes(v)) return no(`unknown state ${k}=${v}`);
     }
     const bounds = impl.applies?.[pname];
-    const outside =
-      bounds?.min && compareQuantities(demand, parseQuantity(bounds.min))! < 0 ? `below min ${bounds.min}`
-      : bounds?.max && compareQuantities(demand, parseQuantity(bounds.max))! > 0 ? `above max ${bounds.max}`
-      : undefined;
-    if (outside && !forced) return no(outside);
-    return { impl: impl.id, ok: true, ...(outside ? { reason: `forced, although ${outside}` } : {}) };
+    const soft = [
+      bounds?.min && compareQuantities(measure, parseQuantity(bounds.min))! < 0 ? `below min ${bounds.min}` : "",
+      bounds?.max && compareQuantities(measure, parseQuantity(bounds.max))! > 0 ? `above max ${bounds.max}` : "",
+      ...f.avoid.filter((x) => !impl.tags?.includes(`${x}-free`)).map((x) => `not ${x}-free`),
+    ].filter(Boolean);
+    if (soft.length && !forced) return no(soft.join("; "));
+    return { impl: impl.id, ok: true, ...(soft.length ? { reason: `forced, although ${soft.join("; ")}` } : {}) };
   }
 
   function edge(item: InItem, f: Frame): XEdge {
     if (typeof item === "string") return { from: f.prefix + item };
     return {
       from: f.prefix + item.from,
-      ...(item.qty ? { qty: item.qty === "remainder" ? "remainder" : scaleQuantity(parseQuantity(item.qty), f.factor) } : {}),
+      ...(item.qty ? { qty: item.qty === "remainder" ? "remainder" : scaled(parseQuantity(item.qty), f.factor, f.approx) } : {}),
       ...(item.as_needed ? { asNeeded: true } : {}),
     };
   }
@@ -302,9 +323,21 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       return v;
     }
     const parsed = parseQuantity(q);
-    return fixed ? parsed : scaleQuantity(parsed, f.factor);
+    return fixed ? parsed : scaled(parsed, f.factor, f.approx);
   }
 }
+
+function scaled(q: Quantity, factor: Rational, approx: boolean): Quantity {
+  const s = scaleQuantity(q, factor);
+  return approx ? { terms: s.terms.map((t) => ({ ...t, approx: true })) } : s;
+}
+
+/** "dairy-free" -> "dairy". */
+function freeOf(impl: Implementation): string[] {
+  return (impl.tags ?? []).filter((t) => t.endsWith("-free")).map((t) => t.slice(0, -"-free".length));
+}
+
+const union = (a: readonly string[], b: readonly string[]) => [...new Set([...a, ...b])];
 
 function stateKey(name: string, of: string | undefined): string {
   return of ? of.slice(of.lastIndexOf(".") + 1) : name;

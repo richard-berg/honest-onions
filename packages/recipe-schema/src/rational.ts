@@ -85,6 +85,13 @@ export function toNumber(r: Rational): number {
   return Number(r.n) / Number(r.d);
 }
 
+/** Nearest eighth (sixteenth below ⅛), for showing approximate amounts. */
+export function roundKitchen(r: Rational): Rational {
+  const steps = cmp(r, rat(1, 8)) < 0 ? 16n : 8n;
+  const n = (2n * r.n * steps + r.d) / (2n * r.d);
+  return n === 0n ? r : rat(n, steps);
+}
+
 export function ceil(r: Rational): Rational {
   const q = r.n / r.d;
   return rat(r.n > q * r.d ? q + 1n : q);

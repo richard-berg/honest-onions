@@ -40,6 +40,8 @@ const defs: UnitDef[] = [
   { code: "min", dimension: "time", toBase: rat(60), singular: "min", plural: "min" },
   { code: "h", dimension: "time", toBase: rat(3600), singular: "hr", plural: "hr" },
   { code: "d", dimension: "time", toBase: rat(86400), singular: "day", plural: "days" },
+  // UCUM mean Julian month: 30.4375 d.
+  { code: "mo", dimension: "time", toBase: rat(2629800), singular: "month", plural: "months" },
   { code: "mm", dimension: "length", toBase: rat(1), singular: "mm", plural: "mm" },
   { code: "cm", dimension: "length", toBase: rat(10), singular: "cm", plural: "cm" },
   { code: "[in_i]", dimension: "length", toBase: rat(254, 10), singular: "inch", plural: "inches" },

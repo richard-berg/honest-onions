@@ -53,7 +53,8 @@ function endpointText(node: Node): string | undefined {
 /** One Implementation as a readable recipe card. */
 export function renderImplementation(impl: Implementation, lib: Library): string {
   const L: string[] = [`## ${impl.name ?? impl.id}  (${impl.id})`, `   ${contentId(impl)}`];
-  for (const p of impl.produces) L.push(`   makes: ${productName(lib, p.product)}${p.qty ? " — " + qtyText(p.qty) : ""}`);
+  for (const p of impl.produces) L.push(`   makes: ${productName(lib, p.product)}${p.qty ? " — " + qtyText(p.qty) : ""}${impl.purchase ? " (buy it)" : ""}`);
+  if (impl.tags?.length) L.push(`   tags: ${impl.tags.join(", ")}`);
   L.push("   params: " + Object.entries(impl.params).map(([k, p]) => `${k}=${p.kind === "state" ? p.default : qtyText(p.default)}`).join(", "));
   if (impl.applies) {
     L.push("   applies: " + Object.entries(impl.applies).map(([k, b]) => `${k}${b.min ? " ≥ " + qtyText(b.min) : ""}${b.max ? " ≤ " + qtyText(b.max) : ""}`).join("; "));
@@ -103,7 +104,7 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
     const where = n.path.includes("/") ? `[${impl.name ?? impl.id}] ` : "";
     const prefix = n.path.slice(0, n.path.length - n.node.id.length);
     const amountOf = (id: string) => {
-      const e = n.inputs.find((x) => x.from === prefix + id);
+      const e = n.inputs.find((x) => x.from === prefix + id || x.from.startsWith(`${prefix}${id}/`));
       if (e?.qty) return e.qty === "remainder" ? "the rest of the" : `${displayQuantity(e.qty)} of the`;
       const src = exp.nodes.find((x) => x.path === prefix + id);
       return src?.qty && (src.node.kind === "input" || src.node.kind === "choice") ? displayQuantity(src.qty) : undefined;

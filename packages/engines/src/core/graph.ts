@@ -46,6 +46,12 @@ export function graphIssues(impl: Implementation): string[] {
     if (!ids.has(out.from)) issues.push(`${impl.id}: output ${port} from unknown node ${out.from}`);
   }
   for (const p of impl.produces) if (!impl.outputs[p.port]) issues.push(`${impl.id}: produces port ${p.port} has no output`);
+  if (impl.purchase) {
+    const [only, ...rest] = impl.nodes;
+    if (rest.length || only?.kind !== "input" || only.product !== impl.produces[0]!.product || impl.produces.length > 1) {
+      issues.push(`${impl.id}: a purchase has exactly one node, an input of the Product it produces`);
+    }
+  }
   try {
     topoOrder(impl.nodes);
   } catch (e) {

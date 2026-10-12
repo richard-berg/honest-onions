@@ -13,6 +13,7 @@ import {
   parseQuantity,
   pluralizeNamed,
   rat,
+  roundKitchen,
   scaleQuantity,
   termToBase,
   unitDef,
@@ -109,7 +110,8 @@ function showTotal(_key: MeasureKey, a: Acc): string {
     ? cmp(buy, rat(1)) > 0 ? def.plural : def.singular
     : unit ? (cmp(buy, rat(1)) > 0 ? pluralizeNamed(unit.slice(1, -1)) : unit.slice(1, -1)) : "";
   const lo = def ? div(a.base, def.toBase!) : a.base;
-  const need = cmp(lo, exact) === 0 ? displayRational(exact) : `${displayRational(lo)}–${displayRational(exact)}`;
+  const show = (r: Rational) => displayRational(a.approx ? roundKitchen(r) : r);
+  const need = cmp(lo, exact) === 0 ? show(exact) : `${show(lo)}–${show(exact)}`;
   const note = cmp(buy, exact) === 0 && cmp(lo, exact) === 0 ? "" : ` (need ${a.approx ? "about " : ""}${need})`;
   return `${displayRational(buy)}${name ? " " + name : ""}${note}`;
 }

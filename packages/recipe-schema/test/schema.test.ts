@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   contentId,
+  convertQuantity,
   displayQuantity,
   formatQuantity,
   formatRational,
@@ -57,6 +58,17 @@ describe("quantity grammar", () => {
     expect(displayQuantity(parseQuantity("1 {pinch}"))).toBe("1 pinch");
     expect(displayQuantity(parseQuantity("1 [cup_us] + 2 [tbs_us]"))).toBe("1⅛ cups");
     expect(displayQuantity(parseQuantity("1 [tbs_us] + 1/2 [tsp_us]"))).toBe("1⅙ tbsp");
+    expect(displayQuantity(parseQuantity("3 mo"))).toBe("3 months");
+  });
+
+  it("converts across dimensions only through Product facts", () => {
+    const facts = [{ qty: "1 [cup_us]", equals: "245 g" }];
+    const cup = parseQuantity("1 [cup_us]");
+    expect(convertQuantity(parseQuantity("490 g"), cup, [])).toBeUndefined();
+    expect(formatQuantity(convertQuantity(parseQuantity("490 g"), cup, facts)!)).toBe("~2 [cup_us]");
+    expect(formatQuantity(convertQuantity(parseQuantity("2 [cup_us]"), parseQuantity("1 g"), facts)!)).toBe("~490 g");
+    expect(formatQuantity(convertQuantity(parseQuantity("8 [tbs_us]"), cup, facts)!)).toBe("1/2 [cup_us]");
+    expect(displayQuantity(convertQuantity(parseQuantity("4 [oz_av]"), cup, facts)!)).toBe("about ½ cup");
   });
 });
 

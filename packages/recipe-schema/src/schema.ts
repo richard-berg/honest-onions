@@ -159,6 +159,8 @@ export const Implementation = z.strictObject({
   params: z.record(z.string(), Param),
   applies: z.record(z.string(), z.strictObject({ min: QtyStr.optional(), max: QtyStr.optional() })).optional(),
   tags: z.array(z.string()).optional(),
+  /** "Buy it": the only node is an input of the produced Product. */
+  purchase: z.boolean().optional(),
   provenance: Provenance.optional(),
   notes: z.array(z.string()).optional(),
   equipment: z.record(z.string(), z.looseObject({ count: EquipmentCount.optional() })).optional(),
@@ -172,6 +174,7 @@ export const Product = z.strictObject({
   base: Id.optional(),
   aliases: z.array(z.string()).optional(),
   state: z.record(z.string(), z.strictObject({ values: z.array(z.string()), doc: z.string().optional() })).optional(),
+  conversions: z.array(z.strictObject({ qty: QtyStr, equals: QtyStr, provenance: Provenance.optional() })).optional(),
   hold: Hold.optional(),
   provenance: Provenance.optional(),
 });

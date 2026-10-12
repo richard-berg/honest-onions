@@ -45,7 +45,10 @@ erDiagram
   - allergens;
   - a nutrition link.
   - *Settled:* conversion facts live **on the Product**, seeded from USDA FDC portion data and editable by the community.
+  - *Proposed* (R4b buttermilk cluster): written as `conversions: [{ "qty": "1 [cup_us]", "equals": "245 g" }]`. Expansion uses them only when a parent measures the Product *after* the transform; converted amounts are marked approximate.
 - **Purchasable flag:** a Product can be bought, made, or both. Buying is modeled as a trivial Implementation, `purchase`.
+  - *Proposed* (R4b): `"purchase": true` on an Implementation whose only node is an input of the Product it produces. It competes with the other Implementations like any of them.
+- **Diet tags** (*Proposed*, R4b): an Implementation tagged `x-free` claims the expanded recipe is free of `x`. A selection policy `avoid x` admits only `x-free` Implementations, and a parent tagged `x-free` imposes `avoid x` on its `use`s. Open: derive the tags from Product allergens instead.
 - **Taxonomy (Open, G13):**
   - specialization ("diced" is-a "chopped");
   - state composition (raw → chopped → sweated);
