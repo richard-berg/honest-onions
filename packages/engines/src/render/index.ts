@@ -1,5 +1,5 @@
 import { type Implementation, type Node, type Quantity, contentId, displayQuantity, displayRational, parseQuantity } from "@honestonions/recipe-schema";
-import { type Expansion, type Library, type XNode, productName, topoOrder } from "../core/index.ts";
+import { type Expansion, type Library, type XNode, pinLabel, productName, topoOrder } from "../core/index.ts";
 import type { ShoppingList } from "../scale/index.ts";
 
 const qtyText = (q: string | Quantity | undefined) =>
@@ -53,7 +53,7 @@ function endpointText(node: Node): string | undefined {
 /** One Implementation as a readable recipe card. */
 export function renderImplementation(impl: Implementation, lib: Library): string {
   const L: string[] = [`## ${impl.name ?? impl.id}  (${impl.id})`, `   ${contentId(impl)}`];
-  for (const p of impl.produces) L.push(`   makes: ${productName(lib, p.product)}${p.qty ? " — " + qtyText(p.qty) : ""}${impl.purchase ? " (buy it)" : ""}`);
+  for (const p of impl.produces) L.push(`   makes: ${productName(lib, p.product)}${p.qty ? " — " + qtyText(p.qty) : ""}`);
   if (impl.tags?.length) L.push(`   tags: ${impl.tags.join(", ")}`);
   L.push("   params: " + Object.entries(impl.params).map(([k, p]) => `${k}=${p.kind === "state" ? p.default : qtyText(p.default)}`).join(", "));
   if (impl.applies) {
@@ -66,7 +66,7 @@ export function renderImplementation(impl: Implementation, lib: Library): string
       L.push(n.open ? `     - (open) ${productName(lib, n.product)}${opt}` : `     - ${qtyText(n.qty)} ${productName(lib, n.product)}${n.utility ? " (utility)" : ""}${opt}`);
     } else if (n.kind === "use") {
       const st = n.state ? ` [${Object.values(n.state).join(", ")}]` : "";
-      L.push(`     - ${qtyText(n.qty)} ${productName(lib, n.product)}${st} → sub-recipe (${n.measured} transform)`);
+      L.push(`     - ${qtyText(n.qty)} ${productName(lib, n.product)}${st} → ${pinLabel(n.select)} (${n.measured} transform)${opt}`);
     } else if (n.kind === "choice") {
       const opts = Object.entries(n.options).map(([k, o]) => `${k}${o.qty ? " " + qtyText(o.qty) : o.qty_text ? " " + o.qty_text : ""}`).join(" | ");
       L.push(`     - choose ${n.id}${opt}: ${opts} (default ${n.default})`);
@@ -93,7 +93,7 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
     L.push("", "sub-recipe choices:");
     for (const s of exp.selections) {
       const tag = s.override ? " (what-if override)" : "";
-      L.push(`  ${s.at}: ${productName(lib, s.product)}${Object.keys(s.state).length ? ` [${Object.values(s.state).join(", ")}]` : ""}, ${s.written ? `${displayQuantity(s.written)} = ` : ""}${displayQuantity(s.demand)} (${s.measured}) → ${s.impl}${tag}${s.problems.length ? `\n      problems: ${s.problems.join("; ")}` : ""}`);
+      L.push(`  ${s.at}: ${productName(lib, s.product)}${Object.keys(s.state).length ? ` [${Object.values(s.state).join(", ")}]` : ""}, ${displayQuantity(s.demand)} (${s.measured}) → ${s.impl}${tag}${s.problems.length ? `\n      problems: ${s.problems.join("; ")}` : ""}`);
     }
   }
   L.push("", "steps:");

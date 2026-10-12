@@ -87,7 +87,7 @@ function visitNode(n: XNode, add1: (product: string, path: string, q: Quantity |
   if (node.kind === "input") {
     if (node.utility || n.boundFrom) return;
     add1(n.product ?? node.product, n.path, n.qty);
-  } else if (node.kind === "use" && n.unresolved) {
+  } else if (node.kind === "use" && (n.bought || n.unresolved)) {
     add1(node.product, n.path, n.qty);
   } else if (node.kind === "choice" && n.option) {
     const opt = node.options[n.option]!;

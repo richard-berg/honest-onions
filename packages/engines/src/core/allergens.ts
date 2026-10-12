@@ -17,7 +17,7 @@ export function allergens(exp: Expansion, lib: Library): Map<string, string[]> {
   for (const n of exp.nodes) {
     const node = n.node;
     if (node.kind === "input" && !n.boundFrom) add(n.product ?? node.product);
-    else if (node.kind === "use" && n.unresolved) add(node.product);
+    else if (node.kind === "use" && (n.bought || n.unresolved)) add(node.product);
     else if (node.kind === "choice" && n.option) {
       const opt = node.options[n.option]!;
       if (opt.product) add(opt.product);

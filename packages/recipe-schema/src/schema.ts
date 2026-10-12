@@ -77,18 +77,6 @@ const InputNode = z.strictObject({
 
 const Bind = z.strictObject({ from: z.string().optional(), product: Id.optional(), qty: EdgeQty.optional() });
 
-const UseNode = z.strictObject({
-  ...common,
-  kind: z.literal("use"),
-  product: Id,
-  state: State.optional(),
-  qty: QtyField,
-  measured: Measured,
-  select: z.strictObject({ implementation: z.string() }),
-  bind: z.record(z.string(), Bind).optional(),
-  hold: Hold.optional(),
-});
-
 const OptionInput = z.strictObject({ product: Id, qty: QtyStr, state: State.optional(), utility: z.boolean().optional() });
 const ChoiceOption = z.strictObject({
   product: Id.optional(),
@@ -130,6 +118,24 @@ const DiscardNode = z.strictObject({
   frees: z.string().optional(),
 });
 
+/** What a use resolves to: a recipe (optionally locked to a version) or something bought. */
+export const Pin = z.union([
+  z.strictObject({ implementation: Id, version: z.string().regex(/^sha-256:[0-9a-f]{64}$/).optional() }),
+  z.strictObject({ buy: z.strictObject({ sku: z.string().optional(), note: z.string().optional() }) }),
+]);
+
+const UseNode = z.strictObject({
+  ...common,
+  kind: z.literal("use"),
+  product: Id,
+  state: State.optional(),
+  qty: QtyField,
+  measured: Measured,
+  select: Pin,
+  bind: z.record(z.string(), Bind).optional(),
+  hold: Hold.optional(),
+});
+
 export const Node = z.discriminatedUnion("kind", [InputNode, UseNode, ChoiceNode, OpNode, DiscardNode]);
 
 const Param = z.strictObject({
@@ -159,8 +165,6 @@ export const Implementation = z.strictObject({
   params: z.record(z.string(), Param),
   applies: z.record(z.string(), z.strictObject({ min: QtyStr.optional(), max: QtyStr.optional() })).optional(),
   tags: z.array(z.string()).optional(),
-  /** "Buy it": the only node is an input of the produced Product. */
-  purchase: z.boolean().optional(),
   provenance: Provenance.optional(),
   notes: z.array(z.string()).optional(),
   equipment: z.record(z.string(), z.looseObject({ count: EquipmentCount.optional() })).optional(),
@@ -197,5 +201,6 @@ export type Product = z.infer<typeof Product>;
 export type Bundle = z.infer<typeof Bundle>;
 export type OpNode = z.infer<typeof OpNode>;
 export type UseNode = z.infer<typeof UseNode>;
+export type Pin = z.infer<typeof Pin>;
 export type InputNode = z.infer<typeof InputNode>;
 export type ChoiceNode = z.infer<typeof ChoiceNode>;

@@ -46,8 +46,10 @@ erDiagram
   - a nutrition link.
   - *Settled:* conversion facts live **on the Product**, seeded from USDA FDC portion data and editable by the community.
   - *Proposed* (R4b buttermilk cluster): written as `conversions: [{ "qty": "1 [cup_us]", "equals": "245 g" }]`. Expansion uses them only when a parent measures the Product *after* the transform; converted amounts are marked approximate.
-- **Purchasable flag:** a Product can be bought, made, or both. Buying is modeled as a trivial Implementation, `purchase`.
-  - *Proposed* (R4b): `"purchase": true` on an Implementation whose only node is an input of the Product it produces. It competes with the other Implementations like any of them.
+- **Buying is a pin, not an Implementation** (*Settled* by the operator 2026-10-11: pins and purchases are orthogonal). A Product can be bought, made, or both; each `use` pins one of:
+  - **a recipe:** `{ "implementation": "id" }`, optionally locked to a version: `"version": "sha-256:…"` (the library rejects a lock that doesn't match the recipe's content hash);
+  - **a purchase:** `{ "buy": {} }`, optionally naming a SKU: `{ "buy": { "sku": "…" } }`. The use becomes a shopping-list leaf in the parent's units, and it must be `measured: "after"`. A SKU registry is *Open*.
+  - Something that is neither, like "store-bought whipped cream with sugar the cook folds in", is just part of the parent recipe: an input, another input, and an op. It is not a pin. It becomes a sub-recipe only if an author extracts one.
 - **Allergens** (*Settled* by the operator 2026-10-11: tag what a recipe *has*, never what it lacks):
   - A Product's `allergens` describe its **bought** form (buttermilk: dairy).
   - A recipe's allergens are derived from the leaves of its expansion, so a made Product picks up whatever its chosen Implementation uses. Nothing is ever tagged `x-free`.
@@ -60,7 +62,8 @@ erDiagram
 - **Identity is a functional role plus a state and sensory spec, not a composition** (*Settled* 2026-10-11).
   - **Evidence:** Peterson 2025 found that intermediates with the same name across recipes share about 5% of their ingredients (see [academic-prior-art](academic-prior-art.md)).
   - So "batter" is not one Product, but "whipped cream, soft peaks" is: its role and its endpoint are well defined.
-  - *Proposed* (R4b H1, pie cluster): `pie-dough` (raw, one piece per crust, ready to roll; counted in `{crust}`) and `pie-shell-baked` (baked through in its plate, ready for a filling that isn't baked again; counted in `{shell}`) are two Products. Pastry vs crumb is composition, so a graham or cocoa crumb crust is an Implementation of `pie-shell-baked`, picked by the parent's pin, not a Product of its own.
+  - *Settled* by the operator 2026-10-11 (pie cluster): `pie-dough` (raw, one piece per crust, ready to roll; counted in `{crust}`) and `pie-shell-baked` (baked through in its plate, ready for a filling that isn't baked again; counted in `{shell}`) are two Products. A crumb crust is unlikely to be reused, so it isn't a Product of its own.
+  - **Which intermediates become Products is the author's decision, not the engine's.** The engine and lints can suggest an extraction; they never require one or merge Products.
 
 ## Implementation (a recipe)
 - **What it is:** a named, owned recipe that **produces one or more Products**: a primary output plus byproducts, e.g. stock → stock + cooked chicken.
@@ -95,18 +98,18 @@ erDiagram
 |---|---|
 | `input` | Requires a Product at a quantity expression. It is resolved from the pantry, the shopping list, or a `use`. |
 | `op` | An operation: a **Technique** reference plus a prose template. It consumes input ports and produces **one or more** output ports. It carries equipment requirements, a time model, an endpoint, and a hold window. The **actor** is the cook (default), the food ("let rise", "cool"), or the appliance ("rice cooker runs", "bread machine program"). These correspond to the flow-graph tags Ac, Af, and At. |
-| `use` | A dependency on a Product, with an **implementation selector**: a namespace/implementation, a branch, pinned or floating, and an optional version constraint. At compile time it expands to the child's graph. |
+| `use` | A dependency on a Product, with a **pin**: a recipe (namespace/implementation, branch, pinned or floating, optional version constraint) or a purchase (optional SKU). At compile time a recipe pin expands to the child's graph; a purchase pin is a shopping-list leaf. |
 | `choice` | A set of alternatives inside one recipe (butter OR oil), with a default. Picking one is a Cook-time binding. |
 
 - **Optional:** any node can be optional (garnish). Optional subtrees drop out of the shopping list unless the user picks them.
-  - *Proposed* (R4b H1): an optional `use` ("serve with whipped cream") drops out and is listed as optional. An optional `op` drops out and passes its first input through, so a topping or an "if needed" step doesn't break the chain.
+  - *Proposed* (R4b H1): an optional `use` drops out and is listed as optional. An optional `op` drops out and passes its first input through, so a topping or an "if needed" step doesn't break the chain.
 - **Anonymous intermediates:**
   - Ports don't need a named Product. "The dry mix" can stay local.
   - Extracting a sub-recipe promotes the intermediate to a Product, or matches it to an existing one.
 - **Selecting an Implementation** (*Settled* by the operator 2026-10-11):
   - Choosing which Implementation a `use` gets is **authoring or refactoring**, recorded in the Version (and its Lock). A cook doesn't make that choice.
   - **Every `use` names one** (invariant 2). A recipe with a dangling or unresolved child link is not a valid recipe; there is no `any`.
-  - The author pins what the source implies: the cornbread's note makes its buttermilk from powder; a source that just says "buttermilk" pins `purchase`.
+  - The author pins what the source implies: the cornbread's note makes its buttermilk from powder; a source that just says "buttermilk" pins `buy`.
   - When an author refactors and has to pick among variants, **use frequency** ("used in N parents") and later social signals such as stars are hints in that workflow. They are never an engine order, and there is no a-priori make-before-buy.
   - Scaling a pinned Implementation outside its `applies` range is an **issue** for the author or cook. The engine doesn't silently switch methods.
   - **Reverse dependencies follow pins** (R4b H1): a recipe depends on Product P if it uses P, or if a sub-recipe it pins does. A pie pinned to a graham crust doesn't depend on pie dough, even though another crust Implementation uses it.
@@ -172,7 +175,7 @@ erDiagram
     - compound amounts are joined with ` + `: `1 [cup_us] + 2 [tbs_us]`. They are stored as the source wrote them, but **never displayed as compounds**: renderers merge them into the largest unit ("1⅛ cups"; operator preference, 2026-10-11);
     - plain counts have no unit (`5`), with size in the node's state;
     - per-unit counts for equipment: `1 per {serving}`.
-    - *Proposed* (R4b H1): `{recipe}` is a reserved demand unit for sources that say "1 recipe Easy Pie Dough". `n {recipe}` means n batches of the **pinned** Implementation (its demand param's default), so a what-if re-pin still asks for the same amount of the Product. A lint should suggest the Product unit (`2 {crust}`) once the author confirms it.
+    - **No recipe-relative unit** (*Settled* by the operator 2026-10-11): a source's "1 recipe Easy Pie Dough" or "0.25 recipe stock" is written in the Product's own unit (`2 {crust}`, `750 g`), with the source's wording in provenance. Not every sub-recipe has a canonical batch, and Product units stay accurate across refactors. Fixing a source's demand (Apple-Pecan says "1 recipe" but rolls one crust) is the author's call; a lint may suggest it.
 
 ## Time model (on `op`; *Settled*: all of the following are in the v1 data model)
 - **Attention class:**

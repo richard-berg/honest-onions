@@ -1,6 +1,12 @@
-import { type Bundle, type Implementation, type Product, compareQuantities, parseQuantity } from "@honestonions/recipe-schema";
+import { type Bundle, type Implementation, type Pin, type Product, compareQuantities, contentId, parseQuantity } from "@honestonions/recipe-schema";
 
 type Hold = NonNullable<Product["hold"]>;
+
+/** Short label for a pin: the Implementation id, or "buy" ("buy:sku"). */
+export function pinLabel(pin: Pin): string {
+  if ("implementation" in pin) return pin.implementation;
+  return pin.buy.sku ? `buy:${pin.buy.sku}` : "buy";
+}
 
 export interface Library {
   readonly products: ReadonlyMap<string, Product>;
@@ -36,14 +42,20 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
     if (!hold?.max || !limit) return;
     if ((compareQuantities(parseQuantity(hold.max), parseQuantity(limit)) ?? 0) > 0) issues.push(`${where}: hold ${hold.max} loosens ${productId}'s ${limit}`);
   };
-  // Invariant 2: every use names an Implementation of its Product.
+  // Invariant 2: every use resolves: a recipe of its Product (at the locked version, if any), or a purchase.
   for (const impl of implementations.values()) {
     for (const n of impl.nodes) {
       if (n.kind !== "use") continue;
-      const child = implementations.get(n.select.implementation);
-      if (!child) issues.push(`${impl.id}/${n.id}: unknown implementation ${n.select.implementation}`);
-      else if (!child.produces.some((p) => p.product === n.product)) issues.push(`${impl.id}/${n.id}: ${child.id} does not produce ${n.product}`);
-      loosens(`${impl.id}/${n.id}`, n.hold, n.product);
+      const at = `${impl.id}/${n.id}`;
+      if ("implementation" in n.select) {
+        const child = implementations.get(n.select.implementation);
+        if (!child) issues.push(`${at}: unknown implementation ${n.select.implementation}`);
+        else if (!child.produces.some((p) => p.product === n.product)) issues.push(`${at}: ${child.id} does not produce ${n.product}`);
+        else if (n.select.version && n.select.version !== contentId(child)) issues.push(`${at}: locked to ${n.select.version} but ${child.id} is ${contentId(child)}`);
+      } else if ("buy" in n.select && n.measured !== "after") {
+        issues.push(`${at}: a bought Product is measured as bought (measured: after)`);
+      }
+      loosens(at, n.hold, n.product);
     }
     for (const p of impl.produces) loosens(`${impl.id} output ${p.port}`, impl.outputs[p.port]?.hold, p.product);
   }
@@ -66,13 +78,13 @@ export function dependents(lib: Library, productId: string): { impl: string; via
     const use = usesOf(impl).find((n) => n.product === productId);
     if (!use || seen.has(impl.id)) continue;
     seen.add(impl.id);
-    out.push({ impl: impl.id, via: [productId], pin: use.select.implementation });
+    out.push({ impl: impl.id, via: [productId], pin: pinLabel(use.select) });
   }
   for (let i = 0; i < out.length; i++) {
     const found = out[i]!;
     for (const impl of lib.implementations.values()) {
       if (seen.has(impl.id)) continue;
-      const use = usesOf(impl).find((n) => n.select.implementation === found.impl);
+      const use = usesOf(impl).find((n) => "implementation" in n.select && n.select.implementation === found.impl);
       if (!use) continue;
       seen.add(impl.id);
       out.push({ impl: impl.id, via: [...found.via, use.product], pin: found.pin });

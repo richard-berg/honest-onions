@@ -2,6 +2,7 @@ import {
   type Implementation,
   type InItem,
   type Node,
+  type Pin,
   type Quantity,
   type Rational,
   type UseNode,
@@ -13,13 +14,13 @@ import {
   quantityRatio,
   scaleQuantity,
 } from "@honestonions/recipe-schema";
-import type { Library } from "./library.ts";
+import { type Library, pinLabel } from "./library.ts";
 import { refOf, topoOrder } from "./graph.ts";
 
 export interface ExpandOptions {
   /** Root param overrides: a state value or a canonical quantity. */
   readonly params?: Readonly<Record<string, string>>;
-  /** Product id -> Implementation id: an author's what-if that replaces the pinned one everywhere. */
+  /** Product id -> Implementation id, or "buy": an author's what-if that replaces the pin everywhere. */
   readonly select?: Readonly<Record<string, string>>;
   /** Choice node path -> option key. */
   readonly choose?: Readonly<Record<string, string>>;
@@ -43,7 +44,9 @@ export interface XNode {
   option?: string;
   /** Open input fed by an edge from the parent, so it is not bought separately. */
   boundFrom?: string;
-  /** A `use` whose pinned Implementation can't serve it; treated as a purchase, with an issue. */
+  /** A `use` pinned to a purchase: a shopping-list leaf. */
+  bought?: boolean;
+  /** A `use` whose pinned Implementation can't serve it; bought instead, with an issue. */
   unresolved?: boolean;
   inputs: XEdge[];
   after: string[];
@@ -54,9 +57,8 @@ export interface Selection {
   readonly product: string;
   readonly state: Readonly<Record<string, string>>;
   readonly demand: Quantity;
-  /** The demand as the parent wrote it, when it was in `{recipe}` units of the pinned Implementation. */
-  readonly written?: Quantity;
   readonly measured: "before" | "after";
+  /** Pin label: an Implementation id, or "buy" / "buy:<sku>". */
   readonly impl: string;
   /** Replaced by ExpandOptions.select rather than the parent's pin. */
   readonly override: boolean;
@@ -236,25 +238,24 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
   }
 
   function expandUse(use: UseNode, path: string, f: Frame, base: XNode): void {
-    const written = qty(use.qty, f, false);
-    const demand = inRecipes(written, lib.implementations.get(use.select.implementation), use.measured) ?? written;
+    const demand = qty(use.qty, f, false);
     const state: Record<string, string> = Object.fromEntries(
       Object.entries(use.state ?? {}).map(([k, v]) => [k, Array.isArray(v) ? v[0]! : v]),
     );
-    const implId = opts.select?.[use.product] ?? use.select.implementation;
+    const whatIf = opts.select?.[use.product];
+    const pin: Pin = whatIf === undefined ? use.select : whatIf === "buy" ? { buy: {} } : { implementation: whatIf };
+    const selection = { at: path, product: use.product, state, demand, measured: use.measured, impl: pinLabel(pin), override: pinLabel(pin) !== pinLabel(use.select) };
+    if ("buy" in pin) {
+      const problems = use.measured === "after" ? [] : ["a bought Product is measured as bought (measured: after)"];
+      selections.push({ ...selection, problems });
+      for (const p of problems) issues.push(`${path}: buy: ${p}`);
+      nodes.push({ ...base, product: use.product, qty: demand, bought: true });
+      return;
+    }
+    const implId = pin.implementation;
     const child = lib.implementations.get(implId);
     const problems = child ? check(child, use, demand, state, f) : [{ text: `unknown implementation ${implId}`, fatal: true }];
-    selections.push({
-      at: path,
-      product: use.product,
-      state,
-      demand,
-      ...(demand !== written ? { written } : {}),
-      measured: use.measured,
-      impl: implId,
-      override: implId !== use.select.implementation,
-      problems: problems.map((p) => p.text),
-    });
+    selections.push({ ...selection, problems: problems.map((p) => p.text) });
     for (const p of problems) issues.push(`${path}: ${implId}: ${p.text}`);
     if (!child || problems.some((p) => p.fatal)) {
       nodes.push({ ...base, product: use.product, qty: demand, unresolved: true });
@@ -336,19 +337,6 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
 function scaled(q: Quantity, factor: Rational, approx: boolean): Quantity {
   const s = scaleQuantity(q, factor);
   return approx ? { terms: s.terms.map((t) => ({ ...t, approx: true })) } : s;
-}
-
-/**
- * "n {recipe}" ("1 recipe Easy Pie Dough") means n batches of the *pinned* Implementation, so a
- * what-if re-pin still asks for the same amount of the Product.
- */
-function inRecipes(q: Quantity, pinned: Implementation | undefined, measured: "before" | "after"): Quantity | undefined {
-  const [t, ...rest] = q.terms;
-  if (!t || rest.length || t.hi || t.unit !== "{recipe}" || !pinned) return undefined;
-  const dp = demandParam(pinned, measured);
-  if (!dp) return undefined;
-  const batch = scaleQuantity(parseQuantity(dp[1].default), t.lo);
-  return t.approx ? { terms: batch.terms.map((x) => ({ ...x, approx: true })) } : batch;
 }
 
 function stateKey(name: string, of: string | undefined): string {

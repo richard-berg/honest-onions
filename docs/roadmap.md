@@ -157,9 +157,9 @@
     - `fixtures/recipes/whipped-cream.json` (3 Implementations, 3 parents);
     - `staples.json` (display names);
     - the TS packages and the `pnpm hon` CLI;
-    - `fixtures/recipes/buttermilk.json`: buttermilk from powder, dairy-free, and `purchase`; 7 parents (pancakes ×2, waffles, biscuits, cornbread, soup, tortillas) plus a make-ahead dry pancake mix;
+    - `fixtures/recipes/buttermilk.json`: buttermilk from powder and dairy-free, plus `buy` pins; 7 parents (pancakes ×2, waffles, biscuits, cornbread, soup, tortillas) plus a make-ahead dry pancake mix;
     - engine features for it:
-      - `purchase: true` Implementations (one input of the produced Product; validated in `graphIssues`);
+      - purchases (first as `purchase: true` Implementations; since H1, `buy` pins);
       - selection: every `use` pins its Implementation (no `any`; dangling or mismatched pins are library errors); scaling outside the pinned `applies` range is an issue; `--select` is only an authoring what-if;
       - Product `allergens` (bought form); `pnpm hon expand` prints the allergens derived from the expansion's leaves;
       - Product `conversions` (e.g. buttermilk 1 cup = 245 g, USDA FDC 170874), used only for `measured: "after"` demands; converted amounts are marked approximate and shown to the nearest ⅛;
@@ -176,17 +176,18 @@
         - shared children at full L2 (edges, times, equipment), parents at L1+;
         - verify any conversion fact (density, per-count weight) against USDA FDC (the API works with `api_key=DEMO_KEY`); new staples go in `staples.json` with `allergens` for their bought form.
       - **Operator rules (settled 2026-10-11; see the [domain model](domain-model.md)):**
-        - every `use` pins one Implementation, whichever the source implies; a source that just says "X" pins `X-purchase`. There is no `any`, and no engine ranking;
+        - every `use` pins a recipe or `buy`, whichever the source implies; a source that just says "X" pins `buy`. There is no `any`, and no engine ranking. Write demands in the Product's unit, never "n recipe";
         - substitution is one way (buttermilk can come from powder + water, never the reverse);
         - tag the allergens a recipe has, never `x-free`;
         - scaling outside a pinned Implementation's `applies` range is an issue, never a silent switch.
       - **Workflow:** `pnpm hon check`, `pnpm hon expand <impl> [--set k=v --select product=impl --choose path=opt --optional]`, `pnpm hon deps <product>`, `pnpm test`, `pnpm typecheck`. Engine changes go in `packages/engines` with tests; schema changes in `packages/recipe-schema`. If the content of `chocolate-pots-de-creme` changes, recompute its hash independently (the Python check: sorted-key compact JSON, SHA-256) before updating the test.
       - **Finish:** put open questions for the operator in the fixture's `expect.open`, update this handoff list and the domain model (*Proposed* for new notation), and commit with explicit paths (other sessions edit this repo). Never push without the operator's OK.
-    - **H1. Pie-dough and crust cluster** → `fixtures/recipes/pie-dough.json`. **Done 2026-10-11, awaiting operator review** (questions in the fixture's `expect.open`).
+    - **H1. Pie-dough and crust cluster** → `fixtures/recipes/pie-dough.json`. **Done 2026-10-11; operator reviewed** (answers in the fixture's `expect.resolved`; one state question left in `expect.open`).
       - **Outcome:**
-        - Products by role plus state: `pie-dough` (`{crust}`; hold fridge 2 d, authored) and `pie-shell-baked` (`{shell}`); crumb vs pastry is the pin, not a Product. Plus `sugar-toasted` (a byproduct) and three pie Products.
-        - 10 Implementations: three doughs (Easy, Old-Fashioned, gluten-free), three shells (graham crumb and cocoa crumb, extracted; blind-baked from the flaky dough, which also yields toasted sugar), and four pies (two apple pies pinned to Easy; lemon chiffon and peanut butter pinned to their crumb crusts, with whipped cream stiff/folded-in and optional/soft).
-        - Engine: `{recipe}` demand unit resolved against the pin; optional `use`s and optional ops (pass-through); byproduct output ports; reverse deps follow pins and show the first pin; the library rejects a hold that loosens the Product's. 51 tests.
+        - Products by role plus state: `pie-dough` (`{crust}`; hold fridge 2 d, authored) and `pie-shell-baked` (`{shell}`); no crumb-crust Product (the author's call). Plus `sugar-toasted` (a byproduct) and three pie Products.
+        - 10 Implementations: three doughs (Easy, Old-Fashioned, gluten-free), three shells (graham crumb and cocoa crumb, extracted; blind-baked from the flaky dough, which also yields toasted sugar), and four pies (two apple pies pinned to Easy, in crusts; lemon chiffon and peanut butter pinned to their crumb crusts; PB folds in stiff whipped cream; lemon chiffon's serving cream is plain optional nodes).
+        - Engine: pins are a recipe (optional version lock) or `buy` (optional SKU), replacing `purchase` Implementations; optional `use`s and optional ops (pass-through); byproduct output ports; reverse deps follow pins and show the first pin; the library rejects a hold that loosens the Product's. 52 tests.
+        - Operator review: no `{recipe}` unit (write Product units); Product identity and source corrections are author decisions; buying is a pin, not an Implementation; a composition like "store-bought whipped cream plus sugar" is part of the recipe, not a pin.
         - Multiple outputs per use: one `use` of 2 crusts with split edges (1 crust, then the rest) works. Two parents sharing one batch does not; that is H3's batching.
         - Holds recorded (Product, op, and output) with `expect.schedule` cases; the scheduler is R5.
       - **Sources** (Serious Eats unless noted):
@@ -203,16 +204,16 @@
         3. **Multiple outputs per use:** a 2-crust dough feeding a double-crust pie (one `use`, both crusts) vs two single-crust pies (two parents, one batch). Record which you support; batching across parents belongs to H3.
     - **H2. Stock cluster** → `fixtures/recipes/stock.json`.
       - **Sources:**
-        - stocks: Pressure-Cooked Brown Chicken Stock (ChefSteps, 3000 g); Pressure-Cooked Beef Stock (ChefSteps, 3000 g); Hearty Vegetable Stock (Vegan) (Serious Eats, about 2 qt); plus `purchase` Implementations;
+        - stocks: Pressure-Cooked Brown Chicken Stock (ChefSteps, 3000 g); Pressure-Cooked Beef Stock (ChefSteps, 3000 g); Hearty Vegetable Stock (Vegan) (Serious Eats, about 2 qt); store-bought stock is a `buy` pin;
         - parents, pick about six: Perfect Risotto (1 qt chicken broth); Pressure Cooker Corn Risotto ("chicken or vegetable stock"); Pressure Cooker Butternut Squash Risotto with Frizzled Sage and Brown Butter (vegetable broth, divided); Chicken Breasts with Bourbon-Mustard Pan Sauce; French Onion Soup (Cook's Illustrated; chicken *and* beef broth); Beef Demi-Glace (ChefSteps; "0.25 recipe Beef Stock, or 1.3 L store-bought stock");
         - re-pin the broccoli soup in `buttermilk.json`: its stock `choice` becomes a choice between `use`s.
       - **Modeling questions:**
         - "Stock" vs "broth" vs "low-sodium broth": one Product or several? A source's "chicken or vegetable stock" is an author-level choice between two `use`s (choice options can't be `use`s yet; add that).
         - Units: ChefSteps works in grams, Serious Eats in quarts, so stock needs a density fact (FDC).
-        - Beef Demi-Glace states its own fallback ("or 1.3 L store-bought"). Model it as a choice of two pinned `use`s with different quantities, which also checks that 0.25 recipe and 1.3 L are consistent.
+        - Beef Demi-Glace states its own fallback ("0.25 recipe Beef Stock, or 1.3 L store-bought"). Model it as a choice of two `use`s, one pinned to the beef stock recipe (written 750 g, a quarter of 3000 g) and one pinned `buy` (1.3 L), which also checks that the two amounts agree through stock's density.
       - **Engine features this likely needs:**
         1. **`choice` options that are `use`s**, each pinned, with a per-option quantity.
-        2. **Demand in recipe fractions** ("0.25 recipe") against a child yield of 3000 g.
+        2. **Demand in grams** against a stock that yields 3000 g (the source's "0.25 recipe", converted by the author).
         3. **Byproducts:** stock yields cooked meat or fat that nothing consumes; add a lint case.
     - **H3. Dinner menu (R4b exit)** → `fixtures/recipes/menu.json`. Needs H1 and H2.
       - **Goal:** one meal as an Implementation whose nodes `use` the dishes, for the operator to review. This closes R4b: the operator confirms or revises the notation and the composition rules.
@@ -232,7 +233,7 @@
         - many components: Duck Breast, Beet, and Chocolate (Pickled Beets, Roasted Beets, Duck Breast 135 °F and Duck Skin Crumble); Beet-Caviar Blini (Buckwheat Blini + Beet Fluid Gel, both in the library);
         - books (private library; paraphrase only, provenance `private-source`): Alinea p. 280, Savory Granola plus Cherry Sauce (veal stock); Fat Duck, Red Cabbage Gazpacho with Mustard Ice Cream (transcribed on a blog; trace the original book page);
         - Modernist Cuisine at Home: Pressure-Cooked Polenta (Toasted Corn Stock).
-      - **Note:** several referenced sub-recipes (Scallion Ash, Cheddar Cheese Sauce, Thin-Cut French Fries, Pickled Beets, Toasted Corn Stock) aren't in the library. Fetch the source pages if they're public, paraphrase them, and record provenance; otherwise pin `purchase` placeholders and list them in `expect.open`.
+      - **Note:** several referenced sub-recipes (Scallion Ash, Cheddar Cheese Sauce, Thin-Cut French Fries, Pickled Beets, Toasted Corn Stock) aren't in the library. Fetch the source pages if they're public, paraphrase them, and record provenance; otherwise pin `buy` placeholders and list them in `expect.open`.
       - **Engine features this likely needs:**
         1. depth beyond 3 and fan-in (the same sub-recipe used twice in one tree);
         2. sub-recipes in grams scaled from servings (ChefSteps works in grams throughout);

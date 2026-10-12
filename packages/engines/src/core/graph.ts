@@ -16,16 +16,19 @@ export function dependencies(node: Node): string[] {
 
 /** Structural problems in one Implementation: dangling references, unknown slots and params, cycles. */
 export function graphIssues(impl: Implementation): string[] {
+  const { nodes, id: scope } = impl;
+  const outputs = Object.entries(impl.outputs).map(([port, out]) => [`output ${port}`, out.from] as const);
   const issues: string[] = [];
-  const at = (n: Node, msg: string) => issues.push(`${impl.id}/${n.id}: ${msg}`);
+  for (const p of impl.produces) if (!impl.outputs[p.port]) issues.push(`${impl.id}: produces port ${p.port} has no output`);
+  const at = (n: Node, msg: string) => issues.push(`${scope}/${n.id}: ${msg}`);
   const ids = new Map<string, Node>();
-  for (const n of impl.nodes) {
+  for (const n of nodes) {
     if (ids.has(n.id)) at(n, "duplicate node id");
     ids.set(n.id, n);
   }
   const slots = new Set(Object.keys(impl.equipment ?? {}));
   const params = impl.params;
-  for (const n of impl.nodes) {
+  for (const n of nodes) {
     for (const d of dependencies(n)) if (!ids.has(d)) at(n, `unknown input or 'after' ${JSON.stringify(d)}`);
     if (n.kind === "op") {
       for (const s of n.uses ?? []) if (!slots.has(s)) at(n, `unknown equipment slot ${JSON.stringify(s)}`);
@@ -42,20 +45,13 @@ export function graphIssues(impl: Implementation): string[] {
     }
     if (n.kind === "input" && n.open && n.qty) at(n, "open inputs take their quantity from the parent's bind");
   }
-  for (const [port, out] of Object.entries(impl.outputs)) {
-    if (!ids.has(nodeOfRef(out.from))) issues.push(`${impl.id}: output ${port} from unknown node ${out.from}`);
-  }
-  for (const p of impl.produces) if (!impl.outputs[p.port]) issues.push(`${impl.id}: produces port ${p.port} has no output`);
-  if (impl.purchase) {
-    const [only, ...rest] = impl.nodes;
-    if (rest.length || only?.kind !== "input" || only.product !== impl.produces[0]!.product || impl.produces.length > 1) {
-      issues.push(`${impl.id}: a purchase has exactly one node, an input of the Product it produces`);
-    }
+  for (const [label, from] of outputs) {
+    if (!ids.has(nodeOfRef(from))) issues.push(`${scope}: ${label} from unknown node ${from}`);
   }
   try {
-    topoOrder(impl.nodes);
+    topoOrder(nodes);
   } catch (e) {
-    issues.push(`${impl.id}: ${(e as Error).message}`);
+    issues.push(`${scope}: ${(e as Error).message}`);
   }
   return issues;
 }

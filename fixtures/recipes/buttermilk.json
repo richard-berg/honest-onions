@@ -4,7 +4,7 @@
     "id": "buttermilk",
     "status": "draft-1: R4b composition corpus, first cluster; for operator review",
     "exercises": [
-      "One Product, three Implementations: from powder, dairy-free, and purchase (\"buy it\")",
+      "One Product, two Implementations (from powder, dairy-free); parents pin one of them or a purchase (\"buy it\")",
       "Six parents measure buttermilk after the transform (measured: after)",
       "Demand in mass (g, oz) against a child param in cups, through a Product conversion fact (USDA FDC density)",
       "Allergens on bought Products; a recipe's allergens are derived from its expanded leaves (never 'x-free' claims)",
@@ -206,16 +206,6 @@
         }
       ],
       "outputs": { "out": { "from": "stand", "vessel": "jar" } }
-    },
-    {
-      "id": "buttermilk-purchase",
-      "name": "Buttermilk (store-bought)",
-      "purchase": true,
-      "produces": [{ "port": "out", "product": "buttermilk" }],
-      "params": { "buttermilk": { "kind": "quantity", "measures": "output", "default": "1 [cup_us]" } },
-      "provenance": { "status": "original", "note": "Buying, modeled as a trivial Implementation (domain model: purchasable flag)." },
-      "nodes": [{ "id": "buttermilk", "kind": "input", "product": "buttermilk", "qty": "$buttermilk" }],
-      "outputs": { "out": { "from": "buttermilk" } }
     },
     {
       "id": "pancake-mix-basic",
@@ -555,7 +545,7 @@
           "product": "buttermilk",
           "qty": "575 g",
           "measured": "after",
-          "select": { "implementation": "buttermilk-purchase" },
+          "select": { "buy": {} },
           "note": "source: 240 g plus 335 g, divided; the split is on the edges",
           "provenance": { "spans": ["src-waffles ing 4"] }
         },
@@ -691,7 +681,7 @@
           "product": "buttermilk",
           "qty": "5/4 [cup_us]",
           "measured": "after",
-          "select": { "implementation": "buttermilk-purchase" },
+          "select": { "buy": {} },
           "note": "chilled",
           "provenance": { "spans": ["src-biscuits ing 7"] }
         },
@@ -1070,7 +1060,7 @@
           "product": "buttermilk",
           "qty": "3/2 [cup_us]",
           "measured": "after",
-          "select": { "implementation": "buttermilk-purchase" },
+          "select": { "buy": {} },
           "provenance": { "spans": ["src-soup ing 7"] }
         },
         {
@@ -1302,7 +1292,7 @@
           "product": "buttermilk",
           "qty": "3/4 [cup_us]",
           "measured": "after",
-          "select": { "implementation": "buttermilk-purchase" },
+          "select": { "buy": {} },
           "provenance": { "spans": ["src-tortillas ing 6"] }
         },
         { "id": "bench_flour", "kind": "input", "product": "flour-all-purpose", "utility": true, "note": "for the counter", "provenance": { "spans": ["src-tortillas step 2-3"] } },
@@ -1416,7 +1406,7 @@
   ],
   "expect": {
     "select": [
-      { "case": "every use is pinned (invariant 2)", "then": "cornbread: from powder (operator's annotation); pancakes-dairy-free: dairy-free (the source makes it inline); waffles, biscuits, soup, tortillas: purchase (the sources just say buttermilk); pancakes-light-fluffy: pancake-mix-basic" },
+      { "case": "every use is pinned (invariant 2)", "then": "cornbread: from powder (operator's annotation); pancakes-dairy-free: dairy-free (the source makes it inline); waffles, biscuits, soup, tortillas: buy (the sources just say buttermilk); pancakes-light-fluffy: pancake-mix-basic" },
       { "case": "--select buttermilk=buttermilk-from-powder", "then": "an authoring what-if before re-pinning: the shopping list swaps buttermilk for powder" }
     ],
     "allergens": [
@@ -1427,7 +1417,7 @@
     "scale": [
       { "case": "cornbread, 4 [oz_av] buttermilk", "then": "4 oz = 113.4 g; at 245 g per cup that is about 1/2 cup; powder about 1/8 cup (2 tbsp); marked approximate" },
       { "case": "waffles, what-if from powder, 575 g buttermilk", "then": "about 2 3/8 cups: powder about 5/8 cup; the blend edge takes 240 g and the finish edge the rest" },
-      { "case": "waffles as pinned (purchase)", "then": "the shopping list shows 575 g buttermilk (source units, no conversion)" },
+      { "case": "waffles as pinned (buy)", "then": "the shopping list shows 575 g buttermilk (source units, no conversion)" },
       { "case": "soup, what-if from powder, 3/2 [cup_us] buttermilk", "then": "powder 3/8 cup exactly (same dimension, no conversion)" },
       { "case": "pancakes-light-fluffy at 16 pancakes", "then": "2 batches of mix: 6 tbsp powder, 3/2 cup water" }
     ],

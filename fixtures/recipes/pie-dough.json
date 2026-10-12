@@ -6,17 +6,18 @@
     "exercises": [
       "Product identity by role plus state: pie dough (raw, one piece per crust, ready to roll) vs pie shell, fully baked; 'crumb crust' is a composition, so it is not a Product",
       "Count demand in Product named units: a dough yields 2 {crust}; a double-crust pie takes both through one use and two split edges",
-      "Demand in recipe units: '1 recipe Easy Pie Dough' is written 1 {recipe} and means one batch of the pinned Implementation",
+      "Demand in Product units: sources say '1 recipe Easy Pie Dough'; authors write crusts (2 for a double-crust pie, 1 for Apple-Pecan's single crust)",
       "Three Implementations of pie dough (food processor, hand-laminated, gluten-free); only Easy is pinned by a parent, the others serve what-ifs",
       "Two inline crumb crusts extracted as Implementations of pie shell, fully baked; a third, blind-baked from the flaky dough, gives a three-level chain",
       "A byproduct port: blind-baking with sugar as pie weights yields toasted sugar",
-      "Uses of whipped cream from new parents: stiff, folded in, pinned to the mixer; an optional serving use, soft and lightly sweetened",
+      "Two kinds of pin: a recipe (most uses) or a purchase (buttermilk fixture). Store-bought whipped cream with sugar the cook adds is plain optional nodes of the pie, not a pin",
+      "Uses of whipped cream from new parents: stiff, folded in, pinned to the mixer",
       "Optional use and optional ops (a drizzle topping) drop out unless --optional",
       "Holds across a use: the dough's Product hold (fridge, 2 d) vs the parent's own timing; the shaped shell's overnight limit",
       "A choice with a multi-input option: the operator's gluten-free swap for the cocoa crust's flour (blend + xanthan)",
       "Op with several output ports: two bowls of bloomed gelatin; separating eggs; unloading sugar weights from a baked shell",
       "Split edges on op outputs: 1 1/4 cups of the curd, then the rest",
-      "Lints: a recipe-unit demand that is only half consumed, hidden sub-recipes, unconsumed byproducts"
+      "Lints: hidden sub-recipes, unconsumed byproducts"
     ]
   },
   "sources": [
@@ -818,10 +819,10 @@
           "id": "dough",
           "kind": "use",
           "product": "pie-dough",
-          "qty": "1 {recipe}",
+          "qty": "1 {crust}",
           "measured": "after",
           "select": { "implementation": "pie-dough-easy" },
-          "note": "the source names Easy Pie Dough but rolls only one disk",
+          "note": "the source says '1 recipe Easy Pie Dough' but rolls only one crust; the author wrote 1 crust (operator, 2026-10-11)",
           "provenance": { "spans": ["src-apple-pecan ing crust 2", "src-apple-pecan step 1"] }
         },
         { "id": "yolk", "kind": "input", "product": "egg-yolk", "state": { "size": "large" }, "qty": "1", "provenance": { "spans": ["src-apple-pecan ing crust 3"] } },
@@ -880,7 +881,7 @@
           "id": "roll",
           "kind": "op",
           "technique": "roll",
-          "in": [{ "from": "dough", "qty": "1 {crust}" }, "bench_flour"],
+          "in": ["dough", "bench_flour"],
           "uses": ["counter", "pin"],
           "text": "Roll {dough} on a lightly floured counter into a circle about 12 inches across.",
           "time": { "attention": "active", "duration": "3-5 min" },
@@ -1167,9 +1168,10 @@
           "id": "dough",
           "kind": "use",
           "product": "pie-dough",
-          "qty": "1 {recipe}",
+          "qty": "2 {crust}",
           "measured": "after",
           "select": { "implementation": "pie-dough-easy" },
+          "note": "the source says '1 recipe easy pie dough', which makes 2 crusts",
           "provenance": { "spans": ["src-apple-gooey ing 6"] }
         },
         { "id": "white", "kind": "input", "product": "egg-white", "qty": "1", "prep": "lightly beaten", "provenance": { "spans": ["src-apple-gooey ing 7", "src-apple-gooey step 6"] } },
@@ -1403,7 +1405,8 @@
         "spatula": { "type": "rubber-spatula" },
         "fridge": { "type": "refrigerator" },
         "zester": { "type": "rasp-grater" },
-        "juicer": { "type": "citrus-juicer" }
+        "juicer": { "type": "citrus-juicer" },
+        "cream_bowl": { "type": "bowl", "size": "medium" }
       },
       "nodes": [
         {
@@ -1426,18 +1429,27 @@
         { "id": "cream_cheese", "kind": "input", "product": "cream-cheese", "qty": "4 [oz_av]", "prep": "cut into 1/2-inch pieces, softened", "provenance": { "spans": ["src-lemon-chiffon ing filling 9"] } },
         {
           "id": "whipped",
-          "kind": "use",
+          "kind": "input",
           "optional": true,
           "product": "whipped-cream",
-          "state": { "peak": "soft" },
-          "qty": "1 [cup_us]",
-          "measured": "before",
-          "bind": { "sweetener": { "product": "sugar-granulated", "qty": "1 [tbs_us]" } },
-          "select": { "implementation": "whipped-cream-electric-mixer" },
+          "qty": "2 [cup_us]",
+          "note": "store-bought",
+          "provenance": { "spans": ["src-lemon-chiffon headnote"], "authored": ["qty"] }
+        },
+        { "id": "whipped_sugar", "kind": "input", "optional": true, "product": "sugar-granulated", "qty": "1 [tbs_us]", "provenance": { "spans": ["src-lemon-chiffon headnote"], "authored": ["qty"] } },
+        {
+          "id": "sweeten_cream",
+          "kind": "op",
+          "technique": "fold",
+          "optional": true,
+          "in": ["whipped", "whipped_sugar"],
+          "uses": ["cream_bowl", "spatula"],
+          "text": "Gently fold {whipped_sugar} into {whipped}.",
+          "time": { "attention": "active", "duration": "30 s" },
           "provenance": {
             "spans": ["src-lemon-chiffon headnote"],
-            "authored": ["qty", "bind.sweetener.qty", "state.peak", "select"],
-            "note": "The source only says to serve it with lightly sweetened whipped cream. The mixer is pinned because the pie already uses the stand mixer."
+            "authored": ["time.duration"],
+            "note": "The source only says to serve it with lightly sweetened whipped cream; the operator's example: store-bought whipped cream with sugar the cook adds. Plain nodes of the pie, not a sub-recipe."
           }
         },
         {
@@ -1635,8 +1647,8 @@
           "id": "serve",
           "kind": "op",
           "technique": "serve",
-          "in": ["set", "whipped"],
-          "text": "Slice and serve with {whipped}.",
+          "in": ["set", "sweeten_cream"],
+          "text": "Slice and serve with the sweetened whipped cream.",
           "time": { "attention": "active", "duration": "2-3 min" },
           "provenance": { "spans": ["src-lemon-chiffon headnote"], "authored": ["time.duration"] }
         }
@@ -1757,7 +1769,7 @@
   ],
   "expect": {
     "select": [
-      { "case": "every use is pinned (invariant 2)", "then": "both apple pies: pie-dough-easy (the sources name Easy Pie Dough); lemon chiffon: graham crumb; peanut butter: cocoa crumb; the blind-baked shell: the flaky dough (same source); whipped cream: the electric mixer (PB says so; lemon chiffon already runs the stand mixer)" },
+      { "case": "every use is pinned (invariant 2)", "then": "both apple pies: pie-dough-easy (the sources name Easy Pie Dough); lemon chiffon: graham crumb; peanut butter: cocoa crumb; the blind-baked shell: the flaky dough (same source); whipped cream: the electric mixer (PB says so)" },
       { "case": "pie-dough-old-fashioned and pie-dough-gluten-free", "then": "no apple pie pins them; they serve what-ifs (--select pie-dough=...) and the blind-baked shell pins the flaky one" },
       { "case": "--select pie-shell-baked=pie-shell-blind-baked on lemon-chiffon-pie", "then": "three levels: pie → blind-baked shell → flaky dough, 1 {shell} → 1 {crust} → half the dough recipe" }
     ],
@@ -1766,27 +1778,27 @@
       { "case": "apple-pie-gooey --select pie-dough=pie-dough-gluten-free", "then": "dairy and egg only: the filling is thickened with cornstarch" },
       { "case": "peanut-butter-pie", "then": "dairy, gluten, peanut, wheat; with --choose shell/flour=gf-blend, no gluten or wheat" },
       { "case": "lemon-chiffon-pie", "then": "dairy, egg, gluten and wheat (graham crackers)" },
-      { "case": "pie-dough-gluten-free", "then": "dairy only. Coconut flour carries no tag (FDA dropped coconut from its tree-nut list in Jan 2025; verify)" }
+      { "case": "pie-dough-gluten-free", "then": "dairy only" }
     ],
     "scale": [
-      { "case": "apple-pie-gooey: 1 {recipe} pinned to pie-dough-easy", "then": "2 {crust}: the bottom edge takes 1 crust, the top the rest; butter 3 sticks (need 2 1/2)" },
+      { "case": "apple-pie-gooey: 2 {crust} pinned to pie-dough-easy", "then": "one batch; the bottom edge takes 1 crust, the top the rest; butter 3 sticks (need 2 1/2)" },
       { "case": "apple-pie-gooey at 2 pies", "then": "4 crusts, 2 batches of dough; sugar 1/2-3/4 cup per pie stays a range on the list" },
-      { "case": "apple-pie-pecan-bourbon-caramel", "then": "1 recipe = 2 crusts are made; the roll edge takes 1; one crust is left over (lint)" },
+      { "case": "apple-pie-pecan-bourbon-caramel: 1 {crust}", "then": "half a batch of Easy dough (author's correction of the source's '1 recipe')" },
       { "case": "lemon chiffon what-if with the blind-baked shell", "then": "half the flaky dough: 4 oz flour, 4 oz butter; the sugar weights are utility (not bought) and come back as toasted sugar" },
       { "case": "peanut-butter-pie", "then": "5/4 cup cream, stiff, within the mixer's minimum (1/2 cup)" },
-      { "case": "lemon-chiffon-pie --optional", "then": "1 cup cream (soft) + 1 tbsp sugar bound into the mixer method" }
+      { "case": "lemon-chiffon-pie --optional", "then": "2 cups store-bought whipped cream + 1 tbsp sugar on the list" }
     ],
     "schedule": [
       { "case": "apple pie, serve by T", "then": "the dough may be made up to 2 days before it is rolled (Product hold); 3 days ahead is an issue (freeze it instead)" },
       { "case": "pie-dough-easy vs pie-dough-old-fashioned", "then": "Easy rests at least 2 h before rolling; the flaky dough is rolled at once (65-70 °F) and chilled after shaping" },
       { "case": "pie-shell-blind-baked", "then": "the shaped shell chills at least 2 h and at most overnight before baking" },
       { "case": "apple-pie-pecan-bourbon-caramel", "then": "the caramel cooks while the apples cool; the shell bakes while the apples are prepared" },
-      { "case": "lemon-chiffon-pie", "then": "the pie holds up to 2 days in the fridge; the optional whipped cream is made just before serving (Product hold 2 h)" },
+      { "case": "lemon-chiffon-pie", "then": "the pie holds up to 2 days in the fridge; the optional whipped cream is sweetened at serving" },
       { "case": "apple-pie-gooey", "then": "the filling must cool completely (about 1 h) before the bottom crust is filled; the pie cools at least 4 h" }
     ],
     "lint": [
-      { "rule": "partly-consumed", "at": "apple-pie-pecan-bourbon-caramel/dough", "suggest": "1 recipe makes 2 crusts and the pie rolls 1: demand 1 {crust}, or keep the spare disk (fridge 2 d, or freeze)" },
-      { "rule": "recipe-unit", "at": "apple-pie-gooey/dough", "suggest": "{recipe} ties the amount to the pinned Implementation's batch; prefer the Product unit (2 {crust}) once the author confirms it" },
+      { "rule": "recipe-unit", "at": "import", "suggest": "a source that says 'n recipe X' becomes a demand in the Product's unit (crusts, grams), with the source's wording in provenance" },
+      { "rule": "partly-consumed", "at": "any use", "suggest": "a use whose demand exceeds what its edges consume (Apple-Pecan's '1 recipe' rolling one crust, before the author's fix)" },
       { "rule": "hidden-sub-recipe", "at": "apple-pie-pecan-bourbon-caramel/fit", "suggest": "fit through bake_bottom is a blind-baked shell (pie-shell-baked), except the egg-washed, sugared rim; an open input on the shell could carry the rim finish" },
       { "rule": "hidden-sub-recipe", "at": "apple-pie-pecan-bourbon-caramel/pecans", "suggest": "use pecans, toasted" },
       { "rule": "hidden-sub-recipe", "at": "lemon-chiffon-pie/lemons", "suggest": "lemon zest and lemon juice; same in apple-pie-gooey/lemon" },
@@ -1795,15 +1807,18 @@
       { "rule": "unquantified-input", "at": "apple-pie-pecan-bourbon-caramel/demerara" }
     ],
     "open": [
-      "Product identity (role plus state): pie-dough (raw, one piece per crust, ready to roll) and pie-shell-baked (baked through in its plate, ready for a filling that isn't baked again). Crumb vs pastry is composition, which the pin picks, so there is no 'crumb crust' Product and no 'unbaked shell' Product yet (no parent needs one). Agree?",
       "The flaky and gluten-free doughs are rolled at once at 65-70 °F and chilled after shaping; Easy is chilled as disks first. Is that the same Product state, 'ready to roll', with different holds?",
-      "Apple-Pecan says '1 recipe Easy Pie Dough' but rolls only one crust. Keep the source's 1 {recipe} (and the spare crust) or correct the demand to 1 {crust}?",
-      "Keep {recipe} as a demand unit (resolved against the pin; H2 needs '0.25 recipe' too), or rewrite it to Product units on import?",
-      "Lemon chiffon's 'lightly sweetened whipped cream': the rule says a source that just names X pins X-purchase, but there is no bought whipped cream with a peak state, and sweetening implies making it. Pinned to the mixer; amount (1 cup cream, 1 tbsp sugar) and soft peaks are authored. OK?",
-      "Coconut flour has no allergen tag: FDA's January 2025 guidance (edition 5) removed coconut from the tree-nut list. Verify before relying on it.",
       "Two single-crust pies from one batch of dough (two parents, one batch) needs batching across parents: H3.",
       "Gooey apple pie's sous-vide alternative: a choice between op sequences, not modeled. Worth a notation?",
       "Pies scale in {pie}; servings are notes only. H3's menu needs per-guest portions (8-12 slices per pie)."
+    ],
+    "resolved": [
+      "Product identity (operator, 2026-10-11): pie-dough and pie-shell-baked as drafted; a crumb crust is unlikely to be reused, so it isn't a Product. That is the author's decision, not the engine's.",
+      "Apple-Pecan demands 1 crust, not the source's '1 recipe' (operator). Again the author's correction, which a lint may suggest.",
+      "No {recipe} unit (operator): not every sub-recipe has a canonical batch, and Product units like crusts stay accurate across refactors. Authors convert 'n recipe' on import.",
+      "Pins and purchases are orthogonal (operator): a use pins a recipe (optionally at a version) or a purchase (optionally a SKU). There are no 'purchase' Implementations.",
+      "Store-bought whipped cream with sugar the cook adds is just part of the recipe: plain nodes, not a pin (operator). A sub-recipe exists only when an author extracts one.",
+      "Allergen data isn't under test (operator); coconut flour stays untagged."
     ]
   }
 }

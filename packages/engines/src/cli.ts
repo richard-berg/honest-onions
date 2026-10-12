@@ -14,7 +14,7 @@ const USAGE = `usage: pnpm hon <command> [options]
 options:
   --fixtures <dir>             default: fixtures/recipes
   --set k=v                    root param (state value or canonical quantity, e.g. servings="16 {serving}")
-  --select product=impl        what-if: replace the pinned sub-recipe (authoring)
+  --select product=impl        what-if: replace the pin (authoring); impl "buy" pins a purchase
   --choose path=option         pick a choice option
   --optional                   include optional items`;
 

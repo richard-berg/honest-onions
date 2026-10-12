@@ -53,6 +53,7 @@
       "id": "whipped-cream",
       "name": "whipped cream",
       "base": "heavy-cream",
+      "allergens": ["dairy"],
       "state": {
         "peak": {
           "values": ["pourable", "soft", "stiff"],

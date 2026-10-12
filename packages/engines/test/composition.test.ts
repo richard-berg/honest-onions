@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { Bundle, contentId, displayQuantity, parseStrictJson } from "@honestonions/recipe-schema";
+import { Bundle, type Pin, contentId, displayQuantity, parseStrictJson } from "@honestonions/recipe-schema";
 import { allergens, buildLibrary, dependents, expand, graphIssues } from "../src/core/index.ts";
 import { shoppingList } from "../src/scale/index.ts";
 
@@ -75,7 +75,6 @@ describe("whipped-cream composition", () => {
     expect(dependents(lib, "whipped-cream").map((d) => d.impl).sort()).toEqual([
       "chocolate-pots-de-creme",
       "irish-coffee",
-      "lemon-chiffon-pie",
       "peanut-butter-pie",
       "rhubarb-fool",
     ]);
@@ -102,19 +101,35 @@ describe("buttermilk composition", () => {
     }
     expect(pinned["pancakes-dairy-free"]!.selections[0]!.impl).toBe("buttermilk-dairy-free");
     expect(pinned["cornbread-brown-butter"]!.selections[0]!.impl).toBe("buttermilk-from-powder");
-    expect(pinned["biscuits-flaky-buttermilk"]!.selections[0]!.impl).toBe("buttermilk-purchase");
+    expect(pinned["biscuits-flaky-buttermilk"]!.selections[0]!.impl).toBe("buy");
   });
 
   it("a dangling or mismatched pin makes the library invalid", () => {
     const pots = lib.implementations.get("chocolate-pots-de-creme")!;
-    const repin = (implementation: string) => ({
+    const repin = (select: Pin) => ({
       ...pots,
-      nodes: pots.nodes.map((n) => (n.kind === "use" ? { ...n, select: { implementation } } : n)),
+      nodes: pots.nodes.map((n) => (n.kind === "use" ? { ...n, select } : n)),
     });
-    const issuesFor = (implementation: string) =>
-      buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [{ ...repin(implementation), id: "pots-repinned" }] }]).issues;
-    expect(issuesFor("any")).toEqual(["pots-repinned/cream: unknown implementation any"]);
-    expect(issuesFor("buttermilk-purchase")).toEqual(["pots-repinned/cream: buttermilk-purchase does not produce whipped-cream"]);
+    const issuesFor = (select: Pin) =>
+      buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [{ ...repin(select), id: "pots-repinned" }] }]).issues;
+    expect(issuesFor({ implementation: "any" })).toEqual(["pots-repinned/cream: unknown implementation any"]);
+    expect(issuesFor({ implementation: "buttermilk-from-powder" })).toEqual(["pots-repinned/cream: buttermilk-from-powder does not produce whipped-cream"]);
+    // The pots measure raw cream; a bought Product can only be measured as bought.
+    expect(issuesFor({ buy: {} })).toEqual(["pots-repinned/cream: a bought Product is measured as bought (measured: after)"]);
+  });
+
+  it("a version lock must match the pinned recipe's content hash", () => {
+    const mixer = contentId(lib.implementations.get("whipped-cream-electric-mixer"));
+    const pots = lib.implementations.get("chocolate-pots-de-creme")!;
+    const lock = (version: string) => ({
+      ...pots,
+      id: "pots-locked",
+      nodes: pots.nodes.map((n) => (n.kind === "use" ? { ...n, select: { implementation: "whipped-cream-electric-mixer", version } } : n)),
+    });
+    const issuesFor = (version: string) => buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [lock(version)] }]).issues;
+    expect(issuesFor(mixer)).toEqual([]);
+    const stale = "sha-256:" + "0".repeat(64);
+    expect(issuesFor(stale)).toEqual([`pots-locked/cream: locked to ${stale} but whipped-cream-electric-mixer is ${mixer}`]);
   });
 
   it("same dimension: the soup's 1½ cups scale the powder exactly", () => {
@@ -132,12 +147,15 @@ describe("buttermilk composition", () => {
     expect(line(waffles, "buttermilk-powder")).toBe("1 cup (need about ⅝)");
   });
 
-  it("purchase keeps the parent's units", () => {
+  it("a buy pin keeps the parent's units, and a what-if can switch between buying and making", () => {
     const exp = expand(lib, "waffles-whole-wheat-blender");
     expect(line(exp, "buttermilk")).toBe("575 g");
     expect(line(exp, "buttermilk-powder")).toBeUndefined();
     const blend = exp.nodes.find((n) => n.path === "blend")!;
-    expect(blend.inputs[0]).toMatchObject({ from: "buttermilk/buttermilk" });
+    expect(blend.inputs[0]).toMatchObject({ from: "buttermilk" });
+    const bought = expand(lib, "cornbread-brown-butter", { select: { buttermilk: "buy" } });
+    expect(bought.selections[0]).toMatchObject({ impl: "buy", override: true });
+    expect(line(bought, "buttermilk")).toBe("4 oz");
   });
 
   it("allergens are derived from bought leaves, never claimed absent", () => {
@@ -169,30 +187,25 @@ describe("buttermilk composition", () => {
     expect(list.lines.find((l) => l.product === "butter-unsalted")?.totals).toEqual(["7 tbsp"]);
     expect(list.optional.map((o) => o.product)).toEqual(["butter-unsalted", "honey"]);
   });
-
-  it("a purchase must be a single input of its own Product", () => {
-    const good = lib.implementations.get("buttermilk-purchase")!;
-    const bad = { ...good, nodes: [{ id: "x", kind: "input" as const, product: "nut-milk", qty: "$buttermilk" }], outputs: { out: { from: "x" } } };
-    expect(graphIssues(bad)).toEqual(["buttermilk-purchase: a purchase has exactly one node, an input of the Product it produces"]);
-  });
 });
 
 describe("pie-dough composition", () => {
   const edgeInto = (exp: ReturnType<typeof expand>, path: string) => exp.nodes.find((n) => n.path === path)!.inputs;
 
-  it("'1 recipe' means one batch of the pinned dough, and a double crust takes both pieces through one use", () => {
+  it("a double crust takes both pieces of one batch through one use", () => {
     const exp = expand(lib, "apple-pie-gooey");
     expect(exp.issues).toEqual([]);
     const sel = exp.selections[0]!;
     expect(sel).toMatchObject({ product: "pie-dough", impl: "pie-dough-easy", override: false });
-    expect(displayQuantity(sel.written!)).toBe("1 recipe");
     expect(displayQuantity(sel.demand)).toBe("2 crusts");
     expect(edgeInto(exp, "roll_bottom")).toEqual([{ from: "dough/chill", qty: { terms: [{ approx: false, lo: { n: 1n, d: 1n }, unit: "{crust}" }] } }]);
     expect(edgeInto(exp, "roll_top")).toEqual([{ from: "dough/chill", qty: "remainder" }]);
     expect(line(exp, "butter-unsalted")).toBe("3 sticks (need 2½)");
+    // Apple-Pecan's single crust is half a batch: 1¼ cups flour, plus 2 tbsp in the filling.
+    expect(line(expand(lib, "apple-pie-pecan-bourbon-caramel"), "flour-all-purpose")).toBe("2 cups (need 1⅜)");
   });
 
-  it("{recipe} resolves against the pin, so a what-if re-pin asks for the same 2 crusts", () => {
+  it("Product units survive a what-if re-pin: the gluten-free dough is asked for the same 2 crusts", () => {
     const exp = expand(lib, "apple-pie-gooey", { select: { "pie-dough": "pie-dough-gluten-free" } });
     expect(exp.issues).toEqual([]);
     expect(displayQuantity(exp.selections[0]!.demand)).toBe("2 crusts");
@@ -220,14 +233,24 @@ describe("pie-dough composition", () => {
     expect(edgeInto(exp, "layer").map((e) => e.from)).toContain("shell/unload.shell");
   });
 
-  it("an optional use drops out, and is listed as optional", () => {
+  it("optional nodes drop out: the serving cream and its sugar are listed, the fold passes through", () => {
     const exp = expand(lib, "lemon-chiffon-pie");
     expect(exp.selections.map((s) => s.product)).toEqual(["pie-shell-baked"]);
-    expect(shoppingList(exp).optional.map((o) => o.product)).toEqual(["whipped-cream"]);
+    expect(shoppingList(exp).optional.map((o) => o.product)).toEqual(["whipped-cream", "sugar-granulated"]);
     expect(edgeInto(exp, "serve").map((e) => e.from)).toEqual(["set"]);
     const all = expand(lib, "lemon-chiffon-pie", { includeOptional: true });
-    expect(all.selections[1]).toMatchObject({ product: "whipped-cream", impl: "whipped-cream-electric-mixer", problems: [] });
-    expect(line(all, "heavy-cream")).toBe("2 cups (need 1¼)");
+    expect(line(all, "whipped-cream")).toBe("2 cups");
+    expect(edgeInto(all, "serve").map((e) => e.from)).toEqual(["set", "sweeten_cream"]);
+  });
+
+  it("an optional use drops out, and is listed as optional", () => {
+    const pots = lib.implementations.get("chocolate-pots-de-creme")!;
+    const optionalCream = { ...pots, id: "pots-optional", nodes: pots.nodes.map((n) => (n.kind === "use" ? { ...n, optional: true } : n)) };
+    const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [optionalCream] }]);
+    const exp = expand(l, "pots-optional");
+    expect(exp.selections).toEqual([]);
+    expect(shoppingList(exp).optional.map((o) => o.product)).toContain("whipped-cream");
+    expect(expand(l, "pots-optional", { includeOptional: true }).selections[0]).toMatchObject({ impl: "whipped-cream-electric-mixer" });
   });
 
   it("optional ops drop out with their optional inputs; the output passes through", () => {
