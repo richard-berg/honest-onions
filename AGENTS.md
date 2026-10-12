@@ -35,6 +35,12 @@ It follows the same "Lichess model" as [../tactus](../tactus/AGENTS.md): one fla
   - Packages: `@honestonions/recipe-schema` (MIT) and `@honestonions/engines` (MPL-2.0).
   - Commands: `pnpm test` (Vitest), `pnpm typecheck`, and `pnpm hon <command>` for the fixture CLI.
   - After a package rename, run `pnpm install` so the workspace links in `node_modules` are refreshed.
+- **Windows dev box (PowerShell):**
+  - Node comes from fnm. In a new shell, run `fnm env --use-on-cd --shell powershell | Out-String | Invoke-Expression`.
+  - For `½` and `°F`, set `[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)`.
+  - Put multi-line commands in a script file; pasted multi-line commands get split.
+  - Commit with explicit paths, never `git add -A`: other sessions may be editing.
+- **Current work:** see roadmap **R4b "Next (handoff)"**.
 - Never put verbatim third-party recipe prose or images into fixtures, commits, or public content. Paraphrase it and record provenance.
 - **Borrowing code or data:** follow the license tiers in technical-design ADR-016.
   - Record every source in that package's `THIRD_PARTY.md`.

@@ -152,6 +152,40 @@
     - **Later refinements:**
       - Product purchase units (bottle, bag, stick);
       - concrete named units, so that scaling up converts "pinches" into sensible measures.
+  - **Done (2026-10-11):**
+    - `fixtures/recipes/whipped-cream.json` (3 Implementations, 3 parents);
+    - `staples.json` (display names);
+    - the TS packages and the `pnpm hon` CLI;
+    - 31 tests.
+  - **Next (handoff): the buttermilk cluster,** as `fixtures/recipes/buttermilk.json`.
+    - **Sources (operator's library):**
+      - **Implementations:** "Buttermilk (from powder)", "Buttermilk (dairy free)", plus a `purchase` Implementation;
+      - **Parents:**
+        - Light and Fluffy Buttermilk Pancakes;
+        - Dairy Free Buttermilk Pancakes;
+        - Blender-Milled Whole-Wheat Buttermilk Waffles;
+        - Flaky Buttermilk Biscuits;
+        - Moist and Tender Brown Butter Cornbread;
+        - Creamy Roasted Broccoli Soup with Buttermilk and Spiced Pepitas;
+        - Buttermilk Bacon-Fat Flour Tortillas.
+      - Shared children go to full L2; parents to L1+.
+    - **Paprika export:** `C:\Users\passp\OneDrive\Backup\Cloud\Paprika 2026-10-11.paprikarecipes` (a zip of gzipped JSON, one recipe per entry).
+      - Read it in place and never copy it into the repo.
+      - Paraphrase all prose; quantities are facts.
+      - Record `sources` and per-node `provenance.spans`; list every value you estimated in `provenance.authored`.
+      - Units always match the source.
+    - **Engine features this cluster needs** (in `packages/engines/src/core/expand.ts`, with tests):
+      1. **`purchase` Implementations** ("buy it"): a trivial Implementation whose single input is the Product itself, marked purchasable.
+      2. **Diet- or tag-based selection policy**, e.g. `--avoid dairy` picks the dairy-free Implementation. Implementations already accept `tags`.
+      3. **Demand measured *after* the transform:** a parent's "1 cup buttermilk" binds the child param with `measures: "output"`.
+    - **Then:**
+      - the pie-dough cluster (Easy, Old-Fashioned Flaky, Flaky & Crisp Gluten-Free → Apple-Pecan Bourbon-Caramel Pie, Peanut Butter Pie, Lemon Chiffon Pie);
+      - the stock cluster (Pressure-Cooked Brown Chicken, Beef, Hearty Vegetable, purchase → risottos, soups, "…Pan Sauce" recipes);
+      - a dinner menu as a meal-as-recipe;
+      - complex recipes (ChefSteps, Fat Duck, etc.).
+    - **Workflow:**
+      - `pnpm hon check`, `pnpm hon expand <impl> [--set k=v --select product=impl]`, `pnpm hon deps <product>`, `pnpm test`, `pnpm typecheck`;
+      - commit with explicit paths (other sessions edit this repo); never push without the operator's OK.
 - **R5 [ready, after R4] Engine prototypes**, as pure TS with golden tests:
   - `units` + `scale`: demand-driven scaling over the fixtures;
   - `schedule`: single cook, equipment lanes, oven temperature state, backward from the deadline, automatic preheat and cleaning;
