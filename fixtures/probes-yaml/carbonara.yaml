@@ -26,7 +26,7 @@
 #       (this draft: `ratio_group`), vs per-input rounding plus a lint.
 #   Q17 Dropped source content: brand recommendations are dropped; record the drop in provenance?
 
-format: grapheaty-recipe/0-draft
+format: recipe-graph/0-draft
 fixture: carbonara
 
 sources:

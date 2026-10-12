@@ -1,6 +1,6 @@
-# grapheaty — product requirements (v0, from interview 2026-10-11)
+# Honest Onions — product requirements (v0, from interview 2026-10-11)
 
-`grapheaty` is the **codename**. The product name is **Honest Onions** (see [Branding](#branding)).
+The product name is **Honest Onions**; `grapheaty` was the codename (see [Branding](#branding)).
 
 Decisions marked **Settled** stand unless the user reopens them. Items marked **Open** are listed in [Open design gaps](#open-design-gaps).
 
@@ -13,7 +13,7 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
 - **Beachhead (Settled): households first.** The first goal is to get the operator's family off Paprika. A public commons grows later on top of the same data model.
   - Day one is private-first, offline-capable, and family-shared.
   - A wiki/GitHub-style commons comes after.
-- **Effort (Settled):** Tactus has priority until its Sept 2027 cutover. Until then grapheaty is **design and research only**. After that it's a side project with heavy AI delegation, like Tactus.
+- **Effort (Settled):** Tactus has priority until its Sept 2027 cutover. Until then Honest Onions is **design and research only**. After that it's a side project with heavy AI delegation, like Tactus.
 - **TAM caveat:**
   - The addressable market is large, but recipe apps are crowded, free, and hard to monetize.
   - The differentiators appeal to a niche: engineers and Wikipedia-editor-level hobbyists. That niche is the contributor base.
@@ -160,7 +160,7 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
 ## Branding
 - **Settled (2026-10-11): the name is Honest Onions.**
   - **Domains:**
-    - honestonions.org is canonical, which fits the Lichess and donation posture: "honest" with no commercial motive.
+    - honestonions.org is canonical and **owned** (bought 2026-10-11). It fits the Lichess and donation posture: "honest" with no commercial motive.
     - honestonions.com redirects to it.
     - honestonions.app is optional, for deep links and short links.
     - Defensively register honestonion.org and honestonion.app. The singular .com has been registered by someone else since October 2025, with expiry in October 2027; watch it in case it lapses.
@@ -168,10 +168,12 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
     - The brand is plural: "Honest Onions". Use a singular verb, as with "Whole Foods is".
     - The **Honest Onion** (singular) is the mascot.
     - Code, the CLI and the file extension use `hon`. Never use "HO", "Onions" or bare "Honest" as the short form.
+    - The npm scope is `@honestonions`, because `@hon` is already taken on npm.
+    - The recipe format id is the vendor-neutral `recipe-graph/<version>`, matching the public spec repo (ADR-015), so that other apps can adopt it.
   - **Fallback:** Seventh Clove.
   - **Baker gap:** use laminated dough as secondary imagery, e.g. a croissant cross-section beside the onion rings. The timing-honesty promise covers baking too: hidden overnight chills, proofing "until doubled", and nonlinear scaling.
   - **Still to check:** trademarks in classes 9/42 and app-store collisions ⚠️, and the price of each domain at registration.
-  - `grapheaty` stays the codename for the repo, packages and fixtures until the rename (see roadmap R9).
+  - **Renamed 2026-10-11:** the repo, folder, packages and fixtures moved from the codename `grapheaty` (see roadmap R9).
 - **Owned domains (pre-decision):** grapheaty.com and sporkanddagger.com.
 - **Constraint when naming:** the general audience doesn't care about graph theory, so the name should sell calm and accurate cooking, not data structures. Nerd puns can live in sub-brands, e.g. the CLI or the format name.
 - When naming, check trademarks in class 9/42 and app-store collisions. "Fork"-based names are crowded (Forkable, forkify, Recipe-Fork…).

@@ -36,7 +36,7 @@
 #   Q11 "oz" in a cocktail is fl oz; in chocolate it's mass. The importer resolves by Product dimension;
 #       should the fixture keep the as-written unit too?
 
-format: grapheaty-recipe/0-draft
+format: recipe-graph/0-draft
 fixture: whipped-cream
 
 sources:

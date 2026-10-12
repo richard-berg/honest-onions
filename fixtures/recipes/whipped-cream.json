@@ -1,5 +1,5 @@
 {
-  "format": "grapheaty-recipe/0-draft",
+  "format": "recipe-graph/0-draft",
   "fixture": {
     "id": "whipped-cream",
     "status": "draft-2: first JSON fixture after R4a; shape under review",

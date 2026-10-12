@@ -1,8 +1,8 @@
-# grapheaty — roadmap and next steps (2026-10-11)
+# Honest Onions — roadmap and next steps (2026-10-11)
 
 **Constraint (Settled):**
 - Tactus has priority until its Sept 2027 cutover.
-- Until then, grapheaty work is limited to **design, research, and pure-engine prototypes**. All of it can be delegated to AI agents and needs no infrastructure.
+- Until then, Honest Onions work is limited to **design, research, and pure-engine prototypes**. All of it can be delegated to AI agents and needs no infrastructure.
 - No hosted services, apps, or crawling yet.
 
 **Labels:**
@@ -156,12 +156,14 @@
 - **R8 [ready] Semantic diff/merge design.**
   - Specify the node-ID-based three-way merge, conflict classes, and interface-diff rules (compatible vs breaking).
   - **Output:** a domain-model section plus property tests in R5.
-- **R9 [partly done] Naming.**
-  - **Done (2026-10-11):** the name is Honest Onions (see [Branding](product-requirements.md#branding)).
+- **R9 [mostly done] Naming.**
+  - **Done (2026-10-11):**
+    - the name is Honest Onions (see [Branding](product-requirements.md#branding));
+    - honestonions.org is registered;
+    - the repo, folder, `@honestonions/*` packages and the `recipe-graph/0-draft` format id are renamed.
   - **Remaining:**
-    - register the domains (an operator action);
     - check trademarks in classes 9/42 and app-store collisions;
-    - rename the repo and packages (`grapheaty` to `hon` / honest-onions) when the public `recipe-graph` repo is created or at H2, whichever comes first.
+    - register the redirect and defensive domains (.com, singular .org and .app).
 - **R10 [ready, after R4] Technique lexicon v0.**
   - About 150 verbs, each with parameter slots, attention-class and duration defaults, typical equipment, pre- and postconditions, and synonyms.
   - Seed it from the flow-graph Ac verbs, the UQAC action vocabulary, and the techniques that appear in R3's output.
@@ -182,7 +184,7 @@
   - Published alongside the public `recipe-graph` repo.
 
 ### Housekeeping
-- **H1 [deferred]** Create a GitHub Project "grapheaty", with R1–R8 and R10–R13 as issues and D1–D5 as discussion issues.
+- **H1 [deferred]** Create a GitHub Project "Honest Onions", with R1–R8 and R10–R13 as issues and D1–D5 as discussion issues.
   - Do this only after **all planning stages are finished and refined**. Until then the backlog lives in this doc.
   - The repo stays private until about v1, or until an enthusiastic collaborator joins.
 - **H2 [ready, when R4 lands]** Create the public `recipe-graph` repo (ADR-015).
@@ -198,7 +200,7 @@
 - Focus mode with the scheduler and timers.
 - Grocery list.
 - Online-only web client (D1). Offline arrives with the Expo apps in v1.0.
-- **Exit criterion:** the operator's family cooks from grapheaty instead of Paprika for 4 weeks.
+- **Exit criterion:** the operator's family cooks from Honest Onions instead of Paprika for 4 weeks.
 
 ## Phase v1.0: store launch
 - Expo apps.

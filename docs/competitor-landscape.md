@@ -1,4 +1,4 @@
-# grapheaty — competitor landscape and prior art (2026-10-11)
+# Honest Onions — competitor landscape and prior art (2026-10-11)
 
 **Sources:**
 - Items marked ✅ were checked against their websites on 2026-10-11.

@@ -1,6 +1,6 @@
 # R4a: schema adoption and serialization review (2026-10-11)
 
-**Question:** before drafting more fixtures, should grapheaty adopt an existing recipe representation (wholesale, or as a profile plus extensions), and which serializations should it use?
+**Question:** before drafting more fixtures, should Honest Onions adopt an existing recipe representation (wholesale, or as a profile plus extensions), and which serializations should it use?
 
 **Method:**
 - I checked primary sources on 2026-10-11. ✅ = verified at the linked URL; ⚠️ = unverified or secondary.
@@ -54,7 +54,7 @@ Column key: Q quantities+units · Sc scaling · Eq equipment · Ve vessel/transf
 | MILK | 1 | 0 | 2 | 2 | 1 | 2 | 1 | 2 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 | Cooklang | 2 | 1 | 1 | 0 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 2 | 2 | 0 | 1 | 0 |
 | schema.org | 1 | 0 | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 1 | 1 |
-| *grapheaty drafts (target)* | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |
+| *Honest Onions drafts (target)* | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |
 
 The last row is a target, not a result: the drafts were written to exercise every feature, so they score 34 by construction.
 
@@ -130,7 +130,7 @@ The last row is a target, not a result: the drafts were written to exercise ever
 - **Never hash with RDF canonicalization (RDFC-1.0).** It hashes the RDF graph, not our document, needs defenses against "poisoned" inputs that make canonicalization blow up, and loses unmapped keys ✅. At most, offer it as an optional second digest.
 - **PROV-O:** mirror its names in our provenance fields:
 
-  | grapheaty | PROV-O |
+  | Honest Onions | PROV-O |
   |---|---|
   | Version | `prov:Entity` / `prov:Plan` |
   | Cook | `prov:Activity` with `hadPlan` → the Version |

@@ -1,4 +1,4 @@
-# grapheaty — academic prior art (2026-10-11)
+# Honest Onions — academic prior art (2026-10-11)
 
 Research on representing recipes as graphs: which ideas to borrow, what can be reused, and who might collaborate. This doc complements [competitor-landscape.md](competitor-landscape.md), which covers products.
 

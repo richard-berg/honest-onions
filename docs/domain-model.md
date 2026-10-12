@@ -1,4 +1,4 @@
-# grapheaty — domain model (v0 sketch, 2026-10-11)
+# Honest Onions — domain model (v0 sketch, 2026-10-11)
 
 This is the conceptual model, not yet a schema. Names are provisional. Where the user settled something in the interview, it is marked *Settled*. Everything else is a proposal for review.
 

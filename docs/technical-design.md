@@ -1,4 +1,4 @@
-# grapheaty — technical design (v0, 2026-10-11)
+# Honest Onions — technical design (v0, 2026-10-11)
 
 **Statuses:**
 - **Settled:** decided in the interview; stands unless the user reopens it.
@@ -31,7 +31,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - Expo for native;
   - OpenTofu.
 - **Known divergences:** listed in ADR-004, ADR-005, ADR-006 (possibly Python in the import path), ADR-010, ADR-011, and ADR-013 (public packages under non-AGPL licenses).
-  - Tactus is an org-tenant SaaS (`org_id` leads every key). grapheaty instead has **namespaces** (user, household, org, canonical) plus a **public commons**.
+  - Tactus is an org-tenant SaaS (`org_id` leads every key). Honest Onions instead has **namespaces** (user, household, org, canonical) plus a **public commons**.
   - Treat a household namespace like a Tactus tenant: RLS plus app checks. Commons reads are public.
 
 ## ADR-002 Canonical format: our own JSON format, Zod-defined, MIT-licensed (Settled; revised 2026-10-11 after R4a)
@@ -249,7 +249,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 |---|---|---|---|
 | 1 | **Format spec**, versioned independently (semver) from the app: JSON Schema plus a **conformance suite** (golden fixtures and expected engine outputs) | Other tools and papers encode against it | R4 (schema v0) |
 | 2 | **Canonicalization and hashing** of Versions | Changing it breaks every content address, lock, and mirror | R4; frozen per format major version |
-| 3 | **Stable IDs for shared reference data:** Products, Techniques, EquipmentTypes.<br>*Settled* 2026-10-11:<ul><li>**opaque IDs** in the Wikidata style (e.g. `P-7Q3K…`)</li><li>mutable human slugs and aliases that redirect</li><li>resolvable IRIs (e.g. `https://grapheaty.org/p/…`)</li><li>an ID is never reused</li></ul> | External datasets, the lexicon co-authors, and other apps will link to them | R7 and R10 |
+| 3 | **Stable IDs for shared reference data:** Products, Techniques, EquipmentTypes.<br>*Settled* 2026-10-11:<ul><li>**opaque IDs** in the Wikidata style (e.g. `P-7Q3K…`)</li><li>mutable human slugs and aliases that redirect</li><li>resolvable IRIs (e.g. `https://honestonions.org/p/…`)</li><li>an ID is never reused</li></ul> | External datasets, the lexicon co-authors, and other apps will link to them | R7 and R10 |
 | 4 | **Converters** (import and export): schema.org, Cooklang, Paprika, RecipeSage JSON-LD, r-FG flow graphs | They are the on-ramp for other apps and for academic evaluation | R3 and R4 |
 | 5 | **Object sync protocol** (have/want of objects plus CAS on refs; ADR-005) as a documented API | CLIs, an Obsidian plugin, the GitHub mirror, and self-hosted instances all speak it; it also makes later federation cheap | M0 |
 | 6 | **Engine APIs** (`scale`, `schedule`, `lint`, `render`), published as subpath exports of `packages/engines` (ADR-004) | Third parties embed them. Mark them `@experimental` until v1.0 | R5 |
