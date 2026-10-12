@@ -1807,7 +1807,6 @@
       { "rule": "unquantified-input", "at": "apple-pie-pecan-bourbon-caramel/demerara" }
     ],
     "open": [
-      "The flaky and gluten-free doughs are rolled at once at 65-70 °F and chilled after shaping; Easy is chilled as disks first. Is that the same Product state, 'ready to roll', with different holds?",
       "Two single-crust pies from one batch of dough (two parents, one batch) needs batching across parents: H3.",
       "Gooey apple pie's sous-vide alternative: a choice between op sequences, not modeled. Worth a notation?",
       "Pies scale in {pie}; servings are notes only. H3's menu needs per-guest portions (8-12 slices per pie)."
@@ -1818,7 +1817,8 @@
       "No {recipe} unit (operator): not every sub-recipe has a canonical batch, and Product units like crusts stay accurate across refactors. Authors convert 'n recipe' on import.",
       "Pins and purchases are orthogonal (operator): a use pins a recipe (optionally at a version) or a purchase (optionally a SKU). There are no 'purchase' Implementations.",
       "Store-bought whipped cream with sugar the cook adds is just part of the recipe: plain nodes, not a pin (operator). A sub-recipe exists only when an author extracts one.",
-      "Allergen data isn't under test (operator); coconut flour stays untagged."
+      "Allergen data isn't under test (operator); coconut flour stays untagged.",
+      "Roll-out temperature and rest time depend on the dough's gluten and fat (operator), so the drafts keep them on each dough Implementation (its output condition, or a chill step), and every dough is the same Product state, 'ready to roll'. A parent may model them on its own rolling step instead; where they live is the author's choice, not the schema's."
     ]
   }
 }
