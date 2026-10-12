@@ -130,8 +130,21 @@ export function pluralizeNamed(name: string): string {
   return name + "s";
 }
 
+/** Merges a compound point quantity of one dimension into a single term in its largest unit. */
+function collapse(q: Quantity): Quantity {
+  if (q.terms.length < 2 || q.terms.some((t) => t.hi || t.bound || !t.unit)) return q;
+  const based = q.terms.map((t) => ({ t, b: termToBase(t) }));
+  const key = based[0]!.b?.key;
+  if (!key || based.some(({ b }) => !b || b.key !== key)) return q;
+  const total = based.reduce((s, { b }) => add(s, b!.lo), { n: 0n, d: 1n });
+  const largest = based.reduce((x, y) => (cmp(unitDef(y.t.unit!)?.toBase ?? y.b!.lo, unitDef(x.t.unit!)?.toBase ?? x.b!.lo) > 0 ? y : x)).t;
+  const def = unitDef(largest.unit!);
+  if (!def?.toBase) return q;
+  return { terms: [{ approx: q.terms.some((t) => t.approx), lo: div(total, def.toBase), unit: largest.unit! }] };
+}
+
 export function displayQuantity(q: Quantity): string {
-  return q.terms
+  return collapse(q).terms
     .map((t) => {
       const big = t.hi ?? t.lo;
       const many = cmp(big, { n: 1n, d: 1n }) > 0;

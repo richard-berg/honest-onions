@@ -55,6 +55,8 @@ describe("quantity grammar", () => {
     expect(displayQuantity(parseQuantity(">=4 h"))).toBe("at least 4 hr");
     expect(displayQuantity(parseQuantity("175-180 [degF]"))).toBe("175–180 °F");
     expect(displayQuantity(parseQuantity("1 {pinch}"))).toBe("1 pinch");
+    expect(displayQuantity(parseQuantity("1 [cup_us] + 2 [tbs_us]"))).toBe("1⅛ cups");
+    expect(displayQuantity(parseQuantity("1 [tbs_us] + 1/2 [tsp_us]"))).toBe("1⅙ tbsp");
   });
 });
 

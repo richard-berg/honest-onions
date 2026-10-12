@@ -153,7 +153,7 @@ erDiagram
     - No UCUM files are vendored into MIT packages. The UCUM license forbids modification and "a different standard", but allows software that interoperates with an unmodified UCUM.
   - **Notation** (*Provisional* 2026-10-11; confirm after the composition corpus, roadmap R4b):
     - named units use UCUM annotation syntax: `1 {pinch}`, `8 {serving}`, `3 {clove}`;
-    - compound amounts are joined with ` + `: `1 [cup_us] + 2 [tbs_us]`;
+    - compound amounts are joined with ` + `: `1 [cup_us] + 2 [tbs_us]`. They are stored as the source wrote them, but **never displayed as compounds**: renderers merge them into the largest unit ("1⅛ cups"; operator preference, 2026-10-11);
     - plain counts have no unit (`5`), with size in the node's state;
     - per-unit counts for equipment: `1 per {serving}`.
 

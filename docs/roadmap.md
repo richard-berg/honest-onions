@@ -148,6 +148,10 @@
       - `render`.
     - This replaces the interim Python tool.
   - **Exit:** the operator reviews the expanded menu, shopping list, and reverse dependencies, then confirms or revises the notation and the composition rules.
+  - **Shopping list (operator OK 2026-10-11):** each total rounds up to a whole unit of its largest contribution, with the exact need alongside.
+    - **Later refinements:**
+      - Product purchase units (bottle, bag, stick);
+      - concrete named units, so that scaling up converts "pinches" into sensible measures.
 - **R5 [ready, after R4] Engine prototypes**, as pure TS with golden tests:
   - `units` + `scale`: demand-driven scaling over the fixtures;
   - `schedule`: single cook, equipment lanes, oven temperature state, backward from the deadline, automatic preheat and cleaning;
