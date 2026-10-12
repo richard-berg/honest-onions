@@ -1,6 +1,6 @@
 # grapheaty
 
-`grapheaty` is a **codename**; naming is deferred (see [product-requirements.md](docs/product-requirements.md#branding)).
+`grapheaty` is the **codename**. The product name is **Honest Onions**, with honestonions.org as the canonical domain and `hon` as the code short form (see [product-requirements.md](docs/product-requirements.md#branding)). Keep `grapheaty` in the repo, package and fixture names until the rename.
 
 It is a FOSS (AGPL) recipe app built on the idea of **recipes as code**:
 - recipes are versioned, composable, typed DAGs;

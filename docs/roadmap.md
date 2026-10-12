@@ -156,7 +156,12 @@
 - **R8 [ready] Semantic diff/merge design.**
   - Specify the node-ID-based three-way merge, conflict classes, and interface-diff rules (compatible vs breaking).
   - **Output:** a domain-model section plus property tests in R5.
-- **R9 [later] Naming.** Once a UX prototype exists.
+- **R9 [partly done] Naming.**
+  - **Done (2026-10-11):** the name is Honest Onions (see [Branding](product-requirements.md#branding)).
+  - **Remaining:**
+    - register the domains (an operator action);
+    - check trademarks in classes 9/42 and app-store collisions;
+    - rename the repo and packages (`grapheaty` to `hon` / honest-onions) when the public `recipe-graph` repo is created or at H2, whichever comes first.
 - **R10 [ready, after R4] Technique lexicon v0.**
   - About 150 verbs, each with parameter slots, attention-class and duration defaults, typical equipment, pre- and postconditions, and synonyms.
   - Seed it from the flow-graph Ac verbs, the UQAC action vocabulary, and the techniques that appear in R3's output.

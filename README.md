@@ -1,4 +1,4 @@
-# grapheaty (codename)
+# Honest Onions (codename: grapheaty)
 
 A free, open-source recipe app that treats **recipes as code**:
 - **versioned:** history, forks, change requests, and pinned or floating sub-recipes;

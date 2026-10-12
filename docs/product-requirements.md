@@ -1,6 +1,6 @@
 # grapheaty — product requirements (v0, from interview 2026-10-11)
 
-`grapheaty` is a **codename**. Naming is deferred until there's UX to name (see [Branding](#branding)).
+`grapheaty` is the **codename**. The product name is **Honest Onions** (see [Branding](#branding)).
 
 Decisions marked **Settled** stand unless the user reopens them. Items marked **Open** are listed in [Open design gaps](#open-design-gaps).
 
@@ -158,10 +158,52 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
 5. **Handoff:** if a credible maintainer or organization offers to continue the hosted instance, prefer a handoff to shutting down. The CLA makes relicensing to them possible.
 
 ## Branding
-- **Owned domains:** grapheaty.com and sporkanddagger.com. The operator likes them but doesn't love them.
-- **Settled:** `grapheaty` is the codename. Naming is deferred until the UX exists.
+- **Settled (2026-10-11): the name is Honest Onions.**
+  - **Domains:**
+    - honestonions.org is canonical, which fits the Lichess and donation posture: "honest" with no commercial motive.
+    - honestonions.com redirects to it.
+    - honestonions.app is optional, for deep links and short links.
+    - Defensively register honestonion.org and honestonion.app. The singular .com has been registered by someone else since October 2025, with expiry in October 2027; watch it in case it lapses.
+  - **Forms:**
+    - The brand is plural: "Honest Onions". Use a singular verb, as with "Whole Foods is".
+    - The **Honest Onion** (singular) is the mascot.
+    - Code, the CLI and the file extension use `hon`. Never use "HO", "Onions" or bare "Honest" as the short form.
+  - **Fallback:** Seventh Clove.
+  - **Baker gap:** use laminated dough as secondary imagery, e.g. a croissant cross-section beside the onion rings. The timing-honesty promise covers baking too: hidden overnight chills, proofing "until doubled", and nonlinear scaling.
+  - **Still to check:** trademarks in classes 9/42 and app-store collisions ⚠️, and the price of each domain at registration.
+  - `grapheaty` stays the codename for the repo, packages and fixtures until the rename (see roadmap R9).
+- **Owned domains (pre-decision):** grapheaty.com and sporkanddagger.com.
 - **Constraint when naming:** the general audience doesn't care about graph theory, so the name should sell calm and accurate cooking, not data structures. Nerd puns can live in sub-brands, e.g. the CLI or the format name.
 - When naming, check trademarks in class 9/42 and app-store collisions. "Fork"-based names are crowded (Forkable, forkify, Recipe-Fork…).
+- **Naming filter (2026-10-11):**
+  - The name should be a playful cook's in-joke in the style of "doublethegarlic", which the user wanted but which was long taken.
+  - It should be a **noun compound with no verb**. Verbs blur into ordinary sentences and recipe advice.
+  - It must not be an existing culinary term.
+  - It must be spellable after hearing it once.
+  - It needs clean short forms for both fans and code.
+  - It must appeal to bakers as well as savory cooks.
+  - Short single words are exhausted: every one checked was taken on .com and .org.
+- **Shortlist (historical).** Both names were unregistered on .com, .org and .app as of 2026-10-11 (an RDAP check only, before price, premium or trademark checks).
+  1. **Honest Onions** (chosen):
+     - It's the catchiest. "Honest ___" is an unexpected pairing, which makes it memorable.
+     - "Honest" is the brand promise: real cooking times, real quantities, visible history. It also mocks recipes that understate how long onions take to caramelize.
+     - The onion cross-section works as the visual identity. Concentric rings suggest layers (sub-recipes) and growth rings (history). "Onion architecture" is a bonus nod for developers.
+     - Risk: a folksy tone. Counter it with a sleek secondary identity: a lowercase geometric wordmark in monochrome.
+     - Short forms: people say the full name. Code, the CLI and the file extension use `hon`.
+     - Avoid "HO" (slang), "Onions" (The Onion; Tor onion routing) and bare "Honest" (The Honest Company and Honest Tea ⚠️, not checked in classes 9/42).
+     - Gap: the mascot is savory.
+  2. **Seventh Clove:**
+     - It passes every filter and sorts well alphabetically. The joke: "the recipe said one clove."
+     - Short forms: "7C" / `clove`.
+     - It's bland and savory-only.
+- **Rejected:**
+  - **Double the Butter:** it's an imperative phrase that matches common baking advice and searches. People would shorten it to "Double Butter", but doublebutter.com is a Denver furniture store. "DTB" has slang meanings, and `.dtb` is the Linux device-tree file extension.
+  - **Onion Hour:** feels random, and onions aren't polarizing enough.
+  - **Daughter Sauce:** a real culinary term. "DS" collides with Nintendo DS, data science and design systems.
+  - **Extra Clove / Spare Clove:** ordinary recipe phrases.
+  - **Garlic Orchard:** "GO" collides with the Go language.
+  - **Roux Grove:** fails the hear-once spelling test.
+  - **Honest Butter / Honest Honey:** too predictable after "Honest", so too folksy.
 
 ## Open design gaps
 - **G1. v1 scope is far too large for a hobby project.**
