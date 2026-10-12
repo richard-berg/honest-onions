@@ -8,7 +8,7 @@
       "Six parents measure buttermilk after the transform (measured: after)",
       "Demand in mass (g, oz) against a child param in cups, through a Product conversion fact (USDA FDC density)",
       "Allergens on bought Products; a recipe's allergens are derived from its expanded leaves (never 'x-free' claims)",
-      "Selection is authoring: parents pin when the source says how; 'any' ranks by how many parents pin each Implementation",
+      "Selection is authoring: every use pins the Implementation its source implies",
       "One Product made two ways at the parent level too: pancakes (light and fluffy | dairy-free)",
       "A make-ahead sub-recipe: dry pancake mix, held up to 3 months",
       "Split edges: 240 g then the remainder (waffles); 14 tbsp grated, the rest melted (biscuits)",
@@ -290,7 +290,7 @@
           "product": "pancake-mix-dry",
           "qty": "1 {batch}",
           "measured": "after",
-          "select": { "implementation": "any" },
+          "select": { "implementation": "pancake-mix-basic" },
           "provenance": { "spans": ["src-pancakes-lf ing 7"] }
         },
         { "id": "egg", "kind": "input", "product": "egg", "state": { "size": "large" }, "qty": "1", "provenance": { "spans": ["src-pancakes-lf ing 8"] } },
@@ -555,7 +555,7 @@
           "product": "buttermilk",
           "qty": "575 g",
           "measured": "after",
-          "select": { "implementation": "any" },
+          "select": { "implementation": "buttermilk-purchase" },
           "note": "source: 240 g plus 335 g, divided; the split is on the edges",
           "provenance": { "spans": ["src-waffles ing 4"] }
         },
@@ -691,7 +691,7 @@
           "product": "buttermilk",
           "qty": "5/4 [cup_us]",
           "measured": "after",
-          "select": { "implementation": "any" },
+          "select": { "implementation": "buttermilk-purchase" },
           "note": "chilled",
           "provenance": { "spans": ["src-biscuits ing 7"] }
         },
@@ -1070,7 +1070,7 @@
           "product": "buttermilk",
           "qty": "3/2 [cup_us]",
           "measured": "after",
-          "select": { "implementation": "any" },
+          "select": { "implementation": "buttermilk-purchase" },
           "provenance": { "spans": ["src-soup ing 7"] }
         },
         {
@@ -1302,7 +1302,7 @@
           "product": "buttermilk",
           "qty": "3/4 [cup_us]",
           "measured": "after",
-          "select": { "implementation": "any" },
+          "select": { "implementation": "buttermilk-purchase" },
           "provenance": { "spans": ["src-tortillas ing 6"] }
         },
         { "id": "bench_flour", "kind": "input", "product": "flour-all-purpose", "utility": true, "note": "for the counter", "provenance": { "spans": ["src-tortillas step 2-3"] } },
@@ -1416,20 +1416,19 @@
   ],
   "expect": {
     "select": [
-      { "case": "pinned parents", "then": "cornbread uses buttermilk-from-powder (operator's annotation); pancakes-dairy-free uses buttermilk-dairy-free (the source makes it inline)" },
-      { "case": "parents with 'any'", "then": "Implementations rank by how many parents pin them (1 each for powder and dairy-free, 0 for purchase); ties fall back to load order, so from-powder" },
-      { "case": "--select buttermilk=buttermilk-purchase", "then": "an authoring what-if: the shopping list buys buttermilk itself, in the parent's units" }
+      { "case": "every use is pinned (invariant 2)", "then": "cornbread: from powder (operator's annotation); pancakes-dairy-free: dairy-free (the source makes it inline); waffles, biscuits, soup, tortillas: purchase (the sources just say buttermilk); pancakes-light-fluffy: pancake-mix-basic" },
+      { "case": "--select buttermilk=buttermilk-from-powder", "then": "an authoring what-if before re-pinning: the shopping list swaps buttermilk for powder" }
     ],
     "allergens": [
       { "case": "pancakes-dairy-free", "then": "egg, and tree-nut from the nut milk; no dairy and no gluten" },
       { "case": "biscuits-flaky-buttermilk", "then": "dairy (butter, buttermilk powder), gluten and wheat (flour, including the bench flour)" },
-      { "case": "waffles with --select buttermilk=buttermilk-purchase", "then": "dairy comes from the bought buttermilk itself" }
+      { "case": "waffles", "then": "dairy comes from the bought buttermilk itself" }
     ],
     "scale": [
       { "case": "cornbread, 4 [oz_av] buttermilk", "then": "4 oz = 113.4 g; at 245 g per cup that is about 1/2 cup; powder about 1/8 cup (2 tbsp); marked approximate" },
-      { "case": "waffles, 575 g buttermilk", "then": "about 2 3/8 cups: powder about 5/8 cup; the blend edge takes 240 g and the finish edge the rest" },
-      { "case": "waffles, 575 g, purchased", "then": "the shopping list shows 575 g buttermilk (source units, no conversion)" },
-      { "case": "soup, 3/2 [cup_us] buttermilk", "then": "powder 3/8 cup exactly (same dimension, no conversion)" },
+      { "case": "waffles, what-if from powder, 575 g buttermilk", "then": "about 2 3/8 cups: powder about 5/8 cup; the blend edge takes 240 g and the finish edge the rest" },
+      { "case": "waffles as pinned (purchase)", "then": "the shopping list shows 575 g buttermilk (source units, no conversion)" },
+      { "case": "soup, what-if from powder, 3/2 [cup_us] buttermilk", "then": "powder 3/8 cup exactly (same dimension, no conversion)" },
       { "case": "pancakes-light-fluffy at 16 pancakes", "then": "2 batches of mix: 6 tbsp powder, 3/2 cup water" }
     ],
     "schedule": [
@@ -1455,7 +1454,7 @@
     "resolved": [
       "Powder ratio (operator, 2026-10-11): the card's 1/4 cup per cup of water and the cornbread note's 12 g per 236 g water are the same ratio.",
       "Substitution is one way (operator): a recipe that calls for buttermilk can use powder + water; a recipe that calls for buttermilk powder can't use buttermilk. So pancakes-light-fluffy depends on buttermilk powder, not on buttermilk.",
-      "Choosing an Implementation is authoring or refactoring, not something a cook does (operator). No a-priori order such as make-before-buy; rank by use frequency now and social signals (stars) later.",
+      "Choosing an Implementation is authoring or refactoring, not something a cook does, and every use must name one: a recipe with a dangling child link is invalid (operator). Use frequency and stars are hints for the author when refactoring, not an engine order.",
       "Tag the allergens a recipe has, never the ones it lacks (operator). A 'dairy-free' filter, much later and client-side, excludes recipes with dairy ingredients."
     ]
   }

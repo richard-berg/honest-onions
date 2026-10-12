@@ -102,8 +102,10 @@ erDiagram
   - Extracting a sub-recipe promotes the intermediate to a Product, or matches it to an existing one.
 - **Selecting an Implementation** (*Settled* by the operator 2026-10-11):
   - Choosing which Implementation a `use` gets is **authoring or refactoring**, recorded in the Version (and its Lock). A cook doesn't make that choice.
-  - A parent pins an Implementation when its source says how (the cornbread's note makes its buttermilk from powder).
-  - An unpinned (`any`) `use` has no a-priori order such as make-before-buy. Candidates rank by **use frequency** (how many parents pin each one); social signals such as stars can come later.
+  - **Every `use` names one** (invariant 2). A recipe with a dangling or unresolved child link is not a valid recipe; there is no `any`.
+  - The author pins what the source implies: the cornbread's note makes its buttermilk from powder; a source that just says "buttermilk" pins `purchase`.
+  - When an author refactors and has to pick among variants, **use frequency** ("used in N parents") and later social signals such as stars are hints in that workflow. They are never an engine order, and there is no a-priori make-before-buy.
+  - Scaling a pinned Implementation outside its `applies` range is an **issue** for the author or cook. The engine doesn't silently switch methods.
 
 ## Technique (lexicon; *Settled* 2026-10-11)
 - **What it is:** a controlled vocabulary of cooking verbs (`sweat`, `whip`, `baste`, `sear`, `fold`, `transfer`…).

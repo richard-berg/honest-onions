@@ -14,7 +14,7 @@ const USAGE = `usage: pnpm hon <command> [options]
 options:
   --fixtures <dir>             default: fixtures/recipes
   --set k=v                    root param (state value or canonical quantity, e.g. servings="16 {serving}")
-  --select product=impl        pin a sub-recipe (an authoring choice)
+  --select product=impl        what-if: replace the pinned sub-recipe (authoring)
   --choose path=option         pick a choice option
   --optional                   include optional items`;
 
@@ -57,11 +57,6 @@ function main(argv: string[]): number {
   const lib = buildLibrary(bundles);
   problems.push(...lib.issues);
   for (const impl of lib.implementations.values()) problems.push(...graphIssues(impl));
-  for (const impl of lib.implementations.values()) {
-    for (const n of impl.nodes) {
-      if (n.kind === "use" && !lib.byProduct.has(n.product)) problems.push(`${impl.id}/${n.id}: no implementation of ${n.product} (will be bought)`);
-    }
-  }
 
   switch (cmd) {
     case "check": {

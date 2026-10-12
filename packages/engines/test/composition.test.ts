@@ -21,18 +21,16 @@ describe("fixtures", () => {
 
   it("hash identically to the independent Python canonicalizer (cross-implementation check)", () => {
     expect(contentId(lib.implementations.get("chocolate-pots-de-creme"))).toBe(
-      "sha-256:98dc65d3f103667221b3435137b641d5b8ec6c8803919f7795373165ac058e57",
+      "sha-256:10c03cf2491faf8af53001b65b7e46d16eecf440d9cb7b48108892bcbd0d85b7",
     );
   });
 });
 
 describe("whipped-cream composition", () => {
-  it("pots de crème: picks the mixer, binds sweetener and flavoring, sums the cream", () => {
+  it("pots de crème: the pinned mixer, binds sweetener and flavoring, sums the cream", () => {
     const exp = expand(lib, "chocolate-pots-de-creme");
     expect(exp.issues).toEqual([]);
-    const sel = exp.selections[0]!;
-    expect(sel.chosen).toBe("whipped-cream-electric-mixer");
-    expect(sel.candidates.find((c) => c.impl === "whipped-cream-blender")?.reason).toMatch(/below min/);
+    expect(exp.selections[0]).toMatchObject({ impl: "whipped-cream-electric-mixer", override: false, problems: [] });
     expect(line(exp, "heavy-cream")).toBe("2 cups");
     expect(line(exp, "sugar-granulated")).toBe("6 tbsp (need 5⅔)");
     expect(line(exp, "vanilla-extract")).toBe("2 tbsp (need 1⅙)");
@@ -41,20 +39,22 @@ describe("whipped-cream composition", () => {
     expect(order.indexOf("cream/high")).toBeGreaterThan(order.indexOf("temper"));
   });
 
-  it("irish coffee x1: only the by-hand method applies to 1 fl oz", () => {
+  it("irish coffee x1: pinned by hand, the only method that works for 1 fl oz", () => {
     const exp = expand(lib, "irish-coffee");
-    expect(exp.selections[0]!.chosen).toBe("whipped-cream-by-hand");
+    expect(exp.issues).toEqual([]);
+    expect(exp.selections[0]!.impl).toBe("whipped-cream-by-hand");
     expect(exp.dropped.map((d) => d.path)).toContain("cream/chill");
   });
 
-  it("irish coffee x4: 4 fl oz = 1/2 cup, so the mixer applies again", () => {
-    const exp = expand(lib, "irish-coffee", { params: { drinks: "4 {drink}" } });
-    expect(exp.selections[0]!.chosen).toBe("whipped-cream-electric-mixer");
-    expect(displayQuantity(exp.selections[0]!.demand)).toBe("4 fl oz");
+  it("scaling a pinned Implementation outside its range is an issue, not a silent switch", () => {
+    const exp = expand(lib, "chocolate-pots-de-creme", { params: { servings: "1 {serving}" } });
+    expect(exp.selections[0]!.impl).toBe("whipped-cream-electric-mixer");
+    expect(exp.issues).toEqual(["cream: whipped-cream-electric-mixer: 1/16 [cup_us] is below its min 1/2 [cup_us]"]);
   });
 
-  it("forcing the mixer for pourable cream skips the high-speed step", () => {
+  it("what-if: the mixer for pourable cream skips the high-speed step, and flags the minimum", () => {
     const exp = expand(lib, "irish-coffee", { select: { "whipped-cream": "whipped-cream-electric-mixer" } });
+    expect(exp.selections[0]).toMatchObject({ override: true, problems: ["1 [foz_us] is below its min 1/2 [cup_us]"] });
     expect(exp.dropped.filter((d) => d.reason === "state-guard").map((d) => d.path)).toEqual(["cream/high"]);
     const float = exp.nodes.find((n) => n.path === "float")!;
     expect(float.inputs.map((e) => e.from)).toContain("cream/medium");
@@ -62,7 +62,7 @@ describe("whipped-cream composition", () => {
 
   it("rhubarb fool x2: remainder sugar binds into the child; salt scales, the soak water stays fixed", () => {
     const exp = expand(lib, "rhubarb-fool", { params: { servings: "16 {serving}" } });
-    expect(exp.selections[0]!.chosen).toBe("whipped-cream-electric-mixer");
+    expect(exp.selections[0]!.impl).toBe("whipped-cream-electric-mixer");
     expect(line(exp, "sugar-granulated")).toBe("3 cups (need 2¼)");
     expect(line(exp, "salt-table")).toBe("2 pinches");
     expect(line(exp, "heavy-cream")).toBe("4 cups");
@@ -79,7 +79,7 @@ describe("whipped-cream composition", () => {
 describe("buttermilk composition", () => {
   const qtyAt = (exp: ReturnType<typeof expand>, path: string) => displayQuantity(exp.nodes.find((n) => n.path === path)!.qty!);
 
-  it("every parent measures after the transform; pins win, and 'any' takes the most-pinned", () => {
+  it("every use is pinned to what its source implies, and measured after the transform", () => {
     const parents = dependents(lib, "buttermilk").map((d) => d.impl).sort();
     expect(parents).toEqual([
       "biscuits-flaky-buttermilk",
@@ -89,16 +89,30 @@ describe("buttermilk composition", () => {
       "tortillas-buttermilk-bacon-fat",
       "waffles-whole-wheat-blender",
     ]);
-    const chosen = Object.fromEntries(parents.map((p) => [p, expand(lib, p).selections[0]!]));
-    for (const s of Object.values(chosen)) expect(s.measured).toBe("after");
-    expect(chosen["pancakes-dairy-free"]!.chosen).toBe("buttermilk-dairy-free");
-    expect(chosen["cornbread-brown-butter"]!.chosen).toBe("buttermilk-from-powder");
-    expect(chosen["biscuits-flaky-buttermilk"]!.chosen).toBe("buttermilk-from-powder");
-    expect(lib.byProduct.get("buttermilk")!.map((i) => i.id).at(-1)).toBe("buttermilk-purchase");
+    const pinned = Object.fromEntries(parents.map((p) => [p, expand(lib, p)]));
+    for (const exp of Object.values(pinned)) {
+      expect(exp.issues).toEqual([]);
+      expect(exp.selections[0]!.measured).toBe("after");
+    }
+    expect(pinned["pancakes-dairy-free"]!.selections[0]!.impl).toBe("buttermilk-dairy-free");
+    expect(pinned["cornbread-brown-butter"]!.selections[0]!.impl).toBe("buttermilk-from-powder");
+    expect(pinned["biscuits-flaky-buttermilk"]!.selections[0]!.impl).toBe("buttermilk-purchase");
+  });
+
+  it("a dangling or mismatched pin makes the library invalid", () => {
+    const pots = lib.implementations.get("chocolate-pots-de-creme")!;
+    const repin = (implementation: string) => ({
+      ...pots,
+      nodes: pots.nodes.map((n) => (n.kind === "use" ? { ...n, select: { implementation } } : n)),
+    });
+    const issuesFor = (implementation: string) =>
+      buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [{ ...repin(implementation), id: "pots-repinned" }] }]).issues;
+    expect(issuesFor("any")).toEqual(["pots-repinned/cream: unknown implementation any"]);
+    expect(issuesFor("buttermilk-purchase")).toEqual(["pots-repinned/cream: buttermilk-purchase does not produce whipped-cream"]);
   });
 
   it("same dimension: the soup's 1½ cups scale the powder exactly", () => {
-    const exp = expand(lib, "soup-roasted-broccoli-buttermilk");
+    const exp = expand(lib, "soup-roasted-broccoli-buttermilk", { select: { buttermilk: "buttermilk-from-powder" } });
     expect(qtyAt(exp, "buttermilk/powder")).toBe("⅜ cup");
     expect(line(exp, "buttermilk-powder")).toBe("1 cup (need ⅜)");
   });
@@ -108,12 +122,12 @@ describe("buttermilk composition", () => {
     expect(displayQuantity(exp.selections[0]!.demand)).toBe("4 oz");
     expect(qtyAt(exp, "buttermilk/water")).toBe("about ½ cup");
     expect(qtyAt(exp, "buttermilk/powder")).toBe("about ⅛ cup");
-    const waffles = expand(lib, "waffles-whole-wheat-blender");
+    const waffles = expand(lib, "waffles-whole-wheat-blender", { select: { buttermilk: "buttermilk-from-powder" } });
     expect(line(waffles, "buttermilk-powder")).toBe("1 cup (need about ⅝)");
   });
 
   it("purchase keeps the parent's units", () => {
-    const exp = expand(lib, "waffles-whole-wheat-blender", { select: { buttermilk: "buttermilk-purchase" } });
+    const exp = expand(lib, "waffles-whole-wheat-blender");
     expect(line(exp, "buttermilk")).toBe("575 g");
     expect(line(exp, "buttermilk-powder")).toBeUndefined();
     const blend = exp.nodes.find((n) => n.path === "blend")!;
@@ -124,11 +138,11 @@ describe("buttermilk composition", () => {
     const of = (id: string, opts = {}) => Object.fromEntries(allergens(expand(lib, id, opts), lib));
     expect(of("pancakes-dairy-free")).toEqual({ egg: ["egg"], "tree-nut": ["nut-milk"] });
     expect(of("biscuits-flaky-buttermilk")).toEqual({
-      dairy: ["butter-unsalted", "buttermilk-powder"],
+      dairy: ["butter-unsalted", "buttermilk"],
       gluten: ["flour-all-purpose"],
       wheat: ["flour-all-purpose"],
     });
-    expect(of("waffles-whole-wheat-blender", { select: { buttermilk: "buttermilk-purchase" } }).dairy).toEqual(["butter-unsalted", "buttermilk"]);
+    expect(of("cornbread-brown-butter").dairy).toEqual(["butter-unsalted", "buttermilk-powder", "sour-cream"]);
   });
 
   it("powder can't stand in for buttermilk: the powder-based pancakes don't depend on buttermilk", () => {
@@ -137,7 +151,7 @@ describe("buttermilk composition", () => {
 
   it("a make-ahead mix is a sub-recipe measured in batches", () => {
     const exp = expand(lib, "pancakes-light-fluffy", { params: { pancakes: "16 {pancake}" } });
-    expect(exp.selections[0]).toMatchObject({ product: "pancake-mix-dry", chosen: "pancake-mix-basic" });
+    expect(exp.selections[0]).toMatchObject({ product: "pancake-mix-dry", impl: "pancake-mix-basic" });
     expect(displayQuantity(exp.selections[0]!.demand)).toBe("2 batches");
     expect(line(exp, "buttermilk-powder")).toBe("6 tbsp");
     expect(qtyAt(exp, "water")).toBe("1½ cups");

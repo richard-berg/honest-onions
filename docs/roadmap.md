@@ -160,12 +160,12 @@
     - `fixtures/recipes/buttermilk.json`: buttermilk from powder, dairy-free, and `purchase`; 7 parents (pancakes ×2, waffles, biscuits, cornbread, soup, tortillas) plus a make-ahead dry pancake mix;
     - engine features for it:
       - `purchase: true` Implementations (one input of the produced Product; validated in `graphIssues`);
-      - selection: parents pin an Implementation when the source says how; `any` ranks candidates by how many parents pin each one (no make-vs-buy default);
+      - selection: every `use` pins its Implementation (no `any`; dangling or mismatched pins are library errors); scaling outside the pinned `applies` range is an issue; `--select` is only an authoring what-if;
       - Product `allergens` (bought form); `pnpm hon expand` prints the allergens derived from the expansion's leaves;
       - Product `conversions` (e.g. buttermilk 1 cup = 245 g, USDA FDC 170874), used only for `measured: "after"` demands; converted amounts are marked approximate and shown to the nearest ⅛;
       - optional `input` nodes now drop out of the shopping list (they didn't before);
-    - 41 tests.
-    - **Operator review (2026-10-11):** the powder ratios agree; substitution is one way (powder recipes can't take buttermilk); Implementation choice is authoring, ranked by frequency, later stars; tag allergens present, never `x-free` (an `--avoid` selection policy was built and removed). Recorded in the fixture's `expect.resolved` and the [domain model](domain-model.md).
+    - 42 tests.
+    - **Operator review (2026-10-11):** the powder ratios agree; substitution is one way (powder recipes can't take buttermilk); Implementation choice is authoring and every `use` must name one (frequency and stars are refactoring hints only); tag allergens present, never `x-free` (an `--avoid` selection policy was built and removed). Recorded in the fixture's `expect.resolved` and the [domain model](domain-model.md).
   - **Next (handoff):**
     1. **The pie-dough cluster,** as `fixtures/recipes/pie-dough.json`.
     - **Sources (operator's library):**

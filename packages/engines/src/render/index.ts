@@ -92,8 +92,8 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
   if (exp.selections.length) {
     L.push("", "sub-recipe choices:");
     for (const s of exp.selections) {
-      const why = s.candidates.filter((c) => c.reason).map((c) => `${c.impl}: ${c.reason}`).join("; ");
-      L.push(`  ${s.at}: ${productName(lib, s.product)}${Object.keys(s.state).length ? ` [${Object.values(s.state).join(", ")}]` : ""}, ${displayQuantity(s.demand)} (${s.measured}) → ${s.chosen ?? "NONE (buy it)"}${why ? `\n      notes: ${why}` : ""}`);
+      const tag = s.override ? " (what-if override)" : "";
+      L.push(`  ${s.at}: ${productName(lib, s.product)}${Object.keys(s.state).length ? ` [${Object.values(s.state).join(", ")}]` : ""}, ${displayQuantity(s.demand)} (${s.measured}) → ${s.impl}${tag}${s.problems.length ? `\n      problems: ${s.problems.join("; ")}` : ""}`);
     }
   }
   L.push("", "steps:");

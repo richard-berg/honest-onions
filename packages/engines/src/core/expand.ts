@@ -19,7 +19,7 @@ import { refOf, topoOrder } from "./graph.ts";
 export interface ExpandOptions {
   /** Root param overrides: a state value or a canonical quantity. */
   readonly params?: Readonly<Record<string, string>>;
-  /** Product id -> Implementation id, overriding selection everywhere. */
+  /** Product id -> Implementation id: an author's what-if that replaces the pinned one everywhere. */
   readonly select?: Readonly<Record<string, string>>;
   /** Choice node path -> option key. */
   readonly choose?: Readonly<Record<string, string>>;
@@ -43,16 +43,10 @@ export interface XNode {
   option?: string;
   /** Open input fed by an edge from the parent, so it is not bought separately. */
   boundFrom?: string;
-  /** A `use` with no applicable Implementation; treated as a purchase. */
+  /** A `use` whose pinned Implementation can't serve it; treated as a purchase, with an issue. */
   unresolved?: boolean;
   inputs: XEdge[];
   after: string[];
-}
-
-export interface Candidate {
-  readonly impl: string;
-  readonly ok: boolean;
-  readonly reason?: string;
 }
 
 export interface Selection {
@@ -61,8 +55,10 @@ export interface Selection {
   readonly state: Readonly<Record<string, string>>;
   readonly demand: Quantity;
   readonly measured: "before" | "after";
-  readonly chosen?: string;
-  readonly candidates: readonly Candidate[];
+  readonly impl: string;
+  /** Replaced by ExpandOptions.select rather than the parent's pin. */
+  readonly override: boolean;
+  readonly problems: readonly string[];
 }
 
 export interface Dropped {
@@ -236,17 +232,24 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     const state: Record<string, string> = Object.fromEntries(
       Object.entries(use.state ?? {}).map(([k, v]) => [k, Array.isArray(v) ? v[0]! : v]),
     );
-    const forced = opts.select?.[use.product] ?? (use.select.implementation !== "any" ? use.select.implementation : undefined);
-    const pool = forced ? [lib.implementations.get(forced)].filter((x) => x !== undefined) : (lib.byProduct.get(use.product) ?? []);
-    if (forced && pool.length === 0) issues.push(`${path}: selected implementation ${forced} not found`);
-    const candidates = pool.map((impl) => check(impl, use, demand, state, f, forced !== undefined));
-    const chosenId = candidates.find((c) => c.ok)?.impl;
-    selections.push({ at: path, product: use.product, state, demand, measured: use.measured, ...(chosenId ? { chosen: chosenId } : {}), candidates });
-    if (!chosenId) {
+    const implId = opts.select?.[use.product] ?? use.select.implementation;
+    const child = lib.implementations.get(implId);
+    const problems = child ? check(child, use, demand, state, f) : [{ text: `unknown implementation ${implId}`, fatal: true }];
+    selections.push({
+      at: path,
+      product: use.product,
+      state,
+      demand,
+      measured: use.measured,
+      impl: implId,
+      override: implId !== use.select.implementation,
+      problems: problems.map((p) => p.text),
+    });
+    for (const p of problems) issues.push(`${path}: ${implId}: ${p.text}`);
+    if (!child || problems.some((p) => p.fatal)) {
       nodes.push({ ...base, product: use.product, qty: demand, unresolved: true });
       return;
     }
-    const child = lib.implementations.get(chosenId)!;
     const [pname, param] = demandParam(child, use.measured)!;
     const measure = inParamUnits(demand, param.default, use)!;
     const factor = quantityRatio(measure, parseQuantity(param.default))!;
@@ -276,28 +279,28 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     return convertQuantity(demand, parseQuantity(paramDefault), facts);
   }
 
-  function check(impl: Implementation, use: UseNode, demand: Quantity, state: Record<string, string>, f: Frame, forced: boolean): Candidate {
-    const no = (reason: string): Candidate => ({ impl: impl.id, ok: false, reason });
-    if (f.stack.includes(impl.id)) return no("cycle");
-    if (f.stack.length >= MAX_DEPTH) return no("too deep");
+  /** Why the pinned Implementation can't serve this use. Fatal problems leave the use unexpanded (bought). */
+  function check(impl: Implementation, use: UseNode, demand: Quantity, state: Record<string, string>, f: Frame): { text: string; fatal: boolean }[] {
+    const fatal = (text: string) => [{ text, fatal: true }];
+    if (!impl.produces.some((p) => p.product === use.product)) return fatal(`does not produce ${use.product}`);
+    if (f.stack.includes(impl.id)) return fatal("cycle");
+    if (f.stack.length >= MAX_DEPTH) return fatal("too deep");
     const dp = demandParam(impl, use.measured);
-    if (!dp) return no(`no param measuring the ${use.measured === "before" ? "input" : "output"}`);
+    if (!dp) return fatal(`no param measuring the ${use.measured === "before" ? "input" : "output"}`);
     const [pname, param] = dp;
     const measure = inParamUnits(demand, param.default, use);
-    if (!measure) return no(`demand ${formatQuantity(demand)} not comparable with ${pname} ${param.default}`);
+    if (!measure) return fatal(`demand ${formatQuantity(demand)} not comparable with ${pname} ${param.default}`);
     for (const [k, v] of Object.entries(state)) {
       const sp = Object.entries(impl.params).find(([name, p]) => p.kind === "state" && stateKey(name, p.of) === k);
-      if (!sp) return no(`cannot make state ${k}=${v}`);
+      if (!sp) return fatal(`cannot make state ${k}=${v}`);
       const values = lib.products.get(use.product)?.state?.[k]?.values;
-      if (values && !values.includes(v)) return no(`unknown state ${k}=${v}`);
+      if (values && !values.includes(v)) return fatal(`unknown state ${k}=${v}`);
     }
     const bounds = impl.applies?.[pname];
-    const soft = [
-      bounds?.min && compareQuantities(measure, parseQuantity(bounds.min))! < 0 ? `below min ${bounds.min}` : "",
-      bounds?.max && compareQuantities(measure, parseQuantity(bounds.max))! > 0 ? `above max ${bounds.max}` : "",
-    ].filter(Boolean);
-    if (soft.length && !forced) return no(soft.join("; "));
-    return { impl: impl.id, ok: true, ...(soft.length ? { reason: `forced, although ${soft.join("; ")}` } : {}) };
+    return [
+      bounds?.min && compareQuantities(measure, parseQuantity(bounds.min))! < 0 ? `${formatQuantity(demand)} is below its min ${bounds.min}` : "",
+      bounds?.max && compareQuantities(measure, parseQuantity(bounds.max))! > 0 ? `${formatQuantity(demand)} is above its max ${bounds.max}` : "",
+    ].filter(Boolean).map((text) => ({ text, fatal: false }));
   }
 
   function edge(item: InItem, f: Frame): XEdge {

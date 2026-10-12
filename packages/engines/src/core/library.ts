@@ -3,7 +3,7 @@ import type { Bundle, Implementation, Product } from "@honestonions/recipe-schem
 export interface Library {
   readonly products: ReadonlyMap<string, Product>;
   readonly implementations: ReadonlyMap<string, Implementation>;
-  /** Implementations by produced Product, most-pinned first (load order breaks ties). */
+  /** Implementations by produced Product, in load order. */
   readonly byProduct: ReadonlyMap<string, readonly Implementation[]>;
   readonly issues: readonly string[];
 }
@@ -28,14 +28,15 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
       }
     }
   }
-  // No a-priori order (make vs buy): rank by how many parents' authors pinned each one.
-  const pins = new Map<string, number>();
+  // Invariant 2: every use names an Implementation of its Product.
   for (const impl of implementations.values()) {
     for (const n of impl.nodes) {
-      if (n.kind === "use" && n.select.implementation !== "any") pins.set(n.select.implementation, (pins.get(n.select.implementation) ?? 0) + 1);
+      if (n.kind !== "use") continue;
+      const child = implementations.get(n.select.implementation);
+      if (!child) issues.push(`${impl.id}/${n.id}: unknown implementation ${n.select.implementation}`);
+      else if (!child.produces.some((p) => p.product === n.product)) issues.push(`${impl.id}/${n.id}: ${child.id} does not produce ${n.product}`);
     }
   }
-  for (const list of byProduct.values()) list.sort((a, b) => (pins.get(b.id) ?? 0) - (pins.get(a.id) ?? 0));
   return { products, implementations, byProduct, issues };
 }
 

@@ -8,7 +8,7 @@
       "Product state requested by the parent: peak = pourable | soft | stiff",
       "Quantity measured before the transform (parents give raw-cream amounts)",
       "Yield by Implementation and state; blender loss",
-      "Implementation applicability bounds (1 fl oz rules out mixer and blender)",
+      "Implementation applicability bounds: scaling a pinned Implementation outside them is an issue for the author",
       "Open inputs bound by the parent (sweetener, flavoring)",
       "Hold windows: Product default, parent tightens; make-ahead vs serve-at-once",
       "Split with remainder (Fool sugar)",
@@ -251,7 +251,7 @@
           "state": { "peak": "pourable" },
           "qty": "1 [foz_us]",
           "measured": "before",
-          "select": { "implementation": "any" },
+          "select": { "implementation": "whipped-cream-by-hand" },
           "provenance": { "spans": ["src-irish ing 4", "src-irish step 2"] }
         },
         {
@@ -307,7 +307,7 @@
           "qty": "2 [cup_us]",
           "measured": "before",
           "bind": { "sweetener": { "from": "sugar", "qty": "remainder" } },
-          "select": { "implementation": "any" },
+          "select": { "implementation": "whipped-cream-electric-mixer" },
           "provenance": { "spans": ["src-fool ing 5", "src-fool step 3"] }
         },
         {
@@ -430,7 +430,7 @@
             "flavoring": { "product": "vanilla-extract", "qty": "1/2 [tsp_us]" }
           },
           "hold": { "max": "15 min", "note": "source: make just before serving" },
-          "select": { "implementation": "any" },
+          "select": { "implementation": "whipped-cream-electric-mixer" },
           "provenance": { "spans": ["src-pots ing 9-11", "src-pots step 5", "src-pots headnote"] }
         },
         {
@@ -529,9 +529,10 @@
       { "case": "rhubarb-fool at 16 servings", "then": "sugar 9/4 [cup_us]; syrup gets 3/2 [cup_us]; the remainder 3/4 [cup_us] binds to the cream's sweetener; soak water stays 1 [gal_us]; salt doubles to 2 {pinch}" }
     ],
     "select": [
-      { "case": "irish-coffee at 1 drink", "then": "only whipped-cream-by-hand applies (1 [foz_us] is below the mixer and blender minimums)" },
-      { "case": "irish-coffee at 4 drinks", "then": "4 [foz_us] = 1/2 [cup_us]: electric mixer and by hand apply; blender does not" },
-      { "case": "irish-coffee forcing whipped-cream-electric-mixer", "then": "op high is skipped for pourable; the output comes from medium" }
+      { "case": "irish-coffee at 1 drink", "then": "pinned whipped-cream-by-hand; 1 [foz_us] is within its range (the mixer and blender minimums would rule them out)" },
+      { "case": "irish-coffee at 4 drinks", "then": "still by hand: 4 [foz_us] is under its 2 [cup_us] maximum" },
+      { "case": "irish-coffee, what-if whipped-cream-electric-mixer", "then": "issue: 1 [foz_us] is below the mixer's 1/2 [cup_us] minimum; op high is skipped for pourable and the output comes from medium" },
+      { "case": "chocolate-pots-de-creme at 1 serving", "then": "issue: 1/16 [cup_us] is below the pinned mixer's minimum; the author should re-pin or the cook should scale up" }
     ],
     "schedule": [
       { "case": "chocolate-pots-de-creme, serve by T", "then": "chill starts by about T - 4h35m; the pots may be made up to about 3 days ahead; whipping finishes within 15 min of T, overlapping temper" },
