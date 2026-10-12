@@ -63,6 +63,7 @@ erDiagram
   - **Evidence:** Peterson 2025 found that intermediates with the same name across recipes share about 5% of their ingredients (see [academic-prior-art](academic-prior-art.md)).
   - So "batter" is not one Product, but "whipped cream, soft peaks" is: its role and its endpoint are well defined.
   - *Settled* by the operator 2026-10-11 (pie cluster): `pie-dough` (raw, one piece per crust, ready to roll; counted in `{crust}`) and `pie-shell-baked` (baked through in its plate, ready for a filling that isn't baked again; counted in `{shell}`) are two Products. A crumb crust is unlikely to be reused, so it isn't a Product of its own.
+  - *Proposed* (R4b H2, stock cluster): one stock Product per base (`stock-chicken`, `stock-beef`, `stock-vegetable`). "Stock", "broth", and "low-sodium broth" are aliases; brown vs white is an Implementation variant. Salt level is a purchase spec, written as a buy note (`{ "buy": { "note": "low-sodium" } }`); the homemade stocks have no salt. Open: whether low-sodium should be a Product state instead.
   - **Which intermediates become Products is the author's decision, not the engine's.** The engine and lints can suggest an extraction; they never require one or merge Products.
   - **Handling conditions that depend on composition** (*Settled* by the operator 2026-10-11): a pie dough's roll-out temperature depends on its gluten and fat. It can sit on the sub-recipe (its output condition), leaving one Product state ("ready to roll") across doughs, or on the parent's own step, since the parent chose the dough. Both are valid; the author decides.
 
@@ -104,6 +105,7 @@ erDiagram
 
 - **Optional:** any node can be optional (garnish). Optional subtrees drop out of the shopping list unless the user picks them.
   - *Proposed* (R4b H1): an optional `use` drops out and is listed as optional. An optional `op` drops out and passes its first input through, so a topping or an "if needed" step doesn't break the chain.
+- **Choice of uses** (*Proposed*, R4b H2): a `choice` option may itself be a `use`: `{ "product", "qty", "measured", "select" }`, pinned like any use, with its own quantity. Examples: "chicken or vegetable stock" (two Products, each bought); the demi-glace's own fallback ("0.25 recipe Beef Stock, or 1.3 L store-bought": the same Product, one option pinned to the recipe at 750 g and one to `buy` at 1.3 L). The chosen option expands exactly like a `use`; the library's pin check and reverse dependencies include every option. Open: whether a choice that differs only by pin (make or buy) is a cook's binding, or should be the author's.
 - **Anonymous intermediates:**
   - Ports don't need a named Product. "The dry mix" can stay local.
   - Extracting a sub-recipe promotes the intermediate to a Product, or matches it to an existing one.

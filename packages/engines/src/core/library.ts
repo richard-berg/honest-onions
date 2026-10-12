@@ -1,4 +1,4 @@
-import { type Bundle, type Implementation, type Pin, type Product, compareQuantities, contentId, parseQuantity } from "@honestonions/recipe-schema";
+import { type Bundle, type Implementation, type Pin, type Product, type UseNode, compareQuantities, contentId, parseQuantity } from "@honestonions/recipe-schema";
 
 type Hold = NonNullable<Product["hold"]>;
 
@@ -6,6 +6,15 @@ type Hold = NonNullable<Product["hold"]>;
 export function pinLabel(pin: Pin): string {
   if ("implementation" in pin) return pin.implementation;
   return pin.buy.sku ? `buy:${pin.buy.sku}` : "buy";
+}
+
+/** Every pinned dependency in a recipe: `use` nodes, and choice options that are uses (at "choice:option"). */
+export function usesIn(impl: Implementation): { at: string; use: Pick<UseNode, "product" | "measured" | "select" | "hold"> }[] {
+  return impl.nodes.flatMap((n) => {
+    if (n.kind === "use") return [{ at: n.id, use: n }];
+    if (n.kind !== "choice") return [];
+    return Object.entries(n.options).flatMap(([k, o]) => ("select" in o ? [{ at: `${n.id}:${k}`, use: o }] : []));
+  });
 }
 
 export interface Library {
@@ -44,9 +53,8 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
   };
   // Invariant 2: every use resolves: a recipe of its Product (at the locked version, if any), or a purchase.
   for (const impl of implementations.values()) {
-    for (const n of impl.nodes) {
-      if (n.kind !== "use") continue;
-      const at = `${impl.id}/${n.id}`;
+    for (const { at: id, use: n } of usesIn(impl)) {
+      const at = `${impl.id}/${id}`;
       if ("implementation" in n.select) {
         const child = implementations.get(n.select.implementation);
         if (!child) issues.push(`${at}: unknown implementation ${n.select.implementation}`);
@@ -73,7 +81,7 @@ export function productName(lib: Library, id: string): string {
 export function dependents(lib: Library, productId: string): { impl: string; via: string[]; pin: string }[] {
   const out: { impl: string; via: string[]; pin: string }[] = [];
   const seen = new Set<string>();
-  const usesOf = (impl: Implementation) => impl.nodes.filter((n) => n.kind === "use");
+  const usesOf = (impl: Implementation) => usesIn(impl).map((u) => u.use);
   for (const impl of lib.implementations.values()) {
     const use = usesOf(impl).find((n) => n.product === productId);
     if (!use || seen.has(impl.id)) continue;

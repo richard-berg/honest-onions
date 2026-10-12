@@ -14,7 +14,8 @@
       "Split edges: 240 g then the remainder (waffles); 14 tbsp grated, the rest melted (biscuits)",
       "Op with several output ports: separate an egg; pour off browned butter but leave some in the pan (residue reuse)",
       "Discarded trim (biscuits); make-ahead batter hold (waffles); loop as one op (5 sets of folds)",
-      "Lints: refactor buttermilk into powder + water (one way only), split overdraw, hidden sub-recipes, child-input narrowing, choice of uses"
+      "Lints: refactor buttermilk into powder + water (one way only), split overdraw, hidden sub-recipes, child-input narrowing",
+      "A choice between pinned uses (since H2): chicken or vegetable stock, each bought"
     ]
   },
   "sources": [
@@ -1068,8 +1069,8 @@
           "kind": "choice",
           "default": "chicken",
           "options": {
-            "chicken": { "product": "stock-chicken", "qty": "3/2 [qt_us]" },
-            "vegetable": { "product": "stock-vegetable", "qty": "3/2 [qt_us]" }
+            "chicken": { "product": "stock-chicken", "qty": "3/2 [qt_us]", "measured": "after", "select": { "buy": { "note": "low-sodium" } } },
+            "vegetable": { "product": "stock-vegetable", "qty": "3/2 [qt_us]", "measured": "after", "select": { "buy": { "note": "low-sodium" } } }
           },
           "note": "homemade or store-bought, low-sodium",
           "provenance": { "spans": ["src-soup ing 8"] }
@@ -1438,7 +1439,6 @@
       { "rule": "hidden-sub-recipe", "at": "soup-roasted-broccoli-buttermilk/onion", "suggest": "use onion, thinly sliced" },
       { "rule": "hidden-sub-recipe", "at": "soup-roasted-broccoli-buttermilk/lemon", "suggest": "lemon zest; the zested lemon is an unconsumed byproduct" },
       { "rule": "child-input-narrowing", "at": "pancakes-dairy-free/buttermilk", "suggest": "the source wants sweetened almond milk, and the operator's sugar cut depends on it; the child only says nut milk" },
-      { "rule": "choice-of-uses", "at": "soup-roasted-broccoli-buttermilk/stock", "suggest": "once the stock cluster exists, the options should be uses; choice options can't be uses yet" },
       { "rule": "unquantified-input", "at": "pancakes-dairy-free/pan_oil" }
     ],
     "resolved": [

@@ -21,7 +21,7 @@ export function allergens(exp: Expansion, lib: Library): Map<string, string[]> {
     else if (node.kind === "choice" && n.option) {
       const opt = node.options[n.option]!;
       if (opt.product) add(opt.product);
-      for (const i of opt.inputs ?? []) add(i.product);
+      if (!("select" in opt)) for (const i of opt.inputs ?? []) add(i.product);
     }
   }
   return new Map([...out.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([a, ps]) => [a, ps.sort()]));

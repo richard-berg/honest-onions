@@ -73,7 +73,7 @@ export function shoppingList(exp: Expansion): ShoppingList {
     if (d.reason !== "optional") continue;
     if (d.node.kind === "choice") {
       const opt = d.node.options[d.node.default];
-      optional.push({ path: d.path, ...(opt?.product ? { product: opt.product } : {}), ...(opt?.qty_text ? { text: opt.qty_text } : {}) });
+      optional.push({ path: d.path, ...(opt?.product ? { product: opt.product } : {}), ...(opt && "qty_text" in opt && opt.qty_text ? { text: opt.qty_text } : {}) });
     } else if (d.node.kind === "input" || d.node.kind === "use") optional.push({ path: d.path, product: d.node.product });
   }
   const lines = [...groups.entries()]
@@ -91,6 +91,7 @@ function visitNode(n: XNode, add1: (product: string, path: string, q: Quantity |
     add1(node.product, n.path, n.qty);
   } else if (node.kind === "choice" && n.option) {
     const opt = node.options[n.option]!;
+    if ("select" in opt) return;
     if (opt.inputs) {
       for (const i of opt.inputs) {
         if (i.utility) continue;

@@ -62,6 +62,8 @@ export interface Selection {
   readonly impl: string;
   /** Replaced by ExpandOptions.select rather than the parent's pin. */
   readonly override: boolean;
+  /** The option key, when the use is a choice option. */
+  readonly option?: string;
   readonly problems: readonly string[];
 }
 
@@ -201,6 +203,11 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
             issues.push(`${path}: unknown option ${key}`);
             continue;
           }
+          if ("select" in option) {
+            const use: UseNode = { id: node.id, kind: "use", ...option };
+            expandUse(use, path, f, { ...base, node: use, option: key });
+            continue;
+          }
           const xn: XNode = { ...base, option: key, ...(option.product ? { product: option.product } : {}) };
           if (option.qty) xn.qty = scaled(parseQuantity(option.qty), f.factor, f.approx);
           nodes.push(xn);
@@ -244,7 +251,16 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     );
     const whatIf = opts.select?.[use.product];
     const pin: Pin = whatIf === undefined ? use.select : whatIf === "buy" ? { buy: {} } : { implementation: whatIf };
-    const selection = { at: path, product: use.product, state, demand, measured: use.measured, impl: pinLabel(pin), override: pinLabel(pin) !== pinLabel(use.select) };
+    const selection = {
+      at: path,
+      product: use.product,
+      state,
+      demand,
+      measured: use.measured,
+      impl: pinLabel(pin),
+      override: pinLabel(pin) !== pinLabel(use.select),
+      ...(base.option ? { option: base.option } : {}),
+    };
     if ("buy" in pin) {
       const problems = use.measured === "after" ? [] : ["a bought Product is measured as bought (measured: after)"];
       selections.push({ ...selection, problems });

@@ -12,6 +12,7 @@ export function fillText(
   lib: Library,
   state: Readonly<Record<string, string>> = {},
   amountOf: (id: string) => string | undefined = () => undefined,
+  optionOf: (id: string) => string | undefined = () => undefined,
 ): string {
   const byId = new Map(impl.nodes.map((n) => [n.id, n]));
   return text.replace(/\{([a-z0-9_-]+)\}/g, (whole, id: string) => {
@@ -22,7 +23,7 @@ export function fillText(
     const named = (name: string) => (amount ? `${amount} ${name}` : name);
     if (n.kind === "input" || n.kind === "use") return named(productName(lib, n.product));
     if (n.kind === "choice") {
-      const p = n.options[n.default]?.product;
+      const p = n.options[optionOf(id) ?? n.default]?.product;
       return named(p ? productName(lib, p) : id);
     }
     return amount ? `${amount} ${id.replace(/_/g, " ")}` : `the ${id.replace(/_/g, " ")}`;
@@ -68,7 +69,9 @@ export function renderImplementation(impl: Implementation, lib: Library): string
       const st = n.state ? ` [${Object.values(n.state).join(", ")}]` : "";
       L.push(`     - ${qtyText(n.qty)} ${productName(lib, n.product)}${st} → ${pinLabel(n.select)} (${n.measured} transform)${opt}`);
     } else if (n.kind === "choice") {
-      const opts = Object.entries(n.options).map(([k, o]) => `${k}${o.qty ? " " + qtyText(o.qty) : o.qty_text ? " " + o.qty_text : ""}`).join(" | ");
+      const opts = Object.entries(n.options)
+        .map(([k, o]) => `${k}${o.qty ? " " + qtyText(o.qty) : "qty_text" in o && o.qty_text ? " " + o.qty_text : ""}${"select" in o ? ` → ${pinLabel(o.select)}` : ""}`)
+        .join(" | ");
       L.push(`     - choose ${n.id}${opt}: ${opts} (default ${n.default})`);
     }
   }
@@ -93,7 +96,7 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
     L.push("", "sub-recipe choices:");
     for (const s of exp.selections) {
       const tag = s.override ? " (what-if override)" : "";
-      L.push(`  ${s.at}: ${productName(lib, s.product)}${Object.keys(s.state).length ? ` [${Object.values(s.state).join(", ")}]` : ""}, ${displayQuantity(s.demand)} (${s.measured}) → ${s.impl}${tag}${s.problems.length ? `\n      problems: ${s.problems.join("; ")}` : ""}`);
+      L.push(`  ${s.at}${s.option ? `:${s.option}` : ""}: ${productName(lib, s.product)}${Object.keys(s.state).length ? ` [${Object.values(s.state).join(", ")}]` : ""}, ${displayQuantity(s.demand)} (${s.measured}) → ${s.impl}${tag}${s.problems.length ? `\n      problems: ${s.problems.join("; ")}` : ""}`);
     }
   }
   L.push("", "steps:");
@@ -109,7 +112,8 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
       const src = exp.nodes.find((x) => x.path === prefix + id);
       return src?.qty && (src.node.kind === "input" || src.node.kind === "choice") ? displayQuantity(src.qty) : undefined;
     };
-    const text = n.node.kind === "op" ? fillText(n.node.text, impl, lib, n.state, amountOf) : `discard ${n.inputs.map((e) => e.from).join(", ")}`;
+    const optionOf = (id: string) => (exp.nodes.find((x) => x.path === prefix + id) ?? exp.selections.find((s) => s.at === prefix + id))?.option;
+    const text = n.node.kind === "op" ? fillText(n.node.text, impl, lib, n.state, amountOf, optionOf) : `discard ${n.inputs.map((e) => e.from).join(", ")}`;
     L.push(`  ${String(++i).padStart(2)}. ${where}${text}${timeText(n.node, n.state)}`);
     const ins = n.inputs.map((e) => edgeText(e, exp)).join(", ");
     if (ins) L.push(`      ← ${ins}`);

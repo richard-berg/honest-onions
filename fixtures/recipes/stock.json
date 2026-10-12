@@ -1,0 +1,1742 @@
+{
+  "format": "recipe-graph/0-draft",
+  "fixture": {
+    "id": "stock",
+    "status": "draft-1: R4b composition corpus, handoff H2 (stock); for operator review",
+    "exercises": [
+      "Product identity: one stock Product per base (chicken, beef, vegetable); 'stock', 'broth', and 'low-sodium broth' are aliases, and low-sodium is a purchase note on a buy pin (every homemade stock here is unsalted)",
+      "Units: ChefSteps stocks yield grams (3000 g), Serious Eats in quarts; parents demand cups and quarts, converted through each stock's density (USDA FDC) when a what-if makes it",
+      "Choice options that are uses, each pinned with its own quantity: the demi-glace's own fallback (750 g homemade beef stock, or 1.3 L bought); 'chicken or vegetable stock' (corn risotto, broccoli soup); wine or extra broth (Perfect Risotto)",
+      "A three-level chain for H4: beef demi-glace pins the pressure-cooked beef stock at a quarter batch (the source's '0.25 recipe', written in grams)",
+      "Two uses of different stocks in one parent (French onion soup: chicken and beef broth), bought with the source's brand preferences as buy notes",
+      "A use of whipped cream from a new cluster (Perfect Risotto folds in stiff cream)",
+      "Byproducts: the vegetable stock's rehydrated mushrooms (a declared port); spent beef and an unskimmed fat cap that nothing consumes (lint cases)",
+      "Split edges: 1/4 cup of the broth for the puree, the rest in the cooker; all but 1 cup of the soaking liquid, then the last cup; 3 of 6 cobs back into the cooker",
+      "Make-ahead holds on intermediate ops (onion soup: the onions up to 3 days, the soup a day or two)",
+      "Lints: options that disagree through density, source unit errors, hidden byproducts, unconsumed ports"
+    ]
+  },
+  "sources": [
+    {
+      "id": "src-stock-chicken",
+      "title": "Pressure-Cooked Brown Chicken Stock",
+      "publisher": "ChefSteps",
+      "url": "https://www.chefsteps.com/activities/pressure-cooked-brown-chicken-stock",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-stock-beef",
+      "title": "Pressure-Cooked Beef Stock",
+      "publisher": "ChefSteps",
+      "url": "https://www.chefsteps.com/activities/pressure-cooked-beef-stock",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-stock-veg",
+      "title": "Hearty Vegetable Stock (Vegan)",
+      "publisher": "Serious Eats",
+      "url": "http://www.seriouseats.com/recipes/2013/02/hearty-vegetable-stock-vegan-recipe.html",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-demi",
+      "title": "Beef Demi-Glace",
+      "publisher": "ChefSteps",
+      "url": "https://www.chefsteps.com/activities/beef-demi-glace",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-risotto",
+      "title": "Perfect Risotto",
+      "publisher": "Serious Eats",
+      "url": "http://www.seriouseats.com/recipes/2011/10/how-to-make-perfect-risotto-recipe.html",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-risotto-corn",
+      "title": "Pressure Cooker Corn Risotto",
+      "publisher": "Serious Eats",
+      "url": "https://www.seriouseats.com/recipes/2018/08/pressure-cooker-corn-risotto.html",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-risotto-squash",
+      "title": "Pressure Cooker Butternut Squash Risotto with Frizzled Sage and Brown Butter",
+      "publisher": "Serious Eats",
+      "url": "http://www.seriouseats.com/recipes/2014/09/pressure-cooker-butternut-squash-risotto-sage-brown-butter-quick-easy-recipe.html",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-chicken-bourbon",
+      "title": "Chicken Breasts with Bourbon-Mustard Pan Sauce",
+      "publisher": "Serious Eats",
+      "url": "http://www.seriouseats.com/recipes/2015/04/easy-pan-roasted-chicken-breast-bourbon-mustard-pan-sauce-recipe.html",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-onion-soup",
+      "title": "French Onion Soup",
+      "publisher": "Cook's Illustrated",
+      "url": "https://www.cooksillustrated.com/recipes/4026-best-french-onion-soup",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-fdc-stock-chicken",
+      "title": "Soup, stock, chicken, home-prepared (FDC ID 172884, SR Legacy)",
+      "publisher": "USDA FoodData Central",
+      "retrieved": "2026-10-11",
+      "via": "fdc-api",
+      "license_status": "public-domain"
+    },
+    {
+      "id": "src-fdc-stock-beef",
+      "title": "Soup, stock, beef, home-prepared (FDC ID 172883, SR Legacy)",
+      "publisher": "USDA FoodData Central",
+      "retrieved": "2026-10-11",
+      "via": "fdc-api",
+      "license_status": "public-domain"
+    },
+    {
+      "id": "src-fdc-broth-veg",
+      "title": "Soup, vegetable broth, ready to serve (FDC ID 171583, SR Legacy)",
+      "publisher": "USDA FoodData Central",
+      "retrieved": "2026-10-11",
+      "via": "fdc-api",
+      "license_status": "public-domain"
+    }
+  ],
+  "products": [
+    {
+      "id": "stock-chicken",
+      "name": "chicken stock",
+      "aliases": ["chicken broth", "low-sodium chicken broth", "brown chicken stock"],
+      "conversions": [
+        {
+          "qty": "1 [cup_us]",
+          "equals": "240 g",
+          "provenance": { "spans": ["src-fdc-stock-chicken portion cup"], "note": "verified against the FDC API 2026-10-11" }
+        }
+      ],
+      "provenance": {
+        "status": "original",
+        "note": "Role: a savory liquid base made from chicken. Stock vs broth is naming, not role; brown (roasted bones) vs white is a variant of the Implementation. Salt level is a purchase spec: parents ask for low-sodium in a buy note, and the homemade stocks here have no salt."
+      }
+    },
+    {
+      "id": "stock-beef",
+      "name": "beef stock",
+      "aliases": ["beef broth"],
+      "conversions": [
+        {
+          "qty": "1 [cup_us]",
+          "equals": "240 g",
+          "provenance": { "spans": ["src-fdc-stock-beef portion cup"], "note": "verified against the FDC API 2026-10-11" }
+        }
+      ],
+      "provenance": { "status": "original", "note": "Same role rule as chicken stock." }
+    },
+    {
+      "id": "stock-vegetable",
+      "name": "vegetable stock",
+      "aliases": ["vegetable broth", "low-sodium vegetable broth"],
+      "conversions": [
+        {
+          "qty": "32 [foz_us]",
+          "equals": "926 g",
+          "provenance": {
+            "spans": ["src-fdc-broth-veg portion carton"],
+            "note": "verified against the FDC API 2026-10-11. FDC's own cup portion (221 g) disagrees with its 32-oz carton (926 g, about 232 g per cup); the carton is the physically plausible one, and the corn risotto's 3 1/2 cups = 820 g (234 g per cup) agrees with it"
+          }
+        }
+      ],
+      "provenance": { "status": "original", "note": "Same role rule as chicken stock. Vegan as made here; that is a property of the leaves, never a tag." }
+    },
+    {
+      "id": "mushrooms-rehydrated",
+      "name": "rehydrated mixed mushrooms",
+      "provenance": { "spans": ["src-stock-veg step 1"], "note": "lifted out of the vegetable stock and kept for another use" }
+    },
+    {
+      "id": "demi-glace-beef",
+      "name": "beef demi-glace",
+      "provenance": { "status": "original", "note": "Role: beef stock reduced to a glossy sauce base. Counted in grams, as ChefSteps writes it." }
+    },
+    { "id": "risotto-parmesan", "name": "Parmesan risotto" },
+    { "id": "risotto-corn", "name": "corn risotto" },
+    { "id": "risotto-butternut-squash", "name": "butternut squash risotto" },
+    { "id": "chicken-breasts-pan-sauce", "name": "chicken breasts with pan sauce" },
+    { "id": "french-onion-soup", "name": "French onion soup" }
+  ],
+  "implementations": [
+    {
+      "id": "stock-chicken-pressure-cooked",
+      "name": "Pressure-cooked brown chicken stock",
+      "produces": [{ "port": "out", "product": "stock-chicken", "qty": "3000 g" }],
+      "params": { "stock": { "kind": "scale", "default": "3000 g" } },
+      "tags": ["brown"],
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-stock-chicken" }],
+        "note": "The source lists thyme and bay but never says when they go in; authored: with the water."
+      },
+      "equipment": {
+        "cooker": { "type": "pressure-cooker", "note": "stovetop" },
+        "burner": { "type": "burner" },
+        "knife": { "type": "chef-knife" },
+        "board": { "type": "cutting-board" },
+        "tongs": { "type": "tongs" },
+        "sieve": { "type": "fine-mesh-sieve" },
+        "container": { "type": "container", "note": "for storing the stock" }
+      },
+      "nodes": [
+        { "id": "oil", "kind": "input", "product": "oil-neutral", "note": "as needed", "provenance": { "spans": ["src-stock-chicken ing 1"] } },
+        { "id": "bones", "kind": "input", "product": "chicken-bones", "qty": "11/5 kg", "provenance": { "spans": ["src-stock-chicken ing 2"] } },
+        { "id": "onion", "kind": "input", "product": "onion-yellow", "qty": "700 g", "prep": "quartered", "provenance": { "spans": ["src-stock-chicken ing 3", "src-stock-chicken step 3"] } },
+        { "id": "carrot", "kind": "input", "product": "carrot", "qty": "200 g", "prep": "trimmed, cut into large pieces", "provenance": { "spans": ["src-stock-chicken ing 4", "src-stock-chicken step 3"] } },
+        { "id": "water", "kind": "input", "product": "water", "utility": true, "qty": "3 kg", "provenance": { "spans": ["src-stock-chicken ing 5"] } },
+        { "id": "thyme", "kind": "input", "product": "thyme", "qty": "6 g", "provenance": { "spans": ["src-stock-chicken ing 6"] } },
+        { "id": "bay", "kind": "input", "product": "bay-leaf", "state": { "form": "fresh" }, "qty": "1 g", "provenance": { "spans": ["src-stock-chicken ing 7"] } },
+        {
+          "id": "heat_oil",
+          "kind": "op",
+          "technique": "heat",
+          "in": [{ "from": "oil", "as_needed": true }],
+          "uses": ["cooker", "burner"],
+          "settings": { "burner": "high" },
+          "text": "Heat a film of {oil} in the pressure cooker.",
+          "time": { "attention": "intermittent", "duration": "2-3 min", "endpoint": { "sensory": "shimmering" } },
+          "provenance": { "spans": ["src-stock-chicken step 1"], "authored": ["time.duration", "settings.burner"] }
+        },
+        {
+          "id": "sear",
+          "kind": "op",
+          "technique": "sear",
+          "in": ["heat_oil", "bones"],
+          "uses": ["cooker", "burner", "tongs"],
+          "text": "Add {bones} and sear until golden and crisp.",
+          "time": { "attention": "intermittent", "duration": "10-15 min", "endpoint": { "sensory": "golden and crisp" } },
+          "provenance": { "spans": ["src-stock-chicken step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "cut",
+          "kind": "op",
+          "technique": "cut",
+          "in": ["onion", "carrot"],
+          "uses": ["knife", "board"],
+          "text": "Quarter {onion}; trim {carrot} and cut it into large pieces.",
+          "time": { "attention": "active", "duration": "3-5 min" },
+          "provenance": { "spans": ["src-stock-chicken step 3"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "caramelize",
+          "kind": "op",
+          "technique": "saute",
+          "in": ["sear", "cut", { "from": "oil", "as_needed": true }],
+          "uses": ["cooker", "burner"],
+          "text": "Add the vegetables, and more oil if needed; cook until lightly caramelized.",
+          "time": { "attention": "intermittent", "duration": "8-12 min", "endpoint": { "sensory": "lightly caramelized" } },
+          "provenance": { "spans": ["src-stock-chicken step 4"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "boil",
+          "kind": "op",
+          "technique": "boil",
+          "in": ["caramelize", "water", "thyme", "bay"],
+          "uses": ["cooker", "burner"],
+          "text": "Add {water}, {thyme}, and {bay}; bring quickly to a boil, lock the lid, and heat until the cooker reaches full pressure.",
+          "time": { "attention": "intermittent", "duration": "10-15 min", "endpoint": { "sensory": "full pressure" } },
+          "provenance": { "spans": ["src-stock-chicken step 5"], "authored": ["in.thyme", "in.bay", "time.duration"] }
+        },
+        {
+          "id": "pressure",
+          "kind": "op",
+          "technique": "pressure-cook",
+          "actor": "appliance",
+          "in": ["boil"],
+          "uses": ["cooker", "burner"],
+          "settings": { "cooker": "high pressure" },
+          "text": "Lower the heat just enough to hold full pressure and cook 1 1/2 hours.",
+          "time": { "attention": "passive", "duration": "90 min" },
+          "provenance": { "spans": ["src-stock-chicken step 5", "src-stock-chicken step 6"] }
+        },
+        {
+          "id": "vent",
+          "kind": "op",
+          "technique": "depressurize",
+          "actor": "appliance",
+          "in": ["pressure"],
+          "uses": ["cooker"],
+          "text": "Take the cooker off the heat and let the pressure release naturally.",
+          "time": { "attention": "passive", "duration": "15-25 min", "endpoint": { "sensory": "pressure indicator down" } },
+          "provenance": { "spans": ["src-stock-chicken step 7"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "strain",
+          "kind": "op",
+          "technique": "strain",
+          "in": ["vent"],
+          "uses": ["tongs", "sieve", "container"],
+          "out": { "stock": { "vessel": "container" }, "solids": {} },
+          "text": "Lift out the large pieces, then strain the stock through a fine-mesh sieve.",
+          "time": { "attention": "active", "duration": "3-5 min" },
+          "provenance": { "spans": ["src-stock-chicken step 8"], "authored": ["time.duration"] }
+        },
+        { "id": "spent", "kind": "discard", "in": ["strain.solids"], "provenance": { "spans": ["src-stock-chicken step 8"], "inferred": true } }
+      ],
+      "outputs": {
+        "out": { "from": "strain.stock", "vessel": "container", "hold": { "condition": "fridge", "max": "7 d", "note": "or up to a year frozen" } }
+      }
+    },
+    {
+      "id": "stock-beef-pressure-cooked",
+      "name": "Pressure-cooked beef stock",
+      "produces": [{ "port": "out", "product": "stock-beef", "qty": "3000 g" }],
+      "params": { "stock": { "kind": "scale", "default": "3000 g" } },
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-stock-beef" }],
+        "note": "The source's steps never mention the ground beef, tomato paste, thyme, or peppercorns; authored: the beef sears with the feet, the rest goes in with the water."
+      },
+      "equipment": {
+        "cooker": { "type": "pressure-cooker", "note": "stovetop" },
+        "burner": { "type": "burner" },
+        "tongs": { "type": "tongs" },
+        "sieve": { "type": "fine-mesh-sieve" },
+        "container": { "type": "container", "note": "for storing the stock" }
+      },
+      "nodes": [
+        { "id": "oil", "kind": "input", "product": "oil-neutral", "note": "as needed", "provenance": { "spans": ["src-stock-beef ing 1"] } },
+        { "id": "onion", "kind": "input", "product": "onion-sweet", "qty": "550 g", "prep": "peeled and quartered", "provenance": { "spans": ["src-stock-beef ing 2"] } },
+        { "id": "garlic", "kind": "input", "product": "garlic", "qty": "100 g", "prep": "peeled", "provenance": { "spans": ["src-stock-beef ing 3"] } },
+        { "id": "feet", "kind": "input", "product": "beef-feet", "qty": "9/5 kg", "provenance": { "spans": ["src-stock-beef ing 4"] } },
+        { "id": "ground_beef", "kind": "input", "product": "beef-ground", "qty": "900 g", "provenance": { "spans": ["src-stock-beef ing 5"] } },
+        { "id": "tomato_paste", "kind": "input", "product": "tomato-paste", "qty": "160 g", "provenance": { "spans": ["src-stock-beef ing 6"] } },
+        { "id": "thyme", "kind": "input", "product": "thyme", "qty": "10 g", "provenance": { "spans": ["src-stock-beef ing 7"] } },
+        { "id": "peppercorns", "kind": "input", "product": "peppercorns-black", "qty": "10 g", "provenance": { "spans": ["src-stock-beef ing 8"] } },
+        { "id": "water", "kind": "input", "product": "water", "utility": true, "qty": "3 kg", "provenance": { "spans": ["src-stock-beef ing 9"] } },
+        {
+          "id": "heat_oil",
+          "kind": "op",
+          "technique": "heat",
+          "in": [{ "from": "oil", "as_needed": true }],
+          "uses": ["cooker", "burner"],
+          "settings": { "burner": "high" },
+          "text": "Heat a film of {oil} in the pressure cooker.",
+          "time": { "attention": "intermittent", "duration": "2-3 min", "endpoint": { "sensory": "shimmering" } },
+          "provenance": { "spans": ["src-stock-beef step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "caramelize",
+          "kind": "op",
+          "technique": "saute",
+          "in": ["heat_oil", "onion", "garlic"],
+          "uses": ["cooker", "burner"],
+          "settings": { "burner": "high" },
+          "text": "Add {onion} and {garlic}; cook over high heat, stirring a couple of times, until well caramelized.",
+          "time": { "attention": "intermittent", "duration": "10-15 min", "endpoint": { "sensory": "well caramelized" } },
+          "provenance": { "spans": ["src-stock-beef step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "sear",
+          "kind": "op",
+          "technique": "sear",
+          "in": ["caramelize", "feet", "ground_beef", { "from": "oil", "as_needed": true }],
+          "uses": ["cooker", "burner", "tongs"],
+          "text": "Sear {feet} and {ground_beef} until dark brown, stirring now and then so they brown evenly. Work in rounds if the cooker is crowded, adding oil as needed.",
+          "time": { "attention": "intermittent", "duration": "15-25 min", "endpoint": { "sensory": "dark brown" } },
+          "provenance": { "spans": ["src-stock-beef step 3", "src-stock-beef step 4", "src-stock-beef step 5"], "authored": ["in.ground_beef", "time.duration"] }
+        },
+        {
+          "id": "boil",
+          "kind": "op",
+          "technique": "boil",
+          "in": ["sear", "tomato_paste", "thyme", "peppercorns", "water"],
+          "uses": ["cooker", "burner"],
+          "text": "Stir in {tomato_paste}, {thyme}, {peppercorns}, and {water}; bring quickly to a boil, lock the lid, and heat until the cooker reaches full pressure.",
+          "time": { "attention": "intermittent", "duration": "10-15 min", "endpoint": { "sensory": "full pressure" } },
+          "provenance": { "spans": ["src-stock-beef step 6"], "authored": ["in.tomato_paste", "in.thyme", "in.peppercorns", "time.duration"] }
+        },
+        {
+          "id": "pressure",
+          "kind": "op",
+          "technique": "pressure-cook",
+          "actor": "appliance",
+          "in": ["boil"],
+          "uses": ["cooker", "burner"],
+          "settings": { "cooker": "high pressure" },
+          "text": "Lower the heat just enough to hold full pressure and cook 2 hours.",
+          "time": { "attention": "passive", "duration": "2 h" },
+          "provenance": { "spans": ["src-stock-beef step 6", "src-stock-beef step 7"] }
+        },
+        {
+          "id": "vent",
+          "kind": "op",
+          "technique": "depressurize",
+          "actor": "appliance",
+          "in": ["pressure"],
+          "uses": ["cooker"],
+          "text": "Take the cooker off the heat and let the pressure release naturally.",
+          "time": { "attention": "passive", "duration": "15-25 min", "endpoint": { "sensory": "pressure indicator down" } },
+          "provenance": { "spans": ["src-stock-beef step 8"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "strain",
+          "kind": "op",
+          "technique": "strain",
+          "in": ["vent"],
+          "uses": ["tongs", "sieve", "container"],
+          "out": { "stock": { "vessel": "container" }, "solids": {} },
+          "text": "Lift out the larger pieces, then strain the stock through a fine-mesh sieve.",
+          "time": { "attention": "active", "duration": "3-5 min" },
+          "provenance": { "spans": ["src-stock-beef step 9"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": {
+        "out": { "from": "strain.stock", "vessel": "container", "hold": { "condition": "fridge", "max": "7 d", "note": "or up to a year frozen" } }
+      }
+    },
+    {
+      "id": "stock-vegetable-hearty",
+      "name": "Hearty vegetable stock (vegan)",
+      "produces": [
+        { "port": "out", "product": "stock-vegetable", "qty": "~2 [qt_us]" },
+        { "port": "mushrooms", "product": "mushrooms-rehydrated" }
+      ],
+      "params": { "stock": { "kind": "scale", "default": "2 [qt_us]" } },
+      "provenance": { "status": "paraphrased", "hadPrimarySource": [{ "ref": "src-stock-veg" }] },
+      "equipment": {
+        "pot": { "type": "stockpot", "size": "large" },
+        "burner": { "type": "burner" },
+        "tongs": { "type": "tongs" },
+        "sieve": { "type": "fine-mesh-sieve" },
+        "container": { "type": "container", "note": "for storing the stock" },
+        "fridge": { "type": "refrigerator" }
+      },
+      "nodes": [
+        { "id": "mushrooms", "kind": "input", "product": "mushrooms-dried-mixed", "qty": "1 [oz_av]", "note": "oyster, porcini, or morel", "provenance": { "spans": ["src-stock-veg ing 1"] } },
+        { "id": "onion", "kind": "input", "product": "onion-yellow", "state": { "size": "medium" }, "qty": "1", "prep": "halved", "provenance": { "spans": ["src-stock-veg ing 2"] } },
+        { "id": "carrot", "kind": "input", "product": "carrot", "state": { "size": "large" }, "qty": "1", "prep": "roughly chopped", "provenance": { "spans": ["src-stock-veg ing 3"] } },
+        { "id": "celery", "kind": "input", "product": "celery", "qty": "3 {stalk}", "prep": "roughly chopped", "provenance": { "spans": ["src-stock-veg ing 4"] } },
+        {
+          "id": "leeks",
+          "kind": "input",
+          "product": "leek",
+          "qty": "2-3",
+          "measured": "before",
+          "prep": "greens only; keep the whites for another use",
+          "provenance": { "spans": ["src-stock-veg ing 5"] }
+        },
+        { "id": "garlic", "kind": "input", "product": "garlic", "qty": "3 {clove}", "prep": "smashed", "provenance": { "spans": ["src-stock-veg ing 6"] } },
+        { "id": "kombu", "kind": "input", "product": "kombu", "qty": "1 {piece}", "note": "a 4-inch piece", "provenance": { "spans": ["src-stock-veg ing 7"] } },
+        { "id": "bay", "kind": "input", "product": "bay-leaf", "qty": "3", "provenance": { "spans": ["src-stock-veg ing 8"] } },
+        { "id": "thyme", "kind": "input", "product": "thyme", "qty": "6 {sprig}", "provenance": { "spans": ["src-stock-veg ing 9"] } },
+        { "id": "parsley", "kind": "input", "product": "parsley", "qty": "6 {sprig}", "provenance": { "spans": ["src-stock-veg ing 10"] } },
+        { "id": "peppercorns", "kind": "input", "product": "peppercorns-black", "qty": "1 [tbs_us]", "provenance": { "spans": ["src-stock-veg ing 11"] } },
+        { "id": "fennel", "kind": "input", "product": "fennel-seed", "qty": "1 [tsp_us]", "provenance": { "spans": ["src-stock-veg ing 12"] } },
+        { "id": "coriander", "kind": "input", "product": "coriander-seed", "qty": "1 [tsp_us]", "provenance": { "spans": ["src-stock-veg ing 13"] } },
+        { "id": "water", "kind": "input", "product": "water", "utility": true, "note": "enough to cover by 1 1/2 inches", "provenance": { "spans": ["src-stock-veg step 1"] } },
+        {
+          "id": "combine",
+          "kind": "op",
+          "technique": "combine",
+          "in": ["mushrooms", "onion", "carrot", "celery", "leeks", "garlic", "kombu", "bay", "thyme", "parsley", "peppercorns", "fennel", "coriander", "water"],
+          "uses": ["pot"],
+          "text": "Put everything in a large stockpot and add {water} to cover by 1 1/2 inches.",
+          "time": { "attention": "active", "duration": "3-5 min" },
+          "provenance": { "spans": ["src-stock-veg step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "boil",
+          "kind": "op",
+          "technique": "boil",
+          "in": ["combine"],
+          "uses": ["pot", "burner"],
+          "settings": { "burner": "high" },
+          "text": "Bring to a boil.",
+          "time": { "attention": "passive", "duration": "15-20 min", "endpoint": { "sensory": "boiling" } },
+          "provenance": { "spans": ["src-stock-veg step 1"], "authored": ["time.duration", "settings.burner"] }
+        },
+        {
+          "id": "simmer",
+          "kind": "op",
+          "technique": "simmer",
+          "in": ["boil"],
+          "uses": ["pot", "burner"],
+          "settings": { "burner": "low" },
+          "text": "Lower to a bare simmer and cook, stirring now and then, until the vegetables are completely tender and the stock is aromatic.",
+          "time": { "attention": "intermittent", "duration": "~40 min", "endpoint": { "sensory": "vegetables completely tender; stock aromatic and flavorful" } },
+          "provenance": { "spans": ["src-stock-veg step 1"] }
+        },
+        {
+          "id": "lift",
+          "kind": "op",
+          "technique": "remove",
+          "in": ["simmer"],
+          "uses": ["tongs", "pot"],
+          "out": { "stock": { "vessel": "pot" }, "mushrooms": {} },
+          "text": "Lift out the mushrooms with tongs and keep them for another use.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "spans": ["src-stock-veg step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "strain",
+          "kind": "op",
+          "technique": "strain",
+          "in": ["lift.stock"],
+          "uses": ["sieve", "container"],
+          "out": { "stock": { "vessel": "container" }, "solids": {} },
+          "text": "Strain the stock through a fine-mesh sieve.",
+          "time": { "attention": "active", "duration": "2-3 min" },
+          "provenance": { "spans": ["src-stock-veg step 1"], "authored": ["time.duration"] }
+        },
+        { "id": "solids", "kind": "discard", "in": ["strain.solids"], "provenance": { "spans": ["src-stock-veg step 1"] } },
+        {
+          "id": "cool",
+          "kind": "op",
+          "technique": "cool",
+          "actor": "food",
+          "in": ["strain.stock"],
+          "uses": ["container"],
+          "text": "Let the stock cool, uncovered, at room temperature.",
+          "time": { "attention": "passive", "duration": "1 h" },
+          "provenance": { "spans": ["src-stock-veg step 1"] }
+        },
+        {
+          "id": "chill",
+          "kind": "op",
+          "technique": "chill",
+          "actor": "food",
+          "in": ["cool"],
+          "uses": ["container", "fridge"],
+          "text": "Cover and refrigerate until completely chilled.",
+          "time": { "attention": "passive", "duration": ">=4 h", "endpoint": { "sensory": "completely chilled" } },
+          "provenance": { "spans": ["src-stock-veg step 1"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": {
+        "out": { "from": "chill", "vessel": "container", "hold": { "condition": "fridge", "max": "7 d", "note": "the source says about a week" } },
+        "mushrooms": { "from": "lift.mushrooms" }
+      }
+    },
+    {
+      "id": "demi-glace-beef",
+      "name": "Beef demi-glace",
+      "produces": [{ "port": "out", "product": "demi-glace-beef", "qty": "225 g" }],
+      "params": { "demi": { "kind": "scale", "default": "225 g" } },
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-demi" }],
+        "note": "The source lists salt, glucose syrup, and MSG but never says when they go in; authored: off the heat at the end."
+      },
+      "equipment": {
+        "pot": { "type": "saucepan", "size": "medium" },
+        "burner": { "type": "burner" },
+        "skimmer": { "type": "ladle", "note": "or a spoon, for skimming" },
+        "container": { "type": "container" }
+      },
+      "nodes": [
+        {
+          "id": "stock",
+          "kind": "choice",
+          "default": "homemade",
+          "options": {
+            "homemade": { "product": "stock-beef", "qty": "750 g", "measured": "after", "select": { "implementation": "stock-beef-pressure-cooked" } },
+            "bought": { "product": "stock-beef", "qty": "13/10 L", "measured": "after", "select": { "buy": {} } }
+          },
+          "note": "The source: '0.25 recipe Beef Stock, or 1.3 L store-bought stock'. A quarter of the 3000 g recipe is 750 g.",
+          "provenance": { "spans": ["src-demi ing 1", "src-demi step 2"] }
+        },
+        { "id": "wine", "kind": "input", "product": "wine-red", "qty": "60 g", "provenance": { "spans": ["src-demi ing 2"] } },
+        { "id": "glucose", "kind": "input", "product": "glucose-syrup", "optional": true, "qty": "10 g", "provenance": { "spans": ["src-demi ing 3"] } },
+        { "id": "salt", "kind": "input", "product": "salt-kosher", "qty": "4 g", "provenance": { "spans": ["src-demi ing 4"] } },
+        { "id": "msg", "kind": "input", "product": "msg", "optional": true, "qty": "1 g", "provenance": { "spans": ["src-demi ing 5"] } },
+        {
+          "id": "reduce_wine",
+          "kind": "op",
+          "technique": "reduce",
+          "in": ["wine"],
+          "uses": ["pot", "burner"],
+          "text": "Reduce {wine} in a medium pot until syrupy.",
+          "time": { "attention": "intermittent", "duration": "3-5 min", "endpoint": { "sensory": "syrupy" } },
+          "provenance": { "spans": ["src-demi step 3"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "reduce",
+          "kind": "op",
+          "technique": "reduce",
+          "in": ["reduce_wine", "stock"],
+          "uses": ["pot", "burner", "skimmer"],
+          "settings": { "burner": "medium-high" },
+          "text": "Add {stock} and reduce over medium-high heat by 85 percent, skimming off the foam now and then.",
+          "time": { "attention": { "class": "intermittent", "poll_every": "10 min" }, "duration": "1-2 h", "endpoint": { "sensory": "reduced to about 15 percent of its volume; glossy, coats a spoon" } },
+          "provenance": { "spans": ["src-demi step 4"], "authored": ["time.duration", "time.attention.poll_every", "time.endpoint.sensory"] }
+        },
+        {
+          "id": "season",
+          "kind": "op",
+          "technique": "stir",
+          "in": ["reduce", "salt", "glucose", "msg"],
+          "uses": ["pot"],
+          "text": "Off the heat, stir in {salt}, and {glucose} and {msg} if using.",
+          "time": { "attention": "active", "duration": "30 s" },
+          "provenance": { "spans": ["src-demi ing 3-5"], "authored": ["in", "time.duration"] }
+        }
+      ],
+      "outputs": {
+        "out": { "from": "season", "vessel": "container", "hold": { "condition": "fridge", "note": "the source: can be made days ahead; serve warm" } }
+      }
+    },
+    {
+      "id": "risotto-perfect",
+      "name": "Perfect risotto",
+      "produces": [{ "port": "out", "product": "risotto-parmesan", "qty": "4-6 {serving}" }],
+      "params": { "servings": { "kind": "scale", "default": "4 {serving}" } },
+      "provenance": { "status": "paraphrased", "hadPrimarySource": [{ "ref": "src-risotto" }], "authored": ["params.servings.default"] },
+      "equipment": {
+        "bowl": { "type": "bowl", "size": "large" },
+        "whisk": { "type": "whisk", "note": "or your fingers" },
+        "strainer": { "type": "fine-mesh-sieve" },
+        "measure": { "type": "liquid-measure", "size": "2 [qt_us]", "note": "or a large bowl" },
+        "skillet": { "type": "skillet", "diameter": "12 [in_i]", "note": "heavy, with a lid" },
+        "burner": { "type": "burner" },
+        "spatula": { "type": "rubber-spatula" },
+        "plates": { "type": "plate", "count": "1 per {serving}", "note": "hot" }
+      },
+      "nodes": [
+        { "id": "rice", "kind": "input", "product": "rice-risotto", "qty": "3/2 [cup_us]", "note": "about 13.5 oz", "provenance": { "spans": ["src-risotto ing 1"] } },
+        {
+          "id": "stock",
+          "kind": "use",
+          "product": "stock-chicken",
+          "qty": "1 [qt_us]",
+          "measured": "after",
+          "select": { "buy": { "note": "low-sodium" } },
+          "provenance": { "spans": ["src-risotto ing 2"] }
+        },
+        {
+          "id": "wine",
+          "kind": "choice",
+          "default": "wine",
+          "options": {
+            "wine": { "product": "wine-white-dry", "qty": "1 [cup_us]" },
+            "broth": { "product": "stock-chicken", "qty": "1 [cup_us]", "measured": "after", "select": { "buy": { "note": "low-sodium" } } }
+          },
+          "note": "the source: the wine is optional and can be replaced with extra broth",
+          "provenance": { "spans": ["src-risotto ing 3"] }
+        },
+        { "id": "butter", "kind": "input", "product": "butter-unsalted", "qty": "2 [tbs_us]", "provenance": { "spans": ["src-risotto ing 4"] } },
+        { "id": "finish_butter", "kind": "input", "product": "butter-unsalted", "optional": true, "note": "more for finishing, if you like", "provenance": { "spans": ["src-risotto ing 4"] } },
+        { "id": "oil", "kind": "input", "product": "olive-oil-extra-virgin", "qty": "2 [tbs_us]", "provenance": { "spans": ["src-risotto ing 5"] } },
+        { "id": "garlic", "kind": "input", "product": "garlic", "state": { "size": "medium" }, "qty": "2 {clove}", "prep": "grated on a microplane (about 2 tsp)", "provenance": { "spans": ["src-risotto ing 6"] } },
+        { "id": "shallots", "kind": "input", "product": "shallot", "state": { "size": "small" }, "qty": "2", "prep": "finely minced (about 2 tbsp)", "provenance": { "spans": ["src-risotto ing 7"] } },
+        {
+          "id": "cream",
+          "kind": "use",
+          "product": "whipped-cream",
+          "state": { "peak": "stiff" },
+          "qty": "3/4 [cup_us]",
+          "measured": "before",
+          "select": { "implementation": "whipped-cream-electric-mixer" },
+          "provenance": { "spans": ["src-risotto ing 8"], "authored": ["select"], "note": "the source doesn't say how to whip it; the mixer serves 3/4 cup" }
+        },
+        { "id": "parmesan", "kind": "input", "product": "parmesan", "qty": "3 [oz_av]", "prep": "finely grated", "provenance": { "spans": ["src-risotto ing 9"] } },
+        { "id": "salt", "kind": "input", "product": "salt-kosher", "provenance": { "spans": ["src-risotto ing 10"] } },
+        { "id": "pepper", "kind": "input", "product": "pepper-black", "prep": "freshly ground", "provenance": { "spans": ["src-risotto ing 10"] } },
+        { "id": "herbs", "kind": "input", "product": "herbs-fresh", "optional": true, "prep": "chopped", "note": "or other garnishes, as you like", "provenance": { "spans": ["src-risotto ing 11"] } },
+        {
+          "id": "agitate",
+          "kind": "op",
+          "technique": "rinse",
+          "in": ["rice", "stock", "wine"],
+          "uses": ["bowl", "whisk"],
+          "text": "Combine {rice}, {stock}, and {wine} in a large bowl; agitate the rice with your fingers or a whisk to release its starch.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "spans": ["src-risotto step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "drain",
+          "kind": "op",
+          "technique": "drain",
+          "in": ["agitate"],
+          "uses": ["strainer", "measure"],
+          "out": { "rice": { "vessel": "strainer" }, "liquid": { "vessel": "measure" } },
+          "text": "Strain through the fine-mesh strainer set over the measuring cup and let drain, stirring the rice now and then.",
+          "time": { "attention": "intermittent", "duration": "5 min" },
+          "provenance": { "spans": ["src-risotto step 1"] }
+        },
+        {
+          "id": "heat_fat",
+          "kind": "op",
+          "technique": "heat",
+          "in": ["butter", "oil"],
+          "uses": ["skillet", "burner"],
+          "settings": { "burner": "medium-high" },
+          "text": "Heat {butter} and {oil} in the skillet over medium-high until the foaming subsides.",
+          "time": { "attention": "intermittent", "duration": "1-2 min", "endpoint": { "sensory": "foaming subsides" } },
+          "provenance": { "spans": ["src-risotto step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "toast",
+          "kind": "op",
+          "technique": "toast",
+          "in": ["heat_fat", "drain.rice"],
+          "uses": ["skillet", "burner", "spatula"],
+          "text": "Add the drained rice and cook, stirring and tossing often, until the liquid is gone, the fat bubbles, and the rice turns golden blond and smells nutty.",
+          "time": { "attention": "active", "duration": "~5 min", "endpoint": { "sensory": "golden blond; nutty aroma" } },
+          "provenance": { "spans": ["src-risotto step 2"] }
+        },
+        {
+          "id": "aromatics",
+          "kind": "op",
+          "technique": "saute",
+          "in": ["toast", "garlic", "shallots"],
+          "uses": ["skillet", "burner", "spatula"],
+          "text": "Add {garlic} and {shallots} and cook, stirring often, until aromatic.",
+          "time": { "attention": "active", "duration": "~1 min", "endpoint": { "sensory": "aromatic" } },
+          "provenance": { "spans": ["src-risotto step 2"] }
+        },
+        {
+          "id": "simmer",
+          "kind": "op",
+          "technique": "simmer",
+          "in": ["aromatics", { "from": "drain.liquid", "qty": "remainder" }],
+          "uses": ["skillet", "burner"],
+          "settings": { "burner": "high" },
+          "text": "Stir the reserved liquid well and pour all but 1 cup of it over the rice. Bring to a simmer over high heat, stir once, cover, and turn the heat to its lowest setting.",
+          "time": { "attention": "active", "duration": "2-4 min", "endpoint": { "sensory": "simmering" } },
+          "provenance": { "spans": ["src-risotto step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "cook",
+          "kind": "op",
+          "technique": "simmer",
+          "actor": "food",
+          "in": ["simmer"],
+          "uses": ["skillet", "burner"],
+          "settings": { "burner": "lowest" },
+          "text": "Cook undisturbed 10 minutes. Stir once, shake the pan to spread the rice out, cover again, and cook until the liquid is mostly absorbed and the rice is tender with a faint bite.",
+          "time": { "attention": { "class": "intermittent", "polls": "1" }, "duration": "~20 min", "endpoint": { "sensory": "liquid mostly absorbed; tender with a faint bite" } },
+          "provenance": { "spans": ["src-risotto step 3"] }
+        },
+        {
+          "id": "finish",
+          "kind": "op",
+          "technique": "stir",
+          "in": ["cook", { "from": "drain.liquid", "qty": "1 [cup_us]" }],
+          "uses": ["skillet", "burner", "spatula"],
+          "settings": { "burner": "high" },
+          "text": "Uncover, add the last cup of liquid, and cook over high heat, stirring and shaking constantly, until thick and creamy.",
+          "time": { "attention": "active", "duration": "2-4 min", "endpoint": { "sensory": "thick and creamy" } },
+          "provenance": { "spans": ["src-risotto step 4"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "fold",
+          "kind": "op",
+          "technique": "fold",
+          "in": ["finish", "cream", "parmesan"],
+          "uses": ["skillet", "spatula"],
+          "text": "Off the heat, fold in {cream} and {parmesan}.",
+          "time": { "attention": "active", "duration": "~1 min" },
+          "provenance": { "spans": ["src-risotto step 4"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "season",
+          "kind": "op",
+          "technique": "season",
+          "in": ["fold", "salt", "pepper", "herbs", "finish_butter"],
+          "uses": ["skillet", "spatula"],
+          "text": "Season with {salt} and {pepper}; stir in {herbs}, and more butter, if you like.",
+          "time": { "attention": "active", "duration": "~1 min" },
+          "provenance": { "spans": ["src-risotto step 4"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "serve",
+          "kind": "op",
+          "technique": "serve",
+          "in": ["season"],
+          "uses": ["plates"],
+          "text": "Serve at once on hot plates.",
+          "time": { "attention": "active", "duration": "1-2 min" },
+          "provenance": { "spans": ["src-risotto step 4"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": { "out": { "from": "serve", "vessel": "plates", "hold": { "max": "0 s", "note": "serve immediately" } } }
+    },
+    {
+      "id": "risotto-corn-pressure-cooker",
+      "name": "Pressure cooker corn risotto",
+      "produces": [{ "port": "out", "product": "risotto-corn", "qty": "4 {serving}" }],
+      "params": { "servings": { "kind": "scale", "default": "4 {serving}" } },
+      "provenance": { "status": "paraphrased", "hadPrimarySource": [{ "ref": "src-risotto-corn" }] },
+      "equipment": {
+        "bowl": { "type": "bowl", "size": "small" },
+        "spatula": { "type": "rubber-spatula" },
+        "sieve": { "type": "fine-mesh-sieve" },
+        "corn_bowls": { "type": "bowl", "note": "a small metal bowl upside down inside a larger one" },
+        "knife": { "type": "paring-knife" },
+        "cooker": { "type": "pressure-cooker", "note": "stovetop or electric" },
+        "blender": { "type": "blender" }
+      },
+      "nodes": [
+        { "id": "rice", "kind": "input", "product": "rice-risotto", "qty": "2 [cup_us]", "note": "14 oz; 400 g. Arborio, bomba, or carnaroli", "provenance": { "spans": ["src-risotto-corn ing 1"] } },
+        {
+          "id": "stock",
+          "kind": "choice",
+          "default": "chicken",
+          "options": {
+            "chicken": { "product": "stock-chicken", "qty": "7/2 [cup_us]", "measured": "after", "select": { "buy": { "note": "low-sodium" } } },
+            "vegetable": { "product": "stock-vegetable", "qty": "7/2 [cup_us]", "measured": "after", "select": { "buy": { "note": "low-sodium" } } }
+          },
+          "note": "homemade or store-bought; 28 oz, 820 g",
+          "provenance": { "spans": ["src-risotto-corn ing 2"] }
+        },
+        { "id": "corn", "kind": "input", "product": "corn-on-the-cob", "qty": "6 {ear}", "prep": "shucked", "provenance": { "spans": ["src-risotto-corn ing 3"] } },
+        { "id": "butter", "kind": "input", "product": "butter-unsalted", "qty": "6 [tbs_us]", "note": "3 oz; the source's 45 g is a typo for 85 g", "provenance": { "spans": ["src-risotto-corn ing 4"] } },
+        { "id": "shallots", "kind": "input", "product": "shallot", "state": { "size": "small" }, "qty": "2", "prep": "minced", "note": "about 2 oz; 60 g", "provenance": { "spans": ["src-risotto-corn ing 5"] } },
+        { "id": "garlic", "kind": "input", "product": "garlic", "qty": "2 {clove}", "prep": "minced", "note": "about 10 g", "provenance": { "spans": ["src-risotto-corn ing 6"] } },
+        { "id": "wine", "kind": "input", "product": "wine-white-dry", "qty": "3/4 [cup_us]", "note": "6 oz; 170 g", "provenance": { "spans": ["src-risotto-corn ing 7"] } },
+        { "id": "bay", "kind": "input", "product": "bay-leaf", "qty": "1", "provenance": { "spans": ["src-risotto-corn ing 8"] } },
+        { "id": "thyme", "kind": "input", "product": "thyme", "qty": "3-4 {sprig}", "provenance": { "spans": ["src-risotto-corn ing 9"] } },
+        { "id": "salt", "kind": "input", "product": "salt-kosher", "provenance": { "spans": ["src-risotto-corn ing 10"] } },
+        { "id": "pepper", "kind": "input", "product": "pepper-black", "prep": "freshly ground", "provenance": { "spans": ["src-risotto-corn ing 10"] } },
+        { "id": "cream", "kind": "input", "product": "heavy-cream", "qty": "1/4 [cup_us]", "note": "2 oz; 60 g", "provenance": { "spans": ["src-risotto-corn ing 11"] } },
+        { "id": "turmeric", "kind": "input", "product": "turmeric", "optional": true, "qty": "1 [tsp_us]", "provenance": { "spans": ["src-risotto-corn ing 12"] } },
+        { "id": "pecorino", "kind": "input", "product": "pecorino", "qty": "1/2 [cup_us]", "prep": "grated", "note": "2 oz; 60 g", "provenance": { "spans": ["src-risotto-corn ing 13"] } },
+        { "id": "more_cheese", "kind": "input", "product": "pecorino", "optional": true, "note": "for serving, if you like", "provenance": { "spans": ["src-risotto-corn step 8"] } },
+        {
+          "id": "rinse",
+          "kind": "op",
+          "technique": "rinse",
+          "in": ["rice", "stock"],
+          "uses": ["bowl", "spatula"],
+          "text": "Rinse {rice} in {stock} in a small bowl, stirring gently.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "spans": ["src-risotto-corn step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "drain",
+          "kind": "op",
+          "technique": "drain",
+          "in": ["rinse"],
+          "uses": ["sieve", "bowl"],
+          "out": { "rice": { "vessel": "sieve" }, "stock": { "vessel": "bowl" } },
+          "text": "Drain through a fine-mesh sieve, keeping both the rice and the stock.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "spans": ["src-risotto-corn step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "cut_corn",
+          "kind": "op",
+          "technique": "cut",
+          "in": ["corn"],
+          "uses": ["corn_bowls", "knife"],
+          "out": { "kernels": { "vessel": "corn_bowls" }, "cobs": {} },
+          "text": "Stand each ear on the upturned small bowl and cut off the kernels, then scrape the cobs' starchy liquid out with the back of the knife.",
+          "time": { "attention": "active", "duration": "8-10 min" },
+          "provenance": { "spans": ["src-risotto-corn step 2"], "authored": ["time.duration"] }
+        },
+        { "id": "spare_cobs", "kind": "discard", "in": [{ "from": "cut_corn.cobs", "qty": "remainder" }], "provenance": { "spans": ["src-risotto-corn step 2"], "inferred": true } },
+        {
+          "id": "saute_corn",
+          "kind": "op",
+          "technique": "saute",
+          "in": ["cut_corn.kernels", { "from": "butter", "qty": "2 [tbs_us]" }],
+          "uses": ["cooker", "corn_bowls"],
+          "settings": { "cooker": "saute or medium-high" },
+          "text": "Melt {butter} in the cooker until foamy; add the corn and saute until tender and sweet, then return it to the bowl.",
+          "time": { "attention": "active", "duration": "~3 min", "endpoint": { "sensory": "tender and sweet" } },
+          "provenance": { "spans": ["src-risotto-corn step 3"] }
+        },
+        {
+          "id": "aromatics",
+          "kind": "op",
+          "technique": "saute",
+          "in": [{ "from": "butter", "qty": "remainder" }, "shallots", "garlic"],
+          "after": ["saute_corn"],
+          "uses": ["cooker"],
+          "text": "In the same cooker, melt {butter} until foamy; cook {shallots} and {garlic} until tender.",
+          "time": { "attention": "active", "duration": "~3 min", "endpoint": { "sensory": "tender" } },
+          "provenance": { "spans": ["src-risotto-corn step 4"] }
+        },
+        {
+          "id": "toast",
+          "kind": "op",
+          "technique": "toast",
+          "in": ["aromatics", "drain.rice"],
+          "uses": ["cooker"],
+          "text": "Add the rinsed rice and toast it gently in the butter.",
+          "time": { "attention": "active", "duration": "~2 min" },
+          "provenance": { "spans": ["src-risotto-corn step 4"] }
+        },
+        {
+          "id": "deglaze",
+          "kind": "op",
+          "technique": "reduce",
+          "in": ["toast", "wine"],
+          "uses": ["cooker"],
+          "text": "Pour in {wine} and cook until reduced and no raw alcohol taste remains.",
+          "time": { "attention": "active", "duration": "~2 min", "endpoint": { "sensory": "no raw alcohol smell" } },
+          "provenance": { "spans": ["src-risotto-corn step 4"] }
+        },
+        {
+          "id": "load",
+          "kind": "op",
+          "technique": "combine",
+          "in": ["deglaze", "drain.stock", "bay", "thyme", "salt", "pepper", { "from": "cut_corn.cobs", "qty": "3" }],
+          "uses": ["cooker"],
+          "text": "Add the reserved stock, {bay}, and {thyme}; season with {salt} and {pepper}. Add 3 of the scraped cobs and lock the lid.",
+          "time": { "attention": "active", "duration": "1-2 min" },
+          "provenance": { "spans": ["src-risotto-corn step 4"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "pressure",
+          "kind": "op",
+          "technique": "pressure-cook",
+          "actor": "appliance",
+          "in": ["load"],
+          "uses": ["cooker"],
+          "settings": { "cooker": "low pressure" },
+          "text": "Bring to low pressure and cook 4 minutes.",
+          "time": { "attention": "passive", "duration": "4 min", "endpoint": { "sensory": "timer, counted from low pressure" } },
+          "provenance": { "spans": ["src-risotto-corn step 4"] }
+        },
+        {
+          "id": "release",
+          "kind": "op",
+          "technique": "depressurize",
+          "in": ["pressure"],
+          "uses": ["cooker"],
+          "text": "Release the pressure quickly: under cold running water for a stovetop cooker, or with the steam valve on an electric one.",
+          "time": { "attention": "active", "duration": "1-2 min" },
+          "provenance": { "spans": ["src-risotto-corn step 6"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "puree",
+          "kind": "op",
+          "technique": "blend",
+          "in": [{ "from": "saute_corn", "qty": "3 {ear}" }, "cream", "turmeric"],
+          "uses": ["blender"],
+          "text": "While the risotto cooks, blend half the corn with {cream} (and {turmeric}, if using) until smooth.",
+          "time": { "attention": "active", "duration": "1-2 min", "endpoint": { "sensory": "smooth" } },
+          "provenance": { "spans": ["src-risotto-corn step 5"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "remove",
+          "kind": "op",
+          "technique": "remove",
+          "in": ["release"],
+          "uses": ["cooker"],
+          "out": { "risotto": { "vessel": "cooker" }, "spent": {} },
+          "text": "Open the cooker; remove the bay leaf and thyme, and lift out the cobs, scraping their liquid back into the risotto.",
+          "time": { "attention": "active", "duration": "1-2 min" },
+          "provenance": { "spans": ["src-risotto-corn step 7"], "authored": ["time.duration"] }
+        },
+        { "id": "spent", "kind": "discard", "in": ["remove.spent"], "provenance": { "spans": ["src-risotto-corn step 7"] } },
+        {
+          "id": "finish",
+          "kind": "op",
+          "technique": "stir",
+          "in": ["remove.risotto", "puree", { "from": "saute_corn", "qty": "remainder" }, "pecorino", "salt", "pepper"],
+          "uses": ["cooker", "spatula"],
+          "text": "Add the corn puree, the rest of the sauteed corn, and {pecorino}; stir vigorously until thick and creamy. Season with more {salt} and {pepper}.",
+          "time": { "attention": "active", "duration": "1-2 min", "endpoint": { "sensory": "thick and creamy" } },
+          "provenance": { "spans": ["src-risotto-corn step 8"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "serve",
+          "kind": "op",
+          "technique": "serve",
+          "in": ["finish", "more_cheese"],
+          "text": "Serve at once, with more cheese if you like.",
+          "time": { "attention": "active", "duration": "1-2 min" },
+          "provenance": { "spans": ["src-risotto-corn step 8"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": { "out": { "from": "serve", "hold": { "max": "0 s", "note": "serve immediately" } } }
+    },
+    {
+      "id": "risotto-butternut-pressure-cooker",
+      "name": "Pressure cooker butternut squash risotto with frizzled sage and brown butter",
+      "produces": [{ "port": "out", "product": "risotto-butternut-squash", "qty": "4 {serving}" }],
+      "params": { "servings": { "kind": "scale", "default": "4 {serving}" } },
+      "provenance": { "status": "paraphrased", "hadPrimarySource": [{ "ref": "src-risotto-squash" }] },
+      "equipment": {
+        "oven": { "type": "oven" },
+        "knife": { "type": "chef-knife" },
+        "board": { "type": "cutting-board" },
+        "big_bowl": { "type": "bowl", "size": "large" },
+        "small_bowl": { "type": "bowl" },
+        "sheets": { "type": "rimmed-baking-sheet", "count": "2" },
+        "processor": { "choice": [{ "type": "food-processor" }, { "type": "blender" }, { "type": "stick-blender" }] },
+        "cooker": { "type": "pressure-cooker", "note": "stovetop or electric" },
+        "burner": { "type": "burner" },
+        "saucepan": { "type": "saucepan", "size": "small" },
+        "slotted_spoon": { "type": "slotted-spoon" },
+        "towel_plate": { "type": "plate", "lining": "paper towel" },
+        "grater": { "type": "microplane" },
+        "plates": { "type": "plate", "count": "1 per {serving}" }
+      },
+      "nodes": [
+        { "id": "squash", "kind": "input", "product": "butternut-squash", "qty": "7/2 [lb_av]", "measured": "before", "prep": "peeled and seeded", "provenance": { "spans": ["src-risotto-squash ing 1"] } },
+        { "id": "oil", "kind": "input", "product": "olive-oil-extra-virgin", "qty": "6 [tbs_us]", "provenance": { "spans": ["src-risotto-squash ing 2"] } },
+        { "id": "garlic", "kind": "input", "product": "garlic", "state": { "size": "medium" }, "qty": "3 {clove}", "prep": "crushed", "provenance": { "spans": ["src-risotto-squash ing 3"] } },
+        { "id": "apple", "kind": "input", "product": "apple-golden-delicious", "qty": "1/2", "prep": "peeled and cored", "provenance": { "spans": ["src-risotto-squash ing 4"] } },
+        { "id": "pepper_flakes", "kind": "input", "product": "red-pepper-flakes", "qty": "1 {pinch}", "provenance": { "spans": ["src-risotto-squash ing 5"] } },
+        { "id": "sage_sprigs", "kind": "input", "product": "sage", "qty": "2 {sprig}", "provenance": { "spans": ["src-risotto-squash ing 6"] } },
+        { "id": "sage_leaves", "kind": "input", "product": "sage", "qty": "8", "prep": "leaves", "provenance": { "spans": ["src-risotto-squash ing 6"] } },
+        { "id": "salt", "kind": "input", "product": "salt-kosher", "provenance": { "spans": ["src-risotto-squash ing 7"] } },
+        { "id": "maple", "kind": "input", "product": "maple-syrup", "qty": "2 [tbs_us]", "provenance": { "spans": ["src-risotto-squash ing 8"] } },
+        { "id": "miso", "kind": "input", "product": "miso-white", "qty": "1 [tsp_us]", "note": "white or yellow", "provenance": { "spans": ["src-risotto-squash ing 9"] } },
+        {
+          "id": "stock",
+          "kind": "use",
+          "product": "stock-vegetable",
+          "qty": "15/4 [cup_us]",
+          "measured": "after",
+          "select": { "buy": { "note": "low-sodium" } },
+          "note": "homemade or store-bought",
+          "provenance": { "spans": ["src-risotto-squash ing 10"] }
+        },
+        { "id": "onion", "kind": "input", "product": "onion-yellow", "state": { "size": "medium" }, "qty": "1", "prep": "minced", "provenance": { "spans": ["src-risotto-squash ing 11"] } },
+        { "id": "rice", "kind": "input", "product": "rice-risotto", "qty": "2 [cup_us]", "note": "such as Arborio", "provenance": { "spans": ["src-risotto-squash ing 12"] } },
+        { "id": "wine", "kind": "input", "product": "wine-white-dry", "qty": "1/2 [cup_us]", "provenance": { "spans": ["src-risotto-squash ing 13"] } },
+        { "id": "butter", "kind": "input", "product": "butter-unsalted", "qty": "4 [tbs_us]", "provenance": { "spans": ["src-risotto-squash ing 14"] } },
+        { "id": "parmesan", "kind": "input", "product": "parmesan", "note": "for grating", "provenance": { "spans": ["src-risotto-squash ing 15"] } },
+        {
+          "id": "preheat",
+          "kind": "op",
+          "technique": "preheat",
+          "actor": "appliance",
+          "uses": ["oven"],
+          "settings": { "oven": "400 [degF]" },
+          "effects": { "oven": "400 [degF]" },
+          "text": "Heat the oven to 400 °F.",
+          "time": { "attention": "passive", "duration": "10-15 min" },
+          "provenance": { "spans": ["src-risotto-squash step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "cut",
+          "kind": "op",
+          "technique": "cut",
+          "in": ["squash"],
+          "uses": ["knife", "board"],
+          "out": { "chunks": {}, "dice": {} },
+          "text": "Cut about half the squash into 1-inch chunks (about 4 cups) and the rest into 1/4-inch dice.",
+          "time": { "attention": "active", "duration": "10-15 min" },
+          "provenance": { "spans": ["src-risotto-squash step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "toss_chunks",
+          "kind": "op",
+          "technique": "toss",
+          "in": ["cut.chunks", { "from": "oil", "qty": "2 [tbs_us]" }, "garlic", "apple", "pepper_flakes", "sage_sprigs", "salt"],
+          "uses": ["big_bowl", "sheets"],
+          "text": "Toss the chunks with {oil}, {garlic}, {apple}, {pepper_flakes}, {sage_sprigs}, and a large pinch of {salt}; spread evenly on one sheet.",
+          "time": { "attention": "active", "duration": "2-3 min" },
+          "provenance": { "spans": ["src-risotto-squash step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "toss_dice",
+          "kind": "op",
+          "technique": "toss",
+          "in": ["cut.dice", { "from": "oil", "qty": "2 [tbs_us]" }, "maple", "salt"],
+          "uses": ["small_bowl", "sheets"],
+          "text": "Toss the dice with {oil}, {maple}, and a pinch of {salt}; spread evenly on the second sheet.",
+          "time": { "attention": "active", "duration": "2-3 min" },
+          "provenance": { "spans": ["src-risotto-squash step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "roast_chunks",
+          "kind": "op",
+          "technique": "roast",
+          "actor": "appliance",
+          "in": ["toss_chunks"],
+          "after": ["preheat"],
+          "uses": ["sheets", "oven"],
+          "settings": { "oven": "400 [degF]" },
+          "text": "Roast the chunks, stirring once or twice, until very tender.",
+          "time": { "attention": { "class": "intermittent", "polls": "1-2" }, "duration": "~45 min", "endpoint": { "sensory": "very tender" } },
+          "provenance": { "spans": ["src-risotto-squash step 2"] }
+        },
+        {
+          "id": "roast_dice",
+          "kind": "op",
+          "technique": "roast",
+          "actor": "appliance",
+          "in": ["toss_dice"],
+          "after": ["preheat"],
+          "uses": ["sheets", "oven"],
+          "settings": { "oven": "400 [degF]" },
+          "text": "Roast the dice on the other rack, stirring once or twice, until browned in spots.",
+          "time": { "attention": { "class": "intermittent", "polls": "1-2" }, "duration": "~30 min", "endpoint": { "sensory": "browned in spots" } },
+          "provenance": { "spans": ["src-risotto-squash step 2"] }
+        },
+        {
+          "id": "pick",
+          "kind": "op",
+          "technique": "remove",
+          "in": ["roast_chunks"],
+          "out": { "squash": {}, "sprigs": {} },
+          "text": "Pick out and discard the sage sprigs.",
+          "time": { "attention": "active", "duration": "30 s" },
+          "provenance": { "spans": ["src-risotto-squash step 2"], "authored": ["time.duration"] }
+        },
+        { "id": "sprigs", "kind": "discard", "in": ["pick.sprigs"], "provenance": { "spans": ["src-risotto-squash step 2"] } },
+        {
+          "id": "puree",
+          "kind": "op",
+          "technique": "blend",
+          "in": ["pick.squash", "miso", { "from": "stock", "qty": "1/4 [cup_us]" }, "salt"],
+          "uses": ["processor"],
+          "text": "Blend the roasted chunks, apple, and garlic with {miso} and {stock} until smooth; season with {salt}.",
+          "time": { "attention": "active", "duration": "1-2 min", "endpoint": { "sensory": "smooth puree" } },
+          "provenance": { "spans": ["src-risotto-squash step 3"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "sweat",
+          "kind": "op",
+          "technique": "saute",
+          "in": [{ "from": "oil", "qty": "remainder" }, "onion"],
+          "uses": ["cooker", "burner"],
+          "settings": { "burner": "medium-high" },
+          "text": "Heat {oil} in the pressure cooker over medium-high until shimmering; cook {onion}, stirring, until translucent but not browned.",
+          "time": { "attention": "active", "duration": "5-6 min", "endpoint": { "sensory": "translucent, not browned" } },
+          "provenance": { "spans": ["src-risotto-squash step 4"], "note": "about 4 minutes for the onion, after the oil heats" }
+        },
+        {
+          "id": "toast",
+          "kind": "op",
+          "technique": "toast",
+          "in": ["sweat", "rice"],
+          "uses": ["cooker", "burner"],
+          "text": "Add {rice} and cook, stirring, until coated and toasted but not browned: translucent at the edges, cloudy in the center.",
+          "time": { "attention": "active", "duration": "3-4 min", "endpoint": { "sensory": "edges translucent, centers cloudy" } },
+          "provenance": { "spans": ["src-risotto-squash step 5"] }
+        },
+        {
+          "id": "deglaze",
+          "kind": "op",
+          "technique": "reduce",
+          "in": ["toast", "wine"],
+          "uses": ["cooker", "burner"],
+          "text": "Add {wine} and cook, stirring, until the raw alcohol smell is gone and the wine has almost evaporated.",
+          "time": { "attention": "active", "duration": "~2 min", "endpoint": { "sensory": "almost dry; no raw alcohol smell" } },
+          "provenance": { "spans": ["src-risotto-squash step 6"] }
+        },
+        {
+          "id": "load",
+          "kind": "op",
+          "technique": "combine",
+          "in": ["deglaze", { "from": "stock", "qty": "remainder" }],
+          "uses": ["cooker"],
+          "text": "Stir in the rest of {stock}, pushing any rice or onion down from the sides so it's submerged; lock the lid.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "spans": ["src-risotto-squash step 7"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "pressure",
+          "kind": "op",
+          "technique": "pressure-cook",
+          "actor": "appliance",
+          "in": ["load"],
+          "uses": ["cooker", "burner"],
+          "settings": { "cooker": "low pressure (10 psi)" },
+          "text": "Bring to low pressure and cook 5 minutes.",
+          "time": { "attention": "passive", "duration": "5 min", "endpoint": { "sensory": "timer, counted from low pressure" } },
+          "provenance": { "spans": ["src-risotto-squash step 7"] }
+        },
+        {
+          "id": "release",
+          "kind": "op",
+          "technique": "depressurize",
+          "in": ["pressure"],
+          "uses": ["cooker"],
+          "text": "Release the pressure quickly: under cold running water for a stovetop cooker, or with the steam valve on an electric one.",
+          "time": { "attention": "active", "duration": "1-2 min" },
+          "provenance": { "spans": ["src-risotto-squash step 7"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "brown_butter",
+          "kind": "op",
+          "technique": "brown",
+          "in": ["butter"],
+          "uses": ["saucepan", "burner"],
+          "settings": { "burner": "medium-high" },
+          "text": "Meanwhile, melt {butter} in a small saucepan until the foaming subsides.",
+          "time": { "attention": "active", "duration": "2-3 min", "endpoint": { "sensory": "foaming subsides" } },
+          "provenance": { "spans": ["src-risotto-squash step 8"] }
+        },
+        {
+          "id": "fry_sage",
+          "kind": "op",
+          "technique": "fry",
+          "in": ["brown_butter", "sage_leaves"],
+          "uses": ["saucepan", "burner", "slotted_spoon", "towel_plate"],
+          "out": { "butter": { "vessel": "saucepan" }, "sage": { "vessel": "towel_plate" } },
+          "text": "Add {sage_leaves} and fry, swirling gently, until the milk solids are hazelnut brown. Off the heat, lift the sage onto the paper towels.",
+          "time": { "attention": "active", "duration": "1-2 min", "endpoint": { "sensory": "milk solids hazelnut brown" } },
+          "provenance": { "spans": ["src-risotto-squash step 8"] }
+        },
+        {
+          "id": "stir",
+          "kind": "op",
+          "technique": "stir",
+          "in": ["release", "puree"],
+          "uses": ["cooker"],
+          "text": "Open the cooker and stir the rice into its liquid until it starts to turn creamy; stir in the squash puree.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "spans": ["src-risotto-squash step 9"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "thicken",
+          "kind": "op",
+          "technique": "stir",
+          "in": ["stir", "fry_sage.butter"],
+          "uses": ["cooker", "burner"],
+          "text": "Stir in the brown butter. If the risotto is soupy, cook a few minutes more, stirring, until it looks like a smooth, creamy sauce.",
+          "time": { "attention": "active", "duration": "1-5 min", "endpoint": { "sensory": "a smooth, creamy sauce" } },
+          "provenance": { "spans": ["src-risotto-squash step 10"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "serve",
+          "kind": "op",
+          "technique": "serve",
+          "in": ["thicken", { "from": "parmesan", "as_needed": true }, "roast_dice", "salt", "fry_sage.sage"],
+          "uses": ["grater", "plates"],
+          "text": "Stir in a generous grating of {parmesan}, then the roasted diced squash; season with {salt}. Plate, and top with the fried sage and more cheese.",
+          "time": { "attention": "active", "duration": "2-3 min" },
+          "provenance": { "spans": ["src-risotto-squash step 11"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": { "out": { "from": "serve", "vessel": "plates", "hold": { "max": "0 s", "note": "serve immediately" } } }
+    },
+    {
+      "id": "chicken-breasts-bourbon-mustard",
+      "name": "Chicken breasts with bourbon-mustard pan sauce",
+      "produces": [{ "port": "out", "product": "chicken-breasts-pan-sauce", "qty": "2-3 {serving}" }],
+      "params": { "servings": { "kind": "scale", "default": "2 {serving}" } },
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-chicken-bourbon" }],
+        "authored": ["params.servings.default"],
+        "note": "Two breasts serve 2 to 3."
+      },
+      "equipment": {
+        "oven": { "type": "oven" },
+        "skillet": { "type": "skillet", "material": "stainless steel", "size": "medium", "ovenproof": true },
+        "burner": { "type": "burner" },
+        "cup": { "type": "liquid-measure" },
+        "thermometer": { "type": "instant-read-thermometer" },
+        "board": { "type": "cutting-board" },
+        "knife": { "type": "chef-knife" },
+        "spoon": { "type": "wooden-spoon" },
+        "plates": { "type": "plate", "count": "1 per {serving}" }
+      },
+      "nodes": [
+        { "id": "chicken", "kind": "input", "product": "chicken-breast-skin-on", "qty": "2", "note": "airline or boneless skin-on, 6 to 8 oz each", "provenance": { "spans": ["src-chicken-bourbon ing 1"] } },
+        { "id": "salt", "kind": "input", "product": "salt-kosher", "provenance": { "spans": ["src-chicken-bourbon ing 2"] } },
+        { "id": "pepper", "kind": "input", "product": "pepper-black", "prep": "freshly ground", "provenance": { "spans": ["src-chicken-bourbon ing 2"] } },
+        { "id": "oil", "kind": "input", "product": "oil-canola", "qty": "1 [tbs_us]", "provenance": { "spans": ["src-chicken-bourbon ing 3"] } },
+        {
+          "id": "stock",
+          "kind": "use",
+          "product": "stock-chicken",
+          "qty": "3/4 [cup_us]",
+          "measured": "after",
+          "select": { "buy": { "note": "low-sodium" } },
+          "note": "homemade or store-bought",
+          "provenance": { "spans": ["src-chicken-bourbon ing 4"] }
+        },
+        { "id": "gelatin", "kind": "input", "product": "gelatin-unflavored", "qty": "3/2 [tsp_us]", "provenance": { "spans": ["src-chicken-bourbon ing 5"] } },
+        { "id": "shallot", "kind": "input", "product": "shallot", "state": { "size": "small" }, "qty": "1", "prep": "minced (about 1 tbsp)", "provenance": { "spans": ["src-chicken-bourbon ing 6"] } },
+        { "id": "bourbon", "kind": "input", "product": "bourbon", "qty": "1/4 [cup_us]", "provenance": { "spans": ["src-chicken-bourbon ing 7"] } },
+        { "id": "mustard", "kind": "input", "product": "mustard-whole-grain", "qty": "2 [tbs_us]", "provenance": { "spans": ["src-chicken-bourbon ing 8"] } },
+        { "id": "butter", "kind": "input", "product": "butter-unsalted", "qty": "2 [tbs_us]", "provenance": { "spans": ["src-chicken-bourbon ing 9"] } },
+        { "id": "soy", "kind": "input", "product": "soy-sauce", "qty": "2 [tsp_us]", "provenance": { "spans": ["src-chicken-bourbon ing 10"] } },
+        { "id": "lemon_juice", "kind": "input", "product": "lemon-juice", "qty": "1 [tsp_us]", "note": "from 1 lemon", "provenance": { "spans": ["src-chicken-bourbon ing 11"] } },
+        { "id": "parsley", "kind": "input", "product": "parsley", "qty": "1 [tbs_us]", "measured": "after", "prep": "leaves, minced", "provenance": { "spans": ["src-chicken-bourbon ing 12"] } },
+        {
+          "id": "preheat",
+          "kind": "op",
+          "technique": "preheat",
+          "actor": "appliance",
+          "uses": ["oven"],
+          "settings": { "oven": "450 [degF]", "rack": "center" },
+          "effects": { "oven": "450 [degF]" },
+          "text": "Set a rack in the center and heat the oven to 450 °F.",
+          "time": { "attention": "passive", "duration": "15-20 min" },
+          "provenance": { "spans": ["src-chicken-bourbon step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "season",
+          "kind": "op",
+          "technique": "season",
+          "in": ["chicken", "salt", "pepper"],
+          "text": "Pat {chicken} dry and season generously with {salt} and {pepper}.",
+          "time": { "attention": "active", "duration": "2 min" },
+          "provenance": { "spans": ["src-chicken-bourbon step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "heat_oil",
+          "kind": "op",
+          "technique": "heat",
+          "in": ["oil"],
+          "uses": ["skillet", "burner"],
+          "settings": { "burner": "high" },
+          "text": "Heat {oil} in the skillet over high heat until it just starts to smoke.",
+          "time": { "attention": "intermittent", "duration": "2-3 min", "endpoint": { "sensory": "just smoking" } },
+          "provenance": { "spans": ["src-chicken-bourbon step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "sear",
+          "kind": "op",
+          "technique": "sear",
+          "in": ["heat_oil", "season"],
+          "uses": ["skillet", "burner"],
+          "text": "Lay the breasts in skin side down and cook without moving them until the skin is deep golden brown and very crisp.",
+          "time": { "attention": "intermittent", "duration": "~6 min", "endpoint": { "sensory": "skin deep golden brown, very crisp" } },
+          "provenance": { "spans": ["src-chicken-bourbon step 1"] }
+        },
+        {
+          "id": "roast",
+          "kind": "op",
+          "technique": "roast",
+          "actor": "appliance",
+          "in": ["sear"],
+          "after": ["preheat"],
+          "uses": ["skillet", "oven", "thermometer"],
+          "settings": { "oven": "450 [degF]" },
+          "text": "Flip the breasts and move the skillet to the oven; roast until the thickest part reads 150 °F.",
+          "time": { "attention": "passive", "duration": "7-12 min", "endpoint": { "measurable": "150 [degF]" } },
+          "provenance": { "spans": ["src-chicken-bourbon step 1", "src-chicken-bourbon step 3"] }
+        },
+        {
+          "id": "bloom",
+          "kind": "op",
+          "technique": "sprinkle",
+          "in": ["stock", "gelatin"],
+          "uses": ["cup"],
+          "text": "While the chicken roasts, pour {stock} into the measuring cup and sprinkle {gelatin} over it.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "spans": ["src-chicken-bourbon step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "rest",
+          "kind": "op",
+          "technique": "rest",
+          "in": ["roast"],
+          "uses": ["board"],
+          "out": { "chicken": { "vessel": "board" }, "pan": { "vessel": "skillet" } },
+          "text": "Take the skillet out of the oven and move the chicken to the cutting board to rest while you make the sauce.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "spans": ["src-chicken-bourbon step 3"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "pour_off",
+          "kind": "op",
+          "technique": "pour",
+          "in": ["rest.pan"],
+          "uses": ["skillet"],
+          "out": { "fat": {}, "residue": { "vessel": "skillet", "qty": "~1 [tbs_us]" } },
+          "text": "Pour off all but about 1 tablespoon of the fat.",
+          "time": { "attention": "active", "duration": "30 s" },
+          "provenance": { "spans": ["src-chicken-bourbon step 4"], "authored": ["time.duration"] }
+        },
+        { "id": "fat", "kind": "discard", "in": ["pour_off.fat"], "provenance": { "spans": ["src-chicken-bourbon step 4"], "inferred": true } },
+        {
+          "id": "shallot_cook",
+          "kind": "op",
+          "technique": "saute",
+          "in": ["pour_off.residue", "shallot"],
+          "uses": ["skillet", "burner", "spoon"],
+          "settings": { "burner": "high" },
+          "text": "Set the skillet over high heat; add {shallot} and cook, stirring, until softened and fragrant.",
+          "time": { "attention": "active", "duration": "~30 s", "endpoint": { "sensory": "softened and fragrant" } },
+          "provenance": { "spans": ["src-chicken-bourbon step 4"] }
+        },
+        {
+          "id": "deglaze",
+          "kind": "op",
+          "technique": "deglaze",
+          "in": ["shallot_cook", "bourbon"],
+          "uses": ["skillet", "burner", "spoon"],
+          "text": "Add {bourbon} and cook, scraping up the browned bits with the wooden spoon, until reduced by half.",
+          "time": { "attention": "active", "duration": "~1 min", "endpoint": { "sensory": "reduced by half" } },
+          "provenance": { "spans": ["src-chicken-bourbon step 4"] }
+        },
+        {
+          "id": "reduce",
+          "kind": "op",
+          "technique": "reduce",
+          "in": ["deglaze", "mustard", "bloom"],
+          "uses": ["skillet", "burner"],
+          "settings": { "burner": "high" },
+          "text": "Add {mustard} and the stock and gelatin; cook on high until reduced by about two-thirds.",
+          "time": { "attention": "intermittent", "duration": "5-8 min", "endpoint": { "sensory": "reduced by about two-thirds" } },
+          "provenance": { "spans": ["src-chicken-bourbon step 4"] }
+        },
+        {
+          "id": "mount",
+          "kind": "op",
+          "technique": "emulsify",
+          "in": ["reduce", "butter", "soy", "lemon_juice"],
+          "uses": ["skillet", "burner"],
+          "text": "Stir in {butter}, {soy}, and {lemon_juice}; boil hard until emulsified, then take off the heat.",
+          "time": { "attention": "active", "duration": "~30 s", "endpoint": { "sensory": "emulsified" } },
+          "provenance": { "spans": ["src-chicken-bourbon step 4"] }
+        },
+        {
+          "id": "slice",
+          "kind": "op",
+          "technique": "slice",
+          "in": ["rest.chicken"],
+          "uses": ["board", "knife", "plates"],
+          "text": "Slice each breast on a sharp bias into three pieces and plate.",
+          "time": { "attention": "active", "duration": "2 min" },
+          "provenance": { "spans": ["src-chicken-bourbon step 5"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "finish",
+          "kind": "op",
+          "technique": "season",
+          "in": ["mount", "parsley", "salt", "pepper"],
+          "uses": ["skillet"],
+          "text": "Stir {parsley} into the sauce; taste, and season with {salt} and {pepper}.",
+          "time": { "attention": "active", "duration": "30 s" },
+          "provenance": { "spans": ["src-chicken-bourbon step 5"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "serve",
+          "kind": "op",
+          "technique": "serve",
+          "in": ["slice", "finish"],
+          "uses": ["plates"],
+          "text": "Spoon the sauce over the chicken and serve at once.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "spans": ["src-chicken-bourbon step 5"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": { "out": { "from": "serve", "vessel": "plates", "hold": { "max": "0 s", "note": "serve immediately" } } }
+    },
+    {
+      "id": "french-onion-soup",
+      "name": "French onion soup",
+      "produces": [{ "port": "out", "product": "french-onion-soup", "qty": "6 {serving}" }],
+      "params": { "servings": { "kind": "scale", "default": "6 {serving}" } },
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-onion-soup" }],
+        "note": "Use yellow onions; sweet onions make it too sweet. The croutons can float on ordinary bowls instead of broiled crocks (not modeled)."
+      },
+      "equipment": {
+        "oven": { "type": "oven" },
+        "pot": { "type": "dutch-oven", "size": ">=7 [qt_us]", "note": "heavy-bottomed" },
+        "burner": { "type": "burner" },
+        "mitts": { "type": "oven-mitts" },
+        "spoon": { "type": "wooden-spoon" },
+        "twine": { "type": "kitchen-twine" },
+        "sheet": { "type": "rimmed-baking-sheet" },
+        "crocks": { "type": "soup-crock", "broiler_safe": true, "count": "1 per {serving}" }
+      },
+      "nodes": [
+        { "id": "spray", "kind": "input", "product": "cooking-spray", "utility": true, "provenance": { "spans": ["src-onion-soup step 1"] } },
+        { "id": "butter", "kind": "input", "product": "butter-unsalted", "qty": "3 [tbs_us]", "prep": "cut into 3 pieces", "provenance": { "spans": ["src-onion-soup ing soup 1"] } },
+        {
+          "id": "onions",
+          "kind": "input",
+          "product": "onion-yellow",
+          "state": { "size": "large" },
+          "qty": "6",
+          "measured": "before",
+          "prep": "halved and sliced pole to pole 1/4 inch thick",
+          "note": "about 4 lb",
+          "provenance": { "spans": ["src-onion-soup ing soup 2"] }
+        },
+        { "id": "salt", "kind": "input", "product": "salt-table", "note": "1 1/2 tsp, plus more to taste", "provenance": { "spans": ["src-onion-soup ing soup 3"] } },
+        { "id": "water", "kind": "input", "product": "water", "utility": true, "qty": "2 [cup_us]", "provenance": { "spans": ["src-onion-soup ing soup 4"] } },
+        { "id": "deglaze_water", "kind": "input", "product": "water", "utility": true, "note": "1/4 cup per round, 3 or 4 rounds", "provenance": { "spans": ["src-onion-soup ing soup 4", "src-onion-soup step 2"] } },
+        { "id": "sherry", "kind": "input", "product": "sherry-dry", "qty": "1/2 [cup_us]", "provenance": { "spans": ["src-onion-soup ing soup 5"] } },
+        {
+          "id": "chicken_broth",
+          "kind": "use",
+          "product": "stock-chicken",
+          "qty": "4 [cup_us]",
+          "measured": "after",
+          "select": { "buy": { "note": "low-sodium; the source prefers Swanson Chicken Stock" } },
+          "provenance": { "spans": ["src-onion-soup ing soup 6", "src-onion-soup headnote"] }
+        },
+        {
+          "id": "beef_broth",
+          "kind": "use",
+          "product": "stock-beef",
+          "qty": "2 [cup_us]",
+          "measured": "after",
+          "select": { "buy": { "note": "the source prefers Rachael Ray Stock-in-a-Box beef-flavored stock" } },
+          "provenance": { "spans": ["src-onion-soup ing soup 7", "src-onion-soup headnote"] }
+        },
+        { "id": "thyme", "kind": "input", "product": "thyme", "qty": "6 {sprig}", "prep": "tied with kitchen twine", "provenance": { "spans": ["src-onion-soup ing soup 8"] } },
+        { "id": "bay", "kind": "input", "product": "bay-leaf", "qty": "1", "provenance": { "spans": ["src-onion-soup ing soup 9"] } },
+        { "id": "pepper", "kind": "input", "product": "pepper-black", "provenance": { "spans": ["src-onion-soup ing soup 10"] } },
+        { "id": "baguette", "kind": "input", "product": "baguette", "state": { "size": "small" }, "qty": "1", "prep": "cut into 1/2-inch slices", "provenance": { "spans": ["src-onion-soup ing croutons 1"] } },
+        { "id": "gruyere", "kind": "input", "product": "gruyere", "qty": "8 [oz_av]", "prep": "shredded", "note": "about 2 1/2 cups", "provenance": { "spans": ["src-onion-soup ing croutons 2"] } },
+        {
+          "id": "preheat",
+          "kind": "op",
+          "technique": "preheat",
+          "actor": "appliance",
+          "uses": ["oven"],
+          "settings": { "oven": "400 [degF]", "rack": "lower-middle" },
+          "effects": { "oven": "400 [degF]" },
+          "text": "Set a rack in the lower-middle position and heat the oven to 400 °F.",
+          "time": { "attention": "passive", "duration": "15-20 min" },
+          "provenance": { "spans": ["src-onion-soup step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "load",
+          "kind": "op",
+          "technique": "combine",
+          "in": ["spray", "butter", "onions", { "from": "salt", "qty": "1 [tsp_us]" }],
+          "uses": ["pot"],
+          "text": "Spray the inside of the Dutch oven generously; add {butter}, {onions}, and {salt}.",
+          "time": { "attention": "active", "duration": "2-3 min" },
+          "provenance": { "spans": ["src-onion-soup step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "bake_covered",
+          "kind": "op",
+          "technique": "bake",
+          "actor": "appliance",
+          "in": ["load"],
+          "after": ["preheat"],
+          "uses": ["pot", "oven"],
+          "settings": { "oven": "400 [degF]", "lid": "on" },
+          "text": "Cover and cook in the oven 1 hour; the onions will be moist and slightly reduced.",
+          "time": { "attention": "passive", "duration": "1 h" },
+          "provenance": { "spans": ["src-onion-soup step 1"] }
+        },
+        {
+          "id": "bake_ajar",
+          "kind": "op",
+          "technique": "bake",
+          "actor": "appliance",
+          "in": ["bake_covered"],
+          "uses": ["pot", "oven", "spoon", "mitts"],
+          "settings": { "oven": "400 [degF]", "lid": "ajar" },
+          "text": "Stir, scraping the bottom and sides, and return the pot with the lid ajar. Cook until the onions are very soft and golden brown, stirring and scraping again after 1 hour.",
+          "time": { "attention": { "class": "intermittent", "polls": "2" }, "duration": "90-105 min", "endpoint": { "sensory": "very soft and golden brown" } },
+          "hold": { "condition": "cooled in the pot, then fridge", "max": "3 d", "note": "the source: the onions can be made ahead through this step" },
+          "provenance": { "spans": ["src-onion-soup step 1", "src-onion-soup headnote"] }
+        },
+        {
+          "id": "brown",
+          "kind": "op",
+          "technique": "saute",
+          "in": ["bake_ajar"],
+          "uses": ["pot", "burner", "spoon", "mitts"],
+          "settings": { "burner": "medium-high" },
+          "text": "Move the pot to medium-high heat (use mitts) and cook, stirring often and scraping, until the liquid evaporates and the onions brown; then keep going until the bottom of the pot has a dark crust. Turn the heat down if they brown too fast.",
+          "time": { "attention": "active", "duration": "21-28 min", "endpoint": { "sensory": "dark crust on the pot bottom" } },
+          "provenance": { "spans": ["src-onion-soup step 2"] }
+        },
+        {
+          "id": "deglaze",
+          "kind": "op",
+          "technique": "deglaze",
+          "in": ["brown", { "from": "deglaze_water", "as_needed": true }],
+          "uses": ["pot", "burner", "spoon"],
+          "text": "Stir in 1/4 cup water, scraping the crust loose, and cook until the water is gone and a new dark crust forms. Repeat 2 or 3 more times, until the onions are very dark brown.",
+          "time": { "attention": "active", "duration": "18-32 min", "endpoint": { "sensory": "very dark brown" } },
+          "provenance": { "spans": ["src-onion-soup step 2"], "note": "a loop as one op: 6-8 min per round, 3-4 rounds" }
+        },
+        {
+          "id": "sherry_cook",
+          "kind": "op",
+          "technique": "reduce",
+          "in": ["deglaze", "sherry"],
+          "uses": ["pot", "burner", "spoon"],
+          "text": "Stir in {sherry} and cook, stirring often, until it evaporates.",
+          "time": { "attention": "active", "duration": "~5 min", "endpoint": { "sensory": "sherry evaporated" } },
+          "provenance": { "spans": ["src-onion-soup step 2"] }
+        },
+        {
+          "id": "bring",
+          "kind": "op",
+          "technique": "boil",
+          "in": ["sherry_cook", "chicken_broth", "beef_broth", "water", "thyme", "bay", { "from": "salt", "qty": "1/2 [tsp_us]" }],
+          "uses": ["pot", "burner", "spoon", "twine"],
+          "settings": { "burner": "high" },
+          "text": "Stir in both broths, {water}, {thyme}, {bay}, and {salt}, scraping up the last browned bits; bring to a simmer over high heat.",
+          "time": { "attention": "intermittent", "duration": "5-10 min", "endpoint": { "sensory": "simmering" } },
+          "provenance": { "spans": ["src-onion-soup step 3"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "simmer",
+          "kind": "op",
+          "technique": "simmer",
+          "in": ["bring"],
+          "uses": ["pot", "burner"],
+          "settings": { "burner": "low", "lid": "on" },
+          "text": "Cover and simmer on low 30 minutes.",
+          "time": { "attention": "passive", "duration": "30 min" },
+          "provenance": { "spans": ["src-onion-soup step 3"] }
+        },
+        {
+          "id": "herbs_out",
+          "kind": "op",
+          "technique": "remove",
+          "in": ["simmer"],
+          "uses": ["pot"],
+          "out": { "soup": { "vessel": "pot" }, "herbs": {} },
+          "text": "Fish out the thyme bundle and bay leaf.",
+          "time": { "attention": "active", "duration": "30 s" },
+          "provenance": { "spans": ["src-onion-soup step 3"], "authored": ["time.duration"] }
+        },
+        { "id": "herbs", "kind": "discard", "in": ["herbs_out.herbs"], "provenance": { "spans": ["src-onion-soup step 3"] } },
+        {
+          "id": "season",
+          "kind": "op",
+          "technique": "season",
+          "in": ["herbs_out.soup", "salt", "pepper"],
+          "uses": ["pot"],
+          "text": "Season with more {salt} and {pepper}.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "hold": { "condition": "fridge", "max": "2 d", "note": "the source: for the best flavor, make the soup a day or two ahead" },
+          "provenance": { "spans": ["src-onion-soup step 3", "src-onion-soup headnote"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "toast",
+          "kind": "op",
+          "technique": "bake",
+          "actor": "appliance",
+          "in": ["baguette"],
+          "after": ["bake_ajar"],
+          "uses": ["sheet", "oven"],
+          "settings": { "oven": "400 [degF]" },
+          "text": "While the soup simmers, lay the bread slices on the baking sheet in one layer and bake until dry, crisp, and golden at the edges.",
+          "time": { "attention": "passive", "duration": "~10 min", "endpoint": { "sensory": "dry, crisp, golden at the edges" } },
+          "provenance": { "spans": ["src-onion-soup step 4"] }
+        },
+        {
+          "id": "broiler",
+          "kind": "op",
+          "technique": "preheat",
+          "actor": "appliance",
+          "after": ["toast"],
+          "uses": ["oven"],
+          "settings": { "oven": "broil", "rack": "6 inches from the element" },
+          "effects": { "oven": "broil" },
+          "text": "Move a rack 6 inches from the broiler element and heat the broiler.",
+          "time": { "attention": "passive", "duration": "5 min" },
+          "provenance": { "spans": ["src-onion-soup step 5"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "fill",
+          "kind": "op",
+          "technique": "assemble",
+          "in": ["season", "toast", "gruyere"],
+          "uses": ["crocks", "sheet"],
+          "text": "Set the crocks on the baking sheet and fill each with about 1 3/4 cups of soup. Top each with 1 or 2 toasts, not overlapping, and sprinkle evenly with {gruyere}.",
+          "time": { "attention": "active", "duration": "3-5 min" },
+          "provenance": { "spans": ["src-onion-soup step 5"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "broil",
+          "kind": "op",
+          "technique": "broil",
+          "actor": "appliance",
+          "in": ["fill"],
+          "after": ["broiler"],
+          "uses": ["crocks", "sheet", "oven"],
+          "settings": { "oven": "broil" },
+          "text": "Broil until the cheese is melted and bubbly around the edges.",
+          "time": { "attention": "active", "duration": "3-5 min", "endpoint": { "sensory": "cheese melted, bubbly at the edges" } },
+          "provenance": { "spans": ["src-onion-soup step 5"] }
+        },
+        {
+          "id": "cool",
+          "kind": "op",
+          "technique": "cool",
+          "actor": "food",
+          "in": ["broil"],
+          "uses": ["crocks"],
+          "text": "Let cool 5 minutes before serving.",
+          "time": { "attention": "passive", "duration": "5 min" },
+          "provenance": { "spans": ["src-onion-soup step 5"] }
+        }
+      ],
+      "outputs": { "out": { "from": "cool", "vessel": "crocks" } }
+    }
+  ],
+  "expect": {
+    "select": [
+      {
+        "case": "every use is pinned (invariant 2)",
+        "then": "demi-glace: the pressure-cooked beef stock, a choice the source itself offers (homemade 750 g | bought 1.3 L). Every other parent says 'homemade or store-bought' or just 'broth', so it pins buy with a low-sodium note; French onion soup's notes carry the source's brand picks"
+      },
+      { "case": "stock-chicken-pressure-cooked and stock-vegetable-hearty", "then": "no parent pins them; they serve what-ifs (--select stock-chicken=stock-chicken-pressure-cooked), and H3's menu may pin one" },
+      { "case": "risotto-perfect --choose wine=broth", "then": "the wine becomes a second bought chicken stock: 1 qt + 1 cup on one shopping line" },
+      { "case": "risotto-corn-pressure-cooker --choose stock=vegetable", "then": "vegetable stock replaces chicken; both options are pinned uses" }
+    ],
+    "allergens": [
+      { "case": "stock-vegetable-hearty", "then": "no listed allergens" },
+      { "case": "risotto-perfect", "then": "dairy (butter, heavy cream through the whipped cream, Parmesan)" },
+      { "case": "risotto-butternut-pressure-cooker", "then": "dairy and soy (miso)" },
+      { "case": "chicken-breasts-bourbon-mustard", "then": "dairy, and gluten, soy, and wheat from the soy sauce" },
+      { "case": "french-onion-soup", "then": "dairy (butter, Gruyère), gluten and wheat (baguette)" }
+    ],
+    "scale": [
+      { "case": "demi-glace-beef", "then": "a quarter batch of beef stock (750 g of 3000 g, same dimension, exact): 450 g beef feet, 225 g ground beef" },
+      { "case": "demi-glace-beef --choose stock=bought", "then": "1.3 L of bought beef stock on the shopping list" },
+      { "case": "demi-glace-beef options compared through density", "then": "1.3 L is about 1319 g at 240 g per cup, 1.76 times the homemade 750 g. Reduced by 85 percent, 1.3 L lands near the stated 225 g yield and 750 g doesn't: probably a source error in '0.25 recipe'" },
+      { "case": "soup-roasted-broccoli-buttermilk --select stock-chicken=stock-chicken-pressure-cooked", "then": "1 1/2 qt is about 1440 g through the FDC density: 0.48 of the ChefSteps batch, marked approximate" },
+      { "case": "french-onion-soup --select stock-beef=stock-beef-pressure-cooked", "then": "2 cups is about 480 g, 0.16 of a batch" },
+      { "case": "risotto-butternut-pressure-cooker", "then": "the stock splits 1/4 cup to the puree and the rest (3 1/2 cups) to the cooker" }
+    ],
+    "schedule": [
+      { "case": "stocks", "then": "the homemade stocks hold 7 days in the fridge; made the day before a menu, they come off the critical path" },
+      { "case": "stock-vegetable-hearty used the same day", "then": "the cool and chill steps are for storage; the scheduler should be able to skip them when the stock goes straight into a parent (needs a notation; see open)" },
+      { "case": "french-onion-soup", "then": "the onions can be made 3 days ahead (hold on bake_ajar) and the soup 2 days ahead (hold on season); the croutons toast while the soup simmers, then the oven switches to broil" },
+      { "case": "risotto-butternut-pressure-cooker", "then": "two sheets in one oven with different times (45 and 30 min); the brown butter happens while the cooker is under pressure" },
+      { "case": "risotto-corn-pressure-cooker", "then": "one cooker in sequence: corn, then aromatics, rice, wine, pressure; the puree blends during the 4 minutes" },
+      { "case": "demi-glace-beef", "then": "can be made days ahead; with homemade stock the whole chain is about 4 hours" }
+    ],
+    "lint": [
+      { "rule": "options-disagree", "at": "demi-glace-beef/stock", "suggest": "the homemade and bought options differ by 1.76 times through stock's density; one of them is probably wrong (the author's call)" },
+      { "rule": "source-unit-error", "at": "risotto-corn-pressure-cooker/butter", "suggest": "the source gives 6 tbsp as '3 ounces; 45g'; 3 oz is 85 g" },
+      { "rule": "unconsumed-byproduct", "at": "stock-vegetable-hearty/lift.mushrooms", "suggest": "the rehydrated mushrooms are a declared byproduct; nothing in the library uses them yet" },
+      { "rule": "unconsumed-port", "at": "stock-beef-pressure-cooked/strain.solids", "suggest": "spent beef feet and ground beef: discard, or a byproduct? The source doesn't say" },
+      { "rule": "hidden-byproduct", "at": "stock-chicken-pressure-cooked/strain.stock", "suggest": "the chilled stock sets a fat cap (schmaltz) that neither ChefSteps stock skims; a skim op would make it a byproduct port" },
+      { "rule": "hidden-byproduct", "at": "stock-vegetable-hearty/leeks", "suggest": "the leek whites are kept 'for another use'" },
+      { "rule": "hidden-sub-recipe", "at": "chicken-breasts-bourbon-mustard/gelatin", "suggest": "gelatin bloomed in bought stock stands in for the body of homemade stock; with a homemade pin the author might drop it" },
+      { "rule": "unquantified-input", "at": "stock-chicken-pressure-cooked/oil" },
+      { "rule": "unquantified-input", "at": "risotto-butternut-pressure-cooker/parmesan" }
+    ],
+    "open": [
+      "Identity: one stock Product per base, with stock, broth, and low-sodium broth as aliases, and salt level as a buy note. Or is low-sodium a state the Product carries (salt: unsalted | low-sodium | regular), so a homemade pin provably satisfies 'low-sodium'?",
+      "Brown (roasted) vs white chicken stock: one Product, or two? Drafted as one, with 'brown' as an Implementation tag.",
+      "'Homemade or store-bought' (five parents): drafted as buy pins with a note, so homemade is a what-if. The demi-glace's own fallback is a choice of two pinned uses, which lets the cook choose make or buy. Is a make-or-buy choice a cook's binding, or should the author pin one and leave the other to what-ifs?",
+      "The demi-glace's options disagree (750 g homemade vs about 1319 g bought). Keep the source's numbers, or correct one as the author?",
+      "Storage steps (cool, chill) at the end of a stock: needed when it's stored, skippable when a parent uses it at once. An output-only op marker, or leave it to the scheduler?",
+      "Vegetable stock density: FDC's cup portion (221 g) disagrees with its carton (926 g per 32 fl oz); the draft uses the carton."
+    ],
+    "resolved": []
+  }
+}

@@ -77,14 +77,23 @@ const InputNode = z.strictObject({
 
 const Bind = z.strictObject({ from: z.string().optional(), product: Id.optional(), qty: EdgeQty.optional() });
 
+/** What a use resolves to: a recipe (optionally locked to a version) or something bought. */
+export const Pin = z.union([
+  z.strictObject({ implementation: Id, version: z.string().regex(/^sha-256:[0-9a-f]{64}$/).optional() }),
+  z.strictObject({ buy: z.strictObject({ sku: z.string().optional(), note: z.string().optional() }) }),
+]);
+
 const OptionInput = z.strictObject({ product: Id, qty: QtyStr, state: State.optional(), utility: z.boolean().optional() });
-const ChoiceOption = z.strictObject({
+const PlainOption = z.strictObject({
   product: Id.optional(),
   state: State.optional(),
   qty: QtyStr.optional(),
   qty_text: z.string().optional(),
   inputs: z.array(OptionInput).optional(),
 });
+/** An option that is a `use`: pinned like one, with its own quantity. */
+const UseOption = z.strictObject({ product: Id, state: State.optional(), qty: QtyStr, measured: Measured, select: Pin });
+const ChoiceOption = z.union([UseOption, PlainOption]);
 
 const ChoiceNode = z.strictObject({
   ...common,
@@ -117,12 +126,6 @@ const DiscardNode = z.strictObject({
   in: z.array(InItem),
   frees: z.string().optional(),
 });
-
-/** What a use resolves to: a recipe (optionally locked to a version) or something bought. */
-export const Pin = z.union([
-  z.strictObject({ implementation: Id, version: z.string().regex(/^sha-256:[0-9a-f]{64}$/).optional() }),
-  z.strictObject({ buy: z.strictObject({ sku: z.string().optional(), note: z.string().optional() }) }),
-]);
 
 const UseNode = z.strictObject({
   ...common,
@@ -204,3 +207,5 @@ export type UseNode = z.infer<typeof UseNode>;
 export type Pin = z.infer<typeof Pin>;
 export type InputNode = z.infer<typeof InputNode>;
 export type ChoiceNode = z.infer<typeof ChoiceNode>;
+export type ChoiceOption = z.infer<typeof ChoiceOption>;
+export type UseOption = z.infer<typeof UseOption>;
