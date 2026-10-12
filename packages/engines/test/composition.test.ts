@@ -34,7 +34,8 @@ describe("whipped-cream composition", () => {
     expect(sel.chosen).toBe("whipped-cream-electric-mixer");
     expect(sel.candidates.find((c) => c.impl === "whipped-cream-blender")?.reason).toMatch(/below min/);
     expect(line(exp, "heavy-cream")).toBe("2 cups");
-    expect(line(exp, "sugar-granulated")).toBe("5⅔ tbsp");
+    expect(line(exp, "sugar-granulated")).toBe("6 tbsp (need 5⅔)");
+    expect(line(exp, "vanilla-extract")).toBe("2 tbsp (need 1⅙)");
     expect(shoppingList(exp).optional.map((o) => o.product)).toEqual(["cocoa-powder"]);
     const order = exp.nodes.map((n) => n.path);
     expect(order.indexOf("cream/high")).toBeGreaterThan(order.indexOf("temper"));
@@ -59,12 +60,13 @@ describe("whipped-cream composition", () => {
     expect(float.inputs.map((e) => e.from)).toContain("cream/medium");
   });
 
-  it("rhubarb fool x2: remainder sugar binds into the child, fixed inputs stay fixed", () => {
+  it("rhubarb fool x2: remainder sugar binds into the child; salt scales, the soak water stays fixed", () => {
     const exp = expand(lib, "rhubarb-fool", { params: { servings: "16 {serving}" } });
     expect(exp.selections[0]!.chosen).toBe("whipped-cream-electric-mixer");
-    expect(line(exp, "sugar-granulated")).toBe("2¼ cups");
-    expect(line(exp, "salt-table")).toBe("1 pinch");
+    expect(line(exp, "sugar-granulated")).toBe("3 cups (need 2¼)");
+    expect(line(exp, "salt-table")).toBe("2 pinches");
     expect(line(exp, "heavy-cream")).toBe("4 cups");
+    expect(line(exp, "rhubarb")).toBe("5 lb (need 4½)");
     const sweetener = exp.nodes.find((n) => n.path === "cream/sweetener")!;
     expect(sweetener.inputs).toEqual([{ from: "sugar", qty: "remainder" }]);
   });

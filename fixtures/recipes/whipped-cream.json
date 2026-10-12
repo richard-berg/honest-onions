@@ -298,7 +298,7 @@
         { "id": "soak_water", "kind": "input", "product": "water", "utility": true, "state": { "temp": "cold" }, "qty": "1 [gal_us]", "scaling": "fixed", "provenance": { "spans": ["src-fool step 1"], "authored": ["scaling"] } },
         { "id": "oj", "kind": "input", "product": "orange-juice", "qty": "1/3 [cup_us]", "provenance": { "spans": ["src-fool ing 2"] } },
         { "id": "sugar", "kind": "input", "product": "sugar-granulated", "qty": "1 [cup_us] + 2 [tbs_us]", "provenance": { "spans": ["src-fool ing 3"] } },
-        { "id": "salt", "kind": "input", "product": "salt-table", "qty": "1 {pinch}", "scaling": "fixed", "provenance": { "spans": ["src-fool ing 4"] } },
+        { "id": "salt", "kind": "input", "product": "salt-table", "qty": "1 {pinch}", "provenance": { "spans": ["src-fool ing 4"] } },
         {
           "id": "cream",
           "kind": "use",
@@ -526,7 +526,7 @@
   "expect": {
     "scale": [
       { "case": "chocolate-pots-de-creme at 8 servings, electric mixer, soft", "then": "cream use demands 1/2 [cup_us] heavy cream; output about 19/20 [cup_us], close to 8 x 2 [tbs_us]" },
-      { "case": "rhubarb-fool at 16 servings", "then": "sugar 9/4 [cup_us]; syrup gets 3/2 [cup_us]; the remainder 3/4 [cup_us] binds to the cream's sweetener; soak water stays 1 [gal_us]; salt stays 1 {pinch}" }
+      { "case": "rhubarb-fool at 16 servings", "then": "sugar 9/4 [cup_us]; syrup gets 3/2 [cup_us]; the remainder 3/4 [cup_us] binds to the cream's sweetener; soak water stays 1 [gal_us]; salt doubles to 2 {pinch}" }
     ],
     "select": [
       { "case": "irish-coffee at 1 drink", "then": "only whipped-cream-by-hand applies (1 [foz_us] is below the mixer and blender minimums)" },

@@ -84,3 +84,8 @@ export function displayRational(r: Rational): string {
 export function toNumber(r: Rational): number {
   return Number(r.n) / Number(r.d);
 }
+
+export function ceil(r: Rational): Rational {
+  const q = r.n / r.d;
+  return rat(r.n > q * r.d ? q + 1n : q);
+}

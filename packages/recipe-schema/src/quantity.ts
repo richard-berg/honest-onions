@@ -123,14 +123,23 @@ export function quantityToBase(q: Quantity): Map<MeasureKey, Rational> {
   return out;
 }
 
+/** English plural for a named unit: pinch -> pinches, serving -> servings. */
+export function pluralizeNamed(name: string): string {
+  if (/(s|sh|ch|x|z)$/.test(name)) return name + "es";
+  if (/[^aeiou]y$/.test(name)) return name.slice(0, -1) + "ies";
+  return name + "s";
+}
+
 export function displayQuantity(q: Quantity): string {
   return q.terms
     .map((t) => {
       const big = t.hi ?? t.lo;
+      const many = cmp(big, { n: 1n, d: 1n }) > 0;
       let n = displayRational(t.lo) + (t.hi ? `–${displayRational(t.hi)}` : "");
       if (t.unit) {
         const def = unitDef(t.unit);
-        const name = def ? (cmp(big, { n: 1n, d: 1n }) > 0 ? def.plural : def.singular) : t.unit.slice(1, -1);
+        const named = t.unit.slice(1, -1);
+        const name = def ? (many ? def.plural : def.singular) : many ? pluralizeNamed(named) : named;
         n = name === "%" || name.startsWith("°") ? `${n}${name === "%" ? "%" : " " + name}` : `${n} ${name}`;
       }
       const prefix = (t.approx ? "about " : "") + (t.bound === ">=" ? "at least " : t.bound === "<=" ? "at most " : "");

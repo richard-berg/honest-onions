@@ -4,12 +4,14 @@ import {
   type Rational,
   ZERO,
   add,
+  ceil,
   cmp,
   displayQuantity,
   displayRational,
   div,
   isNamedUnit,
   parseQuantity,
+  pluralizeNamed,
   rat,
   scaleQuantity,
   termToBase,
@@ -99,22 +101,15 @@ function visitNode(n: XNode, add1: (product: string, path: string, q: Quantity |
 
 function showTotal(_key: MeasureKey, a: Acc): string {
   const unit = a.unit;
-  const prefix = a.approx ? "about " : "";
-  if (!unit || isNamedUnit(unit)) {
-    const name = unit ? unit.slice(1, -1) : "";
-    return `${prefix}${niceAmount(a.base, a.hiBase)}${name ? " " + name : ""}`;
-  }
-  const def = unitDef(unit)!;
-  const lo = div(a.base, def.toBase!);
-  const hi = div(a.hiBase, def.toBase!);
-  return `${prefix}${niceAmount(lo, hi)} ${cmp(hi, rat(1)) > 0 ? def.plural : def.singular}`;
-}
-
-function niceAmount(lo: Rational, hi: Rational): string {
-  const one = (r: Rational) => {
-    if ([1n, 2n, 3n, 4n, 8n].includes(r.d)) return displayRational(r);
-    const eighths = rat((r.n * 8n + r.d / 2n) / r.d, 8n);
-    return `~${displayRational(eighths)}`;
-  };
-  return cmp(lo, hi) === 0 ? one(lo) : `${one(lo)}–${one(hi)}`;
+  const def = unit && !isNamedUnit(unit) ? unitDef(unit) : undefined;
+  // Buy enough: round the top of any range up to a whole unit; keep the exact need alongside.
+  const exact = def ? div(a.hiBase, def.toBase!) : a.hiBase;
+  const buy = ceil(exact);
+  const name = def
+    ? cmp(buy, rat(1)) > 0 ? def.plural : def.singular
+    : unit ? (cmp(buy, rat(1)) > 0 ? pluralizeNamed(unit.slice(1, -1)) : unit.slice(1, -1)) : "";
+  const lo = def ? div(a.base, def.toBase!) : a.base;
+  const need = cmp(lo, exact) === 0 ? displayRational(exact) : `${displayRational(lo)}–${displayRational(exact)}`;
+  const note = cmp(buy, exact) === 0 && cmp(lo, exact) === 0 ? "" : ` (need ${a.approx ? "about " : ""}${need})`;
+  return `${displayRational(buy)}${name ? " " + name : ""}${note}`;
 }
