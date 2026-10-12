@@ -1,0 +1,75 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { Bundle, contentId, displayQuantity, parseStrictJson } from "@honestonions/recipe-schema";
+import { buildLibrary, dependents, expand, graphIssues } from "../src/core/index.ts";
+import { shoppingList } from "../src/scale/index.ts";
+
+const dir = join(import.meta.dirname, "../../../fixtures/recipes");
+const bundles = readdirSync(dir)
+  .filter((f) => f.endsWith(".json"))
+  .map((f) => Bundle.parse(parseStrictJson(readFileSync(join(dir, f), "utf8"))));
+const lib = buildLibrary(bundles);
+
+const line = (exp: ReturnType<typeof expand>, product: string) => shoppingList(exp).lines.find((l) => l.product === product)?.totals.join(" + ");
+
+describe("fixtures", () => {
+  it("are structurally sound", () => {
+    expect(lib.issues).toEqual([]);
+    for (const impl of lib.implementations.values()) expect(graphIssues(impl)).toEqual([]);
+  });
+
+  it("hash identically to the independent Python canonicalizer (cross-implementation check)", () => {
+    expect(contentId(lib.implementations.get("chocolate-pots-de-creme"))).toBe(
+      "sha-256:98dc65d3f103667221b3435137b641d5b8ec6c8803919f7795373165ac058e57",
+    );
+  });
+});
+
+describe("whipped-cream composition", () => {
+  it("pots de crème: picks the mixer, binds sweetener and flavoring, sums the cream", () => {
+    const exp = expand(lib, "chocolate-pots-de-creme");
+    expect(exp.issues).toEqual([]);
+    const sel = exp.selections[0]!;
+    expect(sel.chosen).toBe("whipped-cream-electric-mixer");
+    expect(sel.candidates.find((c) => c.impl === "whipped-cream-blender")?.reason).toMatch(/below min/);
+    expect(line(exp, "heavy-cream")).toBe("2 cups");
+    expect(line(exp, "sugar-granulated")).toBe("5⅔ tbsp");
+    expect(shoppingList(exp).optional.map((o) => o.product)).toEqual(["cocoa-powder"]);
+    const order = exp.nodes.map((n) => n.path);
+    expect(order.indexOf("cream/high")).toBeGreaterThan(order.indexOf("temper"));
+  });
+
+  it("irish coffee x1: only the by-hand method applies to 1 fl oz", () => {
+    const exp = expand(lib, "irish-coffee");
+    expect(exp.selections[0]!.chosen).toBe("whipped-cream-by-hand");
+    expect(exp.dropped.map((d) => d.path)).toContain("cream/chill");
+  });
+
+  it("irish coffee x4: 4 fl oz = 1/2 cup, so the mixer applies again", () => {
+    const exp = expand(lib, "irish-coffee", { params: { drinks: "4 {drink}" } });
+    expect(exp.selections[0]!.chosen).toBe("whipped-cream-electric-mixer");
+    expect(displayQuantity(exp.selections[0]!.demand)).toBe("4 fl oz");
+  });
+
+  it("forcing the mixer for pourable cream skips the high-speed step", () => {
+    const exp = expand(lib, "irish-coffee", { select: { "whipped-cream": "whipped-cream-electric-mixer" } });
+    expect(exp.dropped.filter((d) => d.reason === "state-guard").map((d) => d.path)).toEqual(["cream/high"]);
+    const float = exp.nodes.find((n) => n.path === "float")!;
+    expect(float.inputs.map((e) => e.from)).toContain("cream/medium");
+  });
+
+  it("rhubarb fool x2: remainder sugar binds into the child, fixed inputs stay fixed", () => {
+    const exp = expand(lib, "rhubarb-fool", { params: { servings: "16 {serving}" } });
+    expect(exp.selections[0]!.chosen).toBe("whipped-cream-electric-mixer");
+    expect(line(exp, "sugar-granulated")).toBe("2¼ cups");
+    expect(line(exp, "salt-table")).toBe("1 pinch");
+    expect(line(exp, "heavy-cream")).toBe("4 cups");
+    const sweetener = exp.nodes.find((n) => n.path === "cream/sweetener")!;
+    expect(sweetener.inputs).toEqual([{ from: "sugar", qty: "remainder" }]);
+  });
+
+  it("reverse dependencies", () => {
+    expect(dependents(lib, "whipped-cream").map((d) => d.impl).sort()).toEqual(["chocolate-pots-de-creme", "irish-coffee", "rhubarb-fool"]);
+  });
+});

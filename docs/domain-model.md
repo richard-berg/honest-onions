@@ -151,6 +151,11 @@ erDiagram
     - **Named units** (clove, stick, slice, pinch, can) are **Product-scoped** conversion facts, not units of measure.
     - Conversion factors come from NIST (public domain), not from UCUM's tables.
     - No UCUM files are vendored into MIT packages. The UCUM license forbids modification and "a different standard", but allows software that interoperates with an unmodified UCUM.
+  - **Notation** (*Provisional* 2026-10-11; confirm after the composition corpus, roadmap R4b):
+    - named units use UCUM annotation syntax: `1 {pinch}`, `8 {serving}`, `3 {clove}`;
+    - compound amounts are joined with ` + `: `1 [cup_us] + 2 [tbs_us]`;
+    - plain counts have no unit (`5`), with size in the node's state;
+    - per-unit counts for equipment: `1 per {serving}`.
 
 ## Time model (on `op`; *Settled*: all of the following are in the v1 data model)
 - **Attention class:**

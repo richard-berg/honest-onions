@@ -129,6 +129,25 @@
     - inline edges.
   - See [schema-adoption](research/schema-adoption.md), ADR-002/003, and the [domain model](domain-model.md).
   - The YAML drafts moved to `fixtures/probes-yaml/` as historical probes. Not done: a FODA feature diagram, and ideas from CWL and PDDL (both folded back into R4).
+- **R4b [in progress 2026-10-11] Composition corpus and first engine pieces.** The operator can't sign off on the format until composition has been seen in practice.
+  - **Corpus (about 25 recipes, mostly from the operator's library):**
+    - shared children are at full L2; parents at L1+;
+    - **Clusters:**
+      - buttermilk: from powder, dairy-free, purchase → pancakes, biscuits, waffles, cornbread, soup;
+      - pie dough: easy, flaky, gluten-free → three pies, plus whipped cream;
+      - stock: chicken, beef, vegetable, purchase → risotto, soups, pan sauces;
+      - a **dinner menu** on top, as a meal-as-recipe;
+      - a few **intentionally complex** recipes whose sub-recipes are explicit in the prose: ChefSteps, Modernist Cuisine, Alinea, Eleven Madison Park, The Fat Duck. Library first; the operator's books or web pages otherwise; always paraphrased, with provenance.
+  - **Engine pieces, in TS:**
+    - `recipe-schema`: the quantity grammar, Zod, canonical hashing;
+    - `engines`:
+      - `core`: expand `use` nodes into the chosen Implementation;
+      - `scale`: demand-driven, multi-level;
+      - a combined shopping list;
+      - reverse dependencies;
+      - `render`.
+    - This replaces the interim Python tool.
+  - **Exit:** the operator reviews the expanded menu, shopping list, and reverse dependencies, then confirms or revises the notation and the composition rules.
 - **R5 [ready, after R4] Engine prototypes**, as pure TS with golden tests:
   - `units` + `scale`: demand-driven scaling over the fixtures;
   - `schedule`: single cook, equipment lanes, oven temperature state, backward from the deadline, automatic preheat and cleaning;

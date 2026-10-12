@@ -1,0 +1,99 @@
+// CLI for fixtures; the only engines file that does I/O.
+import { readFileSync, readdirSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { Bundle, canonicalProblems, contentId, parseStrictJson } from "@honestonions/recipe-schema";
+import { buildLibrary, dependents, expand, graphIssues, productName } from "./core/index.ts";
+import { shoppingList } from "./scale/index.ts";
+import { renderExpansion, renderImplementation, renderShopping } from "./render/index.ts";
+
+const USAGE = `usage: pnpm hon <command> [options]
+  check                        validate every fixture (strict JSON, schema, canonical rules, graph)
+  show <impl>                  one recipe as a card
+  expand <impl> [opts]         inline sub-recipes, scaled, plus a shopping list
+  deps <product>               recipes that depend on a Product (directly or transitively)
+options:
+  --fixtures <dir>             default: fixtures/recipes
+  --set k=v                    root param (state value or canonical quantity, e.g. servings="16 {serving}")
+  --select product=impl        force a sub-recipe choice
+  --choose path=option         pick a choice option
+  --optional                   include optional items`;
+
+function main(argv: string[]): number {
+  const [cmd, ...rest] = argv;
+  const opts = { dir: "fixtures/recipes", set: {} as Record<string, string>, select: {} as Record<string, string>, choose: {} as Record<string, string>, optional: false, args: [] as string[] };
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i]!;
+    const kv = () => {
+      const [k, ...v] = rest[++i]!.split("=");
+      return [k!, v.join("=")] as const;
+    };
+    if (a === "--fixtures") opts.dir = rest[++i]!;
+    else if (a === "--set") { const [k, v] = kv(); opts.set[k] = v; }
+    else if (a === "--select") { const [k, v] = kv(); opts.select[k] = v; }
+    else if (a === "--choose") { const [k, v] = kv(); opts.choose[k] = v; }
+    else if (a === "--optional") opts.optional = true;
+    else opts.args.push(a);
+  }
+  if (!cmd || cmd === "help" || cmd === "--help") return console.log(USAGE), cmd ? 0 : 1;
+
+  const dir = resolve(opts.dir);
+  const files = readdirSync(dir).filter((f) => f.endsWith(".json")).sort();
+  const problems: string[] = [];
+  const bundles: Bundle[] = [];
+  for (const f of files) {
+    try {
+      const raw = parseStrictJson(readFileSync(join(dir, f), "utf8"));
+      problems.push(...canonicalProblems(raw).map((p) => `${f}: ${p}`));
+      const parsed = Bundle.safeParse(raw);
+      if (!parsed.success) {
+        for (const iss of parsed.error.issues) problems.push(`${f}: ${iss.path.join("/")}: ${iss.message}`);
+        continue;
+      }
+      bundles.push(parsed.data);
+    } catch (e) {
+      problems.push(`${f}: ${(e as Error).message}`);
+    }
+  }
+  const lib = buildLibrary(bundles);
+  problems.push(...lib.issues);
+  for (const impl of lib.implementations.values()) problems.push(...graphIssues(impl));
+  for (const impl of lib.implementations.values()) {
+    for (const n of impl.nodes) {
+      if (n.kind === "use" && !lib.byProduct.has(n.product)) problems.push(`${impl.id}/${n.id}: no implementation of ${n.product} (will be bought)`);
+    }
+  }
+
+  switch (cmd) {
+    case "check": {
+      for (const impl of lib.implementations.values()) console.log(`${contentId(impl)}  ${impl.id}`);
+      if (problems.length) {
+        console.error(`\n${problems.length} problem(s):\n` + problems.map((p) => `  ${p}`).join("\n"));
+        return 1;
+      }
+      console.log(`\n${files.length} fixture file(s), ${lib.implementations.size} implementations: OK`);
+      return 0;
+    }
+    case "show": {
+      const impl = lib.implementations.get(opts.args[0] ?? "");
+      if (!impl) return console.error(`unknown implementation ${opts.args[0]}`), 1;
+      console.log(renderImplementation(impl, lib));
+      return 0;
+    }
+    case "expand": {
+      const exp = expand(lib, opts.args[0] ?? "", { params: opts.set, select: opts.select, choose: opts.choose, includeOptional: opts.optional });
+      console.log(renderExpansion(exp, lib) + "\n\n" + renderShopping(shoppingList(exp), lib));
+      return exp.issues.length ? 1 : 0;
+    }
+    case "deps": {
+      const product = opts.args[0] ?? "";
+      console.log(`depends on ${productName(lib, product)}:`);
+      for (const d of dependents(lib, product)) console.log(`  ${d.impl}${d.via.length > 1 ? `  (via ${d.via.slice(1).join(" → ")})` : ""}`);
+      return 0;
+    }
+    default:
+      console.error(USAGE);
+      return 1;
+  }
+}
+
+process.exitCode = main(process.argv.slice(2));

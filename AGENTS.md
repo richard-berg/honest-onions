@@ -31,6 +31,10 @@ It follows the same "Lichess model" as [../tactus](../tactus/AGENTS.md): one fla
   - the **recipe graph** (the DAG of operations in a Version);
   - the **history graph** (commits, branches, merges).
 - Engines (`packages/engines`: `core`, `units`, `scale`, `schedule`, `lint`, `render`; MPL-2.0) are **pure TypeScript with no I/O**, tested against the golden fixtures in `fixtures/recipes/`. The schema with hashing (`packages/recipe-schema`) and the converters (`packages/converters`) are MIT. Never import MPL code into MIT packages.
+- **Workspace:** a pnpm workspace on Node 24.
+  - Packages: `@honestonions/recipe-schema` (MIT) and `@honestonions/engines` (MPL-2.0).
+  - Commands: `pnpm test` (Vitest), `pnpm typecheck`, and `pnpm hon <command>` for the fixture CLI.
+  - After a package rename, run `pnpm install` so the workspace links in `node_modules` are refreshed.
 - Never put verbatim third-party recipe prose or images into fixtures, commits, or public content. Paraphrase it and record provenance.
 - **Borrowing code or data:** follow the license tiers in technical-design ADR-016.
   - Record every source in that package's `THIRD_PARTY.md`.

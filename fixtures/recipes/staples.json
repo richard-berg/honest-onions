@@ -1,0 +1,27 @@
+{
+  "format": "recipe-graph/0-draft",
+  "fixture": {
+    "id": "staples",
+    "status": "draft: stub Products used across fixtures (open question Q6: where staples live)",
+    "exercises": ["Products-only bundle; display names for staples"]
+  },
+  "products": [
+    { "id": "heavy-cream", "name": "heavy cream" },
+    { "id": "half-and-half", "name": "half-and-half" },
+    { "id": "sugar-granulated", "name": "granulated sugar" },
+    { "id": "salt-table", "name": "table salt" },
+    { "id": "vanilla-extract", "name": "vanilla extract" },
+    { "id": "egg-yolk", "name": "egg yolk" },
+    { "id": "chocolate-bittersweet", "name": "bittersweet chocolate" },
+    { "id": "chocolate-shavings", "name": "chocolate shavings" },
+    { "id": "cocoa-powder", "name": "cocoa powder" },
+    { "id": "espresso-powder-instant", "name": "instant espresso powder" },
+    { "id": "coffee-brewed", "name": "brewed coffee" },
+    { "id": "whiskey", "name": "Irish whiskey" },
+    { "id": "demerara-syrup-2-1", "name": "demerara syrup (2:1)" },
+    { "id": "rhubarb", "name": "rhubarb" },
+    { "id": "orange-juice", "name": "orange juice" },
+    { "id": "water", "name": "water" }
+  ],
+  "implementations": []
+}

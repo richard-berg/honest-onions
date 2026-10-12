@@ -1,0 +1,17 @@
+{
+  "name": "@honestonions/engines",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pure recipe-graph engines: core (graph, expand), scale, shopping, render.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": {
+    "./core": "./src/core/index.ts",
+    "./scale": "./src/scale/index.ts",
+    "./render": "./src/render/index.ts"
+  },
+  "dependencies": {
+    "@honestonions/recipe-schema": "workspace:*"
+  },
+  "devDependencies": {}
+}

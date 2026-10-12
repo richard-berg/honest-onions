@@ -1,0 +1,146 @@
+import { type Implementation, type Node, type Quantity, contentId, displayQuantity, displayRational, parseQuantity } from "@honestonions/recipe-schema";
+import { type Expansion, type Library, type XNode, productName, topoOrder } from "../core/index.ts";
+import type { ShoppingList } from "../scale/index.ts";
+
+const qtyText = (q: string | Quantity | undefined) =>
+  q === undefined ? "" : typeof q === "string" ? (q.startsWith("$") || q === "remainder" ? q : displayQuantity(parseQuantity(q))) : displayQuantity(q);
+
+/** Fills "{id}" placeholders with Product names (inputs, uses, choices) or state values. */
+export function fillText(
+  text: string,
+  impl: Implementation,
+  lib: Library,
+  state: Readonly<Record<string, string>> = {},
+  amountOf: (id: string) => string | undefined = () => undefined,
+): string {
+  const byId = new Map(impl.nodes.map((n) => [n.id, n]));
+  return text.replace(/\{([a-z0-9_-]+)\}/g, (whole, id: string) => {
+    if (state[id] !== undefined) return state[id]!;
+    const n = byId.get(id);
+    if (!n) return whole;
+    const amount = amountOf(id);
+    const named = (name: string) => (amount ? `${amount} ${name}` : name);
+    if (n.kind === "input" || n.kind === "use") return named(productName(lib, n.product));
+    if (n.kind === "choice") {
+      const p = n.options[n.default]?.product;
+      return named(p ? productName(lib, p) : id);
+    }
+    return `the ${id.replace(/_/g, " ")}`;
+  });
+}
+
+function timeText(node: Node, state: Readonly<Record<string, string>> = {}): string {
+  if (node.kind !== "op" || !node.time) return "";
+  const t = node.time;
+  const att = typeof t.attention === "string" ? t.attention : t.attention.class;
+  let d = "";
+  if (typeof t.duration === "string") d = qtyText(t.duration);
+  else if (t.duration) {
+    const by = t.duration["by"];
+    const picked = by !== undefined && state[by] !== undefined ? t.duration[state[by]!] : undefined;
+    d = picked !== undefined ? qtyText(picked) : Object.entries(t.duration).filter(([k]) => k !== "by" && k !== "per").map(([k, v]) => `${k} ${qtyText(v)}`).join(", ");
+  }
+  return ` [${[d, att].filter(Boolean).join("; ")}]`;
+}
+
+function endpointText(node: Node): string | undefined {
+  if (node.kind !== "op") return undefined;
+  const ep = node.time?.endpoint as { measurable?: string; sensory?: string } | undefined;
+  if (!ep) return undefined;
+  return "until " + [ep.measurable ? qtyText(ep.measurable) : "", ep.sensory ?? ""].filter(Boolean).join("; ");
+}
+
+/** One Implementation as a readable recipe card. */
+export function renderImplementation(impl: Implementation, lib: Library): string {
+  const L: string[] = [`## ${impl.name ?? impl.id}  (${impl.id})`, `   ${contentId(impl)}`];
+  for (const p of impl.produces) L.push(`   makes: ${productName(lib, p.product)}${p.qty ? " — " + qtyText(p.qty) : ""}`);
+  L.push("   params: " + Object.entries(impl.params).map(([k, p]) => `${k}=${p.kind === "state" ? p.default : qtyText(p.default)}`).join(", "));
+  if (impl.applies) {
+    L.push("   applies: " + Object.entries(impl.applies).map(([k, b]) => `${k}${b.min ? " ≥ " + qtyText(b.min) : ""}${b.max ? " ≤ " + qtyText(b.max) : ""}`).join("; "));
+  }
+  L.push("   ingredients:");
+  for (const n of impl.nodes) {
+    const opt = n.optional ? " (optional)" : "";
+    if (n.kind === "input") {
+      L.push(n.open ? `     - (open) ${productName(lib, n.product)}${opt}` : `     - ${qtyText(n.qty)} ${productName(lib, n.product)}${n.utility ? " (utility)" : ""}${opt}`);
+    } else if (n.kind === "use") {
+      const st = n.state ? ` [${Object.values(n.state).join(", ")}]` : "";
+      L.push(`     - ${qtyText(n.qty)} ${productName(lib, n.product)}${st} → sub-recipe (${n.measured} transform)`);
+    } else if (n.kind === "choice") {
+      const opts = Object.entries(n.options).map(([k, o]) => `${k}${o.qty ? " " + qtyText(o.qty) : o.qty_text ? " " + o.qty_text : ""}`).join(" | ");
+      L.push(`     - choose ${n.id}${opt}: ${opts} (default ${n.default})`);
+    }
+  }
+  L.push("   steps:");
+  let i = 0;
+  for (const n of topoOrder(impl.nodes)) {
+    if (n.kind !== "op") continue;
+    const extra = [n.when ? `only if ${Object.entries(n.when).map(([k, v]) => `${k} ∈ ${[v].flat().join("/")}`).join(", ")}` : "", endpointText(n), n.hold?.max ? `hold ≤ ${qtyText(n.hold.max)}${n.hold.condition ? " " + n.hold.condition : ""}` : ""].filter(Boolean);
+    L.push(`     ${String(++i).padStart(2)}. ${fillText(n.text, impl, lib)}${timeText(n)}${n.optional ? " (optional)" : ""}`);
+    for (const e of extra) L.push(`         ${e}`);
+  }
+  for (const [port, out] of Object.entries(impl.outputs)) {
+    L.push(`   output ${port} ← ${out.from}${out.hold?.max ? `; hold ≤ ${qtyText(out.hold.max)}${out.hold.note ? ` (${out.hold.note})` : ""}` : ""}`);
+  }
+  return L.join("\n");
+}
+
+/** The whole expanded recipe graph as one flat sequence, labelled by sub-recipe. */
+export function renderExpansion(exp: Expansion, lib: Library): string {
+  const L: string[] = [`# ${lib.implementations.get(exp.root)?.name ?? exp.root} — expanded (scale ×${displayRational(exp.factor)})`];
+  if (exp.selections.length) {
+    L.push("", "sub-recipe choices:");
+    for (const s of exp.selections) {
+      const why = s.candidates.filter((c) => c.reason).map((c) => `${c.impl}: ${c.reason}`).join("; ");
+      L.push(`  ${s.at}: ${productName(lib, s.product)}${Object.keys(s.state).length ? ` [${Object.values(s.state).join(", ")}]` : ""}, ${displayQuantity(s.demand)} (${s.measured}) → ${s.chosen ?? "NONE (buy it)"}${why ? `\n      notes: ${why}` : ""}`);
+    }
+  }
+  L.push("", "steps:");
+  let i = 0;
+  for (const n of exp.nodes) {
+    if (n.node.kind !== "op" && n.node.kind !== "discard") continue;
+    const impl = lib.implementations.get(n.impl)!;
+    const where = n.path.includes("/") ? `[${impl.name ?? impl.id}] ` : "";
+    const prefix = n.path.slice(0, n.path.length - n.node.id.length);
+    const amountOf = (id: string) => {
+      const e = n.inputs.find((x) => x.from === prefix + id);
+      if (e?.qty) return e.qty === "remainder" ? "the rest of the" : `${displayQuantity(e.qty)} of the`;
+      const src = exp.nodes.find((x) => x.path === prefix + id);
+      return src?.qty && (src.node.kind === "input" || src.node.kind === "choice") ? displayQuantity(src.qty) : undefined;
+    };
+    const text = n.node.kind === "op" ? fillText(n.node.text, impl, lib, n.state, amountOf) : `discard ${n.inputs.map((e) => e.from).join(", ")}`;
+    L.push(`  ${String(++i).padStart(2)}. ${where}${text}${timeText(n.node, n.state)}`);
+    const ins = n.inputs.map((e) => edgeText(e, exp)).join(", ");
+    if (ins) L.push(`      ← ${ins}`);
+  }
+  const skipped = exp.dropped.filter((d) => d.reason === "state-guard");
+  if (skipped.length) L.push("", "skipped by state: " + skipped.map((d) => d.path).join(", "));
+  if (exp.issues.length) L.push("", "issues:", ...exp.issues.map((s) => `  ! ${s}`));
+  return L.join("\n");
+}
+
+function edgeText(e: { from: string; qty?: Quantity | "remainder"; asNeeded?: boolean }, exp: Expansion): string {
+  const src = exp.nodes.find((n) => n.path === e.from || e.from.startsWith(n.path + "."));
+  let label = e.from;
+  if (src && (src.node.kind === "input" || src.node.kind === "choice") && src.qty) label = `${displayQuantity(src.qty)} ${e.from}`;
+  if (e.qty) label += ` (${e.qty === "remainder" ? "the rest" : displayQuantity(e.qty)}${e.asNeeded ? ", as needed" : ""})`;
+  return label;
+}
+
+export function renderShopping(list: ShoppingList, lib: Library): string {
+  const L = ["shopping list:"];
+  for (const line of list.lines) {
+    const total = [...line.totals, ...line.unquantified.map((u) => u.text)].join(" + ");
+    L.push(`  - ${productName(lib, line.product)}: ${total}`);
+    if (line.parts.length + line.unquantified.length > 1) {
+      for (const p of line.parts) L.push(`      ${p.qty}  ← ${p.path}`);
+    }
+  }
+  if (list.optional.length) {
+    L.push("optional (not included):");
+    for (const o of list.optional) L.push(`  - ${o.product ? productName(lib, o.product) : o.path}${o.text ? ` (${o.text})` : ""}  ← ${o.path}`);
+  }
+  return L.join("\n");
+}
+
+export type { XNode };

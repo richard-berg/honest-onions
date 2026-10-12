@@ -182,11 +182,11 @@
           "in": ["cream", "sweetener", "flavoring"],
           "after": ["chill"],
           "uses": ["bowl", "whisk"],
-          "text": "Whisk {cream} briskly to {peak} peaks.",
+          "text": "Whisk {cream} briskly until it reaches the {peak} stage.",
           "time": {
             "attention": "active",
             "duration": { "by": "peak", "per": "1 [cup_us]", "pourable": "1-2 min", "soft": "2-4 min", "stiff": "4-6 min" },
-            "endpoint": { "sensory": "{peak} peaks", "overshoot": "grainy" }
+            "endpoint": { "sensory": "{peak} stage", "overshoot": "grainy" }
           }
         }
       ],
@@ -216,11 +216,11 @@
           "in": ["cream", "sweetener", "flavoring"],
           "uses": ["blender"],
           "settings": { "blender": "medium" },
-          "text": "Blend {cream} on medium, stopping every few seconds to check, until {peak} peaks.",
+          "text": "Blend {cream} on medium, stopping every few seconds to check, until it reaches the {peak} stage.",
           "time": {
             "attention": "active",
             "duration": { "by": "peak", "pourable": "10-20 s", "soft": "20-40 s", "stiff": "30-60 s" },
-            "endpoint": { "sensory": "{peak} peaks; the vortex closes over", "overshoot": "turns to butter within seconds" }
+            "endpoint": { "sensory": "{peak} stage; the vortex closes over", "overshoot": "turns to butter within seconds" }
           }
         }
       ],
@@ -332,7 +332,7 @@
           "id": "syrup", "kind": "op", "technique": "boil",
           "in": ["oj", { "from": "sugar", "qty": "3/4 [cup_us]" }, "salt"],
           "uses": ["saucepan", "burner"], "settings": { "burner": "medium-high" },
-          "text": "Bring {oj}, 3/4 cup of the sugar, and {salt} to a boil.",
+          "text": "Bring {oj}, {sugar}, and {salt} to a boil.",
           "time": { "attention": "intermittent", "duration": "2-4 min", "endpoint": { "sensory": "boiling" } },
           "provenance": { "spans": ["src-fool step 2"], "authored": ["time.duration"] }
         },

@@ -1,0 +1,196 @@
+import * as z from "zod";
+import { isCanonicalQuantity, parsePer } from "./quantity.ts";
+
+const Id = z.string().regex(/^[a-z0-9][a-z0-9_-]*$/, "ids are lowercase [a-z0-9_-]");
+const QtyStr = z.string().refine(isCanonicalQuantity, { message: "not a canonical quantity" });
+const ParamRef = z.string().regex(/^\$[a-z_][a-z0-9_]*$/);
+const QtyField = z.union([QtyStr, ParamRef]);
+const EdgeQty = z.union([QtyStr, z.literal("remainder")]);
+const Loose = z.record(z.string(), z.unknown());
+const State = z.record(z.string(), z.union([z.string(), z.array(z.string())]));
+const Measured = z.enum(["before", "after"]);
+
+const Provenance = z.looseObject({
+  status: z.enum(["original", "paraphrased", "private-source"]).optional(),
+  spans: z.array(z.string()).optional(),
+  authored: z.array(z.string()).optional(),
+  inferred: z.boolean().optional(),
+  note: z.string().optional(),
+});
+
+const Hold = z.strictObject({
+  condition: z.string().optional(),
+  min: QtyStr.optional(),
+  max: QtyStr.optional(),
+  note: z.string().optional(),
+});
+
+const Duration = z.union([
+  QtyStr,
+  z.record(z.string(), z.string()).refine(
+    (d) => Object.entries(d).every(([k, v]) => k === "by" || isCanonicalQuantity(v)),
+    { message: "duration table values must be canonical quantities" },
+  ),
+]);
+
+const Attention = z.enum(["active", "passive", "intermittent"]);
+const Time = z.strictObject({
+  attention: z.union([
+    Attention,
+    z.strictObject({ class: Attention, polls: QtyStr.optional(), poll_every: QtyStr.optional() }),
+  ]),
+  duration: Duration.optional(),
+  endpoint: Loose.optional(),
+});
+
+export const InItem = z.union([
+  Id,
+  z.string().regex(/^[a-z0-9][a-z0-9_-]*\.[a-z0-9_-]+$/, "port refs are node.port"),
+  z.strictObject({
+    from: z.string(),
+    qty: EdgeQty.optional(),
+    as_needed: z.boolean().optional(),
+    interject: Loose.optional(),
+  }),
+]);
+
+const common = {
+  id: Id,
+  optional: z.boolean().optional(),
+  provenance: Provenance.optional(),
+  note: z.string().optional(),
+};
+
+const InputNode = z.strictObject({
+  ...common,
+  kind: z.literal("input"),
+  product: Id,
+  state: State.optional(),
+  qty: QtyField.optional(),
+  measured: Measured.optional(),
+  utility: z.boolean().optional(),
+  open: z.boolean().optional(),
+  scaling: z.enum(["linear", "fixed"]).optional(),
+  prep: z.string().optional(),
+  ratio_group: z.string().optional(),
+});
+
+const Bind = z.strictObject({ from: z.string().optional(), product: Id.optional(), qty: EdgeQty.optional() });
+
+const UseNode = z.strictObject({
+  ...common,
+  kind: z.literal("use"),
+  product: Id,
+  state: State.optional(),
+  qty: QtyField,
+  measured: Measured,
+  select: z.strictObject({ implementation: z.string() }),
+  bind: z.record(z.string(), Bind).optional(),
+  hold: Hold.optional(),
+});
+
+const OptionInput = z.strictObject({ product: Id, qty: QtyStr, state: State.optional(), utility: z.boolean().optional() });
+const ChoiceOption = z.strictObject({
+  product: Id.optional(),
+  state: State.optional(),
+  qty: QtyStr.optional(),
+  qty_text: z.string().optional(),
+  inputs: z.array(OptionInput).optional(),
+});
+
+const ChoiceNode = z.strictObject({
+  ...common,
+  kind: z.literal("choice"),
+  default: z.string(),
+  options: z.record(z.string(), ChoiceOption),
+  prep: z.string().optional(),
+});
+
+const OpNode = z.strictObject({
+  ...common,
+  kind: z.literal("op"),
+  technique: Id,
+  actor: z.enum(["cook", "food", "appliance"]).optional(),
+  in: z.array(InItem).optional(),
+  after: z.array(Id).optional(),
+  uses: z.array(z.string()).optional(),
+  settings: z.record(z.string(), z.string()).optional(),
+  effects: z.record(z.string(), z.string()).optional(),
+  when: State.optional(),
+  text: z.string(),
+  time: Time.optional(),
+  hold: Hold.optional(),
+  out: z.record(z.string(), Loose).optional(),
+});
+
+const DiscardNode = z.strictObject({
+  ...common,
+  kind: z.literal("discard"),
+  in: z.array(InItem),
+  frees: z.string().optional(),
+});
+
+export const Node = z.discriminatedUnion("kind", [InputNode, UseNode, ChoiceNode, OpNode, DiscardNode]);
+
+const Param = z.strictObject({
+  kind: z.enum(["state", "quantity", "scale"]),
+  of: z.string().optional(),
+  default: z.string(),
+  measures: z.enum(["input", "output"]).optional(),
+});
+
+const Output = z.strictObject({
+  from: z.string(),
+  vessel: z.string().optional(),
+  yield: Loose.optional(),
+  loss: Loose.optional(),
+  hold: Hold.optional(),
+  provenance: Provenance.optional(),
+});
+
+const EquipmentCount = z.string().refine((s) => parsePer(s) !== undefined || isCanonicalQuantity(s), {
+  message: "equipment count must be a quantity or 'n per {unit}'",
+});
+
+export const Implementation = z.strictObject({
+  id: Id,
+  name: z.string().optional(),
+  produces: z.array(z.strictObject({ port: z.string(), product: Id, state: State.optional(), qty: QtyStr.optional() })).min(1),
+  params: z.record(z.string(), Param),
+  applies: z.record(z.string(), z.strictObject({ min: QtyStr.optional(), max: QtyStr.optional() })).optional(),
+  tags: z.array(z.string()).optional(),
+  provenance: Provenance.optional(),
+  notes: z.array(z.string()).optional(),
+  equipment: z.record(z.string(), z.looseObject({ count: EquipmentCount.optional() })).optional(),
+  nodes: z.array(Node),
+  outputs: z.record(z.string(), Output),
+});
+
+export const Product = z.strictObject({
+  id: Id,
+  name: z.string(),
+  base: Id.optional(),
+  aliases: z.array(z.string()).optional(),
+  state: z.record(z.string(), z.strictObject({ values: z.array(z.string()), doc: z.string().optional() })).optional(),
+  hold: Hold.optional(),
+  provenance: Provenance.optional(),
+});
+
+export const Bundle = z.strictObject({
+  format: z.string().regex(/^recipe-graph\/\d+(-draft)?$/),
+  fixture: Loose.optional(),
+  sources: z.array(Loose).optional(),
+  products: z.array(Product).optional(),
+  implementations: z.array(Implementation),
+  expect: Loose.optional(),
+});
+
+export type Node = z.infer<typeof Node>;
+export type InItem = z.infer<typeof InItem>;
+export type Implementation = z.infer<typeof Implementation>;
+export type Product = z.infer<typeof Product>;
+export type Bundle = z.infer<typeof Bundle>;
+export type OpNode = z.infer<typeof OpNode>;
+export type UseNode = z.infer<typeof UseNode>;
+export type InputNode = z.infer<typeof InputNode>;
+export type ChoiceNode = z.infer<typeof ChoiceNode>;
