@@ -64,7 +64,7 @@ erDiagram
   - So "batter" is not one Product, but "whipped cream, soft peaks" is: its role and its endpoint are well defined.
   - *Settled* by the operator 2026-10-11 (pie cluster): `pie-dough` (raw, one piece per crust, ready to roll; counted in `{crust}`) and `pie-shell-baked` (baked through in its plate, ready for a filling that isn't baked again; counted in `{shell}`) are two Products. A crumb crust is unlikely to be reused, so it isn't a Product of its own.
   - **Which intermediates become Products is the author's decision, not the engine's.** The engine and lints can suggest an extraction; they never require one or merge Products.
-  - **Handling conditions that depend on composition** (*Settled* by the operator 2026-10-11): a pie dough's roll-out temperature and rest time depend on its gluten and fat. They can sit on the sub-recipe (its output condition or a rest step), leaving one Product state ("ready to roll") across doughs, or on the parent's own step, since the parent chose the dough. Both are valid; the author decides.
+  - **Handling conditions that depend on composition** (*Settled* by the operator 2026-10-11): a pie dough's roll-out temperature depends on its gluten and fat. It can sit on the sub-recipe (its output condition), leaving one Product state ("ready to roll") across doughs, or on the parent's own step, since the parent chose the dough. Both are valid; the author decides.
 
 ## Implementation (a recipe)
 - **What it is:** a named, owned recipe that **produces one or more Products**: a primary output plus byproducts, e.g. stock → stock + cooked chicken.
@@ -193,6 +193,7 @@ erDiagram
   - how long the output can wait before the next consumer, and in what condition (warm, room temperature, fridge);
   - min/max rests ("rest 10–30 min");
   - make-ahead ("up to 3 days, refrigerated").
+  - **Required states, not timings** (*Settled* by the operator 2026-10-11): when what matters is a state at the next step (dough at 65-70 °F when rolled), record the state, not "right away". The scheduler picks how to reach it from the deadline: roll at once, or hold in the fridge and temper on the counter for hours. Like preheating, the bridging steps are inserted, not authored. *Open:* a structured notation for the required state (today it is the hold's note).
 - **Loops:** represented as batched or periodic durations on one op ("sear in batches", "baste every 15 min"). The recipe graph stays acyclic.
 - **Vessel occupancy** (*Settled* 2026-10-11; inspired by Kumbhakern et al.'s Transfer/environment lineage):
   - Each output port records **which vessel holds it**.

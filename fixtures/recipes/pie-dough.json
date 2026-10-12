@@ -286,7 +286,11 @@
         "out": {
           "from": "divide",
           "vessel": "counter",
-          "hold": { "condition": "65-70 °F", "note": "roll right away; the source chills after shaping, in the pie plate" }
+          "hold": {
+            "condition": "fridge, wrapped",
+            "max": "2 d",
+            "note": "roll at 65-70 °F: right away, or chilled and then warmed on the counter, which takes hours"
+          }
         }
       }
     },
@@ -379,7 +383,18 @@
           "provenance": { "spans": ["src-dough-gf step 2"], "authored": ["time.duration"] }
         }
       ],
-      "outputs": { "out": { "from": "divide", "vessel": "counter", "hold": { "condition": "cool room", "note": "roll right away; the source chills after shaping, in the pie plate" } } }
+      "outputs": {
+        "out": {
+          "from": "divide",
+          "vessel": "counter",
+          "hold": {
+            "condition": "fridge, wrapped",
+            "max": "2 d",
+            "note": "roll at 65-70 °F: right away, or chilled and then warmed on the counter, which takes hours"
+          },
+          "provenance": { "authored": ["hold"], "note": "the 65-70 °F target is the flaky dough source's; the operator applies it here too" }
+        }
+      }
     },
     {
       "id": "pie-shell-blind-baked",
@@ -1790,7 +1805,8 @@
     ],
     "schedule": [
       { "case": "apple pie, serve by T", "then": "the dough may be made up to 2 days before it is rolled (Product hold); 3 days ahead is an issue (freeze it instead)" },
-      { "case": "pie-dough-easy vs pie-dough-old-fashioned", "then": "Easy rests at least 2 h before rolling; the flaky dough is rolled at once (65-70 °F) and chilled after shaping" },
+      { "case": "pie-dough-old-fashioned or -gluten-free, serve by T", "then": "the dough must be 65-70 °F when rolled. Made just before, roll at once; made the day before (party tomorrow), the scheduler adds a fridge hold and then hours on the counter to warm back up. Same recipe, different schedules" },
+      { "case": "pie-dough-easy", "then": "rests at least 2 h in the fridge before rolling (the source's own step)" },
       { "case": "pie-shell-blind-baked", "then": "the shaped shell chills at least 2 h and at most overnight before baking" },
       { "case": "apple-pie-pecan-bourbon-caramel", "then": "the caramel cooks while the apples cool; the shell bakes while the apples are prepared" },
       { "case": "lemon-chiffon-pie", "then": "the pie holds up to 2 days in the fridge; the optional whipped cream is sweetened at serving" },
@@ -1818,7 +1834,8 @@
       "Pins and purchases are orthogonal (operator): a use pins a recipe (optionally at a version) or a purchase (optionally a SKU). There are no 'purchase' Implementations.",
       "Store-bought whipped cream with sugar the cook adds is just part of the recipe: plain nodes, not a pin (operator). A sub-recipe exists only when an author extracts one.",
       "Allergen data isn't under test (operator); coconut flour stays untagged.",
-      "Roll-out temperature and rest time depend on the dough's gluten and fat (operator), so the drafts keep them on each dough Implementation (its output condition, or a chill step), and every dough is the same Product state, 'ready to roll'. A parent may model them on its own rolling step instead; where they live is the author's choice, not the schema's."
+      "Roll-out temperature depends on the dough's gluten and fat (operator), so the drafts keep it on each dough Implementation, and every dough is the same Product state, 'ready to roll'. A parent may model it on its own rolling step instead; where it lives is the author's choice, not the schema's.",
+      "Temperature is what matters, not time (operator): a dough chilled overnight and warmed on the counter to 65-70 °F is fine, just slower. The requirement is a state at the rolling step; how to reach it (roll at once, or chill and temper) is the scheduler's choice, driven by the deadline."
     ]
   }
 }
