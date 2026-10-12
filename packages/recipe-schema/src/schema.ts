@@ -175,6 +175,8 @@ export const Product = z.strictObject({
   aliases: z.array(z.string()).optional(),
   state: z.record(z.string(), z.strictObject({ values: z.array(z.string()), doc: z.string().optional() })).optional(),
   conversions: z.array(z.strictObject({ qty: QtyStr, equals: QtyStr, provenance: Provenance.optional() })).optional(),
+  /** Allergens of the bought form; a made Product's allergens come from its expanded leaves. */
+  allergens: z.array(Id).optional(),
   hold: Hold.optional(),
   provenance: Provenance.optional(),
 });

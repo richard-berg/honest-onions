@@ -160,17 +160,14 @@
     - `fixtures/recipes/buttermilk.json`: buttermilk from powder, dairy-free, and `purchase`; 7 parents (pancakes ×2, waffles, biscuits, cornbread, soup, tortillas) plus a make-ahead dry pancake mix;
     - engine features for it:
       - `purchase: true` Implementations (one input of the produced Product; validated in `graphIssues`);
-      - diet policy: `--avoid dairy` admits only Implementations tagged `dairy-free`; a parent tagged `x-free` passes `x` down; an unsatisfiable `use` is an issue, not a silent purchase;
+      - selection: parents pin an Implementation when the source says how; `any` ranks candidates by how many parents pin each one (no make-vs-buy default);
+      - Product `allergens` (bought form); `pnpm hon expand` prints the allergens derived from the expansion's leaves;
       - Product `conversions` (e.g. buttermilk 1 cup = 245 g, USDA FDC 170874), used only for `measured: "after"` demands; converted amounts are marked approximate and shown to the nearest ⅛;
       - optional `input` nodes now drop out of the shopping list (they didn't before);
-    - 43 tests.
+    - 41 tests.
+    - **Operator review (2026-10-11):** the powder ratios agree; substitution is one way (powder recipes can't take buttermilk); Implementation choice is authoring, ranked by frequency, later stars; tag allergens present, never `x-free` (an `--avoid` selection policy was built and removed). Recorded in the fixture's `expect.resolved` and the [domain model](domain-model.md).
   - **Next (handoff):**
-    1. **Operator review of the buttermilk cluster.** Run `pnpm hon expand <impl>` for the parents (try `--avoid dairy`, `--select buttermilk=buttermilk-purchase`) and answer `expect.open` in the fixture:
-       - the powder ratio conflict (card: ¼ cup per cup; cornbread note: 12 g per 236 g water);
-       - whether a `use` may deliver its child's inputs to different consumers (powder with the dry, water with the wet; Light and Fluffy Pancakes do this, so they don't show up in `deps buttermilk`);
-       - the default Implementation order (make vs buy);
-       - `x-free` tags as claims vs derived from Product allergens.
-    2. **The pie-dough cluster,** as `fixtures/recipes/pie-dough.json`.
+    1. **The pie-dough cluster,** as `fixtures/recipes/pie-dough.json`.
     - **Sources (operator's library):**
       - **Implementations:** Easy, Old-Fashioned Flaky, and Flaky & Crisp Gluten-Free pie dough;
       - **Parents:** Apple-Pecan Bourbon-Caramel Pie, Peanut Butter Pie, Lemon Chiffon Pie, plus a `use` of whipped cream where a pie calls for it.
@@ -183,14 +180,14 @@
       - Write split amounts as `{node}` placeholders, not literal numbers, so the prose scales.
     - **Engine features this cluster likely needs:**
       1. **Hold windows across `use`:** "pie dough made 3 days ahead" (the Product hold vs the parent's tighter hold);
-      2. **Gluten-free selection** through the same tag policy (`--avoid gluten`);
+      2. **Gluten-free variants:** the gluten-free dough is just another Implementation; parents pin it only if their source says so, and allergens show the difference;
       3. **Count demand** ("1 crust", "double crust") against a dough param.
     - **Then:**
       - the stock cluster (Pressure-Cooked Brown Chicken, Beef, Hearty Vegetable, purchase → risottos, soups, "…Pan Sauce" recipes); the broccoli soup's stock `choice` becomes `use`s then;
       - a dinner menu as a meal-as-recipe;
       - complex recipes (ChefSteps, Fat Duck, etc.).
     - **Workflow:**
-      - `pnpm hon check`, `pnpm hon expand <impl> [--set k=v --select product=impl --avoid x]`, `pnpm hon deps <product>`, `pnpm test`, `pnpm typecheck`;
+      - `pnpm hon check`, `pnpm hon expand <impl> [--set k=v --select product=impl]`, `pnpm hon deps <product>`, `pnpm test`, `pnpm typecheck`;
       - commit with explicit paths (other sessions edit this repo); never push without the operator's OK.
 - **R5 [ready, after R4] Engine prototypes**, as pure TS with golden tests:
   - `units` + `scale`: demand-driven scaling over the fixtures;

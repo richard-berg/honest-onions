@@ -1,0 +1,28 @@
+import type { Expansion } from "./expand.ts";
+import type { Library } from "./library.ts";
+
+/**
+ * Allergens of an expanded recipe, each with the leaf Products that carry it. Only bought
+ * leaves count: a Product's allergens describe its bought form, not whatever makes it.
+ */
+export function allergens(exp: Expansion, lib: Library): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const add = (product: string) => {
+    for (const a of lib.products.get(product)?.allergens ?? []) {
+      const list = out.get(a) ?? [];
+      if (!list.includes(product)) list.push(product);
+      out.set(a, list);
+    }
+  };
+  for (const n of exp.nodes) {
+    const node = n.node;
+    if (node.kind === "input" && !n.boundFrom) add(n.product ?? node.product);
+    else if (node.kind === "use" && n.unresolved) add(node.product);
+    else if (node.kind === "choice" && n.option) {
+      const opt = node.options[n.option]!;
+      if (opt.product) add(opt.product);
+      for (const i of opt.inputs ?? []) add(i.product);
+    }
+  }
+  return new Map([...out.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([a, ps]) => [a, ps.sort()]));
+}

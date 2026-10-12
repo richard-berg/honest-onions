@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Bundle, contentId, displayQuantity, parseStrictJson } from "@honestonions/recipe-schema";
-import { buildLibrary, dependents, expand, graphIssues } from "../src/core/index.ts";
+import { allergens, buildLibrary, dependents, expand, graphIssues } from "../src/core/index.ts";
 import { shoppingList } from "../src/scale/index.ts";
 
 const dir = join(import.meta.dirname, "../../../fixtures/recipes");
@@ -79,7 +79,7 @@ describe("whipped-cream composition", () => {
 describe("buttermilk composition", () => {
   const qtyAt = (exp: ReturnType<typeof expand>, path: string) => displayQuantity(exp.nodes.find((n) => n.path === path)!.qty!);
 
-  it("every parent measures after the transform and defaults to the powder", () => {
+  it("every parent measures after the transform; pins win, and 'any' takes the most-pinned", () => {
     const parents = dependents(lib, "buttermilk").map((d) => d.impl).sort();
     expect(parents).toEqual([
       "biscuits-flaky-buttermilk",
@@ -89,11 +89,12 @@ describe("buttermilk composition", () => {
       "tortillas-buttermilk-bacon-fat",
       "waffles-whole-wheat-blender",
     ]);
-    for (const p of parents.filter((p) => p !== "pancakes-dairy-free")) {
-      const exp = expand(lib, p);
-      expect(exp.issues).toEqual([]);
-      expect(exp.selections[0]).toMatchObject({ measured: "after", chosen: "buttermilk-from-powder" });
-    }
+    const chosen = Object.fromEntries(parents.map((p) => [p, expand(lib, p).selections[0]!]));
+    for (const s of Object.values(chosen)) expect(s.measured).toBe("after");
+    expect(chosen["pancakes-dairy-free"]!.chosen).toBe("buttermilk-dairy-free");
+    expect(chosen["cornbread-brown-butter"]!.chosen).toBe("buttermilk-from-powder");
+    expect(chosen["biscuits-flaky-buttermilk"]!.chosen).toBe("buttermilk-from-powder");
+    expect(lib.byProduct.get("buttermilk")!.map((i) => i.id).at(-1)).toBe("buttermilk-purchase");
   });
 
   it("same dimension: the soup's 1½ cups scale the powder exactly", () => {
@@ -119,28 +120,19 @@ describe("buttermilk composition", () => {
     expect(blend.inputs[0]).toMatchObject({ from: "buttermilk/buttermilk" });
   });
 
-  it("a dairy-free parent passes its tags down", () => {
-    const exp = expand(lib, "pancakes-dairy-free");
-    expect(exp.issues).toEqual([]);
-    expect(exp.selections[0]!.chosen).toBe("buttermilk-dairy-free");
-    expect(exp.selections[0]!.candidates.find((c) => c.impl === "buttermilk-from-powder")?.reason).toBe("not dairy-free");
+  it("allergens are derived from bought leaves, never claimed absent", () => {
+    const of = (id: string, opts = {}) => Object.fromEntries(allergens(expand(lib, id, opts), lib));
+    expect(of("pancakes-dairy-free")).toEqual({ egg: ["egg"], "tree-nut": ["nut-milk"] });
+    expect(of("biscuits-flaky-buttermilk")).toEqual({
+      dairy: ["butter-unsalted", "buttermilk-powder"],
+      gluten: ["flour-all-purpose"],
+      wheat: ["flour-all-purpose"],
+    });
+    expect(of("waffles-whole-wheat-blender", { select: { buttermilk: "buttermilk-purchase" } }).dairy).toEqual(["butter-unsalted", "buttermilk"]);
   });
 
-  it("--avoid dairy picks the dairy-free child and flags a root that isn't", () => {
-    const exp = expand(lib, "biscuits-flaky-buttermilk", { avoid: ["dairy"] });
-    expect(exp.selections[0]!.chosen).toBe("buttermilk-dairy-free");
-    expect(line(exp, "nut-milk")).toBe("2 cups (need 1¼)");
-    expect(exp.issues).toEqual(["biscuits-flaky-buttermilk itself is not tagged dairy-free"]);
-  });
-
-  it("--avoid with no admissible child is an issue, not a silent purchase", () => {
-    const exp = expand(lib, "rhubarb-fool", { avoid: ["dairy"] });
-    expect(exp.issues).toContain("cream: no whipped-cream implementation is dairy-free");
-  });
-
-  it("a forced selection overrides the diet policy, with a note", () => {
-    const exp = expand(lib, "pancakes-dairy-free", { select: { buttermilk: "buttermilk-purchase" } });
-    expect(exp.selections[0]!.candidates[0]).toEqual({ impl: "buttermilk-purchase", ok: true, reason: "forced, although not dairy-free" });
+  it("powder can't stand in for buttermilk: the powder-based pancakes don't depend on buttermilk", () => {
+    expect(dependents(lib, "buttermilk").map((d) => d.impl)).not.toContain("pancakes-light-fluffy");
   });
 
   it("a make-ahead mix is a sub-recipe measured in batches", () => {

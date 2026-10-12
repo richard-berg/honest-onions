@@ -24,8 +24,6 @@ export interface ExpandOptions {
   /** Choice node path -> option key. */
   readonly choose?: Readonly<Record<string, string>>;
   readonly includeOptional?: boolean;
-  /** Diet policy: "dairy" admits only sub-recipes tagged "dairy-free". A root tagged "x-free" adds "x". */
-  readonly avoid?: readonly string[];
 }
 
 export interface XEdge {
@@ -93,7 +91,6 @@ interface Frame {
   readonly state: Readonly<Record<string, string>>;
   readonly bindings: Readonly<Record<string, Binding>>;
   readonly stack: readonly string[];
-  readonly avoid: readonly string[];
   /** The scale factor came through a Product conversion fact. */
   readonly approx: boolean;
 }
@@ -111,9 +108,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
   const aliases = new Map<string, string>();
 
   const rootParams = initParams(root, opts.params ?? {}, issues);
-  for (const x of opts.avoid ?? []) if (!root.tags?.includes(`${x}-free`)) issues.push(`${root.id} itself is not tagged ${x}-free`);
-  const avoid = union(opts.avoid ?? [], freeOf(root));
-  visit({ impl: root, prefix: "", factor: rootParams.factor, quantities: rootParams.quantities, state: rootParams.state, bindings: {}, stack: [root.id], avoid, approx: false });
+  visit({ impl: root, prefix: "", factor: rootParams.factor, quantities: rootParams.quantities, state: rootParams.state, bindings: {}, stack: [root.id], approx: false });
 
   const present = new Set(nodes.map((n) => n.path));
   const resolve = (ref: string): string | undefined => {
@@ -248,7 +243,6 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     const chosenId = candidates.find((c) => c.ok)?.impl;
     selections.push({ at: path, product: use.product, state, demand, measured: use.measured, ...(chosenId ? { chosen: chosenId } : {}), candidates });
     if (!chosenId) {
-      if (f.avoid.length) issues.push(`${path}: no ${use.product} implementation is ${f.avoid.map((x) => `${x}-free`).join(" and ")}`);
       nodes.push({ ...base, product: use.product, qty: demand, unresolved: true });
       return;
     }
@@ -271,7 +265,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
         ...(b.qty ? { qty: b.qty === "remainder" ? "remainder" : scaled(parseQuantity(b.qty), f.factor, f.approx) } : {}),
       };
     }
-    visit({ impl: child, prefix: `${path}/`, factor, quantities, state: childState, bindings, stack: [...f.stack, child.id], avoid: union(f.avoid, freeOf(child)), approx });
+    visit({ impl: child, prefix: `${path}/`, factor, quantities, state: childState, bindings, stack: [...f.stack, child.id], approx });
     const port = child.produces.find((p) => p.product === use.product)?.port ?? child.produces[0]!.port;
     aliases.set(path, `${path}/${child.outputs[port]!.from}`);
   }
@@ -301,7 +295,6 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     const soft = [
       bounds?.min && compareQuantities(measure, parseQuantity(bounds.min))! < 0 ? `below min ${bounds.min}` : "",
       bounds?.max && compareQuantities(measure, parseQuantity(bounds.max))! > 0 ? `above max ${bounds.max}` : "",
-      ...f.avoid.filter((x) => !impl.tags?.includes(`${x}-free`)).map((x) => `not ${x}-free`),
     ].filter(Boolean);
     if (soft.length && !forced) return no(soft.join("; "));
     return { impl: impl.id, ok: true, ...(soft.length ? { reason: `forced, although ${soft.join("; ")}` } : {}) };
@@ -331,13 +324,6 @@ function scaled(q: Quantity, factor: Rational, approx: boolean): Quantity {
   const s = scaleQuantity(q, factor);
   return approx ? { terms: s.terms.map((t) => ({ ...t, approx: true })) } : s;
 }
-
-/** "dairy-free" -> "dairy". */
-function freeOf(impl: Implementation): string[] {
-  return (impl.tags ?? []).filter((t) => t.endsWith("-free")).map((t) => t.slice(0, -"-free".length));
-}
-
-const union = (a: readonly string[], b: readonly string[]) => [...new Set([...a, ...b])];
 
 function stateKey(name: string, of: string | undefined): string {
   return of ? of.slice(of.lastIndexOf(".") + 1) : name;

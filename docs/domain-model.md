@@ -48,11 +48,14 @@ erDiagram
   - *Proposed* (R4b buttermilk cluster): written as `conversions: [{ "qty": "1 [cup_us]", "equals": "245 g" }]`. Expansion uses them only when a parent measures the Product *after* the transform; converted amounts are marked approximate.
 - **Purchasable flag:** a Product can be bought, made, or both. Buying is modeled as a trivial Implementation, `purchase`.
   - *Proposed* (R4b): `"purchase": true` on an Implementation whose only node is an input of the Product it produces. It competes with the other Implementations like any of them.
-- **Diet tags** (*Proposed*, R4b): an Implementation tagged `x-free` claims the expanded recipe is free of `x`. A selection policy `avoid x` admits only `x-free` Implementations, and a parent tagged `x-free` imposes `avoid x` on its `use`s. Open: derive the tags from Product allergens instead.
+- **Allergens** (*Settled* by the operator 2026-10-11: tag what a recipe *has*, never what it lacks):
+  - A Product's `allergens` describe its **bought** form (buttermilk: dairy).
+  - A recipe's allergens are derived from the leaves of its expansion, so a made Product picks up whatever its chosen Implementation uses. Nothing is ever tagged `x-free`.
+  - Much later, a client-side "dairy-free" picker is a filter that **excludes** recipes containing dairy ingredients. It doesn't select sub-recipes.
 - **Taxonomy (Open, G13):**
   - specialization ("diced" is-a "chopped");
   - state composition (raw → chopped → sweated);
-  - substitution relationships;
+  - substitution relationships. **They are directional** (*Settled* by the operator 2026-10-11): a recipe that calls for buttermilk can use powder + water, but a recipe that calls for buttermilk powder can't use buttermilk. In the model this falls out of Implementations: buttermilk-from-powder makes buttermilk, never the reverse;
   - how these map to FDC.
 - **Identity is a functional role plus a state and sensory spec, not a composition** (*Settled* 2026-10-11).
   - **Evidence:** Peterson 2025 found that intermediates with the same name across recipes share about 5% of their ingredients (see [academic-prior-art](academic-prior-art.md)).
@@ -97,6 +100,10 @@ erDiagram
 - **Anonymous intermediates:**
   - Ports don't need a named Product. "The dry mix" can stay local.
   - Extracting a sub-recipe promotes the intermediate to a Product, or matches it to an existing one.
+- **Selecting an Implementation** (*Settled* by the operator 2026-10-11):
+  - Choosing which Implementation a `use` gets is **authoring or refactoring**, recorded in the Version (and its Lock). A cook doesn't make that choice.
+  - A parent pins an Implementation when its source says how (the cornbread's note makes its buttermilk from powder).
+  - An unpinned (`any`) `use` has no a-priori order such as make-before-buy. Candidates rank by **use frequency** (how many parents pin each one); social signals such as stars can come later.
 
 ## Technique (lexicon; *Settled* 2026-10-11)
 - **What it is:** a controlled vocabulary of cooking verbs (`sweat`, `whip`, `baste`, `sear`, `fold`, `transfer`…).
@@ -205,7 +212,7 @@ erDiagram
   - the Version, through its Lock;
   - the scale or demanded quantity;
   - the **serve-by deadline**;
-  - choice and implementation overrides;
+  - choice bindings (implementation selection is not a Cook binding; see *Selecting an Implementation*);
   - an equipment snapshot;
   - the cook or cooks (one in v1).
 - **Schedule:** computed with list scheduling, constrained by resources and working backward from the deadline. It replans live when a step runs late.

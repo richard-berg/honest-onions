@@ -3,7 +3,7 @@ import type { Bundle, Implementation, Product } from "@honestonions/recipe-schem
 export interface Library {
   readonly products: ReadonlyMap<string, Product>;
   readonly implementations: ReadonlyMap<string, Implementation>;
-  /** Implementations by produced Product, in load order (load order breaks selection ties). */
+  /** Implementations by produced Product, most-pinned first (load order breaks ties). */
   readonly byProduct: ReadonlyMap<string, readonly Implementation[]>;
   readonly issues: readonly string[];
 }
@@ -28,6 +28,14 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
       }
     }
   }
+  // No a-priori order (make vs buy): rank by how many parents' authors pinned each one.
+  const pins = new Map<string, number>();
+  for (const impl of implementations.values()) {
+    for (const n of impl.nodes) {
+      if (n.kind === "use" && n.select.implementation !== "any") pins.set(n.select.implementation, (pins.get(n.select.implementation) ?? 0) + 1);
+    }
+  }
+  for (const list of byProduct.values()) list.sort((a, b) => (pins.get(b.id) ?? 0) - (pins.get(a.id) ?? 0));
   return { products, implementations, byProduct, issues };
 }
 

@@ -7,13 +7,14 @@
       "One Product, three Implementations: from powder, dairy-free, and purchase (\"buy it\")",
       "Six parents measure buttermilk after the transform (measured: after)",
       "Demand in mass (g, oz) against a child param in cups, through a Product conversion fact (USDA FDC density)",
-      "Diet policy by tags: --avoid dairy; a parent tagged dairy-free passes the requirement down",
+      "Allergens on bought Products; a recipe's allergens are derived from its expanded leaves (never 'x-free' claims)",
+      "Selection is authoring: parents pin when the source says how; 'any' ranks by how many parents pin each Implementation",
       "One Product made two ways at the parent level too: pancakes (light and fluffy | dairy-free)",
       "A make-ahead sub-recipe: dry pancake mix, held up to 3 months",
       "Split edges: 240 g then the remainder (waffles); 14 tbsp grated, the rest melted (biscuits)",
       "Op with several output ports: separate an egg; pour off browned butter but leave some in the pan (residue reuse)",
       "Discarded trim (biscuits); make-ahead batter hold (waffles); loop as one op (5 sets of folds)",
-      "Lints: decomposed sub-recipe, split overdraw, hidden sub-recipes, child-input narrowing, choice of uses"
+      "Lints: refactor buttermilk into powder + water (one way only), split overdraw, hidden sub-recipes, child-input narrowing, choice of uses"
     ]
   },
   "sources": [
@@ -109,6 +110,7 @@
     {
       "id": "buttermilk",
       "name": "buttermilk",
+      "allergens": ["dairy"],
       "conversions": [
         {
           "qty": "1 [cup_us]",
@@ -136,12 +138,11 @@
       "name": "Buttermilk (from powder)",
       "produces": [{ "port": "out", "product": "buttermilk" }],
       "params": { "buttermilk": { "kind": "quantity", "measures": "output", "default": "1 [cup_us]" } },
-      "tags": ["gluten-free"],
       "provenance": {
         "status": "original",
         "hadPrimarySource": [{ "ref": "src-bm-powder", "spans": ["ing 1-2", "yield"] }],
-        "authored": ["tags", "nodes.whisk"],
-        "note": "The card gives only the ratio; the step is authored. The operator's cornbread annotation gives a different ratio (see expect.open)."
+        "authored": ["nodes.whisk"],
+        "note": "The card gives only the ratio; the step is authored. The operator's cornbread annotation (12 g powder per 236 g water) is the same ratio by weight (operator, 2026-10-11)."
       },
       "equipment": {
         "jar": { "type": "liquid-measure", "note": "or a jar" },
@@ -167,14 +168,12 @@
       "name": "Buttermilk (dairy free)",
       "produces": [{ "port": "out", "product": "buttermilk" }],
       "params": { "buttermilk": { "kind": "quantity", "measures": "output", "default": "1 [cup_us]" } },
-      "tags": ["dairy-free", "gluten-free"],
       "provenance": {
         "status": "paraphrased",
         "hadPrimarySource": [
           { "ref": "src-bm-df", "spans": ["ing 1-2", "yield"] },
           { "ref": "src-pancakes-df", "spans": ["step 1"] }
         ],
-        "authored": ["tags"],
         "note": "Ratio from the operator's card; the whisk-and-stand steps come from the dairy-free pancakes, which make it inline."
       },
       "equipment": {
@@ -214,8 +213,7 @@
       "purchase": true,
       "produces": [{ "port": "out", "product": "buttermilk" }],
       "params": { "buttermilk": { "kind": "quantity", "measures": "output", "default": "1 [cup_us]" } },
-      "tags": ["gluten-free"],
-      "provenance": { "status": "original", "authored": ["tags"], "note": "Buying, modeled as a trivial Implementation (domain model: purchasable flag)." },
+      "provenance": { "status": "original", "note": "Buying, modeled as a trivial Implementation (domain model: purchasable flag)." },
       "nodes": [{ "id": "buttermilk", "kind": "input", "product": "buttermilk", "qty": "$buttermilk" }],
       "outputs": { "out": { "from": "buttermilk" } }
     },
@@ -447,11 +445,10 @@
       "name": "Dairy-free buttermilk pancakes",
       "produces": [{ "port": "out", "product": "pancakes", "qty": "10 {pancake}" }],
       "params": { "pancakes": { "kind": "scale", "default": "10 {pancake}" } },
-      "tags": ["dairy-free", "gluten-free"],
       "provenance": {
         "status": "paraphrased",
         "hadPrimarySource": [{ "ref": "src-pancakes-df" }],
-        "authored": ["produces.qty", "params.pancakes.default", "tags"],
+        "authored": ["produces.qty", "params.pancakes.default"],
         "note": "Operator's edits (card notes): 1 egg instead of 2 (too tough, too much rise; the baking powder might come down too) and 2 tbsp sugar instead of 3-4, because the almond milk is sweetened. The source makes its buttermilk inline from almond milk and cider vinegar; here that is a use of buttermilk. The source gives no yield."
       },
       "equipment": {
@@ -469,7 +466,7 @@
           "product": "buttermilk",
           "qty": "1 [cup_us]",
           "measured": "after",
-          "select": { "implementation": "any" },
+          "select": { "implementation": "buttermilk-dairy-free" },
           "note": "source: 1 cup almond milk (sweetened, per the operator) soured with 1 tbsp cider vinegar",
           "provenance": { "spans": ["src-pancakes-df ing 1-2", "src-pancakes-df step 1"] }
         },
@@ -907,8 +904,8 @@
           "product": "buttermilk",
           "qty": "4 [oz_av]",
           "measured": "after",
-          "select": { "implementation": "any" },
-          "note": "about 1/2 cup; cultured",
+          "select": { "implementation": "buttermilk-from-powder" },
+          "note": "about 1/2 cup; cultured. Pinned: the operator's annotation makes it from powder",
           "provenance": { "spans": ["src-cornbread ing 10"] }
         },
         { "id": "butter_serve", "kind": "input", "product": "butter-unsalted", "optional": true, "provenance": { "spans": ["src-cornbread ing 1", "src-cornbread step 3"] } },
@@ -1419,10 +1416,14 @@
   ],
   "expect": {
     "select": [
-      { "case": "any parent, default policy", "then": "buttermilk-from-powder (first in load order; the operator keeps powder)" },
-      { "case": "pancakes-dairy-free, no flags", "then": "its dairy-free and gluten-free tags pass down; buttermilk-dairy-free is the only candidate tagged both" },
-      { "case": "biscuits-flaky-buttermilk --avoid dairy", "then": "buttermilk-dairy-free; plus an issue: the biscuits themselves are not dairy-free (butter)" },
-      { "case": "--select buttermilk=buttermilk-purchase", "then": "the shopping list buys buttermilk itself, in the parent's units" }
+      { "case": "pinned parents", "then": "cornbread uses buttermilk-from-powder (operator's annotation); pancakes-dairy-free uses buttermilk-dairy-free (the source makes it inline)" },
+      { "case": "parents with 'any'", "then": "Implementations rank by how many parents pin them (1 each for powder and dairy-free, 0 for purchase); ties fall back to load order, so from-powder" },
+      { "case": "--select buttermilk=buttermilk-purchase", "then": "an authoring what-if: the shopping list buys buttermilk itself, in the parent's units" }
+    ],
+    "allergens": [
+      { "case": "pancakes-dairy-free", "then": "egg, and tree-nut from the nut milk; no dairy and no gluten" },
+      { "case": "biscuits-flaky-buttermilk", "then": "dairy (butter, buttermilk powder), gluten and wheat (flour, including the bench flour)" },
+      { "case": "waffles with --select buttermilk=buttermilk-purchase", "then": "dairy comes from the bought buttermilk itself" }
     ],
     "scale": [
       { "case": "cornbread, 4 [oz_av] buttermilk", "then": "4 oz = 113.4 g; at 245 g per cup that is about 1/2 cup; powder about 1/8 cup (2 tbsp); marked approximate" },
@@ -1439,9 +1440,9 @@
     ],
     "lint": [
       {
-        "rule": "decomposed-sub-recipe",
-        "at": "pancakes-light-fluffy",
-        "suggest": "buttermilk powder in pancake-mix-dry plus water in the batch is buttermilk-from-powder split across a sub-recipe made up to 3 months earlier; the operator's cornbread note does the same"
+        "rule": "refactor-inline-split",
+        "at": "cornbread-brown-butter/buttermilk",
+        "suggest": "an author may inline buttermilk-from-powder and send the powder to the dry bowl and the water to the wet (the operator's annotation). One way only: a recipe that calls for powder, like pancake-mix-basic, can't take buttermilk"
       },
       { "rule": "split-overdraw", "at": "soup-roasted-broccoli-buttermilk/oil", "suggest": "edges take 2 + 2 + 4 + 2 = 10 tbsp, leaving nothing for 'the remaining 2 tablespoons' (the source's own arithmetic adds to 12)" },
       { "rule": "hidden-sub-recipe", "at": "tortillas-buttermilk-bacon-fat/grease", "suggest": "bacon grease is the residue of cooking bacon; a menu with bacon could supply it" },
@@ -1451,11 +1452,11 @@
       { "rule": "choice-of-uses", "at": "soup-roasted-broccoli-buttermilk/stock", "suggest": "once the stock cluster exists, the options should be uses; choice options can't be uses yet" },
       { "rule": "unquantified-input", "at": "pancakes-dairy-free/pan_oil" }
     ],
-    "open": [
-      "Powder ratio: the card says 1/4 cup powder per cup of water; the cornbread note says 12 g (5 tsp) per 236 g water. Which is right for the operator's Saco powder?",
-      "Should a use be able to deliver its child's inputs to different consumers (powder with the dry, water with the wet)? That is how the operator actually uses powder.",
-      "Default policy: is make-from-powder the right default, with purchase last? Or should a household preference order Implementations?",
-      "Diet tags: 'x-free' tags on Implementations are claims, not derived. Derive them from Product allergens later (domain model lists allergens on Product)?"
+    "resolved": [
+      "Powder ratio (operator, 2026-10-11): the card's 1/4 cup per cup of water and the cornbread note's 12 g per 236 g water are the same ratio.",
+      "Substitution is one way (operator): a recipe that calls for buttermilk can use powder + water; a recipe that calls for buttermilk powder can't use buttermilk. So pancakes-light-fluffy depends on buttermilk powder, not on buttermilk.",
+      "Choosing an Implementation is authoring or refactoring, not something a cook does (operator). No a-priori order such as make-before-buy; rank by use frequency now and social signals (stars) later.",
+      "Tag the allergens a recipe has, never the ones it lacks (operator). A 'dairy-free' filter, much later and client-side, excludes recipes with dairy ingredients."
     ]
   }
 }

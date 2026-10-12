@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { Bundle, canonicalProblems, contentId, parseStrictJson } from "@honestonions/recipe-schema";
-import { buildLibrary, dependents, expand, graphIssues, productName } from "./core/index.ts";
+import { allergens, buildLibrary, dependents, expand, graphIssues, productName } from "./core/index.ts";
 import { shoppingList } from "./scale/index.ts";
 import { renderExpansion, renderImplementation, renderShopping } from "./render/index.ts";
 
@@ -14,14 +14,13 @@ const USAGE = `usage: pnpm hon <command> [options]
 options:
   --fixtures <dir>             default: fixtures/recipes
   --set k=v                    root param (state value or canonical quantity, e.g. servings="16 {serving}")
-  --select product=impl        force a sub-recipe choice
+  --select product=impl        pin a sub-recipe (an authoring choice)
   --choose path=option         pick a choice option
-  --avoid <x>                  only sub-recipes tagged "<x>-free" (repeatable), e.g. --avoid dairy
   --optional                   include optional items`;
 
 function main(argv: string[]): number {
   const [cmd, ...rest] = argv;
-  const opts = { dir: "fixtures/recipes", set: {} as Record<string, string>, select: {} as Record<string, string>, choose: {} as Record<string, string>, avoid: [] as string[], optional: false, args: [] as string[] };
+  const opts = { dir: "fixtures/recipes", set: {} as Record<string, string>, select: {} as Record<string, string>, choose: {} as Record<string, string>, optional: false, args: [] as string[] };
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i]!;
     const kv = () => {
@@ -32,7 +31,6 @@ function main(argv: string[]): number {
     else if (a === "--set") { const [k, v] = kv(); opts.set[k] = v; }
     else if (a === "--select") { const [k, v] = kv(); opts.select[k] = v; }
     else if (a === "--choose") { const [k, v] = kv(); opts.choose[k] = v; }
-    else if (a === "--avoid") opts.avoid.push(rest[++i]!);
     else if (a === "--optional") opts.optional = true;
     else opts.args.push(a);
   }
@@ -82,8 +80,9 @@ function main(argv: string[]): number {
       return 0;
     }
     case "expand": {
-      const exp = expand(lib, opts.args[0] ?? "", { params: opts.set, select: opts.select, choose: opts.choose, avoid: opts.avoid, includeOptional: opts.optional });
-      console.log(renderExpansion(exp, lib) + "\n\n" + renderShopping(shoppingList(exp), lib));
+      const exp = expand(lib, opts.args[0] ?? "", { params: opts.set, select: opts.select, choose: opts.choose, includeOptional: opts.optional });
+      const contains = [...allergens(exp, lib)].map(([a, ps]) => `${a} (${ps.map((p) => productName(lib, p)).join(", ")})`);
+      console.log(renderExpansion(exp, lib) + "\n\n" + renderShopping(shoppingList(exp), lib) + `\n\ncontains: ${contains.join("; ") || "no listed allergens"}`);
       return exp.issues.length ? 1 : 0;
     }
     case "deps": {
