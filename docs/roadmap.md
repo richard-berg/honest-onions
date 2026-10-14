@@ -202,14 +202,20 @@
         1. **Count demand in recipe units:** "1 recipe", "1 double crust" vs a dough that yields "2 single crusts". Probably named units on the Product (`{crust}`), with a double crust = 2.
         2. **Holds across `use`:** dough made days ahead (Product hold) vs the parent's tighter hold; the scheduler is R5, so just record holds and add `expect.schedule` cases.
         3. **Multiple outputs per use:** a 2-crust dough feeding a double-crust pie (one `use`, both crusts) vs two single-crust pies (two parents, one batch). Record which you support; batching across parents belongs to H3.
-    - **H2. Stock cluster** → `fixtures/recipes/stock.json`. **Done 2026-10-11; awaiting operator review** (questions in the fixture's `expect.open`).
+    - **H2. Stock cluster** → `fixtures/recipes/stock.json`. **Done 2026-10-11; operator reviewed 2026-10-13** (answers in the fixture's `expect.resolved` and the [domain model](domain-model.md): *Subtypes*, *Choices*, *Storage*).
       - **Outcome:**
-        - Products: one stock per base (`stock-chicken`, `stock-beef`, `stock-vegetable`; moved out of `staples.json`), with stock, broth, and low-sodium broth as aliases and FDC densities (240 g per cup for chicken and beef; the vegetable broth uses FDC's carton figure, since its cup portion disagrees). Low-sodium is a buy note. Plus `demi-glace-beef`, the byproduct `mushrooms-rehydrated`, and five dish Products.
-        - 9 Implementations: three stocks (ChefSteps chicken and beef in grams, Serious Eats vegetable in quarts, with a mushroom byproduct port), beef demi-glace, and five parents (Perfect Risotto, which also folds in stiff whipped cream; corn and butternut pressure-cooker risottos; chicken with bourbon-mustard pan sauce; French onion soup with chicken and beef broth). The broccoli soup's stock is now a choice of two bought uses.
-        - Engine: **choice options can be `use`s** (pinned, with their own quantity); they expand like uses, and the library's pin check and `deps` include them. Selections record the option; expanded text names the chosen option's Product. 61 tests.
-        - Pins: the demi-glace pins the beef stock recipe (750 g, a quarter batch, exact), with `buy` 1.3 L as its other option. Every other parent says "homemade or store-bought" or just "broth", so it pins `buy`; the homemade stocks serve what-ifs (`--select stock-chicken=stock-chicken-pressure-cooked` turns the soup's 1½ qt into about 1440 g, 0.48 of a batch).
-        - Finding: the demi-glace's options disagree through density (1.3 L is about 1319 g, 1.76 times 750 g); the bought amount matches the stated yield, so "0.25 recipe" is probably a source error. Left as the source wrote it, for the operator.
-        - Lint cases: options that disagree, a source unit error (corn risotto's butter), the unconsumed mushroom byproduct, spent beef, an unskimmed fat cap, kept leek whites.
+        - Products: chicken, beef, and vegetable stock (moved out of `staples.json`) with FDC densities (240 g per cup for chicken and beef; FDC's carton figure for vegetable broth). Subtypes via `is_a`: low-sodium chicken and vegetable stock (bought), brown chicken and brown beef stock (the ChefSteps recipes). Plus `demi-glace-beef`, the byproduct `mushrooms-rehydrated`, and five dish Products.
+        - 9 Implementations: three stocks (ChefSteps chicken and beef in grams, Serious Eats vegetable in quarts, with a mushroom byproduct port), beef demi-glace, and five parents (Perfect Risotto, which also folds in stiff whipped cream; corn and butternut pressure-cooker risottos; chicken with bourbon-mustard pan sauce; French onion soup with chicken and beef broth).
+        - Choices: where a source says "homemade or store-bought", the parent offers both as options of a `choice` (bought by default; the demi-glace defaults to homemade). Corn risotto and the broccoli soup cross chicken or vegetable with homemade or bought (four options).
+        - The demi-glace's homemade amount is corrected to 1300 g (the source's "0.25 recipe", 750 g, disagreed with its 1.3 L and its yield).
+        - Engine:
+          - choice options can be pinned `use`s;
+          - subtypes (`is_a`): the pin rule, inherited facts and storage, unioned allergens;
+          - decisions resolved by a parent's `choose`, then the cook's `--choose`, then saved preferences (`--prefs`), then the default, each recorded with who made it (`Expansion.decisions`); optional nodes are yes/no decisions;
+          - `storage` per condition with `enter`/`exit` steps replaces `hold` on Products, outputs, and ops (a `use` keeps `hold` to tighten it); output `conversions` override the Product's.
+          - 66 tests.
+        - The vegetable stock's cool and chill steps became its fridge entry's `enter` step.
+        - Lint cases: a source unit error (corn risotto's butter), the demi-glace's source quantity, the unconsumed mushroom byproduct, spent beef, an unskimmed fat cap, kept leek whites.
       - **Sources:**
         - stocks: Pressure-Cooked Brown Chicken Stock (ChefSteps, 3000 g); Pressure-Cooked Beef Stock (ChefSteps, 3000 g); Hearty Vegetable Stock (Vegan) (Serious Eats, about 2 qt); store-bought stock is a `buy` pin;
         - parents, pick about six: Perfect Risotto (1 qt chicken broth); Pressure Cooker Corn Risotto ("chicken or vegetable stock"); Pressure Cooker Butternut Squash Risotto with Frizzled Sage and Brown Butter (vegetable broth, divided); Chicken Breasts with Bourbon-Mustard Pan Sauce; French Onion Soup (Cook's Illustrated; chicken *and* beef broth); Beef Demi-Glace (ChefSteps; "0.25 recipe Beef Stock, or 1.3 L store-bought stock");
@@ -227,7 +233,7 @@
       - **Suggested menu** (confirm with the operator first): Creamy Roasted Broccoli Soup with Buttermilk (homemade stock) → Chicken Breasts with a pan sauce (same stock) plus Flaky Buttermilk Biscuits → Apple-Pecan Bourbon-Caramel Pie with whipped cream. That shares stock, buttermilk, butter, and cream across courses.
       - **Modeling questions:**
         - The menu's param is guests; each course scales to it. Courses have different yield units (soup in cups, biscuits in count), so the menu needs per-guest portions per course, or per-course `use` quantities written per guest.
-        - Shared sub-recipes: two courses that pin the same stock Implementation. Make it once in a combined batch (needs a merge pass in expansion) or twice?
+        - Shared sub-recipes: two courses that pin the same stock Implementation. Make it once in a combined batch (needs a merge pass in expansion) or twice? Since H2, the menu can fix each course's stock choice to homemade with `choose` on its `use`, or a saved preference can.
       - **Engine features this likely needs:**
         1. **Batching shared sub-recipes** across a menu (same Implementation, compatible state): one batch, summed demand, split edges.
         2. **Shopping-list merge across dimensions** through Product conversion facts (575 g + 1½ cups buttermilk).

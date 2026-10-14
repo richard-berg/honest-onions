@@ -15,7 +15,7 @@
       "Op with several output ports: separate an egg; pour off browned butter but leave some in the pan (residue reuse)",
       "Discarded trim (biscuits); make-ahead batter hold (waffles); loop as one op (5 sets of folds)",
       "Lints: refactor buttermilk into powder + water (one way only), split overdraw, hidden sub-recipes, child-input narrowing",
-      "A choice between pinned uses (since H2): chicken or vegetable stock, each bought"
+      "A choice between pinned uses (since H2): chicken or vegetable stock, homemade or bought"
     ]
   },
   "sources": [
@@ -123,7 +123,7 @@
     {
       "id": "pancake-mix-dry",
       "name": "dry pancake mix",
-      "hold": { "condition": "airtight container", "max": "3 mo" },
+      "storage": [{ "condition": "airtight container", "max": "3 mo" }],
       "provenance": { "spans": ["src-pancakes-lf step 1"] }
     },
     { "id": "pancakes", "name": "pancakes" },
@@ -251,7 +251,7 @@
           "provenance": { "spans": ["src-pancakes-lf step 1"], "authored": ["time.duration"] }
         }
       ],
-      "outputs": { "out": { "from": "store", "vessel": "container", "hold": { "condition": "airtight container", "max": "3 mo" } } }
+      "outputs": { "out": { "from": "store", "vessel": "container", "storage": [{ "condition": "airtight container", "max": "3 mo" }] } }
     },
     {
       "id": "pancakes-light-fluffy",
@@ -428,7 +428,7 @@
         }
       ],
       "outputs": {
-        "out": { "from": "serve", "hold": { "condition": "warm oven, on a rack over a rimmed sheet", "note": "or serve at once" } }
+        "out": { "from": "serve", "storage": [{ "condition": "warm oven, on a rack over a rimmed sheet", "note": "or serve at once" }] }
       }
     },
     {
@@ -521,7 +521,7 @@
           "provenance": { "spans": ["src-pancakes-df step 5-6"], "authored": ["time.duration"] }
         }
       ],
-      "outputs": { "out": { "from": "cook", "hold": { "condition": "freezer", "note": "freezes and reheats well (operator's note)" } } }
+      "outputs": { "out": { "from": "cook", "storage": [{ "condition": "freezer", "note": "freezes and reheats well (operator's note)" }] } }
     },
     {
       "id": "waffles-whole-wheat-blender",
@@ -604,7 +604,7 @@
           "uses": ["blender"],
           "text": "Add {eggs}, the melted butter, and {buttermilk}; blend until fully incorporated.",
           "time": { "attention": "active", "duration": "30 s" },
-          "hold": { "condition": "fridge, in a bowl", "max": "2 d", "note": "make-ahead point; whisk the leaveners in by hand later" },
+          "storage": [{ "condition": "fridge, in a bowl", "max": "2 d", "note": "make-ahead point; whisk the leaveners in by hand later" }],
           "provenance": { "spans": ["src-waffles step 1"] }
         },
         {
@@ -639,7 +639,7 @@
           "provenance": { "spans": ["src-waffles step 2"], "authored": ["time.duration"], "note": "about 3-5 min per waffle, one at a time" }
         }
       ],
-      "outputs": { "out": { "from": "bake", "vessel": "iron", "hold": { "max": "0 s", "note": "serve immediately" } } }
+      "outputs": { "out": { "from": "bake", "vessel": "iron", "storage": [{ "max": "0 s", "note": "serve immediately" }] } }
     },
     {
       "id": "biscuits-flaky-buttermilk",
@@ -1029,7 +1029,7 @@
           "provenance": { "spans": ["src-cornbread step 3"] }
         }
       ],
-      "outputs": { "out": { "from": "serve", "vessel": "skillet", "hold": { "condition": "fridge, sealed", "max": "3 d", "note": "leftovers" } } }
+      "outputs": { "out": { "from": "serve", "vessel": "skillet", "storage": [{ "condition": "fridge, sealed", "max": "3 d", "note": "leftovers" }] } }
     },
     {
       "id": "soup-roasted-broccoli-buttermilk",
@@ -1067,12 +1067,14 @@
         {
           "id": "stock",
           "kind": "choice",
-          "default": "chicken",
+          "default": "chicken-bought",
           "options": {
-            "chicken": { "product": "stock-chicken", "qty": "3/2 [qt_us]", "measured": "after", "select": { "buy": { "note": "low-sodium" } } },
-            "vegetable": { "product": "stock-vegetable", "qty": "3/2 [qt_us]", "measured": "after", "select": { "buy": { "note": "low-sodium" } } }
+            "chicken-bought": { "product": "stock-chicken-low-sodium", "qty": "3/2 [qt_us]", "measured": "after", "select": { "buy": {} } },
+            "chicken-homemade": { "product": "stock-chicken", "qty": "3/2 [qt_us]", "measured": "after", "select": { "implementation": "stock-chicken-brown-pressure-cooked" } },
+            "vegetable-bought": { "product": "stock-vegetable-low-sodium", "qty": "3/2 [qt_us]", "measured": "after", "select": { "buy": {} } },
+            "vegetable-homemade": { "product": "stock-vegetable", "qty": "3/2 [qt_us]", "measured": "after", "select": { "implementation": "stock-vegetable-hearty" } }
           },
-          "note": "homemade or store-bought, low-sodium",
+          "note": "homemade or store-bought low-sodium chicken or vegetable stock",
           "provenance": { "spans": ["src-soup ing 8"] }
         },
         { "id": "salt", "kind": "input", "product": "salt-kosher", "provenance": { "spans": ["src-soup ing 9"] } },
@@ -1257,7 +1259,7 @@
           "provenance": { "spans": ["src-soup step 6"], "authored": ["time.duration"] }
         }
       ],
-      "outputs": { "out": { "from": "serve", "vessel": "bowls", "hold": { "max": "0 s", "note": "serve right away" } } }
+      "outputs": { "out": { "from": "serve", "vessel": "bowls", "storage": [{ "max": "0 s", "note": "serve right away" }] } }
     },
     {
       "id": "tortillas-buttermilk-bacon-fat",
@@ -1402,7 +1404,7 @@
           "provenance": { "spans": ["src-tortillas step 4"], "note": "2 min each; the source rolls the next one while one cooks" }
         }
       ],
-      "outputs": { "out": { "from": "cook", "vessel": "cloth", "hold": { "condition": "covered with a cloth", "note": "until serving" } } }
+      "outputs": { "out": { "from": "cook", "vessel": "cloth", "storage": [{ "condition": "covered with a cloth", "note": "until serving" }] } }
     }
   ],
   "expect": {

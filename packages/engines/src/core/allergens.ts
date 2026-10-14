@@ -1,5 +1,5 @@
 import type { Expansion } from "./expand.ts";
-import type { Library } from "./library.ts";
+import { type Library, lineage } from "./library.ts";
 
 /**
  * Allergens of an expanded recipe, each with the leaf Products that carry it. Only bought
@@ -8,7 +8,7 @@ import type { Library } from "./library.ts";
 export function allergens(exp: Expansion, lib: Library): Map<string, string[]> {
   const out = new Map<string, string[]>();
   const add = (product: string) => {
-    for (const a of lib.products.get(product)?.allergens ?? []) {
+    for (const a of lineage(lib, product).flatMap((p) => lib.products.get(p)?.allergens ?? [])) {
       const list = out.get(a) ?? [];
       if (!list.includes(product)) list.push(product);
       out.set(a, list);

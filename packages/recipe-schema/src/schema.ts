@@ -18,6 +18,7 @@ const Provenance = z.looseObject({
   note: z.string().optional(),
 });
 
+/** A parent's limit on how long a used Product may wait; it may only tighten the child's storage. */
 const Hold = z.strictObject({
   condition: z.string().optional(),
   min: QtyStr.optional(),
@@ -42,6 +43,22 @@ const Time = z.strictObject({
   duration: Duration.optional(),
   endpoint: Loose.optional(),
 });
+
+/** How to move a food into or out of a storage condition (cool, then refrigerate; thaw). */
+const StorageStep = z.strictObject({ technique: Id, text: z.string(), time: Time.optional(), provenance: Provenance.optional() });
+
+/** Shelf life under one condition; no condition means as made, where it is. */
+const StorageEntry = z.strictObject({
+  condition: z.string().optional(),
+  min: QtyStr.optional(),
+  max: QtyStr.optional(),
+  note: z.string().optional(),
+  enter: StorageStep.optional(),
+  exit: StorageStep.optional(),
+});
+const Storage = z.array(StorageEntry).min(1);
+
+const Conversion = z.strictObject({ qty: QtyStr, equals: QtyStr, provenance: Provenance.optional() });
 
 export const InItem = z.union([
   Id,
@@ -116,7 +133,7 @@ const OpNode = z.strictObject({
   when: State.optional(),
   text: z.string(),
   time: Time.optional(),
-  hold: Hold.optional(),
+  storage: Storage.optional(),
   out: z.record(z.string(), Loose).optional(),
 });
 
@@ -136,6 +153,8 @@ const UseNode = z.strictObject({
   measured: Measured,
   select: Pin,
   bind: z.record(z.string(), Bind).optional(),
+  /** Fixes choices inside the pinned recipe: path relative to it -> option ("include"/"omit" for optional nodes). */
+  choose: z.record(z.string(), z.string()).optional(),
   hold: Hold.optional(),
 });
 
@@ -153,7 +172,9 @@ const Output = z.strictObject({
   vessel: z.string().optional(),
   yield: Loose.optional(),
   loss: Loose.optional(),
-  hold: Hold.optional(),
+  storage: Storage.optional(),
+  /** Overrides the Product's facts for what this recipe makes (density depends on yield). */
+  conversions: z.array(Conversion).optional(),
   provenance: Provenance.optional(),
 });
 
@@ -179,12 +200,14 @@ export const Product = z.strictObject({
   id: Id,
   name: z.string(),
   base: Id.optional(),
+  /** Subtype of these Products: a use of a parent Product may pin a recipe or purchase of the subtype. */
+  is_a: z.array(Id).optional(),
   aliases: z.array(z.string()).optional(),
   state: z.record(z.string(), z.strictObject({ values: z.array(z.string()), doc: z.string().optional() })).optional(),
-  conversions: z.array(z.strictObject({ qty: QtyStr, equals: QtyStr, provenance: Provenance.optional() })).optional(),
+  conversions: z.array(Conversion).optional(),
   /** Allergens of the bought form; a made Product's allergens come from its expanded leaves. */
   allergens: z.array(Id).optional(),
-  hold: Hold.optional(),
+  storage: Storage.optional(),
   provenance: Provenance.optional(),
 });
 
@@ -209,3 +232,4 @@ export type InputNode = z.infer<typeof InputNode>;
 export type ChoiceNode = z.infer<typeof ChoiceNode>;
 export type ChoiceOption = z.infer<typeof ChoiceOption>;
 export type UseOption = z.infer<typeof UseOption>;
+export type StorageEntry = z.infer<typeof StorageEntry>;

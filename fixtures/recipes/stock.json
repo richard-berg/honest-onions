@@ -2,18 +2,19 @@
   "format": "recipe-graph/0-draft",
   "fixture": {
     "id": "stock",
-    "status": "draft-1: R4b composition corpus, handoff H2 (stock); for operator review",
+    "status": "draft-2: R4b composition corpus, handoff H2 (stock); operator review applied 2026-10-13",
     "exercises": [
-      "Product identity: one stock Product per base (chicken, beef, vegetable); 'stock', 'broth', and 'low-sodium broth' are aliases, and low-sodium is a purchase note on a buy pin (every homemade stock here is unsalted)",
-      "Units: ChefSteps stocks yield grams (3000 g), Serious Eats in quarts; parents demand cups and quarts, converted through each stock's density (USDA FDC) when a what-if makes it",
-      "Choice options that are uses, each pinned with its own quantity: the demi-glace's own fallback (750 g homemade beef stock, or 1.3 L bought); 'chicken or vegetable stock' (corn risotto, broccoli soup); wine or extra broth (Perfect Risotto)",
-      "A three-level chain for H4: beef demi-glace pins the pressure-cooked beef stock at a quarter batch (the source's '0.25 recipe', written in grams)",
-      "Two uses of different stocks in one parent (French onion soup: chicken and beef broth), bought with the source's brand preferences as buy notes",
+      "Subtype Products (is_a): low-sodium stock is a subtype of stock; brown chicken and brown beef stock are subtypes too. A use of a Product may pin a recipe or purchase of any subtype, never the reverse",
+      "Units: ChefSteps stocks yield grams (3000 g), Serious Eats in quarts; parents demand cups and quarts, converted through density facts inherited from the parent Product (USDA FDC)",
+      "Choices that the cook (or a saved preference) resolves, each option a pinned use with its own quantity: homemade or bought (demi-glace, butternut risotto, chicken pan sauce), and chicken or vegetable crossed with homemade or bought (corn risotto, broccoli soup); wine or extra broth (Perfect Risotto)",
+      "A three-level chain for H4: beef demi-glace pins the pressure-cooked brown beef stock at 1300 g (corrected from the source's '0.25 recipe')",
+      "Two uses of different stocks in one parent (French onion soup: low-sodium chicken broth and beef broth), bought with the source's brand preferences as buy notes",
       "A use of whipped cream from a new cluster (Perfect Risotto folds in stiff cream)",
+      "Storage as attributes of an output, per condition: fridge and freezer for the stocks, with the source's cooling as the vegetable stock's 'enter' step and thawing as an 'exit'",
       "Byproducts: the vegetable stock's rehydrated mushrooms (a declared port); spent beef and an unskimmed fat cap that nothing consumes (lint cases)",
       "Split edges: 1/4 cup of the broth for the puree, the rest in the cooker; all but 1 cup of the soaking liquid, then the last cup; 3 of 6 cobs back into the cooker",
-      "Make-ahead holds on intermediate ops (onion soup: the onions up to 3 days, the soup a day or two)",
-      "Lints: options that disagree through density, source unit errors, hidden byproducts, unconsumed ports"
+      "Make-ahead storage on intermediate ops (onion soup: the onions up to 3 days, the soup a day or two)",
+      "Lints: source unit errors, hidden byproducts, unconsumed ports"
     ]
   },
   "sources": [
@@ -127,7 +128,7 @@
     {
       "id": "stock-chicken",
       "name": "chicken stock",
-      "aliases": ["chicken broth", "low-sodium chicken broth", "brown chicken stock"],
+      "aliases": ["chicken broth"],
       "conversions": [
         {
           "qty": "1 [cup_us]",
@@ -137,8 +138,21 @@
       ],
       "provenance": {
         "status": "original",
-        "note": "Role: a savory liquid base made from chicken. Stock vs broth is naming, not role; brown (roasted bones) vs white is a variant of the Implementation. Salt level is a purchase spec: parents ask for low-sodium in a buy note, and the homemade stocks here have no salt."
+        "note": "Role: a savory liquid base made from chicken. Stock vs broth is naming, not role. Subtypes carry what a parent might insist on (low-sodium, brown)."
       }
+    },
+    {
+      "id": "stock-chicken-low-sodium",
+      "name": "low-sodium chicken stock",
+      "is_a": ["stock-chicken"],
+      "aliases": ["low-sodium chicken broth"],
+      "provenance": { "status": "original", "note": "A bought subtype. Whether unsalted homemade stock will do is each parent author's call, written as a choice." }
+    },
+    {
+      "id": "stock-chicken-brown",
+      "name": "brown chicken stock",
+      "is_a": ["stock-chicken"],
+      "provenance": { "status": "original", "note": "Made from roasted bones. White chicken stock would be a Product of its own (operator, 2026-10-13)." }
     },
     {
       "id": "stock-beef",
@@ -154,9 +168,15 @@
       "provenance": { "status": "original", "note": "Same role rule as chicken stock." }
     },
     {
+      "id": "stock-beef-brown",
+      "name": "brown beef stock",
+      "is_a": ["stock-beef"],
+      "provenance": { "status": "original", "note": "Made from seared beef." }
+    },
+    {
       "id": "stock-vegetable",
       "name": "vegetable stock",
-      "aliases": ["vegetable broth", "low-sodium vegetable broth"],
+      "aliases": ["vegetable broth"],
       "conversions": [
         {
           "qty": "32 [foz_us]",
@@ -168,6 +188,13 @@
         }
       ],
       "provenance": { "status": "original", "note": "Same role rule as chicken stock. Vegan as made here; that is a property of the leaves, never a tag." }
+    },
+    {
+      "id": "stock-vegetable-low-sodium",
+      "name": "low-sodium vegetable stock",
+      "is_a": ["stock-vegetable"],
+      "aliases": ["low-sodium vegetable broth"],
+      "provenance": { "status": "original", "note": "A bought subtype, like low-sodium chicken stock." }
     },
     {
       "id": "mushrooms-rehydrated",
@@ -187,11 +214,10 @@
   ],
   "implementations": [
     {
-      "id": "stock-chicken-pressure-cooked",
+      "id": "stock-chicken-brown-pressure-cooked",
       "name": "Pressure-cooked brown chicken stock",
-      "produces": [{ "port": "out", "product": "stock-chicken", "qty": "3000 g" }],
+      "produces": [{ "port": "out", "product": "stock-chicken-brown", "qty": "3000 g" }],
       "params": { "stock": { "kind": "scale", "default": "3000 g" } },
-      "tags": ["brown"],
       "provenance": {
         "status": "paraphrased",
         "hadPrimarySource": [{ "ref": "src-stock-chicken" }],
@@ -302,13 +328,25 @@
         { "id": "spent", "kind": "discard", "in": ["strain.solids"], "provenance": { "spans": ["src-stock-chicken step 8"], "inferred": true } }
       ],
       "outputs": {
-        "out": { "from": "strain.stock", "vessel": "container", "hold": { "condition": "fridge", "max": "7 d", "note": "or up to a year frozen" } }
+        "out": {
+          "from": "strain.stock",
+          "vessel": "container",
+          "storage": [
+            { "condition": "fridge", "max": "7 d" },
+            {
+              "condition": "freezer",
+              "max": "12 mo",
+              "exit": { "technique": "thaw", "text": "Thaw in the fridge.", "time": { "attention": "passive", "duration": "~1 d" } }
+            }
+          ],
+          "provenance": { "spans": ["src-stock-chicken step 9"], "authored": ["storage.exit"] }
+        }
       }
     },
     {
-      "id": "stock-beef-pressure-cooked",
+      "id": "stock-beef-brown-pressure-cooked",
       "name": "Pressure-cooked beef stock",
-      "produces": [{ "port": "out", "product": "stock-beef", "qty": "3000 g" }],
+      "produces": [{ "port": "out", "product": "stock-beef-brown", "qty": "3000 g" }],
       "params": { "stock": { "kind": "scale", "default": "3000 g" } },
       "provenance": {
         "status": "paraphrased",
@@ -410,7 +448,19 @@
         }
       ],
       "outputs": {
-        "out": { "from": "strain.stock", "vessel": "container", "hold": { "condition": "fridge", "max": "7 d", "note": "or up to a year frozen" } }
+        "out": {
+          "from": "strain.stock",
+          "vessel": "container",
+          "storage": [
+            { "condition": "fridge", "max": "7 d" },
+            {
+              "condition": "freezer",
+              "max": "12 mo",
+              "exit": { "technique": "thaw", "text": "Thaw in the fridge.", "time": { "attention": "passive", "duration": "~1 d" } }
+            }
+          ],
+          "provenance": { "spans": ["src-stock-beef step 10"], "authored": ["storage.exit"] }
+        }
       }
     },
     {
@@ -427,8 +477,7 @@
         "burner": { "type": "burner" },
         "tongs": { "type": "tongs" },
         "sieve": { "type": "fine-mesh-sieve" },
-        "container": { "type": "container", "note": "for storing the stock" },
-        "fridge": { "type": "refrigerator" }
+        "container": { "type": "container", "note": "for storing the stock" }
       },
       "nodes": [
         { "id": "mushrooms", "kind": "input", "product": "mushrooms-dried-mixed", "qty": "1 [oz_av]", "note": "oyster, porcini, or morel", "provenance": { "spans": ["src-stock-veg ing 1"] } },
@@ -507,32 +556,26 @@
           "time": { "attention": "active", "duration": "2-3 min" },
           "provenance": { "spans": ["src-stock-veg step 1"], "authored": ["time.duration"] }
         },
-        { "id": "solids", "kind": "discard", "in": ["strain.solids"], "provenance": { "spans": ["src-stock-veg step 1"] } },
-        {
-          "id": "cool",
-          "kind": "op",
-          "technique": "cool",
-          "actor": "food",
-          "in": ["strain.stock"],
-          "uses": ["container"],
-          "text": "Let the stock cool, uncovered, at room temperature.",
-          "time": { "attention": "passive", "duration": "1 h" },
-          "provenance": { "spans": ["src-stock-veg step 1"] }
-        },
-        {
-          "id": "chill",
-          "kind": "op",
-          "technique": "chill",
-          "actor": "food",
-          "in": ["cool"],
-          "uses": ["container", "fridge"],
-          "text": "Cover and refrigerate until completely chilled.",
-          "time": { "attention": "passive", "duration": ">=4 h", "endpoint": { "sensory": "completely chilled" } },
-          "provenance": { "spans": ["src-stock-veg step 1"], "authored": ["time.duration"] }
-        }
+        { "id": "solids", "kind": "discard", "in": ["strain.solids"], "provenance": { "spans": ["src-stock-veg step 1"] } }
       ],
       "outputs": {
-        "out": { "from": "chill", "vessel": "container", "hold": { "condition": "fridge", "max": "7 d", "note": "the source says about a week" } },
+        "out": {
+          "from": "strain.stock",
+          "vessel": "container",
+          "storage": [
+            {
+              "condition": "fridge",
+              "max": "7 d",
+              "note": "the source says about a week",
+              "enter": {
+                "technique": "cool",
+                "text": "Cool uncovered at room temperature for 1 hour, then cover and refrigerate until completely chilled.",
+                "time": { "attention": "passive", "duration": "1 h" }
+              }
+            }
+          ],
+          "provenance": { "spans": ["src-stock-veg step 1"] }
+        },
         "mushrooms": { "from": "lift.mushrooms" }
       }
     },
@@ -558,11 +601,15 @@
           "kind": "choice",
           "default": "homemade",
           "options": {
-            "homemade": { "product": "stock-beef", "qty": "750 g", "measured": "after", "select": { "implementation": "stock-beef-pressure-cooked" } },
+            "homemade": { "product": "stock-beef", "qty": "1300 g", "measured": "after", "select": { "implementation": "stock-beef-brown-pressure-cooked" } },
             "bought": { "product": "stock-beef", "qty": "13/10 L", "measured": "after", "select": { "buy": {} } }
           },
-          "note": "The source: '0.25 recipe Beef Stock, or 1.3 L store-bought stock'. A quarter of the 3000 g recipe is 750 g.",
-          "provenance": { "spans": ["src-demi ing 1", "src-demi step 2"] }
+          "note": "The source: '0.25 recipe Beef Stock, or 1.3 L store-bought stock'.",
+          "provenance": {
+            "spans": ["src-demi ing 1", "src-demi step 2"],
+            "authored": ["options.homemade.qty"],
+            "note": "Corrected: a quarter batch is 750 g, but 1.3 L (about 1319 g at 240 g per cup) reduced by 85 percent, plus the wine and seasoning, is what lands near the 225 g yield. The homemade amount follows the bought one."
+          }
         },
         { "id": "wine", "kind": "input", "product": "wine-red", "qty": "60 g", "provenance": { "spans": ["src-demi ing 2"] } },
         { "id": "glucose", "kind": "input", "product": "glucose-syrup", "optional": true, "qty": "10 g", "provenance": { "spans": ["src-demi ing 3"] } },
@@ -601,7 +648,18 @@
         }
       ],
       "outputs": {
-        "out": { "from": "season", "vessel": "container", "hold": { "condition": "fridge", "note": "the source: can be made days ahead; serve warm" } }
+        "out": {
+          "from": "season",
+          "vessel": "container",
+          "storage": [
+            {
+              "condition": "fridge",
+              "note": "the source: can be made days ahead",
+              "exit": { "technique": "warm", "text": "Warm gently before serving.", "time": { "attention": "intermittent", "duration": "3-5 min" } }
+            }
+          ],
+          "provenance": { "spans": ["src-demi step 1", "src-demi step 5"], "authored": ["storage.exit.time"] }
+        }
       }
     },
     {
@@ -625,10 +683,10 @@
         {
           "id": "stock",
           "kind": "use",
-          "product": "stock-chicken",
+          "product": "stock-chicken-low-sodium",
           "qty": "1 [qt_us]",
           "measured": "after",
-          "select": { "buy": { "note": "low-sodium" } },
+          "select": { "buy": {} },
           "provenance": { "spans": ["src-risotto ing 2"] }
         },
         {
@@ -637,7 +695,7 @@
           "default": "wine",
           "options": {
             "wine": { "product": "wine-white-dry", "qty": "1 [cup_us]" },
-            "broth": { "product": "stock-chicken", "qty": "1 [cup_us]", "measured": "after", "select": { "buy": { "note": "low-sodium" } } }
+            "broth": { "product": "stock-chicken-low-sodium", "qty": "1 [cup_us]", "measured": "after", "select": { "buy": {} } }
           },
           "note": "the source: the wine is optional and can be replaced with extra broth",
           "provenance": { "spans": ["src-risotto ing 3"] }
@@ -778,7 +836,7 @@
           "provenance": { "spans": ["src-risotto step 4"], "authored": ["time.duration"] }
         }
       ],
-      "outputs": { "out": { "from": "serve", "vessel": "plates", "hold": { "max": "0 s", "note": "serve immediately" } } }
+      "outputs": { "out": { "from": "serve", "vessel": "plates", "storage": [{ "max": "0 s", "note": "serve immediately" }] } }
     },
     {
       "id": "risotto-corn-pressure-cooker",
@@ -800,12 +858,14 @@
         {
           "id": "stock",
           "kind": "choice",
-          "default": "chicken",
+          "default": "chicken-bought",
           "options": {
-            "chicken": { "product": "stock-chicken", "qty": "7/2 [cup_us]", "measured": "after", "select": { "buy": { "note": "low-sodium" } } },
-            "vegetable": { "product": "stock-vegetable", "qty": "7/2 [cup_us]", "measured": "after", "select": { "buy": { "note": "low-sodium" } } }
+            "chicken-bought": { "product": "stock-chicken-low-sodium", "qty": "7/2 [cup_us]", "measured": "after", "select": { "buy": {} } },
+            "chicken-homemade": { "product": "stock-chicken", "qty": "7/2 [cup_us]", "measured": "after", "select": { "implementation": "stock-chicken-brown-pressure-cooked" } },
+            "vegetable-bought": { "product": "stock-vegetable-low-sodium", "qty": "7/2 [cup_us]", "measured": "after", "select": { "buy": {} } },
+            "vegetable-homemade": { "product": "stock-vegetable", "qty": "7/2 [cup_us]", "measured": "after", "select": { "implementation": "stock-vegetable-hearty" } }
           },
-          "note": "homemade or store-bought; 28 oz, 820 g",
+          "note": "homemade or store-bought low-sodium chicken or vegetable stock; 28 oz, 820 g",
           "provenance": { "spans": ["src-risotto-corn ing 2"] }
         },
         { "id": "corn", "kind": "input", "product": "corn-on-the-cob", "qty": "6 {ear}", "prep": "shucked", "provenance": { "spans": ["src-risotto-corn ing 3"] } },
@@ -970,7 +1030,7 @@
           "provenance": { "spans": ["src-risotto-corn step 8"], "authored": ["time.duration"] }
         }
       ],
-      "outputs": { "out": { "from": "serve", "hold": { "max": "0 s", "note": "serve immediately" } } }
+      "outputs": { "out": { "from": "serve", "storage": [{ "max": "0 s", "note": "serve immediately" }] } }
     },
     {
       "id": "risotto-butternut-pressure-cooker",
@@ -1007,12 +1067,13 @@
         { "id": "miso", "kind": "input", "product": "miso-white", "qty": "1 [tsp_us]", "note": "white or yellow", "provenance": { "spans": ["src-risotto-squash ing 9"] } },
         {
           "id": "stock",
-          "kind": "use",
-          "product": "stock-vegetable",
-          "qty": "15/4 [cup_us]",
-          "measured": "after",
-          "select": { "buy": { "note": "low-sodium" } },
-          "note": "homemade or store-bought",
+          "kind": "choice",
+          "default": "bought",
+          "options": {
+            "bought": { "product": "stock-vegetable-low-sodium", "qty": "15/4 [cup_us]", "measured": "after", "select": { "buy": {} } },
+            "homemade": { "product": "stock-vegetable", "qty": "15/4 [cup_us]", "measured": "after", "select": { "implementation": "stock-vegetable-hearty" } }
+          },
+          "note": "homemade or store-bought low-sodium vegetable broth",
           "provenance": { "spans": ["src-risotto-squash ing 10"] }
         },
         { "id": "onion", "kind": "input", "product": "onion-yellow", "state": { "size": "medium" }, "qty": "1", "prep": "minced", "provenance": { "spans": ["src-risotto-squash ing 11"] } },
@@ -1226,7 +1287,7 @@
           "provenance": { "spans": ["src-risotto-squash step 11"], "authored": ["time.duration"] }
         }
       ],
-      "outputs": { "out": { "from": "serve", "vessel": "plates", "hold": { "max": "0 s", "note": "serve immediately" } } }
+      "outputs": { "out": { "from": "serve", "vessel": "plates", "storage": [{ "max": "0 s", "note": "serve immediately" }] } }
     },
     {
       "id": "chicken-breasts-bourbon-mustard",
@@ -1257,12 +1318,13 @@
         { "id": "oil", "kind": "input", "product": "oil-canola", "qty": "1 [tbs_us]", "provenance": { "spans": ["src-chicken-bourbon ing 3"] } },
         {
           "id": "stock",
-          "kind": "use",
-          "product": "stock-chicken",
-          "qty": "3/4 [cup_us]",
-          "measured": "after",
-          "select": { "buy": { "note": "low-sodium" } },
-          "note": "homemade or store-bought",
+          "kind": "choice",
+          "default": "bought",
+          "options": {
+            "bought": { "product": "stock-chicken-low-sodium", "qty": "3/4 [cup_us]", "measured": "after", "select": { "buy": {} } },
+            "homemade": { "product": "stock-chicken", "qty": "3/4 [cup_us]", "measured": "after", "select": { "implementation": "stock-chicken-brown-pressure-cooked" } }
+          },
+          "note": "homemade or store-bought low-sodium chicken stock",
           "provenance": { "spans": ["src-chicken-bourbon ing 4"] }
         },
         { "id": "gelatin", "kind": "input", "product": "gelatin-unflavored", "qty": "3/2 [tsp_us]", "provenance": { "spans": ["src-chicken-bourbon ing 5"] } },
@@ -1434,7 +1496,7 @@
           "provenance": { "spans": ["src-chicken-bourbon step 5"], "authored": ["time.duration"] }
         }
       ],
-      "outputs": { "out": { "from": "serve", "vessel": "plates", "hold": { "max": "0 s", "note": "serve immediately" } } }
+      "outputs": { "out": { "from": "serve", "vessel": "plates", "storage": [{ "max": "0 s", "note": "serve immediately" }] } }
     },
     {
       "id": "french-onion-soup",
@@ -1477,10 +1539,10 @@
         {
           "id": "chicken_broth",
           "kind": "use",
-          "product": "stock-chicken",
+          "product": "stock-chicken-low-sodium",
           "qty": "4 [cup_us]",
           "measured": "after",
-          "select": { "buy": { "note": "low-sodium; the source prefers Swanson Chicken Stock" } },
+          "select": { "buy": { "note": "the source prefers Swanson Chicken Stock" } },
           "provenance": { "spans": ["src-onion-soup ing soup 6", "src-onion-soup headnote"] }
         },
         {
@@ -1542,7 +1604,14 @@
           "settings": { "oven": "400 [degF]", "lid": "ajar" },
           "text": "Stir, scraping the bottom and sides, and return the pot with the lid ajar. Cook until the onions are very soft and golden brown, stirring and scraping again after 1 hour.",
           "time": { "attention": { "class": "intermittent", "polls": "2" }, "duration": "90-105 min", "endpoint": { "sensory": "very soft and golden brown" } },
-          "hold": { "condition": "cooled in the pot, then fridge", "max": "3 d", "note": "the source: the onions can be made ahead through this step" },
+          "storage": [
+            {
+              "condition": "fridge",
+              "max": "3 d",
+              "note": "the source: the onions can be made ahead through this step",
+              "enter": { "technique": "cool", "text": "Let the onions cool in the pot, then refrigerate." }
+            }
+          ],
           "provenance": { "spans": ["src-onion-soup step 1", "src-onion-soup headnote"] }
         },
         {
@@ -1618,7 +1687,7 @@
           "uses": ["pot"],
           "text": "Season with more {salt} and {pepper}.",
           "time": { "attention": "active", "duration": "1 min" },
-          "hold": { "condition": "fridge", "max": "2 d", "note": "the source: for the best flavor, make the soup a day or two ahead" },
+          "storage": [{ "condition": "fridge", "max": "2 d", "note": "the source: for the best flavor, make the soup a day or two ahead" }],
           "provenance": { "spans": ["src-onion-soup step 3", "src-onion-soup headnote"], "authored": ["time.duration"] }
         },
         {
@@ -1688,12 +1757,13 @@
   "expect": {
     "select": [
       {
-        "case": "every use is pinned (invariant 2)",
-        "then": "demi-glace: the pressure-cooked beef stock, a choice the source itself offers (homemade 750 g | bought 1.3 L). Every other parent says 'homemade or store-bought' or just 'broth', so it pins buy with a low-sodium note; French onion soup's notes carry the source's brand picks"
+        "case": "every option is pinned (invariant 2)",
+        "then": "where the source offers homemade or store-bought, the parent offers both as choice options and defaults to bought (the demi-glace defaults to homemade, as its source lists it first). Perfect Risotto and French onion soup just say broth, so they buy; French onion soup's notes carry the source's brand picks"
       },
-      { "case": "stock-chicken-pressure-cooked and stock-vegetable-hearty", "then": "no parent pins them; they serve what-ifs (--select stock-chicken=stock-chicken-pressure-cooked), and H3's menu may pin one" },
-      { "case": "risotto-perfect --choose wine=broth", "then": "the wine becomes a second bought chicken stock: 1 qt + 1 cup on one shopping line" },
-      { "case": "risotto-corn-pressure-cooker --choose stock=vegetable", "then": "vegetable stock replaces chicken; both options are pinned uses" }
+      { "case": "a parent asking for chicken stock", "then": "may pin the brown chicken stock recipe (a subtype); a parent asking for low-sodium chicken stock may not, so 'homemade will do' is the parent author's explicit option" },
+      { "case": "soup-roasted-broccoli-buttermilk --choose stock=chicken-homemade", "then": "the cook's pick, recorded as such; the brown chicken stock recipe expands" },
+      { "case": "--prefs with pins { stock-chicken: stock-chicken-brown-pressure-cooked }", "then": "every choice offering exactly that option takes it (by: preference); a choice that doesn't offer it keeps its default" },
+      { "case": "risotto-perfect --choose wine=broth", "then": "the wine becomes more low-sodium chicken stock: 1 qt + 1 cup on one shopping line" }
     ],
     "allergens": [
       { "case": "stock-vegetable-hearty", "then": "no listed allergens" },
@@ -1703,40 +1773,42 @@
       { "case": "french-onion-soup", "then": "dairy (butter, Gruyère), gluten and wheat (baguette)" }
     ],
     "scale": [
-      { "case": "demi-glace-beef", "then": "a quarter batch of beef stock (750 g of 3000 g, same dimension, exact): 450 g beef feet, 225 g ground beef" },
-      { "case": "demi-glace-beef --choose stock=bought", "then": "1.3 L of bought beef stock on the shopping list" },
-      { "case": "demi-glace-beef options compared through density", "then": "1.3 L is about 1319 g at 240 g per cup, 1.76 times the homemade 750 g. Reduced by 85 percent, 1.3 L lands near the stated 225 g yield and 750 g doesn't: probably a source error in '0.25 recipe'" },
-      { "case": "soup-roasted-broccoli-buttermilk --select stock-chicken=stock-chicken-pressure-cooked", "then": "1 1/2 qt is about 1440 g through the FDC density: 0.48 of the ChefSteps batch, marked approximate" },
-      { "case": "french-onion-soup --select stock-beef=stock-beef-pressure-cooked", "then": "2 cups is about 480 g, 0.16 of a batch" },
+      { "case": "demi-glace-beef", "then": "1300 g of the 3000 g beef stock batch (13/30, same dimension, exact): 0.78 kg beef feet, 390 g ground beef" },
+      { "case": "demi-glace-beef --choose stock=bought", "then": "1.3 L of bought beef stock on the shopping list; about 1319 g through the density, within 2 percent of the homemade 1300 g" },
+      { "case": "soup-roasted-broccoli-buttermilk --choose stock=chicken-homemade", "then": "1 1/2 qt is about 1440 g through chicken stock's density (inherited by the brown subtype): 0.48 of the ChefSteps batch, marked approximate" },
+      { "case": "french-onion-soup --select stock-beef=stock-beef-brown-pressure-cooked", "then": "an authoring what-if: 2 cups is about 480 g, 0.16 of a batch" },
       { "case": "risotto-butternut-pressure-cooker", "then": "the stock splits 1/4 cup to the puree and the rest (3 1/2 cups) to the cooker" }
     ],
     "schedule": [
-      { "case": "stocks", "then": "the homemade stocks hold 7 days in the fridge; made the day before a menu, they come off the critical path" },
-      { "case": "stock-vegetable-hearty used the same day", "then": "the cool and chill steps are for storage; the scheduler should be able to skip them when the stock goes straight into a parent (needs a notation; see open)" },
-      { "case": "french-onion-soup", "then": "the onions can be made 3 days ahead (hold on bake_ajar) and the soup 2 days ahead (hold on season); the croutons toast while the soup simmers, then the oven switches to broil" },
+      { "case": "stocks", "then": "the homemade stocks keep 7 days in the fridge or 12 months frozen (thaw about a day in the fridge); made the day before a menu, they come off the critical path" },
+      { "case": "stock-vegetable-hearty", "then": "used at once, the stock goes straight into its parent; stored, the fridge entry's 'enter' step (cool 1 h uncovered, then refrigerate) is added by whatever stores it: a parent's or meal plan's 'store until service' step, or the scheduler" },
+      { "case": "french-onion-soup", "then": "the onions can be made 3 days ahead (storage on bake_ajar, cooled in the pot) and the soup 2 days ahead (storage on season); the croutons toast while the soup simmers, then the oven switches to broil" },
       { "case": "risotto-butternut-pressure-cooker", "then": "two sheets in one oven with different times (45 and 30 min); the brown butter happens while the cooker is under pressure" },
       { "case": "risotto-corn-pressure-cooker", "then": "one cooker in sequence: corn, then aromatics, rice, wine, pressure; the puree blends during the 4 minutes" },
-      { "case": "demi-glace-beef", "then": "can be made days ahead; with homemade stock the whole chain is about 4 hours" }
+      { "case": "demi-glace-beef", "then": "can be made days ahead and warmed to serve (its 'exit' step); with homemade stock the whole chain is about 4 hours" }
     ],
     "lint": [
-      { "rule": "options-disagree", "at": "demi-glace-beef/stock", "suggest": "the homemade and bought options differ by 1.76 times through stock's density; one of them is probably wrong (the author's call)" },
       { "rule": "source-unit-error", "at": "risotto-corn-pressure-cooker/butter", "suggest": "the source gives 6 tbsp as '3 ounces; 45g'; 3 oz is 85 g" },
+      { "rule": "source-quantity-error", "at": "demi-glace-beef/stock", "suggest": "the source's '0.25 recipe' (750 g) disagrees with its own 1.3 L and the yield; corrected to 1300 g by the author" },
       { "rule": "unconsumed-byproduct", "at": "stock-vegetable-hearty/lift.mushrooms", "suggest": "the rehydrated mushrooms are a declared byproduct; nothing in the library uses them yet" },
-      { "rule": "unconsumed-port", "at": "stock-beef-pressure-cooked/strain.solids", "suggest": "spent beef feet and ground beef: discard, or a byproduct? The source doesn't say" },
-      { "rule": "hidden-byproduct", "at": "stock-chicken-pressure-cooked/strain.stock", "suggest": "the chilled stock sets a fat cap (schmaltz) that neither ChefSteps stock skims; a skim op would make it a byproduct port" },
+      { "rule": "unconsumed-port", "at": "stock-beef-brown-pressure-cooked/strain.solids", "suggest": "spent beef feet and ground beef: discard, or a byproduct? The source doesn't say" },
+      { "rule": "hidden-byproduct", "at": "stock-chicken-brown-pressure-cooked/strain.stock", "suggest": "the chilled stock sets a fat cap (schmaltz) that neither ChefSteps stock skims; a skim op would make it a byproduct port" },
       { "rule": "hidden-byproduct", "at": "stock-vegetable-hearty/leeks", "suggest": "the leek whites are kept 'for another use'" },
-      { "rule": "hidden-sub-recipe", "at": "chicken-breasts-bourbon-mustard/gelatin", "suggest": "gelatin bloomed in bought stock stands in for the body of homemade stock; with a homemade pin the author might drop it" },
-      { "rule": "unquantified-input", "at": "stock-chicken-pressure-cooked/oil" },
+      { "rule": "hidden-sub-recipe", "at": "chicken-breasts-bourbon-mustard/gelatin", "suggest": "gelatin bloomed in bought stock stands in for the body of homemade stock; with the homemade option the cook might skip it" },
+      { "rule": "unquantified-input", "at": "stock-chicken-brown-pressure-cooked/oil" },
       { "rule": "unquantified-input", "at": "risotto-butternut-pressure-cooker/parmesan" }
     ],
     "open": [
-      "Identity: one stock Product per base, with stock, broth, and low-sodium broth as aliases, and salt level as a buy note. Or is low-sodium a state the Product carries (salt: unsalted | low-sodium | regular), so a homemade pin provably satisfies 'low-sodium'?",
-      "Brown (roasted) vs white chicken stock: one Product, or two? Drafted as one, with 'brown' as an Implementation tag.",
-      "'Homemade or store-bought' (five parents): drafted as buy pins with a note, so homemade is a what-if. The demi-glace's own fallback is a choice of two pinned uses, which lets the cook choose make or buy. Is a make-or-buy choice a cook's binding, or should the author pin one and leave the other to what-ifs?",
-      "The demi-glace's options disagree (750 g homemade vs about 1319 g bought). Keep the source's numbers, or correct one as the author?",
-      "Storage steps (cool, chill) at the end of a stock: needed when it's stored, skippable when a parent uses it at once. An output-only op marker, or leave it to the scheduler?",
-      "Vegetable stock density: FDC's cup portion (221 g) disagrees with its carton (926 g per 32 fl oz); the draft uses the carton."
+      "A lexicon of storage conditions (fridge, freezer, counter) with default enter and exit steps, so an entry needs to spell them out only when the source does something specific.",
+      "Bought Products' storage (an opened carton keeps days, not months): add when a fixture needs it."
     ],
-    "resolved": []
+    "resolved": [
+      "Low-sodium stock is a subtype Product, like crunchy vs creamy peanut butter (operator, 2026-10-13). Whether a subtype or a homemade stock will do is the parent author's question.",
+      "Brown and white chicken stock are two Products (operator). Don't over-condense the library and then complicate single recipes with variants; writing and refactoring tools may suggest wiring in a similar recipe, but that is the author's call.",
+      "Choices (operator): the engine that turns a recipe into a Cook stays rote. Choices may be baked in by the author or deferred to Cook time and resolved by the cook or saved preferences, but they are made by people, never by a rules engine, and they are recorded explicitly. A choice of pinned uses (homemade or bought) is one way to offer them; forks are for real divergence, not combinatorics.",
+      "The demi-glace's homemade amount is corrected to 1300 g to agree with the 1.3 L and the yield (operator: take the best guess).",
+      "Storage is an attribute of what a step outputs, not a step (operator). Some attributes are computed (nutrition, allergens), others stored (density, shelf life). Shelf life varies by condition (fridge 1 week, freezer 6 months). A parent or a meal plan has the concrete 'cool and store until service' step, constrained by the child's shelf life.",
+      "Vegetable stock density: the FDC carton figure stays; the two FDC figures are within the margin of error (operator)."
+    ]
   }
 }

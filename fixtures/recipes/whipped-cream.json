@@ -60,8 +60,8 @@
           "doc": "pourable: thickened but flows, no peaks; soft: peaks slump; stiff: peaks stand"
         }
       },
-      "hold": { "condition": "fridge", "max": "2 h", "note": "weeps and loosens; rewhisk briefly" },
-      "provenance": { "status": "original", "authored": ["hold"] }
+      "storage": [{ "condition": "fridge", "max": "2 h", "note": "weeps and loosens; rewhisk briefly" }],
+      "provenance": { "status": "original", "authored": ["storage"] }
     },
     { "id": "irish-coffee", "name": "Irish coffee" },
     { "id": "rhubarb-fool", "name": "rhubarb fool" },
@@ -276,7 +276,7 @@
           "provenance": { "spans": ["src-irish step 3"], "inferred": true, "note": "source says assemble; floating is implied" }
         }
       ],
-      "outputs": { "out": { "from": "float", "vessel": "glass", "hold": { "max": "0 s", "note": "serve at once" } } }
+      "outputs": { "out": { "from": "float", "vessel": "glass", "storage": [{ "max": "0 s", "note": "serve at once" }] } }
     },
     {
       "id": "rhubarb-fool",
@@ -364,7 +364,7 @@
           "id": "chill", "kind": "op", "technique": "chill", "actor": "food", "in": ["cool"], "uses": ["cooling_bowl"],
           "text": "Cover and refrigerate until cold.",
           "time": { "attention": "passive", "duration": ">=1 h" },
-          "hold": { "condition": "fridge", "max": "24 h" },
+          "storage": [{ "condition": "fridge", "max": "24 h" }],
           "provenance": { "spans": ["src-fool step 2"] }
         },
         {
@@ -374,7 +374,7 @@
           "provenance": { "spans": ["src-fool step 4"], "authored": ["time.duration"] }
         }
       ],
-      "outputs": { "out": { "from": "assemble", "vessel": "glasses", "hold": { "condition": "fridge", "max": "6 h", "note": "covered" } } }
+      "outputs": { "out": { "from": "assemble", "vessel": "glasses", "storage": [{ "condition": "fridge", "max": "6 h", "note": "covered" }] } }
     },
     {
       "id": "chocolate-pots-de-creme",
@@ -468,7 +468,7 @@
               "overshoot": { "above": "180 [degF]", "sign": "curdles into visible lumps" }
             }
           },
-          "hold": { "max": "0 s", "note": "strain immediately" },
+          "storage": [{ "max": "0 s", "note": "strain immediately" }],
           "provenance": { "spans": ["src-pots step 2", "src-pots photo notes"] }
         },
         {
@@ -505,7 +505,7 @@
           "id": "chill", "kind": "op", "technique": "chill", "actor": "food", "in": ["cool"], "uses": ["ramekins", "fridge"],
           "text": "Cover and refrigerate until chilled.",
           "time": { "attention": "passive", "duration": ">=4 h" },
-          "hold": { "condition": "fridge", "max": "72 h" },
+          "storage": [{ "condition": "fridge", "max": "72 h" }],
           "provenance": { "spans": ["src-pots step 4", "src-pots headnote"] }
         },
         {
@@ -521,7 +521,7 @@
           "provenance": { "spans": ["src-pots step 6"], "authored": ["time.duration"] }
         }
       ],
-      "outputs": { "out": { "from": "serve", "vessel": "ramekins", "hold": { "max": "0 s", "note": "serve at once" } } }
+      "outputs": { "out": { "from": "serve", "vessel": "ramekins", "storage": [{ "max": "0 s", "note": "serve at once" }] } }
     }
   ],
   "expect": {

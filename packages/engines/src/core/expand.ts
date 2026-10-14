@@ -14,17 +14,40 @@ import {
   quantityRatio,
   scaleQuantity,
 } from "@honestonions/recipe-schema";
-import { type Library, pinLabel } from "./library.ts";
+import { type Library, conversionsOf, pinLabel, portFor } from "./library.ts";
 import { refOf, topoOrder } from "./graph.ts";
+
+/** A user's saved preferences. They only pick among options a recipe offers. */
+export interface Preferences {
+  /** "<implementation>/<node>" -> option key, or "include"/"omit" for an optional node. */
+  readonly choices?: Readonly<Record<string, string>>;
+  /** Product id -> pin label ("buy" or an Implementation id), matched against choice options that are uses. */
+  readonly pins?: Readonly<Record<string, string>>;
+}
 
 export interface ExpandOptions {
   /** Root param overrides: a state value or a canonical quantity. */
   readonly params?: Readonly<Record<string, string>>;
   /** Product id -> Implementation id, or "buy": an author's what-if that replaces the pin everywhere. */
   readonly select?: Readonly<Record<string, string>>;
-  /** Choice node path -> option key. */
+  /** The cook's picks: node path -> option key, or "include"/"omit" for an optional node. */
   readonly choose?: Readonly<Record<string, string>>;
+  /** The cook includes every optional node not otherwise decided. */
   readonly includeOptional?: boolean;
+  readonly prefs?: Preferences;
+}
+
+/** Who resolved a decision: a parent recipe's `choose`, the cook, a saved preference, or the author's default. */
+export type DecidedBy = "parent" | "cook" | "preference" | "default";
+
+export interface Decision {
+  readonly path: string;
+  readonly impl: string;
+  readonly options: readonly string[];
+  readonly option: string;
+  readonly by: DecidedBy;
+  /** Several options matched the preferences; the default stood, and the cook should be asked. */
+  readonly ambiguous?: boolean;
 }
 
 export interface XEdge {
@@ -79,6 +102,8 @@ export interface Expansion {
   readonly factor: Rational;
   readonly nodes: readonly XNode[];
   readonly selections: readonly Selection[];
+  /** Every choice and optional node, with how it was resolved: the up-front prompts for a Cook. */
+  readonly decisions: readonly Decision[];
   readonly dropped: readonly Dropped[];
   readonly issues: readonly string[];
 }
@@ -92,6 +117,8 @@ interface Frame {
   readonly quantities: ReadonlyMap<string, Quantity>;
   readonly state: Readonly<Record<string, string>>;
   readonly bindings: Readonly<Record<string, Binding>>;
+  /** Choices fixed by enclosing recipes, by path relative to this one. */
+  readonly fixed: ReadonlyMap<string, string>;
   readonly stack: readonly string[];
   /** The scale factor came through a Product conversion fact. */
   readonly approx: boolean;
@@ -107,10 +134,11 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
   const nodes: XNode[] = [];
   const dropped: Dropped[] = [];
   const selections: Selection[] = [];
+  const decisions: Decision[] = [];
   const aliases = new Map<string, string>();
 
   const rootParams = initParams(root, opts.params ?? {}, issues);
-  visit({ impl: root, prefix: "", factor: rootParams.factor, quantities: rootParams.quantities, state: rootParams.state, bindings: {}, stack: [root.id], approx: false });
+  visit({ impl: root, prefix: "", factor: rootParams.factor, quantities: rootParams.quantities, state: rootParams.state, bindings: {}, fixed: new Map(), stack: [root.id], approx: false });
 
   const present = new Set(nodes.map((n) => n.path));
   const resolve = (ref: string): string | undefined => {
@@ -152,7 +180,49 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     seq.map((n) => ({ ...n, id: n.path })),
     (n) => depsOf(n),
   ).map(({ id: _id, ...n }) => n as XNode);
-  return { root: rootId, factor: rootParams.factor, nodes: ordered, selections, dropped, issues };
+  return { root: rootId, factor: rootParams.factor, nodes: ordered, selections, decisions, dropped, issues };
+
+  /** Parent's fix, then the cook's pick, then a saved preference, then the author's default. */
+  function decide(f: Frame, node: Node, path: string, options: string[], fallback: string, cookAll?: string): string | undefined {
+    const record = (option: string, by: DecidedBy, ambiguous = false) => {
+      decisions.push({ path, impl: f.impl.id, options, option, by, ...(ambiguous ? { ambiguous } : {}) });
+      return option;
+    };
+    const fixed = f.fixed.get(node.id);
+    const cook = opts.choose?.[path] ?? cookAll;
+    for (const o of [fixed, cook]) {
+      if (o !== undefined && !options.includes(o)) {
+        issues.push(`${path}: unknown option ${o}`);
+        return undefined;
+      }
+    }
+    if (fixed !== undefined) {
+      if (opts.choose?.[path] !== undefined && opts.choose[path] !== fixed) issues.push(`${path}: the parent recipe fixed ${fixed}; the cook's ${opts.choose[path]} is ignored`);
+      return record(fixed, "parent");
+    }
+    if (cook !== undefined) return record(cook, "cook");
+    const pref = opts.prefs?.choices?.[`${f.impl.id}/${node.id}`];
+    if (pref !== undefined && options.includes(pref)) return record(pref, "preference");
+    if (node.kind === "choice" && opts.prefs?.pins) {
+      const pins = opts.prefs.pins;
+      const matches = options.filter((k) => {
+        const o = node.options[k]!;
+        return "select" in o && pins[o.product] === pinLabel(o.select);
+      });
+      if (matches.length === 1) return record(matches[0]!, "preference");
+      if (matches.length > 1) return record(fallback, "default", true);
+    }
+    return record(fallback, "default");
+  }
+
+  /** An optional node is a yes/no decision; true when it is left out. */
+  function omitted(f: Frame, node: Node, path: string): boolean {
+    if (!node.optional || (node.kind === "input" && node.open)) return false;
+    const d = decide(f, node, path, ["omit", "include"], "omit", opts.includeOptional ? "include" : undefined);
+    if (d === "include") return false;
+    dropped.push({ path, impl: f.impl.id, node, reason: "optional" });
+    return true;
+  }
 
   function visit(f: Frame): void {
     const { impl, prefix } = f;
@@ -169,10 +239,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       };
       switch (node.kind) {
         case "input": {
-          if (node.optional && !node.open && !opts.includeOptional) {
-            dropped.push({ path, impl: impl.id, node, reason: "optional" });
-            continue;
-          }
+          if (omitted(f, node, path)) continue;
           if (node.open) {
             const b = f.bindings[node.id];
             if (!b) {
@@ -193,16 +260,10 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
           continue;
         }
         case "choice": {
-          if (node.optional && !opts.includeOptional) {
-            dropped.push({ path, impl: impl.id, node, reason: "optional" });
-            continue;
-          }
-          const key = opts.choose?.[path] ?? node.default;
-          const option = node.options[key];
-          if (!option) {
-            issues.push(`${path}: unknown option ${key}`);
-            continue;
-          }
+          if (omitted(f, node, path)) continue;
+          const key = decide(f, node, path, Object.keys(node.options), node.default);
+          if (key === undefined) continue;
+          const option = node.options[key]!;
           if ("select" in option) {
             const use: UseNode = { id: node.id, kind: "use", ...option };
             expandUse(use, path, f, { ...base, node: use, option: key });
@@ -221,8 +282,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
             if (first !== undefined) aliases.set(path, prefix + refOf(first));
             continue;
           }
-          if (node.optional && !opts.includeOptional) {
-            dropped.push({ path, impl: impl.id, node, reason: "optional" });
+          if (omitted(f, node, path)) {
             const first = node.in?.[0];
             if (first !== undefined) aliases.set(path, prefix + refOf(first));
             continue;
@@ -234,10 +294,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
           nodes.push(base);
           continue;
         case "use":
-          if (node.optional && !opts.includeOptional) {
-            dropped.push({ path, impl: impl.id, node, reason: "optional" });
-            continue;
-          }
+          if (omitted(f, node, path)) continue;
           expandUse(node, path, f, base);
           continue;
       }
@@ -278,7 +335,8 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       return;
     }
     const [pname, param] = demandParam(child, use.measured)!;
-    const measure = inParamUnits(demand, param.default, use)!;
+    const port = portFor(lib, child, use.product)!;
+    const measure = inParamUnits(demand, param.default, use, child, port.port)!;
     const factor = quantityRatio(measure, parseQuantity(param.default))!;
     const approx = f.approx || measure.terms[0]!.approx;
     const quantities = new Map<string, Quantity>([[pname, demand]]);
@@ -295,27 +353,31 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
         ...(b.qty ? { qty: b.qty === "remainder" ? "remainder" : scaled(parseQuantity(b.qty), f.factor, f.approx) } : {}),
       };
     }
-    visit({ impl: child, prefix: `${path}/`, factor, quantities, state: childState, bindings, stack: [...f.stack, child.id], approx });
-    const port = child.produces.find((p) => p.product === use.product)?.port ?? child.produces[0]!.port;
-    aliases.set(path, `${path}/${child.outputs[port]!.from}`);
+    // The outermost recipe's fix wins; keys under this use's id address the child.
+    const fixed = new Map(Object.entries(use.choose ?? {}));
+    for (const [k, v] of f.fixed) if (k.startsWith(`${use.id}/`)) fixed.set(k.slice(use.id.length + 1), v);
+    visit({ impl: child, prefix: `${path}/`, factor, quantities, state: childState, bindings, fixed, stack: [...f.stack, child.id], approx });
+    aliases.set(path, `${path}/${child.outputs[port.port]!.from}`);
   }
 
-  /** The parent's demand in the child's param units; only output measures convert through the Product's facts. */
-  function inParamUnits(demand: Quantity, paramDefault: string, use: UseNode): Quantity | undefined {
-    const facts = use.measured === "after" ? (lib.products.get(use.product)?.conversions ?? []) : [];
+  /** The parent's demand in the child's param units; only output measures convert, through the child's output facts, then the Product's. */
+  function inParamUnits(demand: Quantity, paramDefault: string, use: UseNode, child: Implementation, port: string): Quantity | undefined {
+    const made = child.produces.find((p) => p.port === port)!.product;
+    const facts = use.measured === "after" ? [...(child.outputs[port]?.conversions ?? []), ...conversionsOf(lib, made)] : [];
     return convertQuantity(demand, parseQuantity(paramDefault), facts);
   }
 
   /** Why the pinned Implementation can't serve this use. Fatal problems leave the use unexpanded (bought). */
   function check(impl: Implementation, use: UseNode, demand: Quantity, state: Record<string, string>, f: Frame): { text: string; fatal: boolean }[] {
     const fatal = (text: string) => [{ text, fatal: true }];
-    if (!impl.produces.some((p) => p.product === use.product)) return fatal(`does not produce ${use.product}`);
+    const port = portFor(lib, impl, use.product);
+    if (!port) return fatal(`does not produce ${use.product}`);
     if (f.stack.includes(impl.id)) return fatal("cycle");
     if (f.stack.length >= MAX_DEPTH) return fatal("too deep");
     const dp = demandParam(impl, use.measured);
     if (!dp) return fatal(`no param measuring the ${use.measured === "before" ? "input" : "output"}`);
     const [pname, param] = dp;
-    const measure = inParamUnits(demand, param.default, use);
+    const measure = inParamUnits(demand, param.default, use, impl, port.port);
     if (!measure) return fatal(`demand ${formatQuantity(demand)} not comparable with ${pname} ${param.default}`);
     for (const [k, v] of Object.entries(state)) {
       const sp = Object.entries(impl.params).find(([name, p]) => p.kind === "state" && stateKey(name, p.of) === k);

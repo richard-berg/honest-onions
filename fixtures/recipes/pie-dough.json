@@ -89,10 +89,10 @@
     {
       "id": "pie-dough",
       "name": "pie dough",
-      "hold": { "condition": "fridge, wrapped", "max": "2 d", "note": "freeze for longer" },
+      "storage": [{ "condition": "fridge, wrapped", "max": "2 d", "note": "freeze for longer" }],
       "provenance": {
         "status": "original",
-        "authored": ["hold"],
+        "authored": ["storage"],
         "note": "Role: raw pastry for a 9-inch pie, divided into one piece per crust and ready to roll. Counted in {crust}; every source here yields 2 (two single crusts or one double crust)."
       }
     },
@@ -286,11 +286,18 @@
         "out": {
           "from": "divide",
           "vessel": "counter",
-          "hold": {
-            "condition": "fridge, wrapped",
-            "max": "2 d",
-            "note": "roll at 65-70 °F: right away, or chilled and then warmed on the counter, which takes hours"
-          }
+          "storage": [
+            {
+              "condition": "fridge, wrapped",
+              "max": "2 d",
+              "note": "roll at 65-70 °F: right away, or chilled and then warmed on the counter",
+              "exit": {
+                "technique": "temper",
+                "text": "Let the dough warm on the counter to 65-70 °F before rolling.",
+                "time": { "attention": "passive", "endpoint": { "measurable": "65-70 [degF]" } }
+              }
+            }
+          ]
         }
       }
     },
@@ -387,12 +394,19 @@
         "out": {
           "from": "divide",
           "vessel": "counter",
-          "hold": {
-            "condition": "fridge, wrapped",
-            "max": "2 d",
-            "note": "roll at 65-70 °F: right away, or chilled and then warmed on the counter, which takes hours"
-          },
-          "provenance": { "authored": ["hold"], "note": "the 65-70 °F target is the flaky dough source's; the operator applies it here too" }
+          "storage": [
+            {
+              "condition": "fridge, wrapped",
+              "max": "2 d",
+              "note": "roll at 65-70 °F: right away, or chilled and then warmed on the counter",
+              "exit": {
+                "technique": "temper",
+                "text": "Let the dough warm on the counter to 65-70 °F before rolling.",
+                "time": { "attention": "passive", "endpoint": { "measurable": "65-70 [degF]" } }
+              }
+            }
+          ],
+          "provenance": { "authored": ["storage"], "note": "the 65-70 °F target is the flaky dough source's; the operator applies it here too" }
         }
       }
     },
@@ -492,7 +506,7 @@
           "uses": ["plate", "wrap", "fridge"],
           "text": "Wrap in plastic and refrigerate.",
           "time": { "attention": "passive", "duration": ">=2 h" },
-          "hold": { "condition": "fridge, wrapped", "max": "1 d", "note": "the source says up to overnight" },
+          "storage": [{ "condition": "fridge, wrapped", "max": "1 d", "note": "the source says up to overnight" }],
           "provenance": { "spans": ["src-dough-flaky step 3"], "authored": ["hold.max"] }
         },
         {
@@ -1655,7 +1669,7 @@
           "uses": ["fridge"],
           "text": "Refrigerate until set.",
           "time": { "attention": "passive", "duration": ">=4 h" },
-          "hold": { "condition": "fridge", "max": "2 d" },
+          "storage": [{ "condition": "fridge", "max": "2 d" }],
           "provenance": { "spans": ["src-lemon-chiffon step 6"] }
         },
         {
@@ -1779,7 +1793,7 @@
           "provenance": { "spans": ["src-pb-pie topping step"], "authored": ["time.duration"] }
         }
       ],
-      "outputs": { "out": { "from": "drizzle", "hold": { "note": "with the topping, serve immediately" } } }
+      "outputs": { "out": { "from": "drizzle", "storage": [{ "note": "with the topping, serve immediately" }] } }
     }
   ],
   "expect": {

@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { Bundle, canonicalProblems, contentId, parseStrictJson } from "@honestonions/recipe-schema";
-import { allergens, buildLibrary, dependents, expand, graphIssues, productName } from "./core/index.ts";
+import { type Preferences, allergens, buildLibrary, dependents, expand, graphIssues, productName } from "./core/index.ts";
 import { shoppingList } from "./scale/index.ts";
 import { renderExpansion, renderImplementation, renderShopping } from "./render/index.ts";
 
@@ -15,12 +15,13 @@ options:
   --fixtures <dir>             default: fixtures/recipes
   --set k=v                    root param (state value or canonical quantity, e.g. servings="16 {serving}")
   --select product=impl        what-if: replace the pin (authoring); impl "buy" pins a purchase
-  --choose path=option         pick a choice option
+  --choose path=option         the cook's pick for a choice ("include"/"omit" for an optional node)
+  --prefs <file.json>          saved preferences: { "choices": { "impl/node": option }, "pins": { product: pin } }
   --optional                   include optional items`;
 
 function main(argv: string[]): number {
   const [cmd, ...rest] = argv;
-  const opts = { dir: "fixtures/recipes", set: {} as Record<string, string>, select: {} as Record<string, string>, choose: {} as Record<string, string>, optional: false, args: [] as string[] };
+  const opts = { dir: "fixtures/recipes", set: {} as Record<string, string>, select: {} as Record<string, string>, choose: {} as Record<string, string>, prefs: undefined as Preferences | undefined, optional: false, args: [] as string[] };
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i]!;
     const kv = () => {
@@ -31,6 +32,7 @@ function main(argv: string[]): number {
     else if (a === "--set") { const [k, v] = kv(); opts.set[k] = v; }
     else if (a === "--select") { const [k, v] = kv(); opts.select[k] = v; }
     else if (a === "--choose") { const [k, v] = kv(); opts.choose[k] = v; }
+    else if (a === "--prefs") opts.prefs = parseStrictJson(readFileSync(rest[++i]!, "utf8")) as Preferences;
     else if (a === "--optional") opts.optional = true;
     else opts.args.push(a);
   }
@@ -75,7 +77,7 @@ function main(argv: string[]): number {
       return 0;
     }
     case "expand": {
-      const exp = expand(lib, opts.args[0] ?? "", { params: opts.set, select: opts.select, choose: opts.choose, includeOptional: opts.optional });
+      const exp = expand(lib, opts.args[0] ?? "", { params: opts.set, select: opts.select, choose: opts.choose, includeOptional: opts.optional, ...(opts.prefs ? { prefs: opts.prefs } : {}) });
       const contains = [...allergens(exp, lib)].map(([a, ps]) => `${a} (${ps.map((p) => productName(lib, p)).join(", ")})`);
       console.log(renderExpansion(exp, lib) + "\n\n" + renderShopping(shoppingList(exp), lib) + `\n\ncontains: ${contains.join("; ") || "no listed allergens"}`);
       return exp.issues.length ? 1 : 0;

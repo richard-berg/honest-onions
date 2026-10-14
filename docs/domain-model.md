@@ -41,10 +41,10 @@ erDiagram
   - base food (a link to USDA FoodData Central where one exists);
   - state descriptors;
   - **conversion facts:** density (g/ml), per-count weights with a size distribution (e.g. small, medium, large onion), and named units ("1 stick", "1 clove");
-  - storage and hold characteristics (shelf life by storage condition);
+  - storage per condition (shelf life in the fridge, freezer, or as made; see *Storage* below);
   - allergens;
   - a nutrition link.
-  - *Settled:* conversion facts live **on the Product**, seeded from USDA FDC portion data and editable by the community.
+  - *Settled:* conversion facts live **on the Product**, seeded from USDA FDC portion data and editable by the community. Revised by the operator 2026-10-13: the Product holds the defaults (its bought form), and an Implementation's output may override them, since density depends on yield and evaporation.
   - *Proposed* (R4b buttermilk cluster): written as `conversions: [{ "qty": "1 [cup_us]", "equals": "245 g" }]`. Expansion uses them only when a parent measures the Product *after* the transform; converted amounts are marked approximate.
 - **Buying is a pin, not an Implementation** (*Settled* by the operator 2026-10-11: pins and purchases are orthogonal). A Product can be bought, made, or both; each `use` pins one of:
   - **a recipe:** `{ "implementation": "id" }`, optionally locked to a version: `"version": "sha-256:…"` (the library rejects a lock that doesn't match the recipe's content hash);
@@ -63,7 +63,11 @@ erDiagram
   - **Evidence:** Peterson 2025 found that intermediates with the same name across recipes share about 5% of their ingredients (see [academic-prior-art](academic-prior-art.md)).
   - So "batter" is not one Product, but "whipped cream, soft peaks" is: its role and its endpoint are well defined.
   - *Settled* by the operator 2026-10-11 (pie cluster): `pie-dough` (raw, one piece per crust, ready to roll; counted in `{crust}`) and `pie-shell-baked` (baked through in its plate, ready for a filling that isn't baked again; counted in `{shell}`) are two Products. A crumb crust is unlikely to be reused, so it isn't a Product of its own.
-  - *Proposed* (R4b H2, stock cluster): one stock Product per base (`stock-chicken`, `stock-beef`, `stock-vegetable`). "Stock", "broth", and "low-sodium broth" are aliases; brown vs white is an Implementation variant. Salt level is a purchase spec, written as a buy note (`{ "buy": { "note": "low-sodium" } }`); the homemade stocks have no salt. Open: whether low-sodium should be a Product state instead.
+  - **Subtypes** (*Settled* by the operator 2026-10-13, stock cluster): a Product may declare `is_a: ["parent"]`, like crunchy vs creamy peanut butter. Low-sodium chicken stock and brown chicken stock are both subtypes of chicken stock; brown and white chicken stock are two Products.
+    - **Pin rule** (rote): a use of Product P may pin a recipe or a purchase of P or of any subtype of P, never the reverse. Whether a homemade stock will do where a source asks for low-sodium is the parent author's call, written as an explicit option.
+    - **Inheritance:** a subtype inherits its parents' conversion facts and storage unless it has its own, and carries the union of their allergens.
+    - **Subtype or state?** A *state* is what a parent asks one recipe to hit (whipped cream, soft or stiff). A *subtype* is a distinct thing you'd buy or make by a different recipe.
+    - **Don't over-condense** (operator): the goal isn't a minimal library of Products with variants packed into each recipe. Writing and refactoring tools may suggest wiring in an existing recipe that sounds similar; that is the author's choice.
   - **Which intermediates become Products is the author's decision, not the engine's.** The engine and lints can suggest an extraction; they never require one or merge Products.
   - **Handling conditions that depend on composition** (*Settled* by the operator 2026-10-11): a pie dough's roll-out temperature depends on its gluten and fat. It can sit on the sub-recipe (its output condition), leaving one Product state ("ready to roll") across doughs, or on the parent's own step, since the parent chose the dough. Both are valid; the author decides.
 
@@ -99,19 +103,25 @@ erDiagram
 | Kind | Meaning |
 |---|---|
 | `input` | Requires a Product at a quantity expression. It is resolved from the pantry, the shopping list, or a `use`. |
-| `op` | An operation: a **Technique** reference plus a prose template. It consumes input ports and produces **one or more** output ports. It carries equipment requirements, a time model, an endpoint, and a hold window. The **actor** is the cook (default), the food ("let rise", "cool"), or the appliance ("rice cooker runs", "bread machine program"). These correspond to the flow-graph tags Ac, Af, and At. |
+| `op` | An operation: a **Technique** reference plus a prose template. It consumes input ports and produces **one or more** output ports. It carries equipment requirements, a time model, an endpoint, and storage for its output. The **actor** is the cook (default), the food ("let rise", "cool"), or the appliance ("rice cooker runs", "bread machine program"). These correspond to the flow-graph tags Ac, Af, and At. |
 | `use` | A dependency on a Product, with a **pin**: a recipe (namespace/implementation, branch, pinned or floating, optional version constraint) or a purchase (optional SKU). At compile time a recipe pin expands to the child's graph; a purchase pin is a shopping-list leaf. |
-| `choice` | A set of alternatives inside one recipe (butter OR oil), with a default. Picking one is a Cook-time binding. |
+| `choice` | A closed set of alternatives inside one recipe, with the author's default. An option is plain ingredients (butter OR oil) or a pinned `use` (homemade stock OR bought). Resolved per Cook; see *Choices*. |
 
 - **Optional:** any node can be optional (garnish). Optional subtrees drop out of the shopping list unless the user picks them.
   - *Proposed* (R4b H1): an optional `use` drops out and is listed as optional. An optional `op` drops out and passes its first input through, so a topping or an "if needed" step doesn't break the chain.
-- **Choice of uses** (*Proposed*, R4b H2): a `choice` option may itself be a `use`: `{ "product", "qty", "measured", "select" }`, pinned like any use, with its own quantity. Examples: "chicken or vegetable stock" (two Products, each bought); the demi-glace's own fallback ("0.25 recipe Beef Stock, or 1.3 L store-bought": the same Product, one option pinned to the recipe at 750 g and one to `buy` at 1.3 L). The chosen option expands exactly like a `use`; the library's pin check and reverse dependencies include every option. Open: whether a choice that differs only by pin (make or buy) is a cook's binding, or should be the author's.
+  - An optional node is a yes/no choice (`include` / `omit`, default omit), resolved like any other.
+- **Choices** (*Settled* by the operator 2026-10-13):
+  - **The engine that turns a recipe into a Cook stays rote:** lookups, arithmetic, and search over options the data declares. It never invents a substitute or ranks alternatives.
+  - **People make the choices,** and every choice is recorded. An author may bake a choice in (a pin) or defer it to Cook time (a `choice`). A deferred choice is resolved, in order, by a parent recipe that fixes it, the cook's explicit pick, a saved preference, then the author's default. The expansion lists every decision with who made it: the up-front prompts for a Cook.
+  - **A parent may fix a child's choice:** `"choose": { "stock": "bought" }` on the `use` (paths relative to the child). Unfixed choices bubble up as one flat list of prompts, so nesting doesn't multiply forks.
+  - **Saved preferences** pick only among offered options: per recipe (`"demi-glace-beef/stock": "bought"`) or per Product and pin (`"stock-chicken": "stock-chicken-brown-pressure-cooked"`), matched by equality. If several options match, the default stands and the cook is asked.
+  - **Forks** are for real divergence (an author's edits), not for enumerating combinations of choices.
 - **Anonymous intermediates:**
   - Ports don't need a named Product. "The dry mix" can stay local.
   - Extracting a sub-recipe promotes the intermediate to a Product, or matches it to an existing one.
-- **Selecting an Implementation** (*Settled* by the operator 2026-10-11):
-  - Choosing which Implementation a `use` gets is **authoring or refactoring**, recorded in the Version (and its Lock). A cook doesn't make that choice.
-  - **Every `use` names one** (invariant 2). A recipe with a dangling or unresolved child link is not a valid recipe; there is no `any`.
+- **Selecting an Implementation** (*Settled* by the operator 2026-10-11; revised 2026-10-13):
+  - Which Implementations a `use` may get is **authoring**: a single pin, or a `choice` of pinned options. Picking among offered options may happen at Cook time (see *Choices*); nothing outside the offered set is ever picked.
+  - **Every `use` and every option names one** (invariant 2). A recipe with a dangling or unresolved child link is not a valid recipe; there is no `any`.
   - The author pins what the source implies: the cornbread's note makes its buttermilk from powder; a source that just says "buttermilk" pins `buy`.
   - When an author refactors and has to pick among variants, **use frequency** ("used in N parents") and later social signals such as stars are hints in that workflow. They are never an engine order, and there is no a-priori make-before-buy.
   - Scaling a pinned Implementation outside its `applies` range is an **issue** for the author or cook. The engine doesn't silently switch methods.
@@ -154,6 +164,7 @@ erDiagram
   - **piecewise or step** functions;
   - **rounding to a practical unit** (whole eggs, sticks of butter).
 - **Measured before or after a transform** (*Settled* for v1): "1 onion, chopped" measures the whole onion; "1 cup chopped onion" measures the result. The edge records which, and conversion goes through the Product's facts and the Implementation's yield.
+- **Stored vs computed attributes** (*Settled* by the operator 2026-10-13): everything a step outputs has attributes. Some are computed from the expansion (allergens, nutrition); others are stored because they depend on yield and evaporation (density, shelf life). An Implementation's output may carry its own `conversions`, which win over the Product's (then the Product's parents').
 - **Yield:**
   - Belongs to the Implementation: outputs as a function of inputs, including loss.
   - Example: a blender loses more than a bowl.
@@ -191,11 +202,14 @@ erDiagram
 - **Endpoint:**
   - sensory ("until golden") or measurable ("internal temp 165 °F");
   - the time estimate is advisory when an endpoint exists.
-- **Hold window:**
-  - how long the output can wait before the next consumer, and in what condition (warm, room temperature, fridge);
-  - min/max rests ("rest 10–30 min");
-  - make-ahead ("up to 3 days, refrigerated").
-  - **Required states, not timings** (*Settled* by the operator 2026-10-11): when what matters is a state at the next step (dough at 65-70 °F when rolled), record the state, not "right away". The scheduler picks how to reach it from the deadline: roll at once, or hold in the fridge and temper on the counter for hours. Like preheating, the bridging steps are inserted, not authored. *Open:* a structured notation for the required state (today it is the hold's note).
+- **Storage** (*Settled* by the operator 2026-10-13; replaces the single hold window):
+  - Storage is an attribute of what a step outputs, not a step. A Product, an Implementation's output, or an op carries `storage`: one entry per condition, e.g. `[{ "condition": "fridge", "max": "7 d" }, { "condition": "freezer", "max": "12 mo" }]`. No condition means as made (`max: "0 s"`: serve at once).
+  - An entry may say how to get the food in and out: `enter` ("cool uncovered 1 h, then refrigerate") and `exit` ("thaw a day in the fridge", "warm on the counter to 65-70 °F"). These come from the source or, later, a condition lexicon's defaults; never from engine code.
+  - A parent or a meal plan owns the concrete "cool and store until service" step (or the scheduler places it, using the entry's `enter` and `exit`). The child's `max` constrains how far ahead it can be made.
+  - Cooling that changes the food (a custard setting, a filling cooling before assembly) stays a step, or a state the parent requires.
+  - A parent's `use` may carry a `hold` that only **tightens** the child's storage for the same condition.
+  - min/max rests ("rest 10–30 min") stay in the op's duration.
+  - **Required states, not timings** (*Settled* by the operator 2026-10-11): when what matters is a state at the next step (dough at 65-70 °F when rolled), record the state, not "right away". The scheduler picks how to reach it from the deadline: roll at once, or store in the fridge and leave by the entry's `exit` (temper on the counter for hours). The scheduler decides *when*, never *what*. *Open:* a structured notation for the required state at the consuming step.
 - **Loops:** represented as batched or periodic durations on one op ("sear in batches", "baste every 15 min"). The recipe graph stays acyclic.
 - **Vessel occupancy** (*Settled* 2026-10-11; inspired by Kumbhakern et al.'s Transfer/environment lineage):
   - Each output port records **which vessel holds it**.
@@ -226,7 +240,7 @@ erDiagram
   - the Version, through its Lock;
   - the scale or demanded quantity;
   - the **serve-by deadline**;
-  - choice bindings (implementation selection is not a Cook binding; see *Selecting an Implementation*);
+  - choice bindings, each with who made it (a parent recipe, the cook, a preference, or the default; see *Choices*);
   - an equipment snapshot;
   - the cook or cooks (one in v1).
 - **Schedule:** computed with list scheduling, constrained by resources and working backward from the deadline. It replans live when a step runs late.
@@ -276,7 +290,7 @@ erDiagram
 
 ## Invariants
 1. The recipe graph is acyclic. Loops are expressed as batched or periodic durations.
-2. Every `use` in a Version is resolved in that Version's Lock.
+2. Every `use`, and every option of a `choice`, in a Version is resolved in that Version's Lock. A Cook binds exactly one option per choice.
 3. Node IDs are stable across edits. Refactors that mint IDs record lineage.
 4. Cross-dimension conversions go only through Product facts.
 5. Content that is public or in the commons has no verbatim third-party prose and has provenance on every node.
@@ -286,7 +300,7 @@ erDiagram
 The two YAML probes are in `fixtures/probes-yaml/`.
 - **Edges are inline on the consuming node:** `in: [...]`. Each item is a port reference or `{from, qty}`. There is no separate edge list.
 - **Flavored or sweetened variants** (sweetened whipped cream): the child declares optional **open inputs** (sweetener, flavoring) that the parent's `use` binds. A lint suggests a named Product once a variant becomes common.
-- **Hold limits:** the Product carries a default. A parent's `use` may only **tighten** it. (R4b H1: the library check enforces this for `use` holds and for Implementation output holds.)
+- **Storage limits:** the Product carries defaults per condition. A parent's `use` (`hold`) and an Implementation's output (`storage`) may only **tighten** them for the same condition; the library check enforces this.
 - **State-dependent steps:** an op may carry a `when` guard on the requested state (e.g. stop whipping before high speed for "pourable"). A skipped op passes its input through.
 - **Discards are explicit** `discard` nodes.
 - **"As needed" amounts** mean anything from 0 to the remainder; the shopping list uses the maximum.

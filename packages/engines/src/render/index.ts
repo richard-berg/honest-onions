@@ -1,4 +1,4 @@
-import { type Implementation, type Node, type Quantity, contentId, displayQuantity, displayRational, parseQuantity } from "@honestonions/recipe-schema";
+import { type Implementation, type Node, type Quantity, type StorageEntry, contentId, displayQuantity, displayRational, parseQuantity } from "@honestonions/recipe-schema";
 import { type Expansion, type Library, type XNode, pinLabel, productName, topoOrder } from "../core/index.ts";
 import type { ShoppingList } from "../scale/index.ts";
 
@@ -79,14 +79,24 @@ export function renderImplementation(impl: Implementation, lib: Library): string
   let i = 0;
   for (const n of topoOrder(impl.nodes)) {
     if (n.kind !== "op") continue;
-    const extra = [n.when ? `only if ${Object.entries(n.when).map(([k, v]) => `${k} ∈ ${[v].flat().join("/")}`).join(", ")}` : "", endpointText(n), n.hold?.max ? `hold ≤ ${qtyText(n.hold.max)}${n.hold.condition ? " " + n.hold.condition : ""}` : ""].filter(Boolean);
+    const extra = [n.when ? `only if ${Object.entries(n.when).map(([k, v]) => `${k} ∈ ${[v].flat().join("/")}`).join(", ")}` : "", endpointText(n), storageText(n.storage)].filter(Boolean);
     L.push(`     ${String(++i).padStart(2)}. ${fillText(n.text, impl, lib)}${timeText(n)}${n.optional ? " (optional)" : ""}`);
     for (const e of extra) L.push(`         ${e}`);
   }
   for (const [port, out] of Object.entries(impl.outputs)) {
-    L.push(`   output ${port} ← ${out.from}${out.hold?.max ? `; hold ≤ ${qtyText(out.hold.max)}${out.hold.note ? ` (${out.hold.note})` : ""}` : ""}`);
+    const keeps = storageText(out.storage);
+    L.push(`   output ${port} ← ${out.from}${keeps ? `; ${keeps}` : ""}`);
   }
   return L.join("\n");
+}
+
+function storageText(storage: readonly StorageEntry[] | undefined): string {
+  return (storage ?? [])
+    .map((s) => {
+      const steps = [s.enter ? `in: ${s.enter.technique}` : "", s.exit ? `out: ${s.exit.technique}` : ""].filter(Boolean).join(", ");
+      return `keeps ${s.max ? "≤ " + qtyText(s.max) : "(no limit given)"}${s.condition ? " " + s.condition : ""}${steps ? ` [${steps}]` : ""}`;
+    })
+    .join("; ");
 }
 
 /** The whole expanded recipe graph as one flat sequence, labelled by sub-recipe. */
@@ -98,6 +108,10 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
       const tag = s.override ? " (what-if override)" : "";
       L.push(`  ${s.at}${s.option ? `:${s.option}` : ""}: ${productName(lib, s.product)}${Object.keys(s.state).length ? ` [${Object.values(s.state).join(", ")}]` : ""}, ${displayQuantity(s.demand)} (${s.measured}) → ${s.impl}${tag}${s.problems.length ? `\n      problems: ${s.problems.join("; ")}` : ""}`);
     }
+  }
+  if (exp.decisions.length) {
+    L.push("", "decisions:");
+    for (const d of exp.decisions) L.push(`  ${d.path} = ${d.option} (${d.by}${d.ambiguous ? ", ambiguous: ask" : ""}) of ${d.options.join(" | ")}`);
   }
   L.push("", "steps:");
   let i = 0;
@@ -112,7 +126,7 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
       const src = exp.nodes.find((x) => x.path === prefix + id);
       return src?.qty && (src.node.kind === "input" || src.node.kind === "choice") ? displayQuantity(src.qty) : undefined;
     };
-    const optionOf = (id: string) => (exp.nodes.find((x) => x.path === prefix + id) ?? exp.selections.find((s) => s.at === prefix + id))?.option;
+    const optionOf = (id: string) => exp.decisions.find((d) => d.path === prefix + id)?.option;
     const text = n.node.kind === "op" ? fillText(n.node.text, impl, lib, n.state, amountOf, optionOf) : `discard ${n.inputs.map((e) => e.from).join(", ")}`;
     L.push(`  ${String(++i).padStart(2)}. ${where}${text}${timeText(n.node, n.state)}`);
     const ins = n.inputs.map((e) => edgeText(e, exp)).join(", ");

@@ -1,6 +1,14 @@
-import { type Bundle, type Implementation, type Pin, type Product, type UseNode, compareQuantities, contentId, parseQuantity } from "@honestonions/recipe-schema";
-
-type Hold = NonNullable<Product["hold"]>;
+import {
+  type Bundle,
+  type Implementation,
+  type Pin,
+  type Product,
+  type StorageEntry,
+  type UseNode,
+  compareQuantities,
+  contentId,
+  parseQuantity,
+} from "@honestonions/recipe-schema";
 
 /** Short label for a pin: the Implementation id, or "buy" ("buy:sku"). */
 export function pinLabel(pin: Pin): string {
@@ -25,6 +33,40 @@ export interface Library {
   readonly issues: readonly string[];
 }
 
+type Products = Pick<Library, "products">;
+
+/** The Product and its `is_a` ancestors, nearest first. */
+export function lineage(lib: Products, id: string): string[] {
+  const out: string[] = [];
+  const queue = [id];
+  while (queue.length) {
+    const p = queue.shift()!;
+    if (out.includes(p)) continue;
+    out.push(p);
+    queue.push(...(lib.products.get(p)?.is_a ?? []));
+  }
+  return out;
+}
+
+export const isA = (lib: Products, sub: string, sup: string) => lineage(lib, sub).includes(sup);
+
+/** Conversion facts for a Product: its own first, then inherited. */
+export const conversionsOf = (lib: Products, id: string) => lineage(lib, id).flatMap((p) => lib.products.get(p)?.conversions ?? []);
+
+/** Storage for a Product: its own, or the nearest ancestor's. */
+export function storageOf(lib: Products, id: string): readonly StorageEntry[] | undefined {
+  for (const p of lineage(lib, id)) {
+    const s = lib.products.get(p)?.storage;
+    if (s) return s;
+  }
+  return undefined;
+}
+
+/** The port of `impl` that serves a use of `product`: the Product itself, else a subtype. */
+export function portFor(lib: Products, impl: Implementation, product: string) {
+  return impl.produces.find((p) => p.product === product) ?? impl.produces.find((p) => isA(lib, p.product, product));
+}
+
 export function buildLibrary(bundles: readonly Bundle[]): Library {
   const products = new Map<string, Product>();
   const implementations = new Map<string, Implementation>();
@@ -45,27 +87,52 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
       }
     }
   }
-  // Hold limits: the Product carries a default; a use or an Implementation's output may only tighten it.
-  const loosens = (where: string, hold: Hold | undefined, productId: string) => {
-    const limit = products.get(productId)?.hold?.max;
-    if (!hold?.max || !limit) return;
-    if ((compareQuantities(parseQuantity(hold.max), parseQuantity(limit)) ?? 0) > 0) issues.push(`${where}: hold ${hold.max} loosens ${productId}'s ${limit}`);
+  const lib = { products };
+  for (const p of products.values()) {
+    for (const sup of p.is_a ?? []) {
+      if (!products.has(sup)) issues.push(`product ${p.id}: unknown is_a ${sup}`);
+      else if (lineage(lib, sup).includes(p.id)) issues.push(`product ${p.id}: is_a cycle through ${sup}`);
+    }
+  }
+  // Storage limits: the Product carries defaults per condition; a use or an output may only tighten them.
+  const loosens = (where: string, label: string, entry: { condition?: string | undefined; max?: string | undefined } | undefined, productId: string) => {
+    if (!entry?.max) return;
+    for (const limit of storageOf(lib, productId) ?? []) {
+      if (!limit.max || (entry.condition && limit.condition && entry.condition !== limit.condition)) continue;
+      if ((compareQuantities(parseQuantity(entry.max), parseQuantity(limit.max)) ?? 0) > 0) issues.push(`${where}: ${label} ${entry.max} loosens ${productId}'s ${limit.max}`);
+    }
   };
-  // Invariant 2: every use resolves: a recipe of its Product (at the locked version, if any), or a purchase.
+  // Invariant 2: every use resolves: a recipe of its Product or a subtype (at the locked version, if any), or a purchase.
   for (const impl of implementations.values()) {
     for (const { at: id, use: n } of usesIn(impl)) {
       const at = `${impl.id}/${id}`;
       if ("implementation" in n.select) {
         const child = implementations.get(n.select.implementation);
         if (!child) issues.push(`${at}: unknown implementation ${n.select.implementation}`);
-        else if (!child.produces.some((p) => p.product === n.product)) issues.push(`${at}: ${child.id} does not produce ${n.product}`);
+        else if (!portFor(lib, child, n.product)) issues.push(`${at}: ${child.id} does not produce ${n.product}`);
         else if (n.select.version && n.select.version !== contentId(child)) issues.push(`${at}: locked to ${n.select.version} but ${child.id} is ${contentId(child)}`);
       } else if ("buy" in n.select && n.measured !== "after") {
         issues.push(`${at}: a bought Product is measured as bought (measured: after)`);
       }
-      loosens(at, n.hold, n.product);
+      loosens(at, "hold", n.hold, n.product);
     }
-    for (const p of impl.produces) loosens(`${impl.id} output ${p.port}`, impl.outputs[p.port]?.hold, p.product);
+    for (const n of impl.nodes) {
+      if (n.kind !== "use" || !n.choose || !("implementation" in n.select)) continue;
+      const child = implementations.get(n.select.implementation);
+      for (const [path, option] of Object.entries(n.choose)) {
+        const [head, ...rest] = path.split("/");
+        const target = child?.nodes.find((c) => c.id === head);
+        const ok = rest.length
+          ? target?.kind === "use"
+          : target?.kind === "choice"
+            ? option in target.options
+            : target?.optional === true && (option === "include" || option === "omit");
+        if (child && !ok) issues.push(`${impl.id}/${n.id}: choose ${path}=${option} doesn't match a choice in ${child.id}`);
+      }
+    }
+    for (const p of impl.produces) {
+      for (const entry of impl.outputs[p.port]?.storage ?? []) loosens(`${impl.id} output ${p.port}`, "storage", entry, p.product);
+    }
   }
   return { products, implementations, byProduct, issues };
 }
