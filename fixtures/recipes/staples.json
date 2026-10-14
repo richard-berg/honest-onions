@@ -5,6 +5,16 @@
     "status": "draft: stub Products used across fixtures (open question Q6: where staples live)",
     "exercises": ["Products-only bundle; display names for staples"]
   },
+  "sources": [
+    {
+      "id": "src-fdc-butter",
+      "title": "Butter, without salt (FDC ID 173430, SR Legacy)",
+      "publisher": "USDA FoodData Central",
+      "retrieved": "2026-10-13",
+      "via": "fdc-api",
+      "license_status": "public-domain"
+    }
+  ],
   "products": [
     { "id": "heavy-cream", "name": "heavy cream", "allergens": ["dairy"] },
     { "id": "half-and-half", "name": "half-and-half", "allergens": ["dairy"] },
@@ -29,7 +39,23 @@
     { "id": "baking-powder", "name": "baking powder" },
     { "id": "baking-soda", "name": "baking soda" },
     { "id": "salt-kosher", "name": "kosher salt" },
-    { "id": "butter-unsalted", "name": "unsalted butter", "allergens": ["dairy"] },
+    {
+      "id": "butter-unsalted",
+      "name": "unsalted butter",
+      "allergens": ["dairy"],
+      "conversions": [
+        {
+          "qty": "1 {stick}",
+          "equals": "1/2 [cup_us]",
+          "provenance": { "spans": ["src-fdc-butter portion stick", "src-fdc-butter portion cup"], "note": "FDC: 1 stick = 113 g, 1 cup = 227 g; verified against the FDC API 2026-10-13" }
+        },
+        {
+          "qty": "1 [cup_us]",
+          "equals": "227 g",
+          "provenance": { "spans": ["src-fdc-butter portion cup"], "note": "verified against the FDC API 2026-10-13" }
+        }
+      ]
+    },
     { "id": "egg", "name": "egg", "allergens": ["egg"] },
     { "id": "sour-cream", "name": "sour cream", "allergens": ["dairy"] },
     { "id": "buttermilk-powder", "name": "cultured buttermilk powder", "allergens": ["dairy"] },

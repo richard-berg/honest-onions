@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Bundle, type Implementation, type Node, type Pin, cmp, contentId, convertQuantity, displayQuantity, parseQuantity, parseStrictJson, quantityRatio, rat } from "@honestonions/recipe-schema";
-import { allergens, buildLibrary, dependents, expand, graphIssues } from "../src/core/index.ts";
+import { allergens, buildLibrary, dependents, expand, graphIssues, ownersOf } from "../src/core/index.ts";
 import { shoppingList } from "../src/scale/index.ts";
 
 const dir = join(import.meta.dirname, "../../../fixtures/recipes");
@@ -75,6 +75,7 @@ describe("whipped-cream composition", () => {
     expect(dependents(lib, "whipped-cream").map((d) => d.impl).sort()).toEqual([
       "chocolate-pots-de-creme",
       "irish-coffee",
+      "menu-fall-dinner",
       "peanut-butter-pie",
       "rhubarb-fool",
       "risotto-perfect",
@@ -86,7 +87,7 @@ describe("buttermilk composition", () => {
   const qtyAt = (exp: ReturnType<typeof expand>, path: string) => displayQuantity(exp.nodes.find((n) => n.path === path)!.qty!);
 
   it("every use is pinned to what its source implies, and measured after the transform", () => {
-    const parents = dependents(lib, "buttermilk").map((d) => d.impl).sort();
+    const parents = dependents(lib, "buttermilk").filter((d) => d.via.length === 1).map((d) => d.impl).sort();
     expect(parents).toEqual([
       "biscuits-flaky-buttermilk",
       "cornbread-brown-butter",
@@ -274,6 +275,7 @@ describe("pie-dough composition", () => {
     expect(deps).toEqual({
       "apple-pie-gooey": "pie-dough-easy",
       "apple-pie-pecan-bourbon-caramel": "pie-dough-easy",
+      "menu-fall-dinner": "pie-dough-easy",
       "pie-shell-blind-baked": "pie-dough-old-fashioned",
     });
   });
@@ -438,6 +440,7 @@ describe("stock composition", () => {
       "french-onion-soup": "buy",
     });
     expect(dependents(lib, "stock-vegetable").map((d) => d.impl).sort()).toEqual([
+      "menu-fall-dinner",
       "risotto-butternut-pressure-cooker",
       "risotto-corn-pressure-cooker",
       "soup-roasted-broccoli-buttermilk",
@@ -459,5 +462,162 @@ describe("stock composition", () => {
     const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", products: [{ id: "peanut-butter-crunchy", name: "crunchy peanut butter", is_a: ["peanut-butter"] }], implementations: [crunchy] }]);
     expect(l.issues).toEqual([]);
     expect(of(l, "pb-toast")).toEqual(["peanut"]);
+  });
+});
+
+describe("menu composition", () => {
+  const MENU = "menu-fall-dinner";
+  const STOCK = "batch:stock-chicken-brown-pressure-cooked";
+  const decided = (exp: ReturnType<typeof expand>, path: string) => exp.decisions.find((d) => d.path === path);
+  const node = (exp: ReturnType<typeof expand>, path: string) => exp.nodes.find((n) => n.path === path);
+  const sel = (exp: ReturnType<typeof expand>, at: string) => exp.selections.find((s) => s.at === at)!;
+  const withImpls = (...implementations: Implementation[]) => buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations }]);
+
+  it("a meal is an Implementation: the menu fixes homemade stock in two courses; the rest is the cook's", () => {
+    const exp = expand(lib, MENU);
+    expect(exp.issues).toEqual([]);
+    expect([decided(exp, "soup/stock"), decided(exp, "main/stock")]).toMatchObject([
+      { option: "chicken-homemade", by: "parent" },
+      { option: "homemade", by: "parent" },
+    ]);
+    expect(decided(exp, "cream")).toMatchObject({ option: "mixer", by: "default" });
+    const order = exp.nodes.map((n) => n.path);
+    expect(order.indexOf("first_course")).toBeLessThan(order.indexOf("main_course"));
+    expect(order.indexOf("main_course")).toBeLessThan(order.indexOf("dessert_course"));
+  });
+
+  it("two courses that pin the same stock recipe share one batch at the summed demand, split by edges", () => {
+    const exp = expand(lib, MENU);
+    expect(exp.batches).toHaveLength(1);
+    const [b] = exp.batches;
+    expect(b!.members.map((m) => [m.path, displayQuantity(m.demand)])).toEqual([
+      ["soup/stock", "9/10 qt"],
+      ["main/stock", "1½ qt"],
+    ]);
+    // 0.9 qt + 1.5 qt = 9.6 cups at 240 g: 2304 g of the 3000 g recipe.
+    expect(quantityRatio(b!.made, parseQuantity("3000 g"))).toEqual(rat(96, 125));
+    expect(exp.nodes.filter((n) => n.node.id === "bones").map((n) => n.path)).toEqual([`${STOCK}/bones`]);
+    expect(node(exp, "main/stock")).toMatchObject({ batch: STOCK, inputs: [{ from: `${STOCK}/strain.stock` }] });
+    expect(sel(exp, "main/stock")).toMatchObject({ impl: "stock-chicken-brown-pressure-cooked", batch: STOCK, problems: [] });
+    expect(decided(exp, STOCK)).toMatchObject({ option: "together", by: "default", options: ["together", "separate"] });
+    // The soup's "the rest, as needed" edges stay relative to its own portion.
+    expect(node(exp, "soup/simmer")!.inputs.find((e) => e.from === "soup/stock")).toMatchObject({ qty: "remainder", asNeeded: true });
+  });
+
+  it("the cook can keep a shared batch separate; the decision is recorded as theirs", () => {
+    const exp = expand(lib, MENU, { choose: { [STOCK]: "separate" } });
+    expect(exp.issues).toEqual([]);
+    expect(exp.batches).toEqual([]);
+    expect(decided(exp, STOCK)).toMatchObject({ option: "separate", by: "cook" });
+    expect(exp.nodes.filter((n) => n.node.id === "bones").map((n) => n.path).sort()).toEqual(["main/stock/bones", "soup/stock/bones"]);
+  });
+
+  it("different states never share a batch: stiff cream for the risotto, soft for the pie", () => {
+    const exp = expand(lib, MENU);
+    expect(node(exp, "main/cream/high")!.state).toEqual({ peak: "stiff" });
+    expect(node(exp, "cream/high")!.state).toEqual({ peak: "soft" });
+    expect(exp.batches.map((b) => b.impl)).toEqual(["stock-chicken-brown-pressure-cooked"]);
+  });
+
+  it("a choice option that is a use binds the menu's sugar into the child's open sweetener", () => {
+    const exp = expand(lib, MENU);
+    expect(node(exp, "cream/sweetener")).toMatchObject({ boundFrom: "cream_sugar", inputs: [{ from: "cream_sugar" }] });
+    expect(sel(exp, "cream")).toMatchObject({ option: "mixer", impl: "whipped-cream-electric-mixer" });
+    expect(expand(lib, MENU, { choose: { cream: "blender" } }).issues).toEqual(["cream: whipped-cream-blender: 3/4 [cup_us] is below its min 1 [cup_us]"]);
+  });
+
+  it("portions: the Product's serving (pie), the menu's own amount (soup), or the recipe's servings (risotto)", () => {
+    const exp = expand(lib, MENU);
+    expect(line(exp, "buttermilk")).toBe("3 cups (need 2 17/30)");
+    expect(displayQuantity(node(exp, "soup/broccoli")!.qty!)).toBe("1⅕ lb");
+    expect(displayQuantity(node(exp, "main/rice")!.qty!)).toBe("2¼ cups");
+    const menu = lib.implementations.get(MENU)!;
+    const byServing = { ...menu, id: "menu-soup-servings", nodes: menu.nodes.map((n) => (n.id === "soup" ? { ...n, qty: "6 {serving}" } : n)) } as Implementation;
+    const soup = expand(withImpls(byServing), "menu-soup-servings");
+    // The Product's 1½-cup serving: 9 cups of a 10-cup recipe, approximate.
+    expect(displayQuantity(node(soup, "soup/broccoli")!.qty!)).toBe("about 1¾ lb");
+  });
+
+  it("whole batches: 6 servings of pie is 3/4 of a pie, so the recipe makes 1; 10 guests make 2", () => {
+    const exp = expand(lib, MENU);
+    expect(displayQuantity(sel(exp, "dessert").demand)).toBe("6 servings");
+    expect(displayQuantity(sel(exp, "dessert").made!)).toBe("1 pie");
+    expect(displayQuantity(sel(exp, "dessert/dough").demand)).toBe("1 crust");
+    const ten = expand(lib, MENU, { params: { guests: "10 {guest}" } });
+    expect(displayQuantity(sel(ten, "dessert").made!)).toBe("2 pies");
+    expect(displayQuantity(sel(ten, "dessert/dough").demand)).toBe("2 crusts");
+    const pie = lib.implementations.get("apple-pie-pecan-bourbon-caramel")!;
+    const bad = { ...pie, id: "pie-bad-step", params: { pies: { ...pie.params["pies"]!, step: "100 g" } } };
+    expect(withImpls(bad).issues).toEqual(["pie-bad-step: param pies step 100 g not comparable with 1 {pie}"]);
+  });
+
+  it("the shopping list merges one Product's sticks, tablespoons, and cups through its conversion facts", () => {
+    const exp = expand(lib, MENU);
+    const butter = (l: ReturnType<typeof shoppingList>) => l.lines.find((x) => x.product === "butter-unsalted")!.totals;
+    expect(butter(shoppingList(exp))).toHaveLength(2);
+    expect(butter(shoppingList(exp, lib))).toEqual(["45 tbsp (need about 44⅜)"]);
+    // No fact links a count of onions to grams, so those stay apart.
+    expect(shoppingList(exp, lib).lines.find((x) => x.product === "onion-yellow")!.totals).toHaveLength(2);
+  });
+
+  it("allergens per course follow the shared batch into both courses", () => {
+    const exp = expand(lib, MENU);
+    const of = (course: string) => Object.keys(Object.fromEntries(allergens(exp, lib, (p) => ownersOf(exp, p).includes(course))));
+    expect(ownersOf(exp, `${STOCK}/bones`)).toEqual(["soup", "main"]);
+    expect(of("soup")).toEqual(["dairy"]);
+    expect(of("biscuits")).toEqual(["dairy", "gluten", "wheat"]);
+    expect(of("dessert")).toEqual(["dairy", "egg", "gluten", "tree-nut", "wheat"]);
+  });
+
+  it("nested shared batches: a batch inside a batch joins a third use elsewhere", () => {
+    const leaf = (id: string, product: string): Implementation => ({
+      id,
+      produces: [{ port: "out", product }],
+      params: { amt: { kind: "scale", default: "100 g" } },
+      nodes: [{ id: "sugar", kind: "input", product: "sugar-granulated", qty: "100 g" }],
+      outputs: { out: { from: "sugar" } },
+    });
+    const use = (id: string, product: string, qty: string, impl: string): Node => ({ id, kind: "use", product, qty, measured: "after", select: { implementation: impl } });
+    const x: Implementation = { ...leaf("x-make", "px"), nodes: [use("y", "py", "50 g", "y-make")], outputs: { out: { from: "y" } } };
+    const root: Implementation = {
+      id: "xy-root",
+      produces: [{ port: "out", product: "pr" }],
+      params: { n: { kind: "scale", default: "1" } },
+      nodes: [use("a", "px", "100 g", "x-make"), use("b", "px", "100 g", "x-make"), use("c", "py", "50 g", "y-make"), { id: "mix", kind: "op", technique: "combine", in: ["a", "b", "c"], text: "Mix." }],
+      outputs: { out: { from: "mix" } },
+    };
+    const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", products: ["px", "py", "pr"].map((id) => ({ id, name: id })), implementations: [leaf("y-make", "py"), x, root] }]);
+    expect(l.issues).toEqual([]);
+    const exp = expand(l, "xy-root");
+    expect(exp.issues).toEqual([]);
+    expect(exp.batches.map((b) => [b.path, displayQuantity(b.made), b.members.map((m) => m.path)])).toEqual([
+      ["batch:x-make", "200 g", ["a", "b"]],
+      ["batch:y-make", "150 g", ["c", "batch:x-make/y"]],
+    ]);
+    expect(line(exp, "sugar-granulated")).toBe("150 g");
+    expect(node(exp, "mix")!.inputs.map((e) => e.from)).toEqual(["a", "b", "c"]);
+  });
+
+  it("uses that bind parent inputs never batch", () => {
+    const cream = (id: string, bind: boolean): Node => ({
+      id,
+      kind: "use",
+      product: "whipped-cream",
+      state: { peak: "soft" },
+      qty: "1 [cup_us]",
+      measured: "before",
+      select: { implementation: "whipped-cream-electric-mixer" },
+      ...(bind ? { bind: { sweetener: { from: "sugar" } } } : {}),
+    });
+    const two = (bind: boolean): Implementation => ({
+      id: `two-creams-${bind}`,
+      produces: [{ port: "out", product: "whipped-cream" }],
+      params: { n: { kind: "scale", default: "1" } },
+      nodes: [{ id: "sugar", kind: "input", product: "sugar-granulated", qty: "1 [tbs_us]" }, cream("a", bind), cream("b", false), { id: "mix", kind: "op", technique: "combine", in: ["a", "b", "sugar"], text: "Mix." }],
+      outputs: { out: { from: "mix" } },
+    });
+    const l = withImpls(two(true), two(false));
+    expect(expand(l, "two-creams-true").batches).toEqual([]);
+    expect(expand(l, "two-creams-false").batches.map((b) => displayQuantity(b.made))).toEqual(["2 cups"]);
   });
 });

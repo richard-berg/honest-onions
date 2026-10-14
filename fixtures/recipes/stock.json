@@ -682,12 +682,18 @@
         { "id": "rice", "kind": "input", "product": "rice-risotto", "qty": "3/2 [cup_us]", "note": "about 13.5 oz", "provenance": { "spans": ["src-risotto ing 1"] } },
         {
           "id": "stock",
-          "kind": "use",
-          "product": "stock-chicken-low-sodium",
-          "qty": "1 [qt_us]",
-          "measured": "after",
-          "select": { "buy": {} },
-          "provenance": { "spans": ["src-risotto ing 2"] }
+          "kind": "choice",
+          "default": "bought",
+          "options": {
+            "bought": { "product": "stock-chicken-low-sodium", "qty": "1 [qt_us]", "measured": "after", "select": { "buy": {} } },
+            "homemade": { "product": "stock-chicken", "qty": "1 [qt_us]", "measured": "after", "select": { "implementation": "stock-chicken-brown-pressure-cooked" } }
+          },
+          "note": "the source asks for low-sodium chicken broth; the ChefSteps brown stock is unsalted, so it will do",
+          "provenance": {
+            "spans": ["src-risotto ing 2"],
+            "authored": ["options.homemade"],
+            "note": "The homemade option is the author's call (operator, 2026-10-13, for the H3 menu); the source names only bought broth, which stays the default."
+          }
         },
         {
           "id": "wine",
@@ -1758,7 +1764,7 @@
     "select": [
       {
         "case": "every option is pinned (invariant 2)",
-        "then": "where the source offers homemade or store-bought, the parent offers both as choice options and defaults to bought (the demi-glace defaults to homemade, as its source lists it first). Perfect Risotto and French onion soup just say broth, so they buy; French onion soup's notes carry the source's brand picks"
+        "then": "where the source offers homemade or store-bought, the parent offers both as choice options and defaults to bought (the demi-glace defaults to homemade, as its source lists it first). Perfect Risotto and French onion soup just say broth, so they buy; French onion soup's notes carry the source's brand picks. Since H3, Perfect Risotto also offers the unsalted homemade brown stock (an author's call, so the menu can share one batch with the soup); bought stays its default"
       },
       { "case": "a parent asking for chicken stock", "then": "may pin the brown chicken stock recipe (a subtype); a parent asking for low-sodium chicken stock may not, so 'homemade will do' is the parent author's explicit option" },
       { "case": "soup-roasted-broccoli-buttermilk --choose stock=chicken-homemade", "then": "the cook's pick, recorded as such; the brown chicken stock recipe expands" },

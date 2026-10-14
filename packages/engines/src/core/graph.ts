@@ -34,8 +34,9 @@ export function graphIssues(impl: Implementation): string[] {
       for (const s of n.uses ?? []) if (!slots.has(s)) at(n, `unknown equipment slot ${JSON.stringify(s)}`);
       for (const k of Object.keys(n.when ?? {})) if (params[k]?.kind !== "state") at(n, `'when' on non-state param ${k}`);
     }
-    if (n.kind === "use") {
-      for (const [k, b] of Object.entries(n.bind ?? {})) {
+    if (n.kind === "use" || n.kind === "choice") {
+      const binds = n.kind === "use" ? [n.bind] : Object.values(n.options).map((o) => ("bind" in o ? o.bind : undefined));
+      for (const [k, b] of binds.flatMap((x) => Object.entries(x ?? {}))) {
         if (b.from && !ids.has(nodeOfRef(b.from))) at(n, `bind ${k} from unknown node ${b.from}`);
         if (!b.from && !b.product) at(n, `bind ${k} needs 'from' or 'product'`);
       }

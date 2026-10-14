@@ -78,6 +78,8 @@ erDiagram
 - **Contents:** a set of branches (mutable refs) pointing into the history graph of Versions.
 - **Forks** record their upstream ref and base version (*Settled*: forks track upstream, with semantic merge).
 - **A whole meal is an Implementation too.** Its output is "Thanksgiving dinner for 12", and its nodes use the dish Products.
+  - *Proposed* (R4b H3, `menu.json`): a menu makes a meal Product counted in `{guest}`, with one scale param (guests). Each course is a `use` whose amount is written for the default guest count; `serve-course` ops order the courses with `after` edges and carry eating time as a passive duration for the scheduler. The dishes' own plating steps stay in the dishes.
+  - *Proposed* (H3; operator: both): **portions.** A dish Product may carry a serving fact as a conversion (`8 {serving}` = `1 {pie}`); a menu that asks for `6 {serving}` goes through it. A menu may override it by writing the Product's own unit (soup: `6 [cup_us]`, 1 cup per guest as a starter). A recipe whose param is already `{serving}` takes the demand directly.
 
 ## Version (immutable, content-addressed)
 - **Identity:**
@@ -115,6 +117,7 @@ erDiagram
   - **People make the choices,** and every choice is recorded. An author may bake a choice in (a pin) or defer it to Cook time (a `choice`). A deferred choice is resolved, in order, by a parent recipe that fixes it, the cook's explicit pick, a saved preference, then the author's default. The expansion lists every decision with who made it: the up-front prompts for a Cook.
   - **A parent may fix a child's choice:** `"choose": { "stock": "bought" }` on the `use` (paths relative to the child). Unfixed choices bubble up as one flat list of prompts, so nesting doesn't multiply forks.
   - **Saved preferences** pick only among offered options: per recipe (`"demi-glace-beef/stock": "bought"`) or per Product and pin (`"stock-chicken": "stock-chicken-brown-pressure-cooked"`), matched by equality. If several options match, the default stands and the cook is asked.
+  - *Proposed* (R4b H3): an option that is a `use` may `bind` the parent's inputs into the child's open inputs, like a plain `use` (the menu's sugar into whichever whipped cream the cook picks).
   - **Forks** are for real divergence (an author's edits), not for enumerating combinations of choices.
 - **Anonymous intermediates:**
   - Ports don't need a named Product. "The dry mix" can stay local.
@@ -172,6 +175,8 @@ erDiagram
   - The parent asks for a quantity of Product P.
   - The scaler solves for the child's scale factor in reverse topological order, from sinks to sources.
   - In the linear case this is closed-form. With discrete or piecewise rules it iterates and may produce surplus, which is shown to the user.
+  - *Proposed* (R4b H3): **whole batches.** A scale param may declare `step` (`"step": "1 {pie}"`): a parent's demand rounds up to a whole number of steps, and the selection shows what is made (6 servings of pie is ¾ pie, so 1 pie). A root `--set` is not rounded.
+  - **Shared batches** (*Settled* by the operator 2026-10-13, R4b H3: automatic, recorded, and the cook can split): uses anywhere in one expansion that pin the same recipe at the same version, for the same port, measure, and state, with the same resolved choices, are made **once at the summed demand**. Each use keeps a portion node with its own edge, so a parent's "the rest" stays relative to its own share. Uses that `bind` parent inputs never batch. The merge is a decision (`batch:<impl>` = `together` | `separate`, default together) in the expansion's list; the cook can keep them separate. Different states (whipped cream, soft vs stiff) are different batches; splitting one batch mid-process is a different recipe shape (*Open*).
 - **Units:**
   - Dimensional (mass, volume, count, and named units), with US customary and metric both first-class.
   - Conversions *across* dimensions (volume ↔ mass ↔ count) only go through Product facts. Never use a global density.

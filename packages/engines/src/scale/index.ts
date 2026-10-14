@@ -2,14 +2,17 @@ import {
   type MeasureKey,
   type Quantity,
   type Rational,
+  type Term,
   ZERO,
   add,
   ceil,
   cmp,
+  convertQuantity,
   displayQuantity,
   displayRational,
   div,
   isNamedUnit,
+  measureKey,
   parseQuantity,
   pluralizeNamed,
   rat,
@@ -19,6 +22,7 @@ import {
   unitDef,
 } from "@honestonions/recipe-schema";
 import type { Expansion, XNode } from "../core/expand.ts";
+import { type Library, conversionsOf } from "../core/library.ts";
 
 export interface ShoppingLine {
   readonly product: string;
@@ -42,30 +46,21 @@ interface Acc {
   approx: boolean;
 }
 
-/** Combined list of everything to buy: leaf inputs and chosen options, excluding utility and parent-fed inputs. */
-export function shoppingList(exp: Expansion): ShoppingList {
-  const groups = new Map<string, { acc: Map<MeasureKey, Acc>; parts: { path: string; qty: string }[]; unq: { path: string; text: string }[] }>();
+/**
+ * Combined list of everything to buy: leaf inputs and chosen options, excluding utility and parent-fed inputs.
+ * With a library, one Product's amounts in different dimensions merge through its conversion facts.
+ */
+export function shoppingList(exp: Expansion, lib?: Library): ShoppingList {
+  const groups = new Map<string, { terms: Term[]; parts: { path: string; qty: string }[]; unq: { path: string; text: string }[] }>();
   const add1 = (product: string, path: string, q: Quantity | undefined, text?: string) => {
-    const g = groups.get(product) ?? { acc: new Map<MeasureKey, Acc>(), parts: [] as { path: string; qty: string }[], unq: [] as { path: string; text: string }[] };
+    const g = groups.get(product) ?? { terms: [] as Term[], parts: [] as { path: string; qty: string }[], unq: [] as { path: string; text: string }[] };
     groups.set(product, g);
     if (!q) {
       g.unq.push({ path, text: text ?? "to taste" });
       return;
     }
     g.parts.push({ path, qty: displayQuantity(q) });
-    for (const t of q.terms) {
-      const b = termToBase(t);
-      if (!b) continue;
-      const a = g.acc.get(b.key) ?? { base: ZERO, hiBase: ZERO, biggest: ZERO, approx: false };
-      a.base = add(a.base, b.lo);
-      a.hiBase = add(a.hiBase, b.hi ?? b.lo);
-      a.approx ||= t.approx;
-      if (cmp(b.lo, a.biggest) > 0) {
-        a.biggest = b.lo;
-        if (t.unit) a.unit = t.unit;
-      }
-      g.acc.set(b.key, a);
-    }
+    g.terms.push(...q.terms);
   };
   const optional: { path: string; product?: string; text?: string }[] = [];
   for (const n of exp.nodes) visitNode(n, add1);
@@ -77,9 +72,43 @@ export function shoppingList(exp: Expansion): ShoppingList {
     } else if (d.node.kind === "input" || d.node.kind === "use") optional.push({ path: d.path, product: d.node.product });
   }
   const lines = [...groups.entries()]
-    .map(([product, g]) => ({ product, totals: [...g.acc.entries()].map(([key, a]) => showTotal(key, a)), parts: g.parts, unquantified: g.unq }))
+    .map(([product, g]) => {
+      const acc = accumulate(lib ? merged(g.terms, conversionsOf(lib, product)) : g.terms);
+      return { product, totals: [...acc.entries()].map(([key, a]) => showTotal(key, a)), parts: g.parts, unquantified: g.unq };
+    })
     .sort((a, b) => a.product.localeCompare(b.product));
   return { lines, optional };
+}
+
+function accumulate(terms: readonly Term[]): Map<MeasureKey, Acc> {
+  const acc = new Map<MeasureKey, Acc>();
+  for (const t of terms) {
+    const b = termToBase(t);
+    if (!b) continue;
+    const a = acc.get(b.key) ?? { base: ZERO, hiBase: ZERO, biggest: ZERO, approx: false };
+    a.base = add(a.base, b.lo);
+    a.hiBase = add(a.hiBase, b.hi ?? b.lo);
+    a.approx ||= t.approx;
+    if (cmp(b.lo, a.biggest) > 0) {
+      a.biggest = b.lo;
+      if (t.unit) a.unit = t.unit;
+    }
+    acc.set(b.key, a);
+  }
+  return acc;
+}
+
+/** Re-expresses every term in one measure, if the Product's facts allow; the measure with the most contributions wins. */
+function merged(terms: readonly Term[], facts: Parameters<typeof convertQuantity>[2]): readonly Term[] {
+  const keys = [...new Set(terms.map(measureKey))];
+  if (keys.length < 2 || !facts.length) return terms;
+  const count = (k: MeasureKey) => terms.filter((t) => measureKey(t) === k).length;
+  for (const key of [...keys].sort((a, b) => count(b) - count(a))) {
+    const like = { terms: [terms.find((t) => measureKey(t) === key)!] };
+    const out = terms.map((t) => (measureKey(t) === key ? t : convertQuantity({ terms: [t] }, like, facts)?.terms[0]));
+    if (out.every((t) => t !== undefined)) return out as Term[];
+  }
+  return terms;
 }
 
 function visitNode(n: XNode, add1: (product: string, path: string, q: Quantity | undefined, text?: string) => void): void {

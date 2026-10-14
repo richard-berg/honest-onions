@@ -152,7 +152,7 @@
     - **Later refinements:**
       - Product purchase units (bottle, bag, stick);
       - concrete named units, so that scaling up converts "pinches" into sensible measures;
-      - merging one Product's lines across dimensions (575 g + 1½ cups buttermilk) through its conversion facts.
+      - merging one Product's lines across dimensions (575 g + 1½ cups buttermilk) through its conversion facts (done in H3; the merged total is marked approximate).
   - **Done (2026-10-11):**
     - `fixtures/recipes/whipped-cream.json` (3 Implementations, 3 parents);
     - `staples.json` (display names);
@@ -180,7 +180,7 @@
         - substitution is one way (buttermilk can come from powder + water, never the reverse);
         - tag the allergens a recipe has, never `x-free`;
         - scaling outside a pinned Implementation's `applies` range is an issue, never a silent switch.
-      - **Workflow:** `pnpm hon check`, `pnpm hon expand <impl> [--set k=v --select product=impl --choose path=opt --optional]`, `pnpm hon deps <product>`, `pnpm test`, `pnpm typecheck`. Engine changes go in `packages/engines` with tests; schema changes in `packages/recipe-schema`. If the content of `chocolate-pots-de-creme` changes, recompute its hash independently (the Python check: sorted-key compact JSON, SHA-256) before updating the test.
+      - **Workflow:** `pnpm hon check`, `pnpm hon expand <impl> [--set k=v --select product=impl --choose path=opt --optional]`, `pnpm hon review <impl>` (menus), `pnpm hon deps <product>`, `pnpm test`, `pnpm typecheck`. Engine changes go in `packages/engines` with tests; schema changes in `packages/recipe-schema`. If the content of `chocolate-pots-de-creme` changes, recompute its hash independently (the Python check: sorted-key compact JSON, SHA-256) before updating the test.
       - **Finish:** put open questions for the operator in the fixture's `expect.open`, update this handoff list and the domain model (*Proposed* for new notation), and commit with explicit paths (other sessions edit this repo). Never push without the operator's OK.
     - **H1. Pie-dough and crust cluster** → `fixtures/recipes/pie-dough.json`. **Done 2026-10-11; operator reviewed** (answers in the fixture's `expect.resolved`; what's left in `expect.open` belongs to H3).
       - **Outcome:**
@@ -228,7 +228,18 @@
         1. **`choice` options that are `use`s**, each pinned, with a per-option quantity.
         2. **Demand in grams** against a stock that yields 3000 g (the source's "0.25 recipe", converted by the author).
         3. **Byproducts:** stock yields cooked meat or fat that nothing consumes; add a lint case.
-    - **H3. Dinner menu (R4b exit)** → `fixtures/recipes/menu.json`. Needs H1 and H2.
+    - **H3. Dinner menu (R4b exit)** → `fixtures/recipes/menu.json`. Needs H1 and H2. **Done 2026-10-13; awaiting operator review** (run `pnpm hon review menu-fall-dinner`; questions in the fixture's `expect.open`).
+      - **Outcome:**
+        - Menu (operator, 2026-10-13): roasted broccoli soup; Perfect Risotto with flaky buttermilk biscuits; apple-pecan pie with whipped cream; 6 guests. One Implementation, `menu-fall-dinner`, makes the Product `dinner` (`{guest}`); its nodes `use` the four dishes and a `choice` of whipped-cream methods, and three `serve-course` ops order the courses (`after`), with eating time as passive duration for R5.
+        - Portions, three ways (operator: a Product default that the menu can override): the apple pie's serving fact (`8 {serving} = 1 {pie}`, from the source); the soup at 1 cup per guest, written in its own unit, over its authored 1½-cup serving; the risotto in its recipe's own `{serving}`. Menu amounts are written for 6 guests and scale linearly.
+        - Perfect Risotto now offers the unsalted homemade brown stock as a `choice` (an author's call; bought stays the default), so the menu's `choose` gives the soup and the risotto homemade stock.
+        - Engine:
+          - **shared batches:** uses with the same pinned recipe, version, port, measure, state, and resolved choices (and no `bind`) are made once at the summed demand; each use becomes a portion node with its own edge. Recorded as a decision (`batch:<impl>` = together | separate) that the cook can override. Nested batches settle by re-expansion. The menu's stock: about 2304 g of the 3000 g recipe for 0.9 qt + 1½ qt. The risotto's stiff cream and the pie's soft cream stay apart (operator: different peak, different batch);
+          - **whole batches:** a param may declare `step` (the apple-pecan pie: `1 {pie}`); a parent's demand rounds up, and the selection shows what's made (6 servings → 1 pie; 10 guests → 2 pies and the whole dough batch);
+          - choice options that are uses may `bind` the parent's inputs (the menu's sugar into the cream's open sweetener);
+          - the shopping list merges one Product's measures across dimensions through its conversion facts (butter: sticks, tablespoons, cups; FDC stick and cup facts in `staples.json`);
+          - `pnpm hon review <impl>`: the expansion, the merged shopping list, allergens per course (a shared batch counts toward every course it serves), and reverse deps of the sub-recipe Products the courses share.
+          - 77 tests.
       - **Goal:** one meal as an Implementation whose nodes `use` the dishes, for the operator to review. This closes R4b: the operator confirms or revises the notation and the composition rules.
       - **Suggested menu** (confirm with the operator first): Creamy Roasted Broccoli Soup with Buttermilk (homemade stock) → Chicken Breasts with a pan sauce (same stock) plus Flaky Buttermilk Biscuits → Apple-Pecan Bourbon-Caramel Pie with whipped cream. That shares stock, buttermilk, butter, and cream across courses.
       - **Modeling questions:**

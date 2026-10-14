@@ -1,0 +1,211 @@
+{
+  "format": "recipe-graph/0-draft",
+  "fixture": {
+    "id": "menu",
+    "status": "draft-1: R4b composition corpus, handoff H3 (dinner menu, R4b exit); for operator review",
+    "exercises": [
+      "A meal as an Implementation: its nodes use the dishes, scaled by one param (guests); courses run in order through 'after' edges",
+      "Portions three ways: a Product's serving fact (apple pie: 8 servings = 1 pie, from the source), a menu amount in the Product's own unit that overrides the Product's serving (soup: 1 cup per guest as a starter, not the 1 1/2-cup bowl), and the recipe's own servings (risotto)",
+      "Whole batches: the pie is made in whole pies (param step), so 6 servings (3/4 pie) round up to 1 pie, and the surplus shows",
+      "A parent fixes a child's choice: the menu chooses homemade brown chicken stock for the soup and the risotto",
+      "A shared batch: both courses pin the same stock recipe with the same resolved choices, so it is made once at the summed demand (about 2304 g of the 3000 g batch), split by edges; the cook can keep them separate",
+      "Not batched: the risotto's stiff whipped cream and the pie's soft whipped cream (different states)",
+      "A choice whose options are pinned uses that bind the parent's sugar into the child's open sweetener (pie cream: mixer, by hand, or blender)",
+      "One shopping list across courses, merging one Product's sticks, tablespoons, and cups through its conversion facts (butter)",
+      "Review output: allergens per course, and reverse dependencies of the sub-recipe Products the courses share (stock, buttermilk, whipped cream)"
+    ]
+  },
+  "sources": [
+    {
+      "id": "src-menu",
+      "title": "Fall dinner menu (composed for the fixture)",
+      "publisher": "operator, 2026-10-13",
+      "license_status": "original"
+    }
+  ],
+  "products": [
+    {
+      "id": "dinner",
+      "name": "dinner",
+      "provenance": { "status": "original", "note": "Role: a whole meal, counted in {guest}." }
+    }
+  ],
+  "implementations": [
+    {
+      "id": "menu-fall-dinner",
+      "name": "Fall dinner: roasted broccoli soup; Parmesan risotto with buttermilk biscuits; apple-pecan pie with whipped cream",
+      "produces": [{ "port": "out", "product": "dinner", "qty": "6 {guest}" }],
+      "params": { "guests": { "kind": "scale", "default": "6 {guest}" } },
+      "provenance": { "status": "original", "hadPrimarySource": [{ "ref": "src-menu" }], "authored": ["params.guests.default"] },
+      "notes": ["Every amount is written for 6 guests and scales with them. The dishes' own steps (ladle, plate, slice) stay in the dishes; the menu only orders the courses."],
+      "nodes": [
+        {
+          "id": "soup",
+          "kind": "use",
+          "product": "broccoli-soup",
+          "qty": "6 [cup_us]",
+          "measured": "after",
+          "select": { "implementation": "soup-roasted-broccoli-buttermilk" },
+          "choose": { "stock": "chicken-homemade" },
+          "note": "1 cup per guest as a starter, in place of the Product's 1 1/2-cup serving",
+          "provenance": { "status": "original", "spans": ["src-menu"], "authored": ["qty", "choose"] }
+        },
+        {
+          "id": "main",
+          "kind": "use",
+          "product": "risotto-parmesan",
+          "qty": "6 {serving}",
+          "measured": "after",
+          "select": { "implementation": "risotto-perfect" },
+          "choose": { "stock": "homemade" },
+          "note": "the recipe's own servings, one per guest",
+          "provenance": { "status": "original", "spans": ["src-menu"], "authored": ["qty", "choose"] }
+        },
+        {
+          "id": "biscuits",
+          "kind": "use",
+          "product": "biscuits",
+          "qty": "12 {biscuit}",
+          "measured": "after",
+          "select": { "implementation": "biscuits-flaky-buttermilk" },
+          "note": "2 per guest",
+          "provenance": { "status": "original", "spans": ["src-menu"], "authored": ["qty"] }
+        },
+        {
+          "id": "dessert",
+          "kind": "use",
+          "product": "apple-pie",
+          "qty": "6 {serving}",
+          "measured": "after",
+          "select": { "implementation": "apple-pie-pecan-bourbon-caramel" },
+          "note": "the Product's serving: a large slice, 1/8 of a pie",
+          "provenance": { "status": "original", "spans": ["src-menu"], "authored": ["qty"] }
+        },
+        {
+          "id": "cream_sugar",
+          "kind": "input",
+          "product": "sugar-granulated",
+          "qty": "1 [tbs_us]",
+          "note": "lightly sweetened",
+          "provenance": { "status": "original", "spans": ["src-menu"], "authored": ["qty"] }
+        },
+        {
+          "id": "cream",
+          "kind": "choice",
+          "default": "mixer",
+          "options": {
+            "mixer": {
+              "product": "whipped-cream",
+              "state": { "peak": "soft" },
+              "qty": "3/4 [cup_us]",
+              "measured": "before",
+              "select": { "implementation": "whipped-cream-electric-mixer" },
+              "bind": { "sweetener": { "from": "cream_sugar" } }
+            },
+            "hand": {
+              "product": "whipped-cream",
+              "state": { "peak": "soft" },
+              "qty": "3/4 [cup_us]",
+              "measured": "before",
+              "select": { "implementation": "whipped-cream-by-hand" },
+              "bind": { "sweetener": { "from": "cream_sugar" } }
+            },
+            "blender": {
+              "product": "whipped-cream",
+              "state": { "peak": "soft" },
+              "qty": "3/4 [cup_us]",
+              "measured": "before",
+              "select": { "implementation": "whipped-cream-blender" },
+              "bind": { "sweetener": { "from": "cream_sugar" } }
+            }
+          },
+          "note": "2 tablespoons of cream per guest, whipped to soft peaks",
+          "provenance": { "status": "original", "spans": ["src-menu"], "authored": ["options", "default"] }
+        },
+        {
+          "id": "first_course",
+          "kind": "op",
+          "technique": "serve-course",
+          "in": ["soup"],
+          "text": "First course: {soup}.",
+          "time": { "attention": "passive", "duration": "15-20 min" },
+          "provenance": { "status": "original", "spans": ["src-menu"], "authored": ["time"], "note": "the duration is the guests eating; the cook is free" }
+        },
+        {
+          "id": "main_course",
+          "kind": "op",
+          "technique": "serve-course",
+          "in": ["main", "biscuits"],
+          "after": ["first_course"],
+          "text": "Main course: {main}, with {biscuits}.",
+          "time": { "attention": "passive", "duration": "25-35 min" },
+          "provenance": { "status": "original", "spans": ["src-menu"], "authored": ["time"] }
+        },
+        {
+          "id": "dessert_course",
+          "kind": "op",
+          "technique": "serve-course",
+          "in": ["dessert", "cream"],
+          "after": ["main_course"],
+          "text": "Dessert: {dessert}, each slice with a spoonful of {cream}.",
+          "time": { "attention": "passive", "duration": "15-20 min" },
+          "provenance": { "status": "original", "spans": ["src-menu"], "authored": ["time"] }
+        }
+      ],
+      "outputs": { "out": { "from": "dessert_course" } }
+    }
+  ],
+  "expect": {
+    "select": [
+      { "case": "menu-fall-dinner", "then": "the menu fixes homemade stock for the soup and the risotto (by: parent); the pie cream's method is the cook's choice (mixer by default); the risotto's wine, the pie's syrup, and the optional garnishes are the cook's as usual" },
+      { "case": "menu-fall-dinner --choose cream=blender", "then": "an issue: 3/4 cup is below the blender's 1-cup minimum; never a silent switch" }
+    ],
+    "scale": [
+      { "case": "soup", "then": "6 cups of a 10-cup recipe (x 3/5); asking for 6 {serving} instead would use the Product's 1 1/2 cups each: 9 cups" },
+      { "case": "main", "then": "6 of the recipe's 4 servings (x 3/2): 2 1/4 cups rice, 1 1/2 qt stock, 1 1/8 cups cream whipped stiff" },
+      { "case": "biscuits", "then": "12 of 9 (x 4/3)" },
+      { "case": "dessert", "then": "6 servings is about 3/4 pie through the Product's fact; whole pies only, so 1 pie (2 servings over)" },
+      { "case": "--set guests=\"10 {guest}\"", "then": "10 servings is 1 1/4 pies: 2 pies, which pulls 2 crusts, the whole Easy Pie Dough batch" }
+    ],
+    "batch": [
+      { "case": "menu-fall-dinner", "then": "batch:stock-chicken-brown-pressure-cooked makes about 2304 g (864 g for the soup's 0.9 qt, 1440 g for the risotto's 1 1/2 qt; x 0.768 of the batch); each course's portion is an edge with its own amount" },
+      { "case": "menu-fall-dinner --choose batch:stock-chicken-brown-pressure-cooked=separate", "then": "the stock is made twice, once per course, and the decision is recorded as the cook's" },
+      { "case": "whipped cream", "then": "two mixer expansions: the risotto's stiff and the pie's soft; different states never share a batch" }
+    ],
+    "shopping": [
+      { "case": "butter", "then": "risotto, biscuits, pie dough (in sticks), and the caramel merge into one line in tablespoons or cups through butter's stick fact (FDC: 1 stick = 113 g, 1 cup = 227 g)" },
+      { "case": "buttermilk", "then": "the soup's 9/10 cup and the biscuits' 1 2/3 cups, both bought, on one line" },
+      { "case": "heavy cream", "then": "the risotto's whipped cream, the pie's egg wash and caramel, and the pie cream on one line" }
+    ],
+    "allergens": [
+      { "case": "soup", "then": "dairy (buttermilk); the homemade stock adds none" },
+      { "case": "main", "then": "dairy" },
+      { "case": "biscuits", "then": "dairy, gluten, wheat" },
+      { "case": "dessert", "then": "dairy, egg, gluten, tree nut, wheat" }
+    ],
+    "schedule": [
+      { "case": "stock", "then": "keeps 7 days in the fridge: made a day or more ahead, it leaves the critical path" },
+      { "case": "dessert", "then": "the pie cools 2-3 hours and the dough chills at least 2 hours, so the pie starts in the morning or the day before" },
+      { "case": "main", "then": "the risotto is served at once (storage max 0 s) and takes about 40 minutes, so the cook starts it during the first course; the biscuits bake at 400 °F before the soup is served" },
+      { "case": "dessert cream", "then": "whipped cream keeps 2 hours in the fridge: whip it during the main course or just before" }
+    ],
+    "open": [
+      "Per-guest notation: amounts are written for the default 6 guests and scale linearly. Is that enough, or should a menu write '1 [cup_us] per {guest}' (the equipment notation) so the portion reads directly?",
+      "Where portions live: a Product's serving fact (apple pie), the menu's own amount (soup), or the recipe's {serving} param (risotto). The risotto's {serving} is its author's portion; it matches the menu's demand by unit name, without a Product fact. Should every dish Product carry a serving fact, and should a param's {serving} defer to it?",
+      "Whole batches: only the apple-pecan pie declares 'step: 1 {pie}' so far. Should every pie (and any recipe tied to one pan) declare it? A root --set isn't rounded; should it be?",
+      "Shared batches are found by matching pinned recipe, version, port, measure, state, and resolved choices. Uses that bind parent inputs (the pots de crème's sugar) never batch. Is that the right key? Holds are ignored: a tighter hold on one use applies to the whole batch (R5).",
+      "Splitting a batch mid-process (whip all the cream to soft peaks, take out the pie's share, whip the rest stiff for the risotto) is a real technique, but a different recipe shape; not modeled (operator, 2026-10-13: different peak = different batch).",
+      "A shared batch's leftover (3000 g batch, 2304 g used) isn't shown as surplus yet; the stock is made at the summed demand. Should a batch prefer whole recipe batches (for stock, the full 3000 g, with about 700 g left over to freeze)? That would be a 'step' on the stock's param.",
+      "Merging a Product's amounts across dimensions marks the result approximate, even for an exact named unit (1 stick = 1/2 cup). Should exact unit facts be flagged as exact?",
+      "Course timing: the 'serve-course' ops carry eating time as passive duration, so the scheduler (R5) can start the risotto during the soup. Is a course an op, or a separate meal-plan structure?"
+    ],
+    "resolved": [
+      "Menu (operator, 2026-10-13): roasted broccoli soup; Perfect Risotto with flaky buttermilk biscuits; apple-pecan bourbon-caramel pie with whipped cream; 6 guests by default.",
+      "Portions (operator): both. A Product may carry a default serving fact, and the menu may override it by writing the Product's own unit.",
+      "Shared batches (operator): same pinned recipe, version, and resolved choices make one batch with the summed demand and split edges, recorded as a decision the cook can override (separate).",
+      "Stock (operator): homemade brown chicken stock for the soup and the risotto, fixed by the menu's 'choose'. The risotto offers it as an author's option (its source names only low-sodium broth; the ChefSteps stock is unsalted).",
+      "Pie cream (operator): a choice of mixer, by hand, or blender; mixer by default.",
+      "Whipped cream at different peaks never shares a batch (operator)."
+    ]
+  }
+}

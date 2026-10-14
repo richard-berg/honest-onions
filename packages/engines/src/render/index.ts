@@ -1,6 +1,6 @@
 import { type Implementation, type Node, type Quantity, type StorageEntry, contentId, displayQuantity, displayRational, parseQuantity } from "@honestonions/recipe-schema";
-import { type Expansion, type Library, type XNode, pinLabel, productName, topoOrder } from "../core/index.ts";
-import type { ShoppingList } from "../scale/index.ts";
+import { type Expansion, type Library, type XNode, allergens, dependents, ownersOf, pinLabel, productName, topoOrder } from "../core/index.ts";
+import { type ShoppingList, shoppingList } from "../scale/index.ts";
 
 const qtyText = (q: string | Quantity | undefined) =>
   q === undefined ? "" : typeof q === "string" ? (q.startsWith("$") || q === "remainder" ? q : displayQuantity(parseQuantity(q))) : displayQuantity(q);
@@ -106,7 +106,15 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
     L.push("", "sub-recipe choices:");
     for (const s of exp.selections) {
       const tag = s.override ? " (what-if override)" : "";
-      L.push(`  ${s.at}${s.option ? `:${s.option}` : ""}: ${productName(lib, s.product)}${Object.keys(s.state).length ? ` [${Object.values(s.state).join(", ")}]` : ""}, ${displayQuantity(s.demand)} (${s.measured}) → ${s.impl}${tag}${s.problems.length ? `\n      problems: ${s.problems.join("; ")}` : ""}`);
+      const made = s.made ? ` (makes ${displayQuantity(s.made)})` : "";
+      const batch = s.batch ? ` (from ${s.batch})` : "";
+      L.push(`  ${s.at}${s.option ? `:${s.option}` : ""}: ${productName(lib, s.product)}${Object.keys(s.state).length ? ` [${Object.values(s.state).join(", ")}]` : ""}, ${displayQuantity(s.demand)} (${s.measured}) → ${s.impl}${made}${batch}${tag}${s.problems.length ? `\n      problems: ${s.problems.join("; ")}` : ""}`);
+    }
+  }
+  if (exp.batches.length) {
+    L.push("", "shared batches:");
+    for (const b of exp.batches) {
+      L.push(`  ${b.path}: ${productName(lib, b.product)}, ${displayQuantity(b.made)}, for ${b.members.map((m) => `${m.path} (${displayQuantity(m.demand)})`).join(", ")}`);
     }
   }
   if (exp.decisions.length) {
@@ -141,7 +149,7 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
 function edgeText(e: { from: string; qty?: Quantity | "remainder"; asNeeded?: boolean }, exp: Expansion): string {
   const src = exp.nodes.find((n) => n.path === e.from || e.from.startsWith(n.path + "."));
   let label = e.from;
-  if (src && (src.node.kind === "input" || src.node.kind === "choice") && src.qty) label = `${displayQuantity(src.qty)} ${e.from}`;
+  if (src && (src.node.kind === "input" || src.node.kind === "choice" || src.batch) && src.qty) label = `${displayQuantity(src.qty)} ${e.from}`;
   if (e.qty) label += ` (${e.qty === "remainder" ? "the rest" : displayQuantity(e.qty)}${e.asNeeded ? ", as needed" : ""})`;
   return label;
 }
@@ -149,7 +157,7 @@ function edgeText(e: { from: string; qty?: Quantity | "remainder"; asNeeded?: bo
 export function renderShopping(list: ShoppingList, lib: Library): string {
   const L = ["shopping list:"];
   for (const line of list.lines) {
-    const total = [...line.totals, ...line.unquantified.map((u) => u.text)].join(" + ");
+    const total = [...line.totals, ...new Set(line.unquantified.map((u) => u.text))].join(" + ");
     L.push(`  - ${productName(lib, line.product)}: ${total}`);
     if (line.parts.length + line.unquantified.length > 1) {
       for (const p of line.parts) L.push(`      ${p.qty}  ← ${p.path}`);
@@ -163,3 +171,33 @@ export function renderShopping(list: ShoppingList, lib: Library): string {
 }
 
 export type { XNode };
+
+const containsText = (m: Map<string, string[]>, lib: Library) => [...m].map(([a, ps]) => `${a} (${ps.map((p) => productName(lib, p)).join(", ")})`).join("; ") || "no listed allergens";
+
+/** One pass for review: the expansion, the merged shopping list, allergens per top-level node, and reverse deps of what courses share. */
+export function renderReview(exp: Expansion, lib: Library): string {
+  const root = lib.implementations.get(exp.root)!;
+  const L = [renderExpansion(exp, lib), "", renderShopping(shoppingList(exp, lib), lib), "", "allergens by course:"];
+  for (const n of root.nodes) {
+    if (n.kind !== "use" && n.kind !== "choice") continue;
+    if (exp.dropped.some((d) => d.path === n.id)) continue;
+    L.push(`  ${n.id}: ${containsText(allergens(exp, lib, (p) => ownersOf(exp, p).includes(n.id)), lib)}`);
+  }
+  L.push(`  all: ${containsText(allergens(exp, lib), lib)}`);
+  const owners = new Map<string, Set<string>>();
+  for (const s of exp.selections) {
+    if (s.at.startsWith("batch:")) continue;
+    const set = owners.get(s.product) ?? new Set<string>();
+    for (const o of ownersOf(exp, s.at)) set.add(o);
+    owners.set(s.product, set);
+  }
+  const shared = [...owners].filter(([, o]) => o.size > 1);
+  if (shared.length) {
+    L.push("", "shared sub-recipe Products:");
+    for (const [product, o] of shared) {
+      L.push(`  ${productName(lib, product)} (${[...o].join(", ")}); depends on it:`);
+      for (const d of dependents(lib, product)) L.push(`    ${d.impl}  [${d.pin}]${d.via.length > 1 ? `  (via ${d.via.slice(1).join(" → ")})` : ""}`);
+    }
+  }
+  return L.join("\n");
+}

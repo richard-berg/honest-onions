@@ -7,6 +7,10 @@ import {
   type Rational,
   type UseNode,
   ONE,
+  ZERO,
+  add,
+  ceil,
+  cmp,
   compareQuantities,
   convertQuantity,
   formatQuantity,
@@ -71,6 +75,8 @@ export interface XNode {
   bought?: boolean;
   /** A `use` whose pinned Implementation can't serve it; bought instead, with an issue. */
   unresolved?: boolean;
+  /** A `use` served from a shared batch: this node is its portion. */
+  batch?: string;
   inputs: XEdge[];
   after: string[];
 }
@@ -88,6 +94,20 @@ export interface Selection {
   /** The option key, when the use is a choice option. */
   readonly option?: string;
   readonly problems: readonly string[];
+  /** What the child makes, in its param units, when whole steps round the demand up. */
+  readonly made?: Quantity;
+  /** The shared batch this use takes its portion from. */
+  readonly batch?: string;
+}
+
+/** One sub-recipe made once for several uses: same Implementation, version, port, state, and resolved choices. */
+export interface Batch {
+  readonly path: string;
+  readonly impl: string;
+  readonly product: string;
+  /** The summed demand in the child's param units, rounded up to whole steps. */
+  readonly made: Quantity;
+  readonly members: readonly { readonly path: string; readonly demand: Quantity }[];
 }
 
 export interface Dropped {
@@ -104,8 +124,27 @@ export interface Expansion {
   readonly selections: readonly Selection[];
   /** Every choice and optional node, with how it was resolved: the up-front prompts for a Cook. */
   readonly decisions: readonly Decision[];
+  readonly batches: readonly Batch[];
   readonly dropped: readonly Dropped[];
   readonly issues: readonly string[];
+}
+
+/** A use expanded into its pinned recipe; batching may later merge it with others. */
+interface Sub {
+  readonly path: string;
+  readonly use: UseNode;
+  readonly base: XNode;
+  readonly parent: Frame;
+  readonly child: Implementation;
+  readonly port: string;
+  readonly demand: Quantity;
+  /** The demand in the child's param units, before rounding. */
+  readonly measure: Quantity;
+  readonly state: Readonly<Record<string, string>>;
+  key?: string | null;
+  batch?: string;
+  /** The decisions inside this use's own expansion, kept when it joins a batch. */
+  inner?: Decision[];
 }
 
 type Binding = { from?: string; product?: string; qty?: Quantity | "remainder" };
@@ -136,9 +175,12 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
   const selections: Selection[] = [];
   const decisions: Decision[] = [];
   const aliases = new Map<string, string>();
+  let subs: Sub[] = [];
+  const batches = new Map<string, Batch>();
 
   const rootParams = initParams(root, opts.params ?? {}, issues);
   visit({ impl: root, prefix: "", factor: rootParams.factor, quantities: rootParams.quantities, state: rootParams.state, bindings: {}, fixed: new Map(), stack: [root.id], approx: false });
+  batchShared();
 
   const present = new Set(nodes.map((n) => n.path));
   const resolve = (ref: string): string | undefined => {
@@ -180,7 +222,130 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     seq.map((n) => ({ ...n, id: n.path })),
     (n) => depsOf(n),
   ).map(({ id: _id, ...n }) => n as XNode);
-  return { root: rootId, factor: rootParams.factor, nodes: ordered, selections, decisions, dropped, issues };
+  return { root: rootId, factor: rootParams.factor, nodes: ordered, selections, decisions, batches: [...batches.values()], dropped, issues };
+
+  /** The batch key of a use: same recipe, version, port, measure, state, and resolved choices; null if it binds parent inputs. */
+  function keyOf(s: Sub): string | null {
+    if (Object.keys(s.use.bind ?? {}).length) return null;
+    const inner = decisions.filter((d) => d.path.startsWith(`${s.path}/`)).map((d) => `${d.path.slice(s.path.length + 1)}=${d.option}`).sort();
+    const version = "implementation" in s.use.select ? (s.use.select.version ?? "") : "";
+    return JSON.stringify([s.child.id, version, s.port, s.use.measured, Object.entries(s.state).sort(), inner]);
+  }
+
+  /** Removes everything expanded under `prefix` (a use's or a batch's path). */
+  function prune(prefix: string): void {
+    const under = (p: string) => p.startsWith(`${prefix}/`);
+    const keep = <T>(list: T[], at: (x: T) => string) => list.splice(0, list.length, ...list.filter((x) => !under(at(x))));
+    keep(nodes, (n) => n.path);
+    keep(selections, (s) => s.at);
+    keep(decisions, (d) => d.path);
+    keep(dropped, (d) => d.path);
+    keep(issues, (i) => i);
+    subs = subs.filter((s) => !under(s.path));
+    for (const k of [...aliases.keys()]) if (under(k)) aliases.delete(k);
+  }
+
+  /**
+   * Makes a sub-recipe once for every use with the same batch key: one expansion at the summed
+   * demand, and a portion node per use. The cook can keep them separate (`batch:<impl>=separate`).
+   */
+  function batchShared(): void {
+    const names = new Map<string, string>();
+    const separate = new Set<string>();
+    const depth = (p: string) => p.split("/").length;
+    for (let round = 0; round < 100; round++) {
+      for (const s of subs) if (s.key === undefined) s.key = keyOf(s);
+      const groups = new Map<string, Sub[]>();
+      for (const s of subs) if (s.key && !separate.has(s.key)) groups.set(s.key, [...(groups.get(s.key) ?? []), s]);
+      for (const key of names.keys()) if (!groups.has(key) && !separate.has(key)) groups.set(key, []);
+      const changed = [...groups.entries()]
+        .filter(([key, g]) => {
+          const name = names.get(key);
+          const current = name ? (batches.get(name)?.members.map((m) => m.path) ?? []) : [];
+          return g.length > 1 ? g.map((s) => s.path).join("|") !== current.join("|") : current.length > 0;
+        })
+        .sort(([, a], [, b]) => Math.max(0, ...a.map((s) => depth(s.path))) - Math.max(0, ...b.map((s) => depth(s.path))));
+      const next = changed[0];
+      if (!next) return;
+      const [key, group] = next;
+      let name = names.get(key);
+      if (name !== undefined && group.length < 2) {
+        names.delete(key);
+        decisions.splice(decisions.findIndex((d) => d.path === name), 1);
+        dissolve(name, group[0]);
+        continue;
+      }
+      if (name === undefined) {
+        const stem = `batch:${group[0]!.child.id}`;
+        const taken = new Set(names.values());
+        name = stem;
+        for (let i = 2; taken.has(name); i++) name = `${stem}-${i}`;
+        names.set(key, name);
+        const pick = opts.choose?.[name];
+        if (pick !== undefined && pick !== "together" && pick !== "separate") issues.push(`${name}: unknown option ${pick}`);
+        const option = pick === "separate" ? "separate" : "together";
+        decisions.push({ path: name, impl: rootId, options: ["together", "separate"], option, by: pick === option ? "cook" : "default" });
+        if (option === "separate") {
+          separate.add(key);
+          continue;
+        }
+      }
+      rebuild(name, group);
+    }
+    issues.push("batching did not settle");
+  }
+
+  /** Removes a batch's own expansion and selection. */
+  function unbatch(name: string): void {
+    prune(name);
+    issues.splice(0, issues.length, ...issues.filter((i) => !i.startsWith(`${name}: `)));
+    selections.splice(0, selections.length, ...selections.filter((s) => s.at !== name));
+    batches.delete(name);
+  }
+
+  /** A batch left with one use (or none) dissolves: that use expands on its own again. */
+  function dissolve(name: string, s: Sub | undefined): void {
+    unbatch(name);
+    if (s?.batch !== name) return;
+    nodes.splice(nodes.findIndex((n) => n.path === s.path), 1);
+    selections.splice(selections.findIndex((x) => x.at === s.path), 1);
+    subs = subs.filter((x) => x !== s);
+    expandUse(s.use, s.path, s.parent, s.base);
+  }
+
+  function rebuild(name: string, group: Sub[]): void {
+    unbatch(name);
+    const [first] = group as [Sub, ...Sub[]];
+    for (const s of group) {
+      if (s.batch === name) continue;
+      s.inner = decisions.filter((d) => d.path.startsWith(`${s.path}/`));
+      prune(s.path);
+      issues.splice(0, issues.length, ...issues.filter((i) => !i.startsWith(`${s.path}: `)));
+      const at = selections.findIndex((x) => x.at === s.path);
+      selections[at] = { ...selections[at]!, problems: [], batch: name };
+      aliases.delete(s.path);
+      nodes.push({ ...s.base, product: s.use.product, qty: s.demand, batch: name, inputs: [{ from: `${name}/${s.child.outputs[s.port]!.from}`, qty: s.demand }] });
+      s.batch = name;
+    }
+    const { child, use, state } = first;
+    const param = parseQuantity(demandParam(child, use.measured)![1].default);
+    const sum = group.reduce((acc, s) => add(acc, quantityRatio(s.measure, param)!), ZERO);
+    const measure = scaled(param, sum, group.some((s) => s.measure.terms[0]!.approx));
+    const problems = check(child, use, measure, { ...state }, first.parent);
+    const sel: Selection = { at: name, product: use.product, state, demand: measure, measured: use.measured, impl: child.id, override: false, problems: problems.map((p) => p.text) };
+    const at = selections.push(sel) - 1;
+    for (const p of problems) issues.push(`${name}: ${child.id}: ${p.text}`);
+    const fixed = new Map((first.inner ?? []).map((d) => [d.path.slice(first.path.length + 1), d.option]));
+    const made = expandChild(child, use.measured, measure, measure, { ...state }, name, {}, fixed, [...first.parent.stack, child.id], first.parent.approx);
+    if (made) selections[at] = { ...sel, made };
+    // The batch reproduces the first use's decisions; keep who made them.
+    for (const [i, d] of decisions.entries()) {
+      if (!d.path.startsWith(`${name}/`)) continue;
+      const orig = first.inner?.find((o) => o.path === `${first.path}/${d.path.slice(name.length + 1)}`);
+      if (orig) decisions[i] = { ...d, by: orig.by, ...(orig.ambiguous ? { ambiguous: true } : {}) };
+    }
+    batches.set(name, { path: name, impl: child.id, product: use.product, made: made ?? measure, members: group.map((s) => ({ path: s.path, demand: s.demand })) });
+  }
 
   /** Parent's fix, then the cook's pick, then a saved preference, then the author's default. */
   function decide(f: Frame, node: Node, path: string, options: string[], fallback: string, cookAll?: string): string | undefined {
@@ -328,23 +493,15 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     const implId = pin.implementation;
     const child = lib.implementations.get(implId);
     const problems = child ? check(child, use, demand, state, f) : [{ text: `unknown implementation ${implId}`, fatal: true }];
-    selections.push({ ...selection, problems: problems.map((p) => p.text) });
+    const sel: Selection = { ...selection, problems: problems.map((p) => p.text) };
+    const at = selections.push(sel) - 1;
     for (const p of problems) issues.push(`${path}: ${implId}: ${p.text}`);
     if (!child || problems.some((p) => p.fatal)) {
       nodes.push({ ...base, product: use.product, qty: demand, unresolved: true });
       return;
     }
-    const [pname, param] = demandParam(child, use.measured)!;
-    const port = portFor(lib, child, use.product)!;
-    const measure = inParamUnits(demand, param.default, use, child, port.port)!;
-    const factor = quantityRatio(measure, parseQuantity(param.default))!;
-    const approx = f.approx || measure.terms[0]!.approx;
-    const quantities = new Map<string, Quantity>([[pname, demand]]);
-    const childState: Record<string, string> = {};
-    for (const [k, p] of Object.entries(child.params)) {
-      if (p.kind === "state") childState[k] = state[stateKey(k, p.of)] ?? p.default;
-      else if (k !== pname) quantities.set(k, scaled(parseQuantity(p.default), factor, approx));
-    }
+    const port = portFor(lib, child, use.product)!.port;
+    const measure = inParamUnits(demand, demandParam(child, use.measured)![1].default, use, child, port)!;
     const bindings: Record<string, Binding> = {};
     for (const [k, b] of Object.entries(use.bind ?? {})) {
       bindings[k] = {
@@ -356,8 +513,37 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     // The outermost recipe's fix wins; keys under this use's id address the child.
     const fixed = new Map(Object.entries(use.choose ?? {}));
     for (const [k, v] of f.fixed) if (k.startsWith(`${use.id}/`)) fixed.set(k.slice(use.id.length + 1), v);
-    visit({ impl: child, prefix: `${path}/`, factor, quantities, state: childState, bindings, fixed, stack: [...f.stack, child.id], approx });
-    aliases.set(path, `${path}/${child.outputs[port.port]!.from}`);
+    const made = expandChild(child, use.measured, measure, demand, state, path, bindings, fixed, [...f.stack, child.id], f.approx);
+    if (made) selections[at] = { ...sel, made };
+    subs.push({ path, use, base, parent: f, child, port, demand, measure, state });
+    aliases.set(path, `${path}/${child.outputs[port]!.from}`);
+  }
+
+  /** Visits a pinned child at a demand in its param units; returns what it makes when whole steps round the demand up. */
+  function expandChild(
+    child: Implementation,
+    measured: "before" | "after",
+    measure: Quantity,
+    shown: Quantity,
+    state: Readonly<Record<string, string>>,
+    path: string,
+    bindings: Readonly<Record<string, Binding>>,
+    fixed: ReadonlyMap<string, string>,
+    stack: readonly string[],
+    approxIn: boolean,
+  ): Quantity | undefined {
+    const [pname, param] = demandParam(child, measured)!;
+    const made = param.step ? roundUp(measure, parseQuantity(param.step)) : measure;
+    const factor = quantityRatio(made, parseQuantity(param.default))!;
+    const approx = approxIn || made.terms[0]!.approx;
+    const quantities = new Map<string, Quantity>([[pname, made === measure ? shown : made]]);
+    const childState: Record<string, string> = {};
+    for (const [k, p] of Object.entries(child.params)) {
+      if (p.kind === "state") childState[k] = state[stateKey(k, p.of)] ?? p.default;
+      else if (k !== pname) quantities.set(k, scaled(parseQuantity(p.default), factor, approx));
+    }
+    visit({ impl: child, prefix: `${path}/`, factor, quantities, state: childState, bindings, fixed, stack, approx });
+    return made === measure ? undefined : made;
   }
 
   /** The parent's demand in the child's param units; only output measures convert, through the child's output facts, then the Product's. */
@@ -410,6 +596,22 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     const parsed = parseQuantity(q);
     return fixed ? parsed : scaled(parsed, f.factor, f.approx);
   }
+}
+
+/** The root's top-level nodes a path belongs to; a shared batch belongs to every use it serves. */
+export function ownersOf(exp: Expansion, path: string): string[] {
+  const head = path.split("/")[0]!;
+  const batch = exp.batches.find((b) => b.path === head);
+  return batch ? [...new Set(batch.members.flatMap((m) => ownersOf(exp, m.path)))] : [head.split(".")[0]!];
+}
+
+/** Rounds up to a whole number of steps (at least one); the same object when it is already whole. */
+function roundUp(q: Quantity, step: Quantity): Quantity {
+  const r = quantityRatio(q, step);
+  if (!r) return q;
+  const n = ceil(r);
+  if (cmp(n, r) === 0 && cmp(n, ZERO) > 0) return q;
+  return scaleQuantity(step, cmp(n, ONE) < 0 ? ONE : n);
 }
 
 function scaled(q: Quantity, factor: Rational, approx: boolean): Quantity {

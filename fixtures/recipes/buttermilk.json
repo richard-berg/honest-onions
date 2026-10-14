@@ -130,7 +130,17 @@
     { "id": "waffles", "name": "waffles" },
     { "id": "biscuits", "name": "biscuits" },
     { "id": "cornbread", "name": "cornbread" },
-    { "id": "broccoli-soup", "name": "roasted broccoli soup" },
+    {
+      "id": "broccoli-soup",
+      "name": "roasted broccoli soup",
+      "conversions": [
+        {
+          "qty": "1 {serving}",
+          "equals": "3/2 [cup_us]",
+          "provenance": { "authored": ["equals"], "note": "a main-course bowl; the source gives only its yield (about 10 cups). A menu may ask for less (H3: 1 cup per guest as a starter)" }
+        }
+      ]
+    },
     { "id": "flour-tortillas", "name": "flour tortillas" }
   ],
   "implementations": [

@@ -8,6 +8,7 @@ import {
   compareQuantities,
   contentId,
   parseQuantity,
+  quantityRatio,
 } from "@honestonions/recipe-schema";
 
 /** Short label for a pin: the Implementation id, or "buy" ("buy:sku"). */
@@ -132,6 +133,9 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
     }
     for (const p of impl.produces) {
       for (const entry of impl.outputs[p.port]?.storage ?? []) loosens(`${impl.id} output ${p.port}`, "storage", entry, p.product);
+    }
+    for (const [k, p] of Object.entries(impl.params)) {
+      if (p.step && !quantityRatio(parseQuantity(p.step), parseQuantity(p.default))) issues.push(`${impl.id}: param ${k} step ${p.step} not comparable with ${p.default}`);
     }
   }
   return { products, implementations, byProduct, issues };

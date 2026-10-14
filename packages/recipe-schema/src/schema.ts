@@ -109,7 +109,7 @@ const PlainOption = z.strictObject({
   inputs: z.array(OptionInput).optional(),
 });
 /** An option that is a `use`: pinned like one, with its own quantity. */
-const UseOption = z.strictObject({ product: Id, state: State.optional(), qty: QtyStr, measured: Measured, select: Pin });
+const UseOption = z.strictObject({ product: Id, state: State.optional(), qty: QtyStr, measured: Measured, select: Pin, bind: z.record(z.string(), Bind).optional() });
 const ChoiceOption = z.union([UseOption, PlainOption]);
 
 const ChoiceNode = z.strictObject({
@@ -165,6 +165,8 @@ const Param = z.strictObject({
   of: z.string().optional(),
   default: z.string(),
   measures: z.enum(["input", "output"]).optional(),
+  /** Made only in whole multiples of this (one 9-inch pie); a parent's demand rounds up, and the surplus is reported. */
+  step: QtyStr.optional(),
 });
 
 const Output = z.strictObject({

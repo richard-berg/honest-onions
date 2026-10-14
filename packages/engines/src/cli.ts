@@ -4,18 +4,20 @@ import { join, resolve } from "node:path";
 import { Bundle, canonicalProblems, contentId, parseStrictJson } from "@honestonions/recipe-schema";
 import { type Preferences, allergens, buildLibrary, dependents, expand, graphIssues, productName } from "./core/index.ts";
 import { shoppingList } from "./scale/index.ts";
-import { renderExpansion, renderImplementation, renderShopping } from "./render/index.ts";
+import { renderExpansion, renderImplementation, renderReview, renderShopping } from "./render/index.ts";
 
 const USAGE = `usage: pnpm hon <command> [options]
   check                        validate every fixture (strict JSON, schema, canonical rules, graph)
   show <impl>                  one recipe as a card
   expand <impl> [opts]         inline sub-recipes, scaled, plus a shopping list
+  review <impl> [opts]         expand, plus allergens per course and reverse deps of shared sub-recipes (menus)
   deps <product>               recipes that depend on a Product (directly or through pinned sub-recipes) [first pin]
 options:
   --fixtures <dir>             default: fixtures/recipes
   --set k=v                    root param (state value or canonical quantity, e.g. servings="16 {serving}")
   --select product=impl        what-if: replace the pin (authoring); impl "buy" pins a purchase
-  --choose path=option         the cook's pick for a choice ("include"/"omit" for an optional node)
+  --choose path=option         the cook's pick for a choice ("include"/"omit" for an optional node;
+                               "together"/"separate" for a shared batch, e.g. batch:<impl>=separate)
   --prefs <file.json>          saved preferences: { "choices": { "impl/node": option }, "pins": { product: pin } }
   --optional                   include optional items`;
 
@@ -76,10 +78,15 @@ function main(argv: string[]): number {
       console.log(renderImplementation(impl, lib));
       return 0;
     }
-    case "expand": {
+    case "expand":
+    case "review": {
       const exp = expand(lib, opts.args[0] ?? "", { params: opts.set, select: opts.select, choose: opts.choose, includeOptional: opts.optional, ...(opts.prefs ? { prefs: opts.prefs } : {}) });
+      if (cmd === "review") {
+        console.log(renderReview(exp, lib));
+        return exp.issues.length ? 1 : 0;
+      }
       const contains = [...allergens(exp, lib)].map(([a, ps]) => `${a} (${ps.map((p) => productName(lib, p)).join(", ")})`);
-      console.log(renderExpansion(exp, lib) + "\n\n" + renderShopping(shoppingList(exp), lib) + `\n\ncontains: ${contains.join("; ") || "no listed allergens"}`);
+      console.log(renderExpansion(exp, lib) + "\n\n" + renderShopping(shoppingList(exp, lib), lib) + `\n\ncontains: ${contains.join("; ") || "no listed allergens"}`);
       return exp.issues.length ? 1 : 0;
     }
     case "deps": {
