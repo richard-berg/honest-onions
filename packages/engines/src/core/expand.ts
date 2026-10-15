@@ -15,8 +15,10 @@ import {
   convertQuantity,
   formatQuantity,
   parseQuantity,
+  parseRate,
   quantityRatio,
   scaleQuantity,
+  sub,
 } from "@honestonions/recipe-schema";
 import { type Library, conversionsOf, pinLabel, portFor } from "./library.ts";
 import { refOf, topoOrder } from "./graph.ts";
@@ -96,6 +98,8 @@ export interface Selection {
   readonly problems: readonly string[];
   /** What the child makes, in its param units, when whole steps round the demand up. */
   readonly made?: Quantity;
+  /** What's left over after the demand, in the demand's units. */
+  readonly surplus?: Quantity;
   /** The shared batch this use takes its portion from. */
   readonly batch?: string;
 }
@@ -344,7 +348,10 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     for (const p of problems) issues.push(`${name}: ${child.id}: ${p.text}`);
     const fixed = new Map((first.inner ?? []).map((d) => [d.path.slice(first.path.length + 1), d.option]));
     const made = expandChild(child, use.measured, measure, measure, { ...state }, name, {}, fixed, [...first.parent.stack, child.id], first.parent.approx);
-    if (made) selections[at] = { ...sel, made };
+    if (made) {
+      const surplus = minus(made, measure);
+      selections[at] = { ...sel, made, ...(surplus ? { surplus } : {}) };
+    }
     // The batch reproduces the first use's decisions; keep who made them.
     for (const [i, d] of decisions.entries()) {
       if (!d.path.startsWith(`${name}/`)) continue;
@@ -442,7 +449,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
             continue;
           }
           const xn: XNode = { ...base, option: key, ...(option.product ? { product: option.product } : {}) };
-          if (option.qty) xn.qty = scaled(parseQuantity(option.qty), f.factor, f.approx);
+          if (option.qty) xn.qty = qty(option.qty, f, false);
           nodes.push(xn);
           continue;
         }
@@ -514,14 +521,18 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       bindings[k] = {
         ...(b.from ? { from: f.prefix + b.from } : {}),
         ...(b.product ? { product: b.product } : {}),
-        ...(b.qty ? { qty: b.qty === "remainder" ? "remainder" : scaled(parseQuantity(b.qty), f.factor, f.approx) } : {}),
+        ...(b.qty ? { qty: b.qty === "remainder" ? "remainder" : qty(b.qty, f, false) } : {}),
       };
     }
     // The outermost recipe's fix wins; keys under this use's id address the child.
     const fixed = new Map(Object.entries(use.choose ?? {}));
     for (const [k, v] of f.fixed) if (k.startsWith(`${use.id}/`)) fixed.set(k.slice(use.id.length + 1), v);
     const made = expandChild(child, use.measured, measure, demand, state, path, bindings, fixed, [...f.stack, child.id], f.approx);
-    if (made) selections[at] = { ...sel, made };
+    if (made) {
+      const back = convertQuantity(made, demand, outputFacts(use, child, port));
+      const surplus = back && minus(back, demand);
+      selections[at] = { ...sel, made, ...(surplus ? { surplus } : {}) };
+    }
     subs.push({ path, use, base, parent: f, child, port, demand, measure, state });
     aliases.set(path, `${path}/${child.outputs[port]!.from}`);
   }
@@ -555,9 +566,12 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
 
   /** The parent's demand in the child's param units; only output measures convert, through the child's output facts, then the Product's. */
   function inParamUnits(demand: Quantity, paramDefault: string, use: UseNode, child: Implementation, port: string): Quantity | undefined {
+    return convertQuantity(demand, parseQuantity(paramDefault), outputFacts(use, child, port));
+  }
+
+  function outputFacts(use: UseNode, child: Implementation, port: string) {
     const made = child.produces.find((p) => p.port === port)!.product;
-    const facts = use.measured === "after" ? [...(child.outputs[port]?.conversions ?? []), ...conversionsOf(lib, made)] : [];
-    return convertQuantity(demand, parseQuantity(paramDefault), facts);
+    return use.measured === "after" ? [...(child.outputs[port]?.conversions ?? []), ...conversionsOf(lib, made)] : [];
   }
 
   /** Why the pinned Implementation can't serve this use. Fatal problems leave the use unexpanded (bought). */
@@ -589,7 +603,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     if (typeof item === "string") return { from: f.prefix + item };
     return {
       from: f.prefix + item.from,
-      ...(item.qty ? { qty: item.qty === "remainder" ? "remainder" : scaled(parseQuantity(item.qty), f.factor, f.approx) } : {}),
+      ...(item.qty ? { qty: item.qty === "remainder" ? "remainder" : qty(item.qty, f, false) } : {}),
       ...(item.as_needed ? { asNeeded: true } : {}),
     };
   }
@@ -600,9 +614,23 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       if (!v) throw new Error(`${f.impl.id}: unknown param ${q}`);
       return v;
     }
+    const rate = parseRate(q);
+    if (rate) {
+      const per = [...f.quantities.values()].find((v) => v.terms.length === 1 && v.terms[0]!.unit === rate.per)?.terms[0];
+      if (!per) throw new Error(`${f.impl.id}: no param counted in ${rate.per} for ${q}`);
+      return scaled(rate.qty, per.lo, f.approx || per.approx);
+    }
     const parsed = parseQuantity(q);
     return fixed ? parsed : scaled(parsed, f.factor, f.approx);
   }
+}
+
+/** a - b in a's unit when both are single terms of one measure and a is bigger; else undefined. */
+function minus(a: Quantity, b: Quantity): Quantity | undefined {
+  const [x, y] = [a.terms[0]!, b.terms[0]!];
+  if (a.terms.length !== 1 || b.terms.length !== 1 || x.unit !== y.unit) return undefined;
+  const d = sub(x.lo, y.hi ?? y.lo);
+  return cmp(d, ZERO) > 0 ? { terms: [{ approx: x.approx || y.approx, lo: d, ...(x.unit ? { unit: x.unit } : {}) }] } : undefined;
 }
 
 /** Every node an output draws on through data edges, shared batches included. */

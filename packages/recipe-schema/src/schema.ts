@@ -1,11 +1,14 @@
 import * as z from "zod";
-import { isCanonicalQuantity, parsePer } from "./quantity.ts";
+import { isCanonicalQuantity, isCanonicalRate, parsePer } from "./quantity.ts";
+import { isNamedUnit, unitDef } from "./units.ts";
 
 const Id = z.string().regex(/^[a-z0-9][a-z0-9_-]*$/, "ids are lowercase [a-z0-9_-]");
 const QtyStr = z.string().refine(isCanonicalQuantity, { message: "not a canonical quantity" });
+/** A quantity, or an amount per unit of a param ("1 [cup_us] per {guest}"). */
+const Amount = z.string().refine((s) => isCanonicalQuantity(s) || isCanonicalRate(s), { message: "not a canonical quantity or rate" });
 const ParamRef = z.string().regex(/^\$[a-z_][a-z0-9_]*$/);
-const QtyField = z.union([QtyStr, ParamRef]);
-const EdgeQty = z.union([QtyStr, z.literal("remainder")]);
+const QtyField = z.union([Amount, ParamRef]);
+const EdgeQty = z.union([Amount, z.literal("remainder")]);
 const Loose = z.record(z.string(), z.unknown());
 const State = z.record(z.string(), z.union([z.string(), z.array(z.string())]));
 const Measured = z.enum(["before", "after"]);
@@ -104,12 +107,12 @@ const OptionInput = z.strictObject({ product: Id, qty: QtyStr, state: State.opti
 const PlainOption = z.strictObject({
   product: Id.optional(),
   state: State.optional(),
-  qty: QtyStr.optional(),
+  qty: Amount.optional(),
   qty_text: z.string().optional(),
   inputs: z.array(OptionInput).optional(),
 });
 /** An option that is a `use`: pinned like one, with its own quantity. */
-const UseOption = z.strictObject({ product: Id, state: State.optional(), qty: QtyStr, measured: Measured, select: Pin, bind: z.record(z.string(), Bind).optional() });
+const UseOption = z.strictObject({ product: Id, state: State.optional(), qty: Amount, measured: Measured, select: Pin, bind: z.record(z.string(), Bind).optional() });
 const ChoiceOption = z.union([UseOption, PlainOption]);
 
 const ChoiceNode = z.strictObject({
@@ -187,7 +190,7 @@ const EquipmentCount = z.string().refine((s) => parsePer(s) !== undefined || isC
 export const Implementation = z.strictObject({
   id: Id,
   name: z.string().optional(),
-  produces: z.array(z.strictObject({ port: z.string(), product: Id, state: State.optional(), qty: QtyStr.optional() })).min(1),
+  produces: z.array(z.strictObject({ port: z.string(), product: Id, state: State.optional(), qty: Amount.optional() })).min(1),
   params: z.record(z.string(), Param),
   applies: z.record(z.string(), z.strictObject({ min: QtyStr.optional(), max: QtyStr.optional() })).optional(),
   tags: z.array(z.string()).optional(),
@@ -209,6 +212,8 @@ export const Product = z.strictObject({
   conversions: z.array(Conversion).optional(),
   /** Allergens of the bought form; a made Product's allergens come from its expanded leaves. */
   allergens: z.array(Id).optional(),
+  /** Units a shopper buys it in (sticks, pounds); the shopping list picks the biggest that wastes at most one of the smallest. */
+  purchase_units: z.array(z.string().refine((u) => unitDef(u) !== undefined || isNamedUnit(u), { message: "unknown unit" })).optional(),
   storage: Storage.optional(),
   provenance: Provenance.optional(),
 });

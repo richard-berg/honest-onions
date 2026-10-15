@@ -1,9 +1,14 @@
-import { type Implementation, type Node, type Quantity, type StorageEntry, contentId, displayQuantity, displayRational, parseQuantity } from "@honestonions/recipe-schema";
+import { type Implementation, type Node, type Quantity, type StorageEntry, contentId, displayQuantity, displayRational, parseQuantity, parseRate } from "@honestonions/recipe-schema";
 import { type Expansion, type Library, type XNode, allergens, dependents, pinLabel, productName, topoOrder, upstream } from "../core/index.ts";
 import { type ShoppingList, shoppingList } from "../scale/index.ts";
 
+const rateText = (q: string) => {
+  const r = parseRate(q);
+  return r ? `${displayQuantity(r.qty)} per ${r.per.slice(1, -1)}` : undefined;
+};
+
 const qtyText = (q: string | Quantity | undefined) =>
-  q === undefined ? "" : typeof q === "string" ? (q.startsWith("$") || q === "remainder" ? q : displayQuantity(parseQuantity(q))) : displayQuantity(q);
+  q === undefined ? "" : typeof q === "string" ? (q.startsWith("$") || q === "remainder" ? q : (rateText(q) ?? displayQuantity(parseQuantity(q)))) : displayQuantity(q);
 
 /** Fills "{id}" placeholders with Product names (inputs, uses, choices) or state values. */
 export function fillText(
@@ -107,7 +112,7 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
     L.push("", "sub-recipe choices:");
     for (const s of exp.selections) {
       const tag = s.override ? " (what-if override)" : "";
-      const made = s.made ? ` (makes ${displayQuantity(s.made)})` : "";
+      const made = s.made ? ` (makes ${displayQuantity(s.made)}${s.surplus ? `; ${displayQuantity(s.surplus)} over` : ""})` : "";
       const batch = s.batch ? ` (from ${s.batch})` : "";
       L.push(`  ${s.at}${s.option ? `:${s.option}` : ""}: ${productName(lib, s.product)}${Object.keys(s.state).length ? ` [${Object.values(s.state).join(", ")}]` : ""}, ${displayQuantity(s.demand)} (${s.measured}) → ${s.impl}${made}${batch}${tag}${s.problems.length ? `\n      problems: ${s.problems.join("; ")}` : ""}`);
     }
@@ -121,6 +126,17 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
   if (exp.decisions.length) {
     L.push("", "decisions:");
     for (const d of exp.decisions) L.push(`  ${d.path} = ${d.option} (${d.by}${d.ambiguous ? ", ambiguous: ask" : ""}) of ${d.options.join(" | ")}`);
+  }
+  const root = lib.implementations.get(exp.root);
+  if (root && root.produces.length > 1) {
+    L.push("", "outputs:");
+    for (const p of root.produces) {
+      const from = root.outputs[p.port]!.from;
+      // An output from a node the recipe also draws a set amount from is what's left of it.
+      const rest = root.nodes.some((n) => "in" in n && n.in?.some((i) => typeof i !== "string" && i.from === from && i.qty && i.qty !== "remainder"));
+      const over = exp.selections.find((s) => s.at === from)?.surplus;
+      L.push(`  ${p.port}: ${productName(lib, p.product)} ← ${exp.outputs[p.port] ?? from}${rest ? ` (left over: ${over ? displayQuantity(over) : "none"})` : ""}`);
+    }
   }
   L.push("", "steps:");
   let i = 0;

@@ -1,4 +1,4 @@
-import type { Implementation, InItem, Node } from "@honestonions/recipe-schema";
+import { type Implementation, type InItem, type Node, parseQuantity, parseRate } from "@honestonions/recipe-schema";
 
 export function refOf(item: InItem): string {
   return typeof item === "string" ? item : item.from;
@@ -28,6 +28,20 @@ export function graphIssues(impl: Implementation): string[] {
   }
   const slots = new Set(Object.keys(impl.equipment ?? {}));
   const params = impl.params;
+  const paramUnits = new Set(Object.values(params).flatMap((p) => (p.kind === "state" ? [] : parseQuantity(p.default).terms.map((t) => t.unit))));
+  const rateOk = (n: Node, q: string | undefined) => {
+    const r = q === undefined ? undefined : parseRate(q);
+    if (r && !paramUnits.has(r.per)) at(n, `${q}: no param counted in ${r.per}`);
+  };
+  for (const n of nodes) {
+    if (n.kind === "input" || n.kind === "use") rateOk(n, n.qty);
+    if (n.kind === "choice") for (const o of Object.values(n.options)) rateOk(n, o.qty);
+    if ("in" in n) for (const i of n.in ?? []) if (typeof i !== "string") rateOk(n, i.qty);
+    if (n.kind === "use" || n.kind === "choice") {
+      const binds = n.kind === "use" ? [n.bind] : Object.values(n.options).map((o) => ("bind" in o ? o.bind : undefined));
+      for (const b of binds.flatMap((x) => Object.values(x ?? {}))) rateOk(n, b.qty);
+    }
+  }
   for (const n of nodes) {
     for (const d of dependencies(n)) if (!ids.has(d)) at(n, `unknown input or 'after' ${JSON.stringify(d)}`);
     if (n.kind === "op") {

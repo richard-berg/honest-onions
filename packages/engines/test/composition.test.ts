@@ -481,8 +481,24 @@ describe("menu composition", () => {
       { option: "homemade", by: "parent" },
     ]);
     expect(decided(exp, "cream")).toMatchObject({ option: "mixer", by: "default" });
-    expect(exp.outputs).toEqual({ soup: "soup/serve", main: "main/serve", biscuits: "biscuits/cool", dessert: "plate_dessert" });
+    expect(exp.outputs).toEqual({ soup: "soup/serve", main: "main/serve", biscuits: "biscuits/cool", dessert: "plate_dessert", leftover_pie: "dessert/cool" });
     expect(node(exp, "plate_dessert")!.inputs.map((e) => e.from)).toEqual(["dessert/cool", "cream/high"]);
+  });
+
+  it("amounts are per guest: each use's rate times the guests param", () => {
+    const ten = expand(lib, MENU, { params: { guests: "10 {guest}" } });
+    expect(ten.issues).toEqual([]);
+    expect(["soup", "main", "biscuits", "dessert", "cream"].map((at) => displayQuantity(sel(ten, at).demand))).toEqual(["10 cups", "10 servings", "20 biscuits", "10 servings", "20 tbsp"]);
+    expect(displayQuantity(node(ten, "cream_sugar")!.qty!)).toBe("5 tsp");
+    const menu = lib.implementations.get(MENU)!;
+    const bad = { ...menu, id: "menu-bad-rate", nodes: menu.nodes.map((n) => (n.id === "soup" ? { ...n, qty: "1 [cup_us] per {table}" } : n)) } as Implementation;
+    expect(graphIssues(bad)).toEqual(["menu-bad-rate/soup: 1 [cup_us] per {table}: no param counted in {table}"]);
+  });
+
+  it("the leftover pie is an output: what the plated dessert doesn't take from the whole pie", () => {
+    expect(displayQuantity(sel(expand(lib, MENU), "dessert").surplus!)).toBe("about 2 servings");
+    expect(sel(expand(lib, MENU, { params: { guests: "8 {guest}" } }), "dessert").surplus).toBeUndefined();
+    expect(displayQuantity(sel(expand(lib, MENU, { params: { guests: "10 {guest}" } }), "dessert").surplus!)).toBe("about 6 servings");
   });
 
   it("two dishes that pin the same stock recipe share one batch at exactly the summed demand, split by edges", () => {
@@ -522,7 +538,7 @@ describe("menu composition", () => {
     const exp = expand(lib, MENU);
     expect(node(exp, "cream/sweetener")).toMatchObject({ boundFrom: "cream_sugar", inputs: [{ from: "cream_sugar" }] });
     expect(sel(exp, "cream")).toMatchObject({ option: "mixer", impl: "whipped-cream-electric-mixer" });
-    expect(expand(lib, MENU, { choose: { cream: "blender" } }).issues).toEqual(["cream: whipped-cream-blender: 3/4 [cup_us] is below its min 1 [cup_us]"]);
+    expect(expand(lib, MENU, { choose: { cream: "blender" } }).issues).toEqual(["cream: whipped-cream-blender: 12 [tbs_us] is below its min 1 [cup_us]"]);
   });
 
   it("portions: the Product's serving (pie), the menu's own amount (soup), or the recipe's servings (risotto)", () => {
@@ -531,7 +547,7 @@ describe("menu composition", () => {
     expect(displayQuantity(node(exp, "soup/broccoli")!.qty!)).toBe("1⅕ lb");
     expect(displayQuantity(node(exp, "main/rice")!.qty!)).toBe("2¼ cups");
     const menu = lib.implementations.get(MENU)!;
-    const byServing = { ...menu, id: "menu-soup-servings", nodes: menu.nodes.map((n) => (n.id === "soup" ? { ...n, qty: "6 {serving}" } : n)) } as Implementation;
+    const byServing = { ...menu, id: "menu-soup-servings", nodes: menu.nodes.map((n) => (n.id === "soup" ? { ...n, qty: "1 {serving} per {guest}" } : n)) } as Implementation;
     const soup = expand(withImpls(byServing), "menu-soup-servings");
     // The Product's 1½-cup serving: 9 cups of a 10-cup recipe, approximate.
     expect(displayQuantity(node(soup, "soup/broccoli")!.qty!)).toBe("about 1¾ lb");
@@ -557,11 +573,23 @@ describe("menu composition", () => {
     expect(withImpls(bad).issues).toEqual(["pie-bad-step: param pies step 100 g not comparable with 1 {pie}"]);
   });
 
-  it("the shopping list merges one Product's sticks, tablespoons, and cups through its conversion facts", () => {
+  it("the shopping list merges one Product's measures through its facts, then totals in its biggest sensible purchase unit", () => {
     const exp = expand(lib, MENU);
     const butter = (l: ReturnType<typeof shoppingList>) => l.lines.find((x) => x.product === "butter-unsalted")!.totals;
     expect(butter(shoppingList(exp))).toHaveLength(2);
-    expect(butter(shoppingList(exp, lib))).toEqual(["45 tbsp (need about 44⅜)"]);
+    // About 5½ sticks: 2 lb would waste more than a stick, so sticks.
+    expect(butter(shoppingList(exp, lib))).toEqual(["6 sticks (need about 5½)"]);
+    const sticks = (n: string): Implementation => ({
+      id: `butter-${n}`,
+      produces: [{ port: "out", product: "butter-unsalted" }],
+      params: { n: { kind: "scale", default: "1" } },
+      nodes: [{ id: "b", kind: "input", product: "butter-unsalted", qty: `${n} {stick}` }],
+      outputs: { out: { from: "b" } },
+    });
+    const l = withImpls(sticks("15"), sticks("5"));
+    // 3¾ lb: 4 lb wastes one stick, which is fine.
+    expect(butter(shoppingList(expand(l, "butter-15"), l))).toEqual(["4 lb (need about 3¾)"]);
+    expect(butter(shoppingList(expand(l, "butter-5"), l))).toEqual(["5 sticks"]);
     // No fact links a count of onions to grams, so those stay apart.
     expect(shoppingList(exp, lib).lines.find((x) => x.product === "onion-yellow")!.totals).toHaveLength(2);
   });

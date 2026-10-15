@@ -150,7 +150,7 @@
   - **Exit:** the operator reviews the expanded menu, shopping list, and reverse dependencies, then confirms or revises the notation and the composition rules.
   - **Shopping list (operator OK 2026-10-11):** each total rounds up to a whole unit of its largest contribution, with the exact need alongside.
     - **Later refinements:**
-      - Product purchase units (bottle, bag, stick);
+      - Product purchase units (bottle, bag, stick): started in H3 (butter in pounds or sticks);
       - concrete named units, so that scaling up converts "pinches" into sensible measures;
       - merging one Product's lines across dimensions (575 g + 1½ cups buttermilk) through its conversion facts (done in H3; the merged total is marked approximate).
   - **Done (2026-10-11):**
@@ -231,7 +231,7 @@
     - **H3. Dinner menu (R4b exit)** → `fixtures/recipes/menu.json`. Needs H1 and H2. **Done 2026-10-13; operator review in progress 2026-10-14** (run `pnpm hon review menu-fall-dinner`; questions in the fixture's `expect.open`, answers in `expect.resolved`).
       - **Outcome:**
         - Menu (operator, 2026-10-13): roasted broccoli soup; Perfect Risotto with flaky buttermilk biscuits; apple-pecan pie with whipped cream; 6 guests. One Implementation, `menu-fall-dinner`, has one output per dish (operator 2026-10-14: no course hierarchy); its nodes `use` the four dishes and a `choice` of whipped-cream methods, and its only step plates the pie with the cream.
-        - Portions, three ways (operator: a Product default that the menu can override): the apple pie's serving fact (`8 {serving} = 1 {pie}`, from the source); the soup at 1 cup per guest, written in its own unit, over its authored 1½-cup serving; the risotto in its recipe's own `{serving}`. Menu amounts are written for 6 guests and scale linearly.
+        - Portions, three ways (operator: a Product default that the menu can override): the apple pie's serving fact (`8 {serving} = 1 {pie}`, from the source); the soup at 1 cup per guest, written in its own unit, over its authored 1½-cup serving; the risotto in its recipe's own `{serving}`. Menu amounts are per-guest rates (`"1 [cup_us] per {guest}"`; operator 2026-10-14: real data over notes). The pie's whole-pie surplus is a `leftover_pie` output.
         - Perfect Risotto now offers the unsalted homemade brown stock as a `choice` (an author's call; bought stays the default), so the menu's `choose` gives the soup and the risotto homemade stock.
         - Engine:
           - **shared batches:** uses with the same pinned recipe, version, port, measure, state, and resolved choices (and no `bind`) are made once at the summed demand; each use becomes a portion node with its own edge. Recorded as a decision (`batch:<impl>` = together | separate) that the cook can override. Nested batches settle by re-expansion. The menu's stock: about 2304 g of the 3000 g recipe for 0.9 qt + 1½ qt. The risotto's stiff cream and the pie's soft cream stay apart (operator: different peak, different batch);
@@ -239,7 +239,9 @@
           - choice options that are uses may `bind` the parent's inputs (the menu's sugar into the cream's open sweetener);
           - the shopping list merges one Product's measures across dimensions through its conversion facts (butter: sticks, tablespoons, cups; FDC stick and cup facts in `staples.json`);
           - `pnpm hon review <impl>`: the expansion, the merged shopping list, allergens per output (traced back through data edges, so a shared batch counts toward every dish it feeds), and reverse deps of the sub-recipe Products that outputs share.
-          - 77 tests.
+          - rates: any recipe amount may be `<quantity> per {unit}` of a param, multiplied by the param's value; a whole step's surplus is reported in the parent's units;
+          - purchase units: butter totals in pounds or sticks (the biggest that wastes at most one stick), not 45 tbsp;
+          - 79 tests.
       - **Goal:** one meal as an Implementation whose nodes `use` the dishes, for the operator to review. This closes R4b: the operator confirms or revises the notation and the composition rules.
       - **Suggested menu** (confirm with the operator first): Creamy Roasted Broccoli Soup with Buttermilk (homemade stock) → Chicken Breasts with a pan sauce (same stock) plus Flaky Buttermilk Biscuits → Apple-Pecan Bourbon-Caramel Pie with whipped cream. That shares stock, buttermilk, butter, and cream across courses.
       - **Modeling questions:**

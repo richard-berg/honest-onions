@@ -203,3 +203,19 @@ export function parsePer(s: string): { count: Rational; per: string } | undefine
   const m = /^(\d+(?:\/\d+)?) per (\{[a-z][a-z0-9-]*\})$/.exec(s);
   return m ? { count: parseRational(m[1]!), per: m[2]! } : undefined;
 }
+
+/** An amount per unit of a param: "1 [cup_us] per {guest}". */
+export function parseRate(s: string): { qty: Quantity; per: string } | undefined {
+  const m = /^(.+) per (\{[a-z][a-z0-9-]*\})$/.exec(s);
+  if (!m) return undefined;
+  try {
+    return { qty: parseQuantity(m[1]!), per: m[2]! };
+  } catch {
+    return undefined;
+  }
+}
+
+export function isCanonicalRate(s: string): boolean {
+  const r = parseRate(s);
+  return r !== undefined && `${formatQuantity(r.qty)} per ${r.per}` === s;
+}

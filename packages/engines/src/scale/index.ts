@@ -13,11 +13,13 @@ import {
   div,
   isNamedUnit,
   measureKey,
+  mul,
   parseQuantity,
   pluralizeNamed,
   rat,
   roundKitchen,
   scaleQuantity,
+  sub,
   termToBase,
   unitDef,
 } from "@honestonions/recipe-schema";
@@ -73,11 +75,35 @@ export function shoppingList(exp: Expansion, lib?: Library): ShoppingList {
   }
   const lines = [...groups.entries()]
     .map(([product, g]) => {
-      const acc = accumulate(lib ? merged(g.terms, conversionsOf(lib, product)) : g.terms);
-      return { product, totals: [...acc.entries()].map(([key, a]) => showTotal(key, a)), parts: g.parts, unquantified: g.unq };
+      const facts = lib ? conversionsOf(lib, product) : [];
+      const terms = lib ? merged(g.terms, facts) : g.terms;
+      const bought = lib && inPurchaseUnits(terms, lib.products.get(product)?.purchase_units ?? [], facts);
+      const totals = bought ? [bought] : [...accumulate(terms).entries()].map(([key, a]) => showTotal(key, a));
+      return { product, totals, parts: g.parts, unquantified: g.unq };
     })
     .sort((a, b) => a.product.localeCompare(b.product));
   return { lines, optional };
+}
+
+type Facts = Parameters<typeof convertQuantity>[2];
+
+/** The total in the biggest purchase unit that wastes at most one of the smallest (6 sticks, not 2 lb, for 5½ sticks). */
+function inPurchaseUnits(terms: readonly Term[], units: readonly string[], facts: Facts): string | undefined {
+  const totals = units.flatMap((unit) => {
+    let lo = ZERO, hi = ZERO, approx = false;
+    for (const t of terms) {
+      const c = convertQuantity({ terms: [t] }, { terms: [{ approx: false, lo: rat(1), unit }] }, facts)?.terms[0];
+      if (!c) return [];
+      [lo, hi, approx] = [add(lo, c.lo), add(hi, c.hi ?? c.lo), approx || c.approx];
+    }
+    return cmp(hi, ZERO) > 0 ? [{ unit, lo, hi, approx }] : [];
+  });
+  if (!totals.length) return undefined;
+  // More of a unit means a smaller unit; the most is the smallest.
+  totals.sort((a, b) => cmp(a.hi, b.hi));
+  const smallest = totals[totals.length - 1]!;
+  const pick = totals.find((t) => cmp(mul(sub(ceil(t.hi), t.hi), div(smallest.hi, t.hi)), rat(1)) <= 0) ?? smallest;
+  return formatBuy(pick.unit, pick.lo, pick.hi, pick.approx);
 }
 
 function accumulate(terms: readonly Term[]): Map<MeasureKey, Acc> {
@@ -99,7 +125,7 @@ function accumulate(terms: readonly Term[]): Map<MeasureKey, Acc> {
 }
 
 /** Re-expresses every term in one measure, if the Product's facts allow; the measure with the most contributions wins. */
-function merged(terms: readonly Term[], facts: Parameters<typeof convertQuantity>[2]): readonly Term[] {
+function merged(terms: readonly Term[], facts: Facts): readonly Term[] {
   const keys = [...new Set(terms.map(measureKey))];
   if (keys.length < 2 || !facts.length) return terms;
   const count = (k: MeasureKey) => terms.filter((t) => measureKey(t) === k).length;
@@ -131,17 +157,20 @@ function visitNode(n: XNode, add1: (product: string, path: string, q: Quantity |
 }
 
 function showTotal(_key: MeasureKey, a: Acc): string {
-  const unit = a.unit;
+  const def = a.unit && !isNamedUnit(a.unit) ? unitDef(a.unit) : undefined;
+  const per = def ? def.toBase! : rat(1);
+  return formatBuy(a.unit, div(a.base, per), div(a.hiBase, per), a.approx);
+}
+
+/** Buy enough: round the top of any range up to a whole unit; keep the exact need alongside. */
+function formatBuy(unit: string | undefined, lo: Rational, exact: Rational, approx: boolean): string {
   const def = unit && !isNamedUnit(unit) ? unitDef(unit) : undefined;
-  // Buy enough: round the top of any range up to a whole unit; keep the exact need alongside.
-  const exact = def ? div(a.hiBase, def.toBase!) : a.hiBase;
   const buy = ceil(exact);
   const name = def
     ? cmp(buy, rat(1)) > 0 ? def.plural : def.singular
     : unit ? (cmp(buy, rat(1)) > 0 ? pluralizeNamed(unit.slice(1, -1)) : unit.slice(1, -1)) : "";
-  const lo = def ? div(a.base, def.toBase!) : a.base;
-  const show = (r: Rational) => displayRational(a.approx ? roundKitchen(r) : r);
+  const show = (r: Rational) => displayRational(approx ? roundKitchen(r) : r);
   const need = cmp(lo, exact) === 0 ? show(exact) : `${show(lo)}–${show(exact)}`;
-  const note = cmp(buy, exact) === 0 && cmp(lo, exact) === 0 ? "" : ` (need ${a.approx ? "about " : ""}${need})`;
+  const note = cmp(buy, exact) === 0 && cmp(lo, exact) === 0 ? "" : ` (need ${approx ? "about " : ""}${need})`;
   return `${displayRational(buy)}${name ? " " + name : ""}${note}`;
 }
