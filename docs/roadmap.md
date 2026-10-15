@@ -118,6 +118,16 @@
     - interjections ("add the garlic halfway");
     - pan reuse with residue ("cook the mushrooms in the bacon fat").
   - **Output:** `packages/recipe-schema` (including canonicalization and hashing), `fixtures/recipes/`.
+  - **R4c [next, 2026-10-14] Remaining fixtures (handoffs F1–F5).** R4b covered composition (meals, choices, optional garnishes, holds and storage, residue reuse, whipped-cream methods, pie dough ahead). These close the rest of the R4 list. Same rules, conventions, and finish as the R4b handoffs below. Confirm the sources with the operator before drafting. Take the first one not marked done.
+    - **F1. Pasta night** → `fixtures/recipes/pasta.json`. Candidates from the library: Spaghetti Carbonara (Cook's Illustrated, bacon; the R4 YAML probe), Cacio e Pepe (Serious Eats), Pasta all'Amatriciana (CI), Fast and Easy Pasta with Blistered Cherry Tomato Sauce (SE).
+      - Exercises: reserved pasta water and reserved sauce (split edges); **start-when** ("when the water boils, add the pasta"); **finish-together** (the sauce and the pasta); **interjections** ("add the garlic for the last minute"). Control edges and interjections are *Settled* in the domain model but unused in fixtures so far; `in` items already allow `interject`.
+    - **F2. Marinades and braises** → `fixtures/recipes/marinade.json`. Candidates: Thai-Style Marinated Flank Steak and Herb Salad (SE; part of the marinade becomes the dressing), Stuffed Flank Steak with Teriyaki Glaze plus Basic Teriyaki Sauce (SE), Chili con Carne or Catalan-Style Beef Stew (CI; sear in batches), Ajitsuke Tamago (SE; days in the marinade).
+      - Exercises: a **multi-output marinade** (meat, plus the used marinade boiled into a sauce, or a reserved share); **sear in batches** (a batched duration: capacity per batch, time per batch); **"4 cups chopped onion"** (measured after the transform, with an FDC count-to-volume fact for onions).
+    - **F3. Baking scale-up with pan geometry** → `fixtures/recipes/baking.json`. Start from the cornbread (its note: "scaling changes the pan"), plus one cake or bar recipe from the library.
+      - Exercises: pan size as equipment geometry; scaling by pan area; a **non-linear warning** when the scale doesn't fit the pan (bake time and depth change). Never a silent switch of pan.
+    - **F4. An L0 raw import** → `fixtures/recipes/raw.json`: the flaky buttermilk biscuits again, as an L0 chain (ordered ops, unparsed ingredient lines).
+      - Exercises: maturity levels (L0–L3) in the schema; lints that suggest the upgrade to L1 and L2; what expansion, scaling, and the shopping list do with an L0 recipe (refuse, or pass lines through).
+    - **F5. A fork with an upstream update** → needs R8 (diff/merge design) first. Deferred until then.
 - **R4a [done 2026-10-11] Schema adoption and serialization review.**
   - **Outcome:**
     - our own JSON format (adopt nothing wholesale);
@@ -228,7 +238,7 @@
         1. **`choice` options that are `use`s**, each pinned, with a per-option quantity.
         2. **Demand in grams** against a stock that yields 3000 g (the source's "0.25 recipe", converted by the author).
         3. **Byproducts:** stock yields cooked meat or fat that nothing consumes; add a lint case.
-    - **H3. Dinner menu (R4b exit)** → `fixtures/recipes/menu.json`. Needs H1 and H2. **Done 2026-10-13; operator reviewed 2026-10-14** (R4b exit met: notation and composition rules confirmed or revised in the review; run `pnpm hon review menu-fall-dinner`; answers in the fixture's `expect.resolved`, deferred items in `expect.open`). Next: H4.
+    - **H3. Dinner menu (R4b exit)** → `fixtures/recipes/menu.json`. Needs H1 and H2. **Done 2026-10-13; operator reviewed 2026-10-14** (R4b exit met: notation and composition rules confirmed or revised in the review; run `pnpm hon review menu-fall-dinner`; answers in the fixture's `expect.resolved`, deferred items in `expect.open`). H4 is deferred.
       - **Outcome:**
         - Menu (operator, 2026-10-13): roasted broccoli soup; Perfect Risotto with flaky buttermilk biscuits; apple-pecan pie with whipped cream; 6 guests. One Implementation, `menu-fall-dinner`, has one output per dish (operator 2026-10-14: no course hierarchy); its nodes `use` the four dishes and a `choice` of whipped-cream methods, and its only step plates the pie with the cream.
         - Portions, three ways (operator: a Product default that the menu can override): the apple pie's serving fact (`8 {serving} = 1 {pie}`, from the source); the soup at 1 cup per guest, written in its own unit, over its authored 1½-cup serving; the risotto in its recipe's own `{serving}`. Menu amounts are per-guest rates (`"1 [cup_us] per {guest}"`; operator 2026-10-14: real data over notes). The pie's whole-pie surplus is a `leftover_pie` output.
@@ -252,7 +262,7 @@
         1. **Batching shared sub-recipes** across a menu (same Implementation, compatible state): one batch, summed demand, split edges.
         2. **Shopping-list merge across dimensions** through Product conversion facts (575 g + 1½ cups buttermilk).
         3. **Review output:** a `pnpm hon` view the operator can read in one pass: the expanded menu, the combined shopping list, allergens per course, and `deps` for each shared Product.
-    - **H4. Complex recipes** → `fixtures/recipes/complex.json`. Needs H2 (beef stock).
+    - **H4. Complex recipes** → `fixtures/recipes/complex.json`. Needs H2 (beef stock). **Deferred 2026-10-14:** the operator has to scan the book recipes first.
       - **Goal:** stress-test depth and fan-in with sources whose sub-recipes are explicit in the text.
       - **Sources (ChefSteps unless noted):**
         - a three-level chain: Boeuf Bourguignon → Beef Demi-Glace (H2) → Pressure-Cooked Beef Stock, plus Scallion Ash and Baby Root Vegetables;
