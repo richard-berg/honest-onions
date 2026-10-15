@@ -13,6 +13,15 @@
       "retrieved": "2026-10-13",
       "via": "fdc-api",
       "license_status": "public-domain"
+    },
+    {
+      "id": "src-fdc-onion",
+      "title": "Onions, raw (FDC ID 170000, SR Legacy)",
+      "publisher": "USDA FoodData Central",
+      "url": "https://fdc.nal.usda.gov/food-details/170000/nutrients",
+      "retrieved": "2026-10-15",
+      "via": "fdc-api",
+      "license_status": "public-domain"
     }
   ],
   "products": [
@@ -73,7 +82,21 @@
     { "id": "honey", "name": "honey" },
     { "id": "maple-syrup", "name": "maple syrup" },
     { "id": "broccoli", "name": "broccoli" },
-    { "id": "onion-yellow", "name": "yellow onion" },
+    {
+      "id": "onion-yellow",
+      "name": "yellow onion",
+      "conversions": [
+        {
+          "qty": "11/16 [cup_us]",
+          "equals": "1 {medium-onion}",
+          "provenance": {
+            "spans": ["src-fdc-onion portion 85855", "src-fdc-onion portion 85860"],
+            "inferred": true,
+            "note": "Derived from USDA FoodData Central FDC 170000: 160 g per cup chopped and 110 g per medium onion; reference portion weights make this approximate."
+          }
+        }
+      ]
+    },
     { "id": "garlic", "name": "garlic" },
     { "id": "lemon", "name": "lemon" },
     { "id": "parsley", "name": "fresh parsley" },

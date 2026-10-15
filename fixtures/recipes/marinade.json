@@ -1,0 +1,202 @@
+{
+  "format": "recipe-graph/0-draft",
+  "fixture": {
+    "id": "marinade",
+    "status": "draft-1: R4c F2; for operator review",
+    "exercises": [
+      "A marinade implementation emits the steak and a clean reserved portion boiled into dressing",
+      "A chili implementation records skillet batch capacity and time per batch",
+      "The onion quantity is measured after chopping and uses a verified USDA FDC count-to-volume conversion",
+      "Recipe quantities and timings are fixture-authored; the paired recipe sources have not yet been checked for those details"
+    ]
+  },
+  "sources": [
+    {
+      "id": "src-thai-steak-salad",
+      "title": "Thai-Style Marinated Flank Steak and Herb Salad",
+      "publisher": "Serious Eats",
+      "role": "operator-selected source pairing; recipe details not transcribed"
+    },
+    {
+      "id": "src-chili-con-carne",
+      "title": "Chili con Carne",
+      "publisher": "Cook's Illustrated",
+      "role": "operator-selected source pairing; recipe details not transcribed"
+    }
+  ],
+  "products": [
+    { "id": "flank-steak", "name": "flank steak", "allergens": ["beef"] },
+    {
+      "id": "thai-steak-salad",
+      "name": "Thai-style flank steak herb salad",
+      "conversions": [{ "qty": "1 {serving}", "equals": "1/4 [lb_av]", "provenance": { "authored": ["equals"] } }]
+    },
+    { "id": "thai-dressing", "name": "boiled lime-fish-sauce dressing" },
+    { "id": "fish-sauce", "name": "fish sauce", "allergens": ["fish"] },
+    { "id": "lime-juice", "name": "lime juice" },
+    { "id": "mint", "name": "fresh mint" },
+    { "id": "cilantro", "name": "fresh cilantro" },
+    { "id": "thai-basil", "name": "Thai basil" },
+    { "id": "bean-sprouts", "name": "bean sprouts" },
+    {
+      "id": "chili-con-carne",
+      "name": "chili con carne",
+      "conversions": [{ "qty": "1 {serving}", "equals": "1 {bowl}", "provenance": { "authored": ["equals"] } }]
+    },
+    { "id": "tomatoes-canned", "name": "canned tomatoes" },
+    { "id": "chili-powder", "name": "chili powder" }
+  ],
+  "implementations": [
+    {
+      "id": "thai-flank-steak-herb-salad",
+      "name": "Thai-style flank steak herb salad (fixture-authored draft)",
+      "produces": [
+        { "port": "salad", "product": "thai-steak-salad", "qty": "4 {serving}" },
+        { "port": "dressing", "product": "thai-dressing", "qty": "1/4 [cup_us]" }
+      ],
+      "params": { "servings": { "kind": "scale", "default": "4 {serving}" } },
+      "provenance": {
+        "authored": ["all quantities", "all timings", "nodes.reserve_clean_marinade", "outputs.dressing"],
+        "note": "The source pairing is operator-selected, but no source recipe quantities or prose are asserted in this draft."
+      },
+      "equipment": {
+        "bowl": { "type": "mixing-bowl" },
+        "grill": { "type": "grill" },
+        "saucepan": { "type": "saucepan" }
+      },
+      "nodes": [
+        { "id": "steak", "kind": "input", "product": "flank-steak", "qty": "1 [lb_av]", "provenance": { "authored": ["qty"] } },
+        { "id": "fish_sauce", "kind": "input", "product": "fish-sauce", "qty": "2 [tbs_us]", "provenance": { "authored": ["qty"] } },
+        { "id": "lime_juice", "kind": "input", "product": "lime-juice", "qty": "2 [tbs_us]", "provenance": { "authored": ["qty"] } },
+        { "id": "garlic", "kind": "input", "product": "garlic", "qty": "1 [tsp_us]", "prep": "minced", "provenance": { "authored": ["qty"] } },
+        { "id": "sugar", "kind": "input", "product": "sugar-granulated", "qty": "1 [tsp_us]", "provenance": { "authored": ["qty"] } },
+        {
+          "id": "mix_marinade",
+          "kind": "op",
+          "technique": "mix",
+          "in": ["fish_sauce", "lime_juice", "garlic", "sugar"],
+          "text": "Whisk the fish sauce, lime juice, garlic, and sugar into a marinade.",
+          "time": { "attention": "active" },
+          "provenance": { "authored": ["text"] }
+        },
+        {
+          "id": "reserve_clean_marinade",
+          "kind": "op",
+          "technique": "divide",
+          "in": ["mix_marinade"],
+          "text": "Before the steak touches it, reserve a clean portion of marinade for dressing.",
+          "out": {
+            "steak_portion": { "qty": "remainder" },
+            "clean_portion": { "qty": "1/4 [cup_us]" }
+          },
+          "provenance": { "authored": ["text", "out.steak_portion", "out.clean_portion.qty"] }
+        },
+        {
+          "id": "marinate_steak",
+          "kind": "op",
+          "technique": "marinate",
+          "in": ["steak", "reserve_clean_marinade.steak_portion"],
+          "text": "Coat the steak in the remaining marinade and chill.",
+          "time": { "attention": "passive", "duration": "30 min" },
+          "provenance": { "authored": ["text", "time.duration"] }
+        },
+        {
+          "id": "grill_steak",
+          "kind": "op",
+          "technique": "grill",
+          "in": ["marinate_steak"],
+          "text": "Grill the steak, then let it rest before slicing thinly.",
+          "time": { "attention": "intermittent", "duration": "8 min", "endpoint": { "sensory": "browned outside; doneness to preference" } },
+          "out": { "steak": { "state": { "cooked": "grilled, rested, sliced" } } },
+          "provenance": { "authored": ["text", "time.duration", "time.endpoint"] }
+        },
+        {
+          "id": "boil_dressing",
+          "kind": "op",
+          "technique": "boil",
+          "in": ["reserve_clean_marinade.clean_portion"],
+          "text": "Boil the clean reserved marinade briefly to make a dressing.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "authored": ["text", "time.duration"] }
+        },
+        { "id": "mint", "kind": "input", "product": "mint", "qty": "1/2 [cup_us]", "prep": "leaves", "provenance": { "authored": ["qty"] } },
+        { "id": "cilantro", "kind": "input", "product": "cilantro", "qty": "1/2 [cup_us]", "prep": "leaves", "provenance": { "authored": ["qty"] } },
+        { "id": "basil", "kind": "input", "product": "thai-basil", "qty": "1/2 [cup_us]", "prep": "leaves", "provenance": { "authored": ["qty"] } },
+        { "id": "sprouts", "kind": "input", "product": "bean-sprouts", "qty": "1 [cup_us]", "provenance": { "authored": ["qty"] } },
+        {
+          "id": "assemble",
+          "kind": "op",
+          "technique": "assemble",
+          "in": ["grill_steak.steak", "mint", "cilantro", "basil", "sprouts"],
+          "text": "Arrange the sliced steak with the herbs and sprouts; plate it with the boiled dressing.",
+          "time": { "attention": "active" },
+          "provenance": { "authored": ["text"] }
+        }
+      ],
+      "outputs": {
+        "salad": { "from": "assemble", "vessel": "platter" },
+        "dressing": { "from": "boil_dressing", "vessel": "small bowl" }
+      }
+    },
+    {
+      "id": "chili-con-carne-batched",
+      "name": "Chili con carne with batch-seared beef (fixture-authored draft)",
+      "produces": [{ "port": "out", "product": "chili-con-carne", "qty": "6 {serving}" }],
+      "params": { "servings": { "kind": "scale", "default": "6 {serving}" } },
+      "provenance": {
+        "authored": ["all quantities", "all timings", "equipment.skillet.batch_capacity", "nodes.onion"],
+        "note": "The source pairing is operator-selected, but no source recipe quantities or prose are asserted in this draft."
+      },
+      "equipment": {
+        "skillet": { "type": "skillet", "batch_capacity": "1 [lb_av]" },
+        "pot": { "type": "heavy pot" }
+      },
+      "nodes": [
+        { "id": "beef", "kind": "input", "product": "beef-ground", "qty": "2 [lb_av]", "provenance": { "authored": ["qty"] } },
+        {
+          "id": "sear_beef",
+          "kind": "op",
+          "technique": "sear",
+          "in": ["beef"],
+          "text": "Sear the ground beef in uncrowded batches, returning each batch to the pot.",
+          "time": { "attention": "intermittent", "duration": { "per": "1 [lb_av]", "batch": "5 min" } },
+          "provenance": { "authored": ["text", "time.duration"] }
+        },
+        { "id": "onion", "kind": "input", "product": "onion-yellow", "qty": "4 [cup_us]", "measured": "after", "prep": "chopped", "provenance": { "authored": ["qty", "measured", "prep"] } },
+        { "id": "garlic", "kind": "input", "product": "garlic", "qty": "2 [tsp_us]", "prep": "minced", "provenance": { "authored": ["qty"] } },
+        {
+          "id": "cook_aromatics",
+          "kind": "op",
+          "technique": "saute",
+          "in": ["onion", "garlic"],
+          "after": ["sear_beef"],
+          "text": "Soften the chopped onion and garlic in the pot.",
+          "time": { "attention": "active", "duration": "8 min" },
+          "provenance": { "authored": ["text", "time.duration"] }
+        },
+        { "id": "tomatoes", "kind": "input", "product": "tomatoes-canned", "qty": "28 [oz_av]", "provenance": { "authored": ["qty"] } },
+        { "id": "cumin", "kind": "input", "product": "cumin-ground", "qty": "2 [tsp_us]", "provenance": { "authored": ["qty"] } },
+        { "id": "chili", "kind": "input", "product": "chili-powder", "qty": "2 [tbs_us]", "provenance": { "authored": ["qty"] } },
+        {
+          "id": "simmer",
+          "kind": "op",
+          "technique": "simmer",
+          "in": ["sear_beef", "cook_aromatics", "tomatoes", "cumin", "chili"],
+          "text": "Add the beef and seasonings to the pot and simmer until thickened.",
+          "time": { "attention": "passive", "duration": "90 min" },
+          "out": { "out": { "state": { "thickened": "simmered" } } },
+          "provenance": { "authored": ["text", "time.duration"] }
+        }
+      ],
+      "outputs": { "out": { "from": "simmer", "vessel": "pot" } }
+    }
+  ],
+  "expect": {
+    "open": [
+      "Operator review: confirm the source URLs and recipe-specific quantities and timings; all recipe quantities and timings in this draft are explicitly fixture-authored."
+    ],
+    "resolved": [
+      "USDA FDC 170000 portions: 1 cup chopped raw onion = 160 g (portion 85855); 1 medium raw onion = 110 g (portion 85860). The derived count-to-volume conversion is approximate because these are reference portion weights."
+    ]
+  }
+}

@@ -40,7 +40,7 @@ It follows the same "Lichess model" as [../tactus](../tactus/AGENTS.md): one fla
   - For `½` and `°F`, set `[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)`.
   - Put multi-line commands in a script file; pasted multi-line commands get split.
   - Commit with explicit paths, never `git add -A`: other sessions may be editing.
-- **Current work:** see roadmap **R4c, F1 "Pasta night"**.
+- **Current work:** see roadmap **R4c, F2 "Marinades and braises"**.
 - Never put verbatim third-party recipe prose or images into fixtures, commits, or public content. Paraphrase it and record provenance.
 - **Borrowing code or data:** follow the license tiers in technical-design ADR-016.
   - Record every source in that package's `THIRD_PARTY.md`.

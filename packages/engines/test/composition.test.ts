@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Bundle, type Implementation, type Node, type Pin, cmp, contentId, convertQuantity, displayQuantity, parseQuantity, parseStrictJson, quantityRatio, rat } from "@honestonions/recipe-schema";
 import { allergens, buildLibrary, dependents, expand, graphIssues, upstream } from "../src/core/index.ts";
+import { renderImplementation } from "../src/render/index.ts";
 import { shoppingList } from "../src/scale/index.ts";
 
 const dir = join(import.meta.dirname, "../../../fixtures/recipes");
@@ -41,6 +42,32 @@ describe("pasta control edges and interjections", () => {
     ]);
     expect(exp.nodes.find((n) => n.path === "brown_bacon")?.inputs.find((e) => e.from === "garlic")?.interject)
       .toEqual({ before: "end", for: "1 min" });
+  });
+});
+
+describe("marinade and batch-searing fixture", () => {
+  it("models a two-output marinade and renders the batch duration rate", () => {
+    const marinade = lib.implementations.get("thai-flank-steak-herb-salad")!;
+    expect(marinade.produces.map((p) => p.port)).toEqual(["salad", "dressing"]);
+    expect(marinade.outputs.dressing?.from).toBe("boil_dressing");
+
+    const chili = lib.implementations.get("chili-con-carne-batched")!;
+    expect(renderImplementation(chili, lib)).toContain("batch 5 min per 1 lb");
+    expect(chili.nodes.find((n) => n.id === "onion")).toMatchObject({
+      kind: "input",
+      qty: "4 [cup_us]",
+      measured: "after",
+      prep: "chopped",
+    });
+  });
+
+  it("converts chopped onion volume to a reference count approximately", () => {
+    const converted = convertQuantity(
+      parseQuantity("4 [cup_us]"),
+      parseQuantity("1 {medium-onion}"),
+      lib.products.get("onion-yellow")!.conversions!,
+    )!;
+    expect(displayQuantity(converted)).toBe("about 5⅞ medium-onions");
   });
 });
 

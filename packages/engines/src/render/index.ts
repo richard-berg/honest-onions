@@ -45,6 +45,7 @@ function timeText(node: Node, state: Readonly<Record<string, string>> = {}): str
     const by = t.duration["by"];
     const picked = by !== undefined && state[by] !== undefined ? t.duration[state[by]!] : undefined;
     d = picked !== undefined ? qtyText(picked) : Object.entries(t.duration).filter(([k]) => k !== "by" && k !== "per").map(([k, v]) => `${k} ${qtyText(v)}`).join(", ");
+    if (t.duration["per"] !== undefined) d += ` per ${qtyText(t.duration["per"])}`;
   }
   return ` [${[d, att].filter(Boolean).join("; ")}]`;
 }
