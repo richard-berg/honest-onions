@@ -1,5 +1,5 @@
 import { type Implementation, type Node, type Quantity, type StorageEntry, contentId, displayQuantity, displayRational, parseQuantity } from "@honestonions/recipe-schema";
-import { type Expansion, type Library, type XNode, allergens, dependents, ownersOf, pinLabel, productName, topoOrder } from "../core/index.ts";
+import { type Expansion, type Library, type XNode, allergens, dependents, pinLabel, productName, topoOrder, upstream } from "../core/index.ts";
 import { type ShoppingList, shoppingList } from "../scale/index.ts";
 
 const qtyText = (q: string | Quantity | undefined) =>
@@ -102,6 +102,7 @@ function storageText(storage: readonly StorageEntry[] | undefined): string {
 /** The whole expanded recipe graph as one flat sequence, labelled by sub-recipe. */
 export function renderExpansion(exp: Expansion, lib: Library): string {
   const L: string[] = [`# ${lib.implementations.get(exp.root)?.name ?? exp.root} — expanded (scale ×${displayRational(exp.factor)})`];
+  if (exp.rounded) L.push(`  ${exp.rounded.param}: asked ${displayQuantity(exp.rounded.asked)}, makes ${displayQuantity(exp.rounded.made)} (whole batches only)`);
   if (exp.selections.length) {
     L.push("", "sub-recipe choices:");
     for (const s of exp.selections) {
@@ -174,21 +175,17 @@ export type { XNode };
 
 const containsText = (m: Map<string, string[]>, lib: Library) => [...m].map(([a, ps]) => `${a} (${ps.map((p) => productName(lib, p)).join(", ")})`).join("; ") || "no listed allergens";
 
-/** One pass for review: the expansion, the merged shopping list, allergens per top-level node, and reverse deps of what courses share. */
+/** One pass for review: the expansion, the merged shopping list, allergens per output, and reverse deps of sub-recipe Products that outputs share. */
 export function renderReview(exp: Expansion, lib: Library): string {
-  const root = lib.implementations.get(exp.root)!;
-  const L = [renderExpansion(exp, lib), "", renderShopping(shoppingList(exp, lib), lib), "", "allergens by course:"];
-  for (const n of root.nodes) {
-    if (n.kind !== "use" && n.kind !== "choice") continue;
-    if (exp.dropped.some((d) => d.path === n.id)) continue;
-    L.push(`  ${n.id}: ${containsText(allergens(exp, lib, (p) => ownersOf(exp, p).includes(n.id)), lib)}`);
-  }
+  const L = [renderExpansion(exp, lib), "", renderShopping(shoppingList(exp, lib), lib), "", "allergens by output:"];
+  const feeds = new Map(Object.keys(exp.outputs).map((port) => [port, upstream(exp, port)]));
+  for (const [port, paths] of feeds) L.push(`  ${port}: ${containsText(allergens(exp, lib, (p) => paths.has(p)), lib)}`);
   L.push(`  all: ${containsText(allergens(exp, lib), lib)}`);
   const owners = new Map<string, Set<string>>();
   for (const s of exp.selections) {
     if (s.at.startsWith("batch:")) continue;
     const set = owners.get(s.product) ?? new Set<string>();
-    for (const o of ownersOf(exp, s.at)) set.add(o);
+    for (const [port, paths] of feeds) if ([...paths].some((p) => p === s.at || p.startsWith(`${s.at}/`))) set.add(port);
     owners.set(s.product, set);
   }
   const shared = [...owners].filter(([, o]) => o.size > 1);

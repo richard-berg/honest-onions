@@ -127,6 +127,10 @@ export interface Expansion {
   readonly batches: readonly Batch[];
   readonly dropped: readonly Dropped[];
   readonly issues: readonly string[];
+  /** Output port -> the expanded node that makes it. */
+  readonly outputs: Readonly<Record<string, string>>;
+  /** A root param the cook set that whole steps rounded up. */
+  readonly rounded?: { readonly param: string; readonly asked: Quantity; readonly made: Quantity };
 }
 
 /** A use expanded into its pinned recipe; batching may later merge it with others. */
@@ -204,7 +208,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
   const nodeOf = (ref: string) => (present.has(ref) ? ref : ref.slice(0, ref.lastIndexOf(".")));
   const byPath = new Map(nodes.map((n) => [n.path, n]));
   const depsOf = (n: XNode) => [...n.inputs.map((e) => nodeOf(e.from)), ...n.after];
-  // Depth-first from the final output, so each sub-recipe lands just before its consumer.
+  // Depth-first from each output, so each sub-recipe lands just before its consumer.
   const seq: XNode[] = [];
   const seen = new Set<string>();
   const dfs = (path: string) => {
@@ -214,15 +218,18 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     for (const d of depsOf(n)) dfs(d);
     seq.push(n);
   };
-  const rootPort = root.produces[0]!.port;
-  const rootOut = resolve(root.outputs[rootPort]!.from);
-  if (rootOut) dfs(nodeOf(rootOut));
+  const outputs: Record<string, string> = {};
+  for (const { port } of root.produces) {
+    const out = resolve(root.outputs[port]!.from);
+    if (out) dfs((outputs[port] = nodeOf(out)));
+  }
   for (const n of nodes) dfs(n.path);
   const ordered = topoOrder(
     seq.map((n) => ({ ...n, id: n.path })),
     (n) => depsOf(n),
   ).map(({ id: _id, ...n }) => n as XNode);
-  return { root: rootId, factor: rootParams.factor, nodes: ordered, selections, decisions, batches: [...batches.values()], dropped, issues };
+  const rounded = rootParams.rounded ? { rounded: rootParams.rounded } : {};
+  return { root: rootId, factor: rootParams.factor, nodes: ordered, selections, decisions, batches: [...batches.values()], dropped, issues, outputs, ...rounded };
 
   /** The batch key of a use: same recipe, version, port, measure, state, and resolved choices; null if it binds parent inputs. */
   function keyOf(s: Sub): string | null {
@@ -598,11 +605,18 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
   }
 }
 
-/** The root's top-level nodes a path belongs to; a shared batch belongs to every use it serves. */
-export function ownersOf(exp: Expansion, path: string): string[] {
-  const head = path.split("/")[0]!;
-  const batch = exp.batches.find((b) => b.path === head);
-  return batch ? [...new Set(batch.members.flatMap((m) => ownersOf(exp, m.path)))] : [head.split(".")[0]!];
+/** Every node an output draws on through data edges, shared batches included. */
+export function upstream(exp: Expansion, port: string): Set<string> {
+  const byPath = new Map(exp.nodes.map((n) => [n.path, n]));
+  const nodeOf = (ref: string) => (byPath.has(ref) ? ref : ref.slice(0, ref.lastIndexOf(".")));
+  const seen = new Set<string>();
+  const todo = exp.outputs[port] ? [exp.outputs[port]] : [];
+  for (let p = todo.pop(); p !== undefined; p = todo.pop()) {
+    if (seen.has(p)) continue;
+    seen.add(p);
+    for (const e of byPath.get(p)?.inputs ?? []) todo.push(nodeOf(e.from));
+  }
+  return seen;
 }
 
 /** Rounds up to a whole number of steps (at least one); the same object when it is already whole. */
@@ -630,6 +644,7 @@ function demandParam(impl: Implementation, measured: "before" | "after") {
 
 function initParams(impl: Implementation, overrides: Readonly<Record<string, string>>, issues: string[]) {
   let factor: Rational = ONE;
+  let rounded: { param: string; asked: Quantity; made: Quantity } | undefined;
   const quantities = new Map<string, Quantity>();
   const state: Record<string, string> = {};
   for (const [k, p] of Object.entries(impl.params)) {
@@ -638,7 +653,11 @@ function initParams(impl: Implementation, overrides: Readonly<Record<string, str
       state[k] = value;
       continue;
     }
-    const q = parseQuantity(value);
+    let q = parseQuantity(value);
+    if (overrides[k] !== undefined && p.step) {
+      const made = roundUp(q, parseQuantity(p.step));
+      if (made !== q) [rounded, q] = [{ param: k, asked: q, made }, made];
+    }
     quantities.set(k, q);
     if (overrides[k] !== undefined) {
       const r = quantityRatio(q, parseQuantity(p.default));
@@ -646,5 +665,5 @@ function initParams(impl: Implementation, overrides: Readonly<Record<string, str
       else issues.push(`param ${k}=${value} not comparable with default ${p.default}`);
     }
   }
-  return { factor, quantities, state };
+  return { factor, quantities, state, rounded };
 }
