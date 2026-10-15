@@ -468,6 +468,7 @@ describe("stock composition", () => {
 describe("menu composition", () => {
   const MENU = "menu-fall-dinner";
   const STOCK = "batch:stock-chicken-brown-pressure-cooked";
+  const CREAM = "batch:whipped-cream-electric-mixer";
   const decided = (exp: ReturnType<typeof expand>, path: string) => exp.decisions.find((d) => d.path === path);
   const node = (exp: ReturnType<typeof expand>, path: string) => exp.nodes.find((n) => n.path === path);
   const sel = (exp: ReturnType<typeof expand>, at: string) => exp.selections.find((s) => s.at === at)!;
@@ -482,14 +483,13 @@ describe("menu composition", () => {
     ]);
     expect(decided(exp, "cream")).toMatchObject({ option: "mixer", by: "default" });
     expect(exp.outputs).toEqual({ soup: "soup/serve", main: "main/serve", biscuits: "biscuits/cool", dessert: "plate_dessert", leftover_pie: "dessert/cool" });
-    expect(node(exp, "plate_dessert")!.inputs.map((e) => e.from)).toEqual(["dessert/cool", "cream/high"]);
+    expect(node(exp, "plate_dessert")!.inputs.map((e) => e.from)).toEqual(["dessert/cool", "cream"]);
   });
 
   it("amounts are per guest: each use's rate times the guests param", () => {
     const ten = expand(lib, MENU, { params: { guests: "10 {guest}" } });
     expect(ten.issues).toEqual([]);
     expect(["soup", "main", "biscuits", "dessert", "cream"].map((at) => displayQuantity(sel(ten, at).demand))).toEqual(["10 cups", "10 servings", "20 biscuits", "10 servings", "20 tbsp"]);
-    expect(displayQuantity(node(ten, "cream_sugar")!.qty!)).toBe("5 tsp");
     const menu = lib.implementations.get(MENU)!;
     const bad = { ...menu, id: "menu-bad-rate", nodes: menu.nodes.map((n) => (n.id === "soup" ? { ...n, qty: "1 [cup_us] per {table}" } : n)) } as Implementation;
     expect(graphIssues(bad)).toEqual(["menu-bad-rate/soup: 1 [cup_us] per {table}: no param counted in {table}"]);
@@ -503,8 +503,7 @@ describe("menu composition", () => {
 
   it("two dishes that pin the same stock recipe share one batch at exactly the summed demand, split by edges", () => {
     const exp = expand(lib, MENU);
-    expect(exp.batches).toHaveLength(1);
-    const [b] = exp.batches;
+    const b = exp.batches.find((x) => x.path === STOCK);
     expect(b!.members.map((m) => [m.path, displayQuantity(m.demand)])).toEqual([
       ["soup/stock", "9/10 qt"],
       ["main/stock", "1½ qt"],
@@ -522,23 +521,70 @@ describe("menu composition", () => {
   it("the cook can keep a shared batch separate; the decision is recorded as theirs", () => {
     const exp = expand(lib, MENU, { choose: { [STOCK]: "separate" } });
     expect(exp.issues).toEqual([]);
-    expect(exp.batches).toEqual([]);
+    expect(exp.batches.map((b) => b.path)).toEqual([CREAM]);
     expect(decided(exp, STOCK)).toMatchObject({ option: "separate", by: "cook" });
     expect(exp.nodes.filter((n) => n.node.id === "bones").map((n) => n.path).sort()).toEqual(["main/stock/bones", "soup/stock/bones"]);
   });
 
-  it("different states never share a batch: stiff cream for the risotto, soft for the pie", () => {
+  it("a progressive state splits one batch: whip all the cream to soft, take out the pie's share, whip the rest stiff", () => {
     const exp = expand(lib, MENU);
-    expect(node(exp, "main/cream/high")!.state).toEqual({ peak: "stiff" });
-    expect(node(exp, "cream/high")!.state).toEqual({ peak: "soft" });
-    expect(exp.batches.map((b) => b.impl)).toEqual(["stock-chicken-brown-pressure-cooked"]);
+    expect(exp.issues).toEqual([]);
+    const b = exp.batches.find((x) => x.path === CREAM)!;
+    expect(b.members.map((m) => [m.path, m.state["peak"], displayQuantity(m.demand)])).toEqual([
+      ["main/cream", "stiff", "1⅛ cups"],
+      ["cream", "soft", "12 tbsp"],
+    ]);
+    expect(displayQuantity(b.made)).toBe("1⅞ cups");
+    expect(node(exp, `${CREAM}/high@soft`)).toMatchObject({ state: { peak: "soft" }, inputs: [{ from: `${CREAM}/medium` }] });
+    expect(node(exp, `${CREAM}/high`)).toMatchObject({ state: { peak: "stiff" }, inputs: [{ from: `${CREAM}/high@soft`, qty: "remainder" }] });
+    expect(node(exp, "cream")!.inputs).toMatchObject([{ from: `${CREAM}/high@soft` }]);
+    expect(node(exp, "main/cream")!.inputs).toMatchObject([{ from: `${CREAM}/high` }]);
+    // A different method for the pie's cream: no shared batch.
+    expect(expand(lib, MENU, { choose: { cream: "hand" } }).batches.map((x) => x.path)).toEqual([STOCK]);
+    // Pourable stops before high speed, so its share comes out after medium.
+    const use = (id: string, peak: string): Node => ({ id, kind: "use", product: "whipped-cream", state: { peak }, qty: "1 [cup_us]", measured: "before", select: { implementation: "whipped-cream-electric-mixer" } });
+    const three: Implementation = {
+      id: "three-creams",
+      produces: [{ port: "out", product: "whipped-cream" }],
+      params: { n: { kind: "scale", default: "1" } },
+      nodes: [use("p", "pourable"), use("s", "soft"), use("t", "stiff"), { id: "mix", kind: "op", technique: "combine", in: ["p", "s", "t"], text: "Serve." }],
+      outputs: { out: { from: "mix" } },
+    };
+    const e3 = expand(withImpls(three), "three-creams");
+    const M = "batch:whipped-cream-electric-mixer";
+    expect(node(e3, "p")!.inputs).toMatchObject([{ from: `${M}/medium` }]);
+    expect(node(e3, `${M}/high@soft`)!.inputs).toMatchObject([{ from: `${M}/medium`, qty: "remainder" }]);
+    expect(node(e3, "s")!.inputs).toMatchObject([{ from: `${M}/high@soft` }]);
+    expect(node(e3, "t")!.inputs).toMatchObject([{ from: `${M}/high` }]);
   });
 
-  it("a choice option that is a use binds the menu's sugar into the child's open sweetener", () => {
-    const exp = expand(lib, MENU);
-    expect(node(exp, "cream/sweetener")).toMatchObject({ boundFrom: "cream_sugar", inputs: [{ from: "cream_sugar" }] });
-    expect(sel(exp, "cream")).toMatchObject({ option: "mixer", impl: "whipped-cream-electric-mixer" });
+  it("a choice option that is a use may bind the parent's inputs into the child's open inputs", () => {
+    const sweet: Implementation = {
+      id: "sweet-cream",
+      produces: [{ port: "out", product: "whipped-cream" }],
+      params: { n: { kind: "scale", default: "1" } },
+      nodes: [
+        { id: "sugar", kind: "input", product: "sugar-granulated", qty: "1 [tbs_us]" },
+        {
+          id: "cream",
+          kind: "choice",
+          default: "mixer",
+          options: { mixer: { product: "whipped-cream", state: { peak: "soft" }, qty: "1 [cup_us]", measured: "before", select: { implementation: "whipped-cream-electric-mixer" }, bind: { sweetener: { from: "sugar" } } } },
+        },
+      ],
+      outputs: { out: { from: "cream" } },
+    };
+    const exp = expand(withImpls(sweet), "sweet-cream");
+    expect(node(exp, "cream/sweetener")).toMatchObject({ boundFrom: "sugar", inputs: [{ from: "sugar" }] });
     expect(expand(lib, MENU, { choose: { cream: "blender" } }).issues).toEqual(["cream: whipped-cream-blender: 12 [tbs_us] is below its min 1 [cup_us]"]);
+  });
+
+  it("every dish Product carries a serving fact; anything counted in servings must", () => {
+    const dishes = ["pancakes", "waffles", "biscuits", "cornbread", "broccoli-soup", "flour-tortillas", "apple-pie", "lemon-chiffon-pie", "peanut-butter-pie", "risotto-parmesan", "risotto-corn", "risotto-butternut-squash", "chicken-breasts-pan-sauce", "french-onion-soup", "irish-coffee", "rhubarb-fool", "chocolate-pots-de-creme", "apple-pie-with-whipped-cream"];
+    for (const id of dishes) expect(lib.products.get(id)!.conversions!.some((c) => `${c.qty} ${c.equals}`.includes("{serving}"))).toBe(true);
+    const stew: Implementation = { id: "stew", produces: [{ port: "out", product: "stew" }], params: { servings: { kind: "scale", default: "4 {serving}" } }, nodes: [{ id: "water", kind: "input", product: "water", qty: "1 L" }], outputs: { out: { from: "water" } } };
+    const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", products: [{ id: "stew", name: "stew" }], implementations: [stew] }]);
+    expect(l.issues).toEqual(["product stew: counted in {serving} but has no serving fact"]);
   });
 
   it("portions: the Product's serving (pie), the menu's own amount (soup), or the recipe's servings (risotto)", () => {
@@ -604,7 +650,7 @@ describe("menu composition", () => {
     expect(of("soup")).toEqual(["dairy"]);
     expect(of("biscuits")).toEqual(["dairy", "gluten", "wheat"]);
     expect(of("dessert")).toEqual(["dairy", "egg", "gluten", "tree-nut", "wheat"]);
-    expect(upstream(exp, "dessert").has("cream_sugar")).toBe(true);
+    expect(upstream(exp, "dessert").has(`${CREAM}/cream`)).toBe(true);
   });
 
   it("nested shared batches: a batch inside a batch joins a third use elsewhere", () => {

@@ -8,6 +8,7 @@ import {
   compareQuantities,
   contentId,
   parseQuantity,
+  parseRate,
   quantityRatio,
 } from "@honestonions/recipe-schema";
 
@@ -18,7 +19,7 @@ export function pinLabel(pin: Pin): string {
 }
 
 /** Every pinned dependency in a recipe: `use` nodes, and choice options that are uses (at "choice:option"). */
-export function usesIn(impl: Implementation): { at: string; use: Pick<UseNode, "product" | "measured" | "select" | "hold"> }[] {
+export function usesIn(impl: Implementation): { at: string; use: Pick<UseNode, "product" | "measured" | "select" | "hold" | "qty"> }[] {
   return impl.nodes.flatMap((n) => {
     if (n.kind === "use") return [{ at: n.id, use: n }];
     if (n.kind !== "choice") return [];
@@ -137,6 +138,17 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
     for (const [k, p] of Object.entries(impl.params)) {
       if (p.step && !quantityRatio(parseQuantity(p.step), parseQuantity(p.default))) issues.push(`${impl.id}: param ${k} step ${p.step} not comparable with ${p.default}`);
     }
+  }
+  // A serving is the Product's, so anything counted in {serving} needs the Product's serving fact.
+  const servings = (q: string | undefined) => q !== undefined && !q.startsWith("$") && (parseRate(q)?.qty ?? parseQuantity(q)).terms.some((t) => t.unit === "{serving}");
+  const counted = new Set<string>();
+  for (const impl of implementations.values()) {
+    if (Object.values(impl.params).some((p) => p.kind !== "state" && servings(p.default))) counted.add(impl.produces[0]!.product);
+    for (const { use } of usesIn(impl)) if (servings(use.qty)) counted.add(use.product);
+  }
+  for (const id of counted) {
+    const facts = conversionsOf(lib, id).flatMap((c) => [c.qty, c.equals]);
+    if (!facts.some(servings)) issues.push(`product ${id}: counted in {serving} but has no serving fact`);
   }
   return { products, implementations, byProduct, issues };
 }

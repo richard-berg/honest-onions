@@ -126,10 +126,26 @@
       "storage": [{ "condition": "airtight container", "max": "3 mo" }],
       "provenance": { "spans": ["src-pancakes-lf step 1"] }
     },
-    { "id": "pancakes", "name": "pancakes" },
-    { "id": "waffles", "name": "waffles" },
-    { "id": "biscuits", "name": "biscuits" },
-    { "id": "cornbread", "name": "cornbread" },
+    {
+      "id": "pancakes",
+      "name": "pancakes",
+      "conversions": [{ "qty": "1 {serving}", "equals": "3 {pancake}", "provenance": { "authored": ["equals"], "note": "a stack of three; the sources give only counts (8 pancakes)" } }]
+    },
+    {
+      "id": "waffles",
+      "name": "waffles",
+      "conversions": [{ "qty": "1 {serving}", "equals": "1 {waffle}", "provenance": { "authored": ["equals"], "note": "one 7-inch round; the source gives only a count (about 8)" } }]
+    },
+    {
+      "id": "biscuits",
+      "name": "biscuits",
+      "conversions": [{ "qty": "1 {serving}", "equals": "1 {biscuit}", "provenance": { "authored": ["equals"], "note": "these are large (9 from 3 cups flour); the source gives only a count" } }]
+    },
+    {
+      "id": "cornbread",
+      "name": "cornbread",
+      "conversions": [{ "qty": "8 {serving}", "equals": "1 {skillet}", "provenance": { "spans": ["src-cornbread yield"], "note": "one 10-inch skillet; the source: serves 6 to 8" } }]
+    },
     {
       "id": "broccoli-soup",
       "name": "roasted broccoli soup",
@@ -141,7 +157,11 @@
         }
       ]
     },
-    { "id": "flour-tortillas", "name": "flour tortillas" }
+    {
+      "id": "flour-tortillas",
+      "name": "flour tortillas",
+      "conversions": [{ "qty": "1 {serving}", "equals": "2 {tortilla}", "provenance": { "authored": ["equals"], "note": "the source gives only a count (8 tortillas)" } }]
+    }
   ],
   "implementations": [
     {

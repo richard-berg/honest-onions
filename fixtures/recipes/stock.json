@@ -206,11 +206,31 @@
       "name": "beef demi-glace",
       "provenance": { "status": "original", "note": "Role: beef stock reduced to a glossy sauce base. Counted in grams, as ChefSteps writes it." }
     },
-    { "id": "risotto-parmesan", "name": "Parmesan risotto" },
-    { "id": "risotto-corn", "name": "corn risotto" },
-    { "id": "risotto-butternut-squash", "name": "butternut squash risotto" },
-    { "id": "chicken-breasts-pan-sauce", "name": "chicken breasts with pan sauce" },
-    { "id": "french-onion-soup", "name": "French onion soup" }
+    {
+      "id": "risotto-parmesan",
+      "name": "Parmesan risotto",
+      "conversions": [{ "qty": "1 {serving}", "equals": "5/4 [cup_us]", "provenance": { "authored": ["equals"], "note": "a main-course plate; the source: serves 4 to 6, no volume" } }]
+    },
+    {
+      "id": "risotto-corn",
+      "name": "corn risotto",
+      "conversions": [{ "qty": "1 {serving}", "equals": "5/4 [cup_us]", "provenance": { "authored": ["equals"], "note": "a main-course plate; the source: serves 4, no volume" } }]
+    },
+    {
+      "id": "risotto-butternut-squash",
+      "name": "butternut squash risotto",
+      "conversions": [{ "qty": "1 {serving}", "equals": "5/4 [cup_us]", "provenance": { "authored": ["equals"], "note": "a main-course plate; the source: 4 servings, no volume" } }]
+    },
+    {
+      "id": "chicken-breasts-pan-sauce",
+      "name": "chicken breasts with pan sauce",
+      "conversions": [{ "qty": "1 {serving}", "equals": "1 {breast}", "provenance": { "spans": ["src-chicken-bourbon yield"], "note": "the source: 2 breasts serve 2 to 3; a serving is the larger, one sliced breast with its sauce" } }]
+    },
+    {
+      "id": "french-onion-soup",
+      "name": "French onion soup",
+      "conversions": [{ "qty": "1 {serving}", "equals": "3/2 [cup_us]", "provenance": { "authored": ["equals"], "note": "one ovenproof crock; the source: serves 6, no volume" } }]
+    }
   ],
   "implementations": [
     {

@@ -208,7 +208,17 @@ export const Product = z.strictObject({
   /** Subtype of these Products: a use of a parent Product may pin a recipe or purchase of the subtype. */
   is_a: z.array(Id).optional(),
   aliases: z.array(z.string()).optional(),
-  state: z.record(z.string(), z.strictObject({ values: z.array(z.string()), doc: z.string().optional() })).optional(),
+  state: z
+    .record(
+      z.string(),
+      z.strictObject({
+        values: z.array(z.string()),
+        doc: z.string().optional(),
+        /** Values in order, each reached on the way to the next (soft peaks before stiff), so one batch can be split along the way. */
+        progressive: z.boolean().optional(),
+      }),
+    )
+    .optional(),
   conversions: z.array(Conversion).optional(),
   /** Allergens of the bought form; a made Product's allergens come from its expanded leaves. */
   allergens: z.array(Id).optional(),

@@ -111,7 +111,7 @@ export interface Batch {
   readonly product: string;
   /** The summed demand in the child's param units, rounded up to whole steps. */
   readonly made: Quantity;
-  readonly members: readonly { readonly path: string; readonly demand: Quantity }[];
+  readonly members: readonly { readonly path: string; readonly demand: Quantity; readonly state: Readonly<Record<string, string>> }[];
 }
 
 export interface Dropped {
@@ -235,12 +235,68 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
   const rounded = rootParams.rounded ? { rounded: rootParams.rounded } : {};
   return { root: rootId, factor: rootParams.factor, nodes: ordered, selections, decisions, batches: [...batches.values()], dropped, issues, outputs, ...rounded };
 
-  /** The batch key of a use: same recipe, version, port, measure, state, and resolved choices; null if it binds parent inputs. */
+  /** The batch key of a use: same recipe, version, port, measure, state (but for one progressive state it can be split along), and resolved choices; null if it binds parent inputs. */
   function keyOf(s: Sub): string | null {
     if (Object.keys(s.use.bind ?? {}).length) return null;
     const inner = decisions.filter((d) => d.path.startsWith(`${s.path}/`)).map((d) => `${d.path.slice(s.path.length + 1)}=${d.option}`).sort();
     const version = "implementation" in s.use.select ? (s.use.select.version ?? "") : "";
-    return JSON.stringify([s.child.id, version, s.port, s.use.measured, Object.entries(s.state).sort(), inner]);
+    const loose = splitKey(s);
+    const state = Object.entries(s.state).filter(([k]) => k !== loose).sort();
+    return JSON.stringify([s.child.id, version, s.port, s.use.measured, state, loose ?? "", inner]);
+  }
+
+  /** The one progressive state a batch may be split along: exactly one op of the child depends on it. */
+  function splitKey(s: Sub): string | undefined {
+    const keys = Object.keys(s.state).filter((k) => lib.products.get(s.use.product)?.state?.[k]?.progressive);
+    if (keys.length !== 1) return undefined;
+    const [k] = keys as [string];
+    return dependentOps(s.child, k).length === 1 ? k : undefined;
+  }
+
+  function dependentOps(impl: Implementation, key: string) {
+    const names = Object.entries(impl.params).filter(([n, p]) => p.kind === "state" && stateKey(n, p.of) === key).map(([n]) => n);
+    return impl.nodes.filter(
+      (n): n is Extract<Node, { kind: "op" }> =>
+        n.kind === "op" &&
+        names.some((p) => (n.when && p in n.when) || (typeof n.time?.duration === "object" && n.time.duration["by"] === p) || n.text.includes(`{${p}}`) || JSON.stringify(n.time?.endpoint ?? {}).includes(`{${p}}`)),
+    );
+  }
+
+  /**
+   * Splits a batch made to its highest state: each lower state's share comes out where the one
+   * state-dependent op reaches it (a copy of that op at the lower state), and the rest carries on.
+   */
+  function split(name: string, group: Sub[], key: string, top: string): void {
+    const { child, use } = group[0]!;
+    const values = lib.products.get(use.product)!.state![key]!.values;
+    const out = `${name}/${child.outputs[group[0]!.port]!.from}`;
+    const portion = (s: Sub, from: string) => (nodes.find((n) => n.path === s.path)!.inputs = [{ from, qty: s.demand }]);
+    for (const s of group) if (s.state[key] === top) portion(s, out);
+    const levels = [...new Set(group.map((s) => s.state[key]!))].filter((v) => v !== top).sort((a, b) => values.indexOf(a) - values.indexOf(b));
+    const [op] = dependentOps(child, key);
+    const d = op && nodes.find((n) => n.path === `${name}/${op.id}`);
+    if (!op || !d) return;
+    const pname = Object.entries(child.params).find(([n, p]) => p.kind === "state" && stateKey(n, p.of) === key)![0];
+    let cur = d.inputs;
+    // The batch goes on only once the earlier shares are out.
+    const taken: string[] = [];
+    for (const v of levels) {
+      const active = !op.when?.[pname] || ([] as string[]).concat(op.when[pname]).includes(v);
+      let from = cur[0]!.from;
+      if (active) {
+        const at: XNode = { ...d, path: `${d.path}@${v}`, state: { ...d.state, [pname]: v }, inputs: cur, after: [...d.after, ...taken] };
+        nodes.push(at);
+        from = at.path;
+        cur = [{ from: at.path, qty: "remainder" }];
+      } else cur = cur.map((e) => ({ ...e, qty: "remainder" }));
+      for (const s of group) {
+        if (s.state[key] !== v) continue;
+        portion(s, from);
+        taken.push(s.path);
+      }
+    }
+    d.inputs = cur;
+    d.after = [...d.after, ...taken];
   }
 
   /** Removes everything expanded under `prefix` (a use's or a batch's path). */
@@ -338,7 +394,11 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       nodes.push({ ...s.base, product: s.use.product, qty: s.demand, batch: name, inputs: [{ from: `${name}/${s.child.outputs[s.port]!.from}`, qty: s.demand }] });
       s.batch = name;
     }
-    const { child, use, state } = first;
+    const { child, use } = first;
+    const loose = splitKey(first);
+    const values = loose ? lib.products.get(use.product)!.state![loose]!.values : [];
+    const top = loose ? group.map((s) => s.state[loose]!).sort((a, b) => values.indexOf(b) - values.indexOf(a))[0]! : undefined;
+    const state = loose ? { ...first.state, [loose]: top! } : first.state;
     const param = parseQuantity(demandParam(child, use.measured)![1].default);
     const sum = group.reduce((acc, s) => add(acc, quantityRatio(s.measure, param)!), ZERO);
     const measure = scaled(param, sum, group.some((s) => s.measure.terms[0]!.approx));
@@ -358,7 +418,8 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       const orig = first.inner?.find((o) => o.path === `${first.path}/${d.path.slice(name.length + 1)}`);
       if (orig) decisions[i] = { ...d, by: orig.by, ...(orig.ambiguous ? { ambiguous: true } : {}) };
     }
-    batches.set(name, { path: name, impl: child.id, product: use.product, made: made ?? measure, members: group.map((s) => ({ path: s.path, demand: s.demand })) });
+    if (loose) split(name, group, loose, top!);
+    batches.set(name, { path: name, impl: child.id, product: use.product, made: made ?? measure, members: group.map((s) => ({ path: s.path, demand: s.demand, state: s.state })) });
   }
 
   /** Parent's fix, then the cook's pick, then a saved preference, then the author's default. */

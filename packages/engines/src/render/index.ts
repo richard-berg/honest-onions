@@ -120,7 +120,7 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
   if (exp.batches.length) {
     L.push("", "shared batches:");
     for (const b of exp.batches) {
-      L.push(`  ${b.path}: ${productName(lib, b.product)}, ${displayQuantity(b.made)}, for ${b.members.map((m) => `${m.path} (${displayQuantity(m.demand)})`).join(", ")}`);
+      L.push(`  ${b.path}: ${productName(lib, b.product)}, ${displayQuantity(b.made)}, for ${b.members.map((m) => `${m.path}${Object.keys(m.state).length ? ` [${Object.values(m.state).join(", ")}]` : ""} (${displayQuantity(m.demand)})`).join(", ")}`);
     }
   }
   if (exp.decisions.length) {
@@ -141,10 +141,15 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
   L.push("", "steps:");
   let i = 0;
   for (const n of exp.nodes) {
+    const share = splitShare(n, exp);
+    if (share) {
+      L.push(`  ${String(++i).padStart(2)}. ${share}`, `      ← ${n.inputs.map((e) => e.from).join(", ")}`);
+      continue;
+    }
     if (n.node.kind !== "op" && n.node.kind !== "discard") continue;
     const impl = lib.implementations.get(n.impl)!;
     const where = n.path.includes("/") ? `[${impl.name ?? impl.id}] ` : "";
-    const prefix = n.path.slice(0, n.path.length - n.node.id.length);
+    const prefix = n.path.slice(0, n.path.lastIndexOf("/") + 1);
     const amountOf = (id: string) => {
       const e = n.inputs.find((x) => x.from === prefix + id || x.from.startsWith(`${prefix}${id}/`));
       if (e?.qty) return e.qty === "remainder" ? "the rest of the" : `${displayQuantity(e.qty)} of the`;
@@ -161,6 +166,15 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
   if (skipped.length) L.push("", "skipped by state: " + skipped.map((d) => d.path).join(", "));
   if (exp.issues.length) L.push("", "issues:", ...exp.issues.map((s) => `  ! ${s}`));
   return L.join("\n");
+}
+
+/** A use's share taken out of a split batch before the rest goes on to a later state: a step for the cook. */
+function splitShare(n: XNode, exp: Expansion): string | undefined {
+  if (!n.batch || n.node.kind !== "use" || !n.qty) return undefined;
+  const member = exp.batches.find((b) => b.path === n.batch)?.members.find((m) => m.path === n.path);
+  const top = exp.selections.find((s) => s.at === n.batch)?.state;
+  if (!member || !top || Object.entries(member.state).every(([k, v]) => top[k] === v)) return undefined;
+  return `Take out the share for ${n.path} (${displayQuantity(n.qty)}, measured ${n.node.measured} the transform) at ${Object.values(member.state).join(", ")}.`;
 }
 
 function edgeText(e: { from: string; qty?: Quantity | "remainder"; asNeeded?: boolean }, exp: Expansion): string {

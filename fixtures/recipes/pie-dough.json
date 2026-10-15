@@ -116,8 +116,16 @@
         }
       ]
     },
-    { "id": "lemon-chiffon-pie", "name": "lemon chiffon pie" },
-    { "id": "peanut-butter-pie", "name": "peanut butter pie" }
+    {
+      "id": "lemon-chiffon-pie",
+      "name": "lemon chiffon pie",
+      "conversions": [{ "qty": "8 {serving}", "equals": "1 {pie}", "provenance": { "spans": ["src-lemon-chiffon yield"], "note": "the source: serves 8 to 10; a serving is the larger slice, as for apple pie" } }]
+    },
+    {
+      "id": "peanut-butter-pie",
+      "name": "peanut butter pie",
+      "conversions": [{ "qty": "8 {serving}", "equals": "1 {pie}", "provenance": { "spans": ["src-pb-pie yield"], "note": "the source: 8 to 10 servings; a serving is the larger slice" } }]
+    }
   ],
   "implementations": [
     {

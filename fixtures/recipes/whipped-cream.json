@@ -57,15 +57,28 @@
       "state": {
         "peak": {
           "values": ["pourable", "soft", "stiff"],
-          "doc": "pourable: thickened but flows, no peaks; soft: peaks slump; stiff: peaks stand"
+          "doc": "pourable: thickened but flows, no peaks; soft: peaks slump; stiff: peaks stand",
+          "progressive": true
         }
       },
       "storage": [{ "condition": "fridge", "max": "2 h", "note": "weeps and loosens; rewhisk briefly" }],
       "provenance": { "status": "original", "authored": ["storage"] }
     },
-    { "id": "irish-coffee", "name": "Irish coffee" },
-    { "id": "rhubarb-fool", "name": "rhubarb fool" },
-    { "id": "chocolate-pots-de-creme", "name": "chocolate pots de crème" }
+    {
+      "id": "irish-coffee",
+      "name": "Irish coffee",
+      "conversions": [{ "qty": "1 {serving}", "equals": "1 {drink}", "provenance": { "status": "original", "note": "one glass" } }]
+    },
+    {
+      "id": "rhubarb-fool",
+      "name": "rhubarb fool",
+      "conversions": [{ "qty": "1 {serving}", "equals": "1 {glass}", "provenance": { "spans": ["src-fool equipment"], "note": "one 8-fl-oz glass per serving" } }]
+    },
+    {
+      "id": "chocolate-pots-de-creme",
+      "name": "chocolate pots de crème",
+      "conversions": [{ "qty": "1 {serving}", "equals": "1 {ramekin}", "provenance": { "spans": ["src-pots equipment"], "note": "one 5-fl-oz ramekin per serving" } }]
+    }
   ],
   "implementations": [
     {

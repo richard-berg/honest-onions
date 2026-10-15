@@ -9,8 +9,8 @@
       "Whole pies only: every pie declares a param step, so 6 servings (3/4 pie) round up to 1 pie, and a cook's --set rounds up too; what the plate doesn't take is the leftover_pie output",
       "A parent fixes a child's choice: the menu chooses homemade brown chicken stock for the soup and the risotto",
       "A shared batch: both dishes pin the same stock recipe with the same resolved choices, so it is made once at exactly the summed demand (about 2304 g; stock has no step), split by edges; the cook can keep them separate",
-      "Not batched: the risotto's stiff whipped cream and the pie's soft whipped cream (different states)",
-      "A choice whose options are pinned uses that bind the parent's sugar into the child's open sweetener (pie cream: mixer, by hand, or blender)",
+      "Split batch along a progressive state: the risotto's stiff whipped cream and the pie's soft cream are one batch, whipped to soft, the pie's share taken out, the rest whipped stiff",
+      "Every dish Product carries a serving fact (the library requires one for anything counted in {serving})",
       "One shopping list across dishes, merging one Product's sticks, tablespoons, and cups through its conversion facts, then totaling in its purchase units (butter: 6 sticks)",
       "Review output: allergens per output, and reverse dependencies of the sub-recipe Products that outputs share (stock, buttermilk, whipped cream)"
     ]
@@ -27,6 +27,7 @@
     {
       "id": "apple-pie-with-whipped-cream",
       "name": "apple pie with whipped cream",
+      "conversions": [{ "qty": "8 {serving}", "equals": "1 {pie}", "provenance": { "status": "original", "note": "one plate per large slice, as for apple pie" } }],
       "provenance": { "status": "original", "note": "Role: a plated dessert, slices of apple pie each topped with soft whipped cream; counted in {serving}." }
     }
   ],
@@ -90,14 +91,6 @@
           "provenance": { "status": "original", "spans": ["src-menu"], "authored": ["qty"] }
         },
         {
-          "id": "cream_sugar",
-          "kind": "input",
-          "product": "sugar-granulated",
-          "qty": "1/2 [tsp_us] per {guest}",
-          "note": "lightly sweetened",
-          "provenance": { "status": "original", "spans": ["src-menu"], "authored": ["qty"] }
-        },
-        {
           "id": "cream",
           "kind": "choice",
           "default": "mixer",
@@ -107,27 +100,24 @@
               "state": { "peak": "soft" },
               "qty": "2 [tbs_us] per {guest}",
               "measured": "before",
-              "select": { "implementation": "whipped-cream-electric-mixer" },
-              "bind": { "sweetener": { "from": "cream_sugar" } }
+              "select": { "implementation": "whipped-cream-electric-mixer" }
             },
             "hand": {
               "product": "whipped-cream",
               "state": { "peak": "soft" },
               "qty": "2 [tbs_us] per {guest}",
               "measured": "before",
-              "select": { "implementation": "whipped-cream-by-hand" },
-              "bind": { "sweetener": { "from": "cream_sugar" } }
+              "select": { "implementation": "whipped-cream-by-hand" }
             },
             "blender": {
               "product": "whipped-cream",
               "state": { "peak": "soft" },
               "qty": "2 [tbs_us] per {guest}",
               "measured": "before",
-              "select": { "implementation": "whipped-cream-blender" },
-              "bind": { "sweetener": { "from": "cream_sugar" } }
+              "select": { "implementation": "whipped-cream-blender" }
             }
           },
-          "note": "whipped to soft peaks",
+          "note": "whipped to soft peaks, unsweetened: the caramel-pecan pie is sweet enough, and unsweetened cream can come out of the same batch as the risotto's",
           "provenance": { "status": "original", "spans": ["src-menu"], "authored": ["options", "default"] }
         },
         {
@@ -152,10 +142,10 @@
   "expect": {
     "select": [
       { "case": "menu-fall-dinner", "then": "the menu fixes homemade stock for the soup and the risotto (by: parent); the pie cream's method is the cook's choice (mixer by default); the risotto's wine, the pie's syrup, and the optional garnishes are the cook's as usual" },
-      { "case": "menu-fall-dinner --choose cream=blender", "then": "an issue: 3/4 cup is below the blender's 1-cup minimum; never a silent switch" }
+      { "case": "menu-fall-dinner --choose cream=blender", "then": "an issue: 12 tbsp is below the blender's 1-cup minimum; never a silent switch" }
     ],
     "scale": [
-      { "case": "amounts", "then": "written per guest ('1 [cup_us] per {guest}'); each is the rate times the guests param, so 6 guests ask 6 cups of soup, 12 biscuits, 3/4 cup cream, 1 tbsp sugar" },
+      { "case": "amounts", "then": "written per guest ('1 [cup_us] per {guest}'); each is the rate times the guests param, so 6 guests ask 6 cups of soup, 12 biscuits, 3/4 cup cream" },
       { "case": "soup", "then": "6 cups of a 10-cup recipe (x 3/5); asking for 1 {serving} per {guest} instead would use the Product's 1 1/2 cups each: 9 cups" },
       { "case": "main", "then": "6 of the recipe's 4 servings (x 3/2): 2 1/4 cups rice, 1 1/2 qt stock, 1 1/8 cups cream whipped stiff" },
       { "case": "biscuits", "then": "12 of 9 (x 4/3)" },
@@ -167,7 +157,7 @@
     "batch": [
       { "case": "menu-fall-dinner", "then": "batch:stock-chicken-brown-pressure-cooked makes about 2304 g (864 g for the soup's 0.9 qt, 1440 g for the risotto's 1 1/2 qt; x 0.768 of the recipe, every ingredient scaled exactly); each dish's portion is an edge with its own amount" },
       { "case": "menu-fall-dinner --choose batch:stock-chicken-brown-pressure-cooked=separate", "then": "the stock is made twice, once per dish, and the decision is recorded as the cook's" },
-      { "case": "whipped cream", "then": "two mixer expansions: the risotto's stiff and the pie's soft; different states never share a batch" }
+      { "case": "whipped cream", "then": "one mixer batch of 1 7/8 cups, made to stiff: high speed runs to soft first (high@soft), the pie's 12 tbsp share comes out, and the rest (the risotto's 1 1/8 cups) goes on to stiff. Choosing 'hand' for the pie keeps them apart" }
     ],
     "shopping": [
       { "case": "butter", "then": "risotto, biscuits, pie dough (in sticks), and the caramel merge through butter's facts (FDC: 1 stick = 1/2 cup = 4 oz) to about 5 1/2 sticks; butter's purchase units are pounds and sticks, and 2 lb would waste more than a stick, so: 6 sticks" },
@@ -187,12 +177,14 @@
       { "case": "dessert cream", "then": "whipped cream keeps 2 hours in the fridge: whip it shortly before plating" }
     ],
     "open": [
-      "Where portions live: a Product's serving fact (apple pie), the menu's own amount (soup), or the recipe's {serving} param (risotto). The risotto's {serving} is its author's portion; it matches the menu's demand by unit name, without a Product fact. Should every dish Product carry a serving fact, and should a param's {serving} defer to it?",
-      "Splitting a batch mid-process (whip all the cream to soft peaks, take out the pie's share, whip the rest stiff for the risotto) is a real technique, but a different recipe shape; not modeled (operator, 2026-10-13: different peak = different batch).",
-      "Serving times: with outputs instead of courses, a Cook would carry a serve-by time per output (soup 7:00, risotto and biscuits 7:25, dessert 8:00), and the scheduler works backward from each (R5). Proposed by the agent, agreed in principle by the operator (2026-10-14); plating and coursing get demonstrated with Alinea-style imports (H4).",
-      "Purchase units: only butter declares them so far (pounds, sticks). Which other staples need them (cream in pints, flour in 5 lb bags)?"
+      "Serving times (not now, operator 2026-10-14): with outputs instead of courses, a Cook would carry a serve-by time per output (soup 7:00, risotto and biscuits 7:25, dessert 8:00), and the scheduler works backward from each (R5). Plating and coursing get demonstrated with Alinea-style imports (H4).",
+      "Purchase units (not now, operator 2026-10-14): only butter declares them so far (pounds, sticks). Other staples later (cream in pints, flour in 5 lb bags).",
+      "Split batches: the op that continues to the higher state keeps its full duration (45-90 s to stiff from medium), though it starts from soft. The scheduler (R5) may want the difference.",
+      "Serving sizes for risotto (1 1/4 cups), French onion soup (1 1/2 cups), pancakes (3), tortillas (2), and biscuits (1) are the author's estimates; the sources give only counts or 'serves N'."
     ],
     "resolved": [
+      "Serving facts (operator, 2026-10-14): every dish Product carries one, and a recipe's {serving} param counts the Product's servings. The library flags anything counted in {serving} without one.",
+      "Split batches (operator, 2026-10-14; revises 2026-10-13): a Product state may be progressive (soft peaks on the way to stiff). Uses differing only in it share one batch made to the highest value; each lower value's share comes out where the recipe's one state-dependent op reaches it, and the rest goes on. The pie's cream is now unsweetened so it can share the risotto's batch (a bound sweetener would keep them apart).",
       "Per-guest amounts (operator, 2026-10-14): real data over notes. A menu writes each amount as a rate on its param's unit ('1 [cup_us] per {guest}'); the engine multiplies by the param's value.",
       "Shared-batch matching key (operator, 2026-10-14): same recipe (after any what-if), version lock, output port, measuring basis, requested state, and resolved inner choices; never for uses that bind parent inputs. Holds and the parent's units are ignored.",
       "Exact conversions may keep the 'about' wording (operator, 2026-10-14).",
@@ -206,7 +198,7 @@
       "Shared batches (operator): same pinned recipe, version, and resolved choices make one batch with the summed demand and split edges, recorded as a decision the cook can override (separate).",
       "Stock (operator): homemade brown chicken stock for the soup and the risotto, fixed by the menu's 'choose'. The risotto offers it as an author's option (its source names only low-sodium broth; the ChefSteps stock is unsalted).",
       "Pie cream (operator): a choice of mixer, by hand, or blender; mixer by default.",
-      "Whipped cream at different peaks never shares a batch (operator)."
+      "Whipped cream at different peaks never shares a batch (operator, 2026-10-13; superseded 2026-10-14 by split batches)."
     ]
   }
 }
