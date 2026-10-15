@@ -897,11 +897,11 @@
       "provenance": { "status": "paraphrased", "hadPrimarySource": [{ "ref": "src-cornbread" }], "authored": ["params.servings.default"] },
       "notes": [
         "Operator's annotation on the buttermilk: reconstitute 12 g (5 tsp) powder per 236 g water; if the powder is fine, add it with the dry ingredients and the water with the wet, or blend it to a liquid first if it has caked.",
-        "Scaling changes the pan (10-inch skillet). Not modeled."
+        "Scaling changes the pan: this batch uses one 10-inch round skillet. Pan-area scaling is advisory; baking time is not scaled."
       ],
       "equipment": {
         "oven": { "type": "oven" },
-        "skillet": { "type": "skillet", "material": "cast-iron", "diameter": "10 [in_i]" },
+        "skillet": { "type": "skillet", "material": "cast-iron", "shape": "round", "count": "1", "diameter": "10 [in_i]" },
         "cup": { "type": "measuring-cup", "heatproof": true },
         "dry_bowl": { "type": "bowl", "size": "large" },
         "wet_bowl": { "type": "bowl" },

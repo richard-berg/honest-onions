@@ -1,10 +1,10 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { Bundle, type Implementation, type Node, type Pin, cmp, contentId, convertQuantity, displayQuantity, parseQuantity, parseStrictJson, quantityRatio, rat } from "@honestonions/recipe-schema";
+import { Bundle, type Implementation, type Node, type Pin, cmp, contentId, convertQuantity, displayQuantity, displayRational, parseQuantity, parseStrictJson, quantityRatio, rat } from "@honestonions/recipe-schema";
 import { allergens, buildLibrary, dependents, expand, graphIssues, upstream } from "../src/core/index.ts";
 import { renderImplementation } from "../src/render/index.ts";
-import { shoppingList } from "../src/scale/index.ts";
+import { panAreaScale, shoppingList } from "../src/scale/index.ts";
 
 const dir = join(import.meta.dirname, "../../../fixtures/recipes");
 const bundles = readdirSync(dir)
@@ -68,6 +68,60 @@ describe("marinade and batch-searing fixture", () => {
       lib.products.get("onion-yellow")!.conversions!,
     )!;
     expect(displayQuantity(converted)).toBe("about 5⅞ medium-onions");
+  });
+});
+
+describe("baking pan-area scaling", () => {
+  const roundPans = (impl: Implementation, id: string) => {
+    const equipment = impl.equipment?.[id];
+    if (
+      !equipment ||
+      equipment.shape !== "round" ||
+      typeof equipment.count !== "string" ||
+      typeof equipment.diameter !== "string"
+    ) {
+      throw new Error(`${impl.id}/${id} does not declare round-pan geometry`);
+    }
+    return { shape: "round" as const, count: equipment.count, diameter: equipment.diameter };
+  };
+
+  it("uses total round-pan area for the cake scale and warns when the full batch is too deep", () => {
+    const cake = lib.implementations.get("devils-food-cake-bravetart")!;
+    const source = roundPans(cake, "cake_pans");
+    expect(source).toMatchObject({ count: "3", diameter: "8 [in_i]" });
+
+    const target = { shape: "round" as const, count: "2", diameter: "9 [in_i]" };
+    const fullBatch = panAreaScale(source, target, "1");
+    expect(displayRational(fullBatch.factor)).toBe("27/32");
+    expect(fullBatch.warning).toContain("batter depth will change and bake time needs reassessment");
+    expect(fullBatch.warning).toContain("The selected pan is retained");
+
+    const areaScaledBatch = panAreaScale(source, target, "27/32");
+    expect(areaScaledBatch.factor).toEqual(rat(27, 32));
+    expect(areaScaledBatch.warning).toBeUndefined();
+  });
+
+  it("flags a double cornbread batch in the unchanged 10-inch skillet", () => {
+    const cornbread = lib.implementations.get("cornbread-brown-butter")!;
+    const warning = panAreaScale(
+      roundPans(cornbread, "skillet"),
+      { shape: "round", count: "1", diameter: "10 [in_i]" },
+      "2",
+    ).warning;
+    expect(warning).toContain("requested scale 2 does not match the target pan-area factor 1");
+  });
+
+  it("rejects malformed or dimensionally incomparable pan geometry", () => {
+    expect(() => panAreaScale(
+      { shape: "round", count: "0", diameter: "8 [in_i]" },
+      { shape: "round", count: "1", diameter: "9 [in_i]" },
+      "1",
+    )).toThrow("pan count must be a positive integer");
+    expect(() => panAreaScale(
+      { shape: "round", count: "1", diameter: "8 [in_i]" },
+      { shape: "round", count: "1", diameter: "1 [cup_us]" },
+      "1",
+    )).toThrow("pan diameters must be positive and comparable");
   });
 });
 

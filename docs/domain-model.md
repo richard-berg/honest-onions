@@ -230,6 +230,10 @@ erDiagram
 - **Equipment state:**
   - ops declare equipment with properties (oven @ 425 °F, burner ≥ medium, 12" skillet);
   - the scheduler inserts **preheat** and **cleaning** ops and detects conflicts, such as two oven temperatures at once or not enough clean spatulas.
+- **Pan-area scaling (R4c F3 prototype):**
+  - round pans record shape, count, and diameter as equipment geometry;
+  - the scale helper computes the exact area ratio from diameter squared and pan count. A requested batter scale that differs from this ratio emits an advisory that depth and bake time may change;
+  - this is not a fit/capacity guarantee or bake-time formula. It never swaps pans or changes a requested scale; a cook must reassess the recipe.
 
 ## Equipment
 - **EquipmentType:** an oven, a burner, a stand mixer, a 12" skillet, a 3 qt bowl, a spatula, and so on. Each type has capacity attributes (volume, burner count, rack count) and substitution rules (a 5 qt bowl satisfies a 3 qt requirement).

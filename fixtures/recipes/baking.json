@@ -1,0 +1,160 @@
+{
+  "format": "recipe-graph/0-draft",
+  "fixture": {
+    "id": "baking",
+    "status": "draft-1: R4c pan-area scaling exercise; for operator review",
+    "exercises": [
+      "The existing cornbread uses one 10-inch round skillet; its pan geometry is explicit.",
+      "BraveTart's Devil's Food Cake yields 16 servings across three 8-inch round pans.",
+      "A hypothetical change to two 9-inch pans has area factor 27/32; requesting the full batch warns that batter depth and bake time may change.",
+      "Pan-area scaling is an advisory exact-geometry comparison, not a bake-time formula or a silent pan substitution."
+    ],
+    "panAreaExample": {
+      "implementation": "devils-food-cake-bravetart",
+      "equipment": "cake_pans",
+      "target": { "shape": "round", "count": "2", "diameter": "9 [in_i]" },
+      "requested_scale": "1",
+      "area_factor": "27/32"
+    }
+  },
+  "sources": [
+    {
+      "id": "src-devils-food",
+      "title": "Devil's Food Cake Recipe | BraveTart",
+      "publisher": "Serious Eats",
+      "url": "https://www.seriouseats.com/bravetarts-devils-food-cake",
+      "retrieved": "2026-10-15",
+      "via": "Internet Archive capture 20220520171945",
+      "license_status": "paraphrased"
+    }
+  ],
+  "products": [
+    {
+      "id": "devils-food-cake",
+      "name": "Devil's food cake",
+      "allergens": ["dairy", "egg", "gluten", "wheat"],
+      "conversions": [{ "qty": "1 {serving}", "equals": "1/16 {cake}", "provenance": { "spans": ["src-devils-food yield"] } }]
+    },
+    { "id": "cake-frosting", "name": "cake frosting" },
+    { "id": "chocolate-wafer-crumbs", "name": "chocolate wafer crumbs", "allergens": ["gluten", "wheat"] }
+  ],
+  "implementations": [
+    {
+      "id": "devils-food-cake-bravetart",
+      "name": "BraveTart Devil's food cake",
+      "produces": [{ "port": "out", "product": "devils-food-cake", "qty": "16 {serving}" }],
+      "params": { "servings": { "kind": "scale", "default": "16 {serving}" } },
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-devils-food" }],
+        "authored": ["equipment.cake_pans.shape", "equipment.cake_pans.count", "fixture.panAreaExample"]
+      },
+      "equipment": {
+        "oven": { "type": "oven" },
+        "pot": { "type": "stainless-steel-pot", "capacity": "5 [qt_us]" },
+        "cake_pans": {
+          "type": "round-cake-pan",
+          "shape": "round",
+          "count": "3",
+          "diameter": "8 [in_i]",
+          "depth": "3 [in_i]",
+          "lining": "parchment",
+          "note": "The source allows 2-inch-deep pans but reports more doming and less rise; three-inch depth is preferred."
+        },
+        "rack": { "type": "wire-rack" },
+        "cake_turntable": { "type": "cake-turntable" }
+      },
+      "nodes": [
+        { "id": "butter", "kind": "input", "product": "butter-unsalted", "qty": "340 g", "provenance": { "spans": ["src-devils-food ing 1"] } },
+        { "id": "coffee", "kind": "input", "product": "coffee-brewed", "qty": "340 g", "provenance": { "spans": ["src-devils-food ing 2"] } },
+        { "id": "cocoa", "kind": "input", "product": "cocoa-powder", "state": { "process": "Dutch-process" }, "qty": "85 g", "provenance": { "spans": ["src-devils-food ing 3"] } },
+        { "id": "chocolate", "kind": "input", "product": "chocolate-bittersweet", "state": { "cacao": "about 72%" }, "qty": "170 g", "provenance": { "spans": ["src-devils-food ing 4"] } },
+        { "id": "brown_sugar", "kind": "input", "product": "sugar-brown-light", "qty": "455 g", "provenance": { "spans": ["src-devils-food ing 5"] } },
+        { "id": "vanilla", "kind": "input", "product": "vanilla-extract", "qty": "15 g", "provenance": { "spans": ["src-devils-food ing 6"] } },
+        { "id": "salt", "kind": "input", "product": "salt-kosher", "qty": "4 g", "provenance": { "spans": ["src-devils-food ing 7"] } },
+        { "id": "eggs", "kind": "input", "product": "egg", "state": { "size": "large", "temperature": "cold" }, "qty": "295 g", "provenance": { "spans": ["src-devils-food ing 8"] } },
+        { "id": "yolks", "kind": "input", "product": "egg-yolk", "state": { "size": "large", "temperature": "cold" }, "qty": "45 g", "provenance": { "spans": ["src-devils-food ing 9"] } },
+        { "id": "flour", "kind": "input", "product": "flour-all-purpose", "qty": "255 g", "provenance": { "spans": ["src-devils-food ing 10"] } },
+        { "id": "baking_soda", "kind": "input", "product": "baking-soda", "qty": "13 g", "provenance": { "spans": ["src-devils-food ing 11"] } },
+        {
+          "id": "melt",
+          "kind": "op",
+          "technique": "melt",
+          "in": ["butter", "coffee"],
+          "uses": ["pot"],
+          "text": "Warm the butter and brewed coffee together in the pot until the butter melts."
+        },
+        {
+          "id": "mix",
+          "kind": "op",
+          "technique": "mix",
+          "in": ["melt", "cocoa", "chocolate", "brown_sugar", "vanilla", "salt", "eggs", "yolks", "flour", "baking_soda"],
+          "uses": ["pot"],
+          "text": "Whisk in the cocoa and chocolate, then the sugar, vanilla, salt, eggs, yolks, flour, and baking soda until smooth.",
+          "provenance": { "spans": ["src-devils-food step 2"] }
+        },
+        {
+          "id": "portion",
+          "kind": "op",
+          "technique": "portion",
+          "in": ["mix"],
+          "uses": ["cake_pans"],
+          "text": "Divide the batter evenly among the prepared pans, about 23 ounces in each.",
+          "provenance": { "spans": ["src-devils-food step 3"] }
+        },
+        {
+          "id": "bake",
+          "kind": "op",
+          "technique": "bake",
+          "in": ["portion"],
+          "uses": ["cake_pans", "oven"],
+          "settings": { "oven": "350 [degF]" },
+          "text": "Bake until the layers are set but still yield slightly to a light touch.",
+          "time": { "attention": "passive", "duration": "30 min", "endpoint": { "sensory": "set layers with a slight impression under light touch" } },
+          "provenance": { "spans": ["src-devils-food step 3"] }
+        },
+        {
+          "id": "cool",
+          "kind": "op",
+          "technique": "cool",
+          "actor": "food",
+          "in": ["bake"],
+          "uses": ["cake_pans", "rack"],
+          "text": "Cool the layers in their pans before turning them out.",
+          "time": { "attention": "passive", "duration": "1 h" },
+          "provenance": { "spans": ["src-devils-food step 4"] }
+        },
+        {
+          "id": "frosting",
+          "kind": "use",
+          "product": "cake-frosting",
+          "qty": "1",
+          "measured": "after",
+          "select": { "buy": {} },
+          "note": "One recipe quantity of chocolate Swiss buttercream or another frosting; the cake source refers to a separate frosting recipe.",
+          "provenance": { "spans": ["src-devils-food ing 12"] }
+        },
+        {
+          "id": "crumbs",
+          "kind": "input",
+          "product": "chocolate-wafer-crumbs",
+          "optional": true,
+          "qty": "140 g",
+          "prep": "finely ground",
+          "provenance": { "spans": ["src-devils-food ing 13"] }
+        },
+        {
+          "id": "assemble",
+          "kind": "op",
+          "technique": "assemble",
+          "in": ["cool", "frosting", "crumbs"],
+          "uses": ["cake_turntable"],
+          "text": "Stack the layers with frosting between them, coat the exterior, and optionally finish it with the wafer crumbs.",
+          "time": { "attention": "active", "duration": "30 min" },
+          "provenance": { "spans": ["src-devils-food step 5", "src-devils-food step 6"] }
+        }
+      ],
+      "outputs": { "out": { "from": "assemble", "vessel": "cake_turntable" } }
+    }
+  ]
+}

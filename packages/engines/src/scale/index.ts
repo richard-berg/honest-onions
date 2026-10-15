@@ -18,6 +18,7 @@ import {
   pluralizeNamed,
   rat,
   roundKitchen,
+  quantityRatio,
   scaleQuantity,
   sub,
   termToBase,
@@ -37,6 +38,42 @@ export interface ShoppingLine {
 export interface ShoppingList {
   readonly lines: readonly ShoppingLine[];
   readonly optional: readonly { path: string; product?: string; text?: string }[];
+}
+
+export interface RoundPanSet {
+  readonly shape: "round";
+  readonly count: string;
+  readonly diameter: string;
+}
+
+export interface PanAreaScale {
+  /** The exact ingredient-scale factor that preserves batter depth in the target pans. */
+  readonly factor: Rational;
+  /** Present when the requested scale changes batter depth and may change bake time. */
+  readonly warning?: string;
+}
+
+/** Suggests a scale from round-pan area; it never changes the selected pans or bake time. */
+export function panAreaScale(source: RoundPanSet, target: RoundPanSet, requestedScale: string): PanAreaScale {
+  const panCount = (count: string) => {
+    if (!/^[1-9]\d*$/.test(count)) throw new Error(`pan count must be a positive integer: ${count}`);
+    return BigInt(count);
+  };
+  const diameterRatio = quantityRatio(parseQuantity(target.diameter), parseQuantity(source.diameter));
+  if (!diameterRatio || cmp(diameterRatio, ZERO) <= 0) throw new Error("pan diameters must be positive and comparable");
+  const requested = quantityRatio(parseQuantity(requestedScale), parseQuantity("1"));
+  if (!requested || cmp(requested, ZERO) <= 0) throw new Error(`requested scale must be a positive dimensionless quantity: ${requestedScale}`);
+
+  const factor = mul(
+    rat(panCount(target.count), panCount(source.count)),
+    mul(diameterRatio, diameterRatio),
+  );
+  return cmp(requested, factor) === 0
+    ? { factor }
+    : {
+        factor,
+        warning: `requested scale ${displayRational(requested)} does not match the target pan-area factor ${displayRational(factor)}; batter depth will change and bake time needs reassessment. The selected pan is retained.`,
+      };
 }
 
 interface Acc {
