@@ -26,6 +26,24 @@ describe("fixtures", () => {
   });
 });
 
+describe("pasta control edges and interjections", () => {
+  it("preserves start-when, finish-together, and the garlic interjection through expansion", () => {
+    const impl = lib.implementations.get("spaghetti-carbonara-bacon")!;
+    expect(graphIssues(impl)).toEqual([]);
+
+    const exp = expand(lib, impl.id);
+    expect(exp.issues).toEqual([]);
+    expect(exp.nodes.find((n) => n.path === "cook_pasta")?.control).toEqual([
+      { type: "start-when", from: "heat_water", state: "rolling boil" },
+    ]);
+    expect(exp.nodes.find((n) => n.path === "temper_sauce")?.control).toEqual([
+      { type: "finish-together", with: "cook_pasta" },
+    ]);
+    expect(exp.nodes.find((n) => n.path === "brown_bacon")?.inputs.find((e) => e.from === "garlic")?.interject)
+      .toEqual({ before: "end", for: "1 min" });
+  });
+});
+
 describe("whipped-cream composition", () => {
   it("pots de crème: the pinned mixer, binds sweetener and flavoring, sums the cream", () => {
     const exp = expand(lib, "chocolate-pots-de-creme");

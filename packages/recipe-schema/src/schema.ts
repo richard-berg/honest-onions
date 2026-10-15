@@ -74,6 +74,11 @@ export const InItem = z.union([
   }),
 ]);
 
+export const ControlEdge = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("start-when"), from: Id, state: z.string() }),
+  z.strictObject({ type: z.literal("finish-together"), with: Id }),
+]);
+
 const common = {
   id: Id,
   optional: z.boolean().optional(),
@@ -130,6 +135,7 @@ const OpNode = z.strictObject({
   actor: z.enum(["cook", "food", "appliance"]).optional(),
   in: z.array(InItem).optional(),
   after: z.array(Id).optional(),
+  control: z.array(ControlEdge).optional(),
   uses: z.array(z.string()).optional(),
   settings: z.record(z.string(), z.string()).optional(),
   effects: z.record(z.string(), z.string()).optional(),
@@ -239,6 +245,7 @@ export const Bundle = z.strictObject({
 
 export type Node = z.infer<typeof Node>;
 export type InItem = z.infer<typeof InItem>;
+export type ControlEdge = z.infer<typeof ControlEdge>;
 export type Implementation = z.infer<typeof Implementation>;
 export type Product = z.infer<typeof Product>;
 export type Bundle = z.infer<typeof Bundle>;

@@ -156,6 +156,7 @@ erDiagram
   - **start-when:** op B starts when op A reaches a state ("when the water boils, add the pasta"), without consuming A's output;
   - **finish-together:** align end times ("time the sauce to finish with the pasta").
   - Data edges imply finish-to-start. Control edges add the other dependencies the scheduler needs.
+  - **Notation (R4c F1):** an op's `control` array uses `{ "type": "start-when", "from": "<op>", "state": "<state>" }` or `{ "type": "finish-together", "with": "<op>" }`. The former is a directed dependency; the latter is a synchronization link, not an ordering dependency.
 - **Interjections** (*Settled* 2026-10-11; from Kumbhakern et al.):
   - A data edge can enter a *running* op at a relative point:
     - at an offset ("add the garlic for the last 1 min");

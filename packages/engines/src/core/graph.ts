@@ -11,6 +11,7 @@ export function dependencies(node: Node): string[] {
   const deps: string[] = [];
   if ("in" in node && node.in) deps.push(...node.in.map((i) => nodeOfRef(refOf(i))));
   if (node.kind === "op" && node.after) deps.push(...node.after);
+  if (node.kind === "op") deps.push(...(node.control ?? []).flatMap((edge) => edge.type === "start-when" ? [edge.from] : []));
   return deps;
 }
 
@@ -43,10 +44,16 @@ export function graphIssues(impl: Implementation): string[] {
     }
   }
   for (const n of nodes) {
-    for (const d of dependencies(n)) if (!ids.has(d)) at(n, `unknown input or 'after' ${JSON.stringify(d)}`);
+    for (const d of dependencies(n)) if (!ids.has(d)) at(n, `unknown dependency ${JSON.stringify(d)}`);
     if (n.kind === "op") {
       for (const s of n.uses ?? []) if (!slots.has(s)) at(n, `unknown equipment slot ${JSON.stringify(s)}`);
       for (const k of Object.keys(n.when ?? {})) if (params[k]?.kind !== "state") at(n, `'when' on non-state param ${k}`);
+      for (const edge of n.control ?? []) {
+        const ref = edge.type === "start-when" ? edge.from : edge.with;
+        const target = ids.get(ref);
+        if (!target) at(n, `unknown control edge target ${JSON.stringify(ref)}`);
+        else if (target.kind !== "op") at(n, `control edge target ${JSON.stringify(ref)} is not an op`);
+      }
     }
     if (n.kind === "use" || n.kind === "choice") {
       const binds = n.kind === "use" ? [n.bind] : Object.values(n.options).map((o) => ("bind" in o ? o.bind : undefined));

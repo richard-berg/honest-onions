@@ -60,7 +60,12 @@ export interface XEdge {
   readonly from: string;
   readonly qty?: Quantity | "remainder";
   readonly asNeeded?: boolean;
+  readonly interject?: Extract<InItem, { from: string }>["interject"];
 }
+
+export type XControlEdge =
+  | { readonly type: "start-when"; readonly from: string; readonly state: string }
+  | { readonly type: "finish-together"; readonly with: string };
 
 export interface XNode {
   readonly path: string;
@@ -81,6 +86,7 @@ export interface XNode {
   batch?: string;
   inputs: XEdge[];
   after: string[];
+  control?: XControlEdge[];
 }
 
 export interface Selection {
@@ -208,10 +214,24 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       return from === undefined ? [] : [{ ...e, from }];
     });
     n.after = n.after.flatMap((a) => resolve(a) ?? []);
+    if (n.control) {
+      n.control = n.control.flatMap((edge): XControlEdge[] => {
+        if (edge.type === "start-when") {
+          const from = resolve(edge.from);
+          return from === undefined ? [] : [{ ...edge, from }];
+        }
+        const withPath = resolve(edge.with);
+        return withPath === undefined ? [] : [{ ...edge, with: withPath }];
+      });
+    }
   }
   const nodeOf = (ref: string) => (present.has(ref) ? ref : ref.slice(0, ref.lastIndexOf(".")));
   const byPath = new Map(nodes.map((n) => [n.path, n]));
-  const depsOf = (n: XNode) => [...n.inputs.map((e) => nodeOf(e.from)), ...n.after];
+  const depsOf = (n: XNode) => [
+    ...n.inputs.map((e) => nodeOf(e.from)),
+    ...n.after,
+    ...(n.control ?? []).flatMap((edge) => edge.type === "start-when" ? [nodeOf(edge.from)] : []),
+  ];
   // Depth-first from each output, so each sub-recipe lands just before its consumer.
   const seq: XNode[] = [];
   const seen = new Set<string>();
@@ -476,6 +496,11 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
         state: f.state,
         inputs: "in" in node && node.in ? node.in.map((i) => edge(i, f)) : [],
         after: node.kind === "op" ? (node.after ?? []).map((a) => prefix + a) : [],
+        ...(node.kind === "op" && node.control
+          ? { control: node.control.map((edge): XControlEdge => edge.type === "start-when"
+            ? { ...edge, from: prefix + edge.from }
+            : { ...edge, with: prefix + edge.with }) }
+          : {}),
       };
       switch (node.kind) {
         case "input": {
@@ -666,6 +691,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       from: f.prefix + item.from,
       ...(item.qty ? { qty: item.qty === "remainder" ? "remainder" : qty(item.qty, f, false) } : {}),
       ...(item.as_needed ? { asNeeded: true } : {}),
+      ...(item.interject ? { interject: item.interject } : {}),
     };
   }
 
