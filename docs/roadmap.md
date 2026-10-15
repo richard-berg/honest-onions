@@ -129,6 +129,7 @@
       - The pure scale helper calculates exact round-pan area ratios and warns when requested batter scale differs; it does not estimate a safe maximum fill or change bake time.
     - **F4. An L0 raw import** → `fixtures/recipes/raw.json`: the flaky buttermilk biscuits again, as an L0 chain (ordered ops, unparsed ingredient lines).
       - Exercises: maturity levels (L0–L3) in the schema; lints that suggest the upgrade to L1 and L2; what expansion, scaling, and the shopping list do with an L0 recipe (refuse, or pass lines through).
+      - **Drafted 2026-10-15:** the biscuit card is an L0 raw import with paraphrased ingredient lines and an ordered step chain. Maturity suggestions point to L1 ingredient parsing and L2 graph/time/equipment modeling; expansion refuses L0, so no scaled or quantified shopping list is implied. Operator review pending.
     - **F5. A fork with an upstream update** → needs R8 (diff/merge design) first. Deferred until then.
 - **R4a [done 2026-10-11] Schema adoption and serialization review.**
   - **Outcome:**

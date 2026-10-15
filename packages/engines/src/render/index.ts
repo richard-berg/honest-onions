@@ -60,25 +60,31 @@ function endpointText(node: Node): string | undefined {
 /** One Implementation as a readable recipe card. */
 export function renderImplementation(impl: Implementation, lib: Library): string {
   const L: string[] = [`## ${impl.name ?? impl.id}  (${impl.id})`, `   ${contentId(impl)}`];
+  if (impl.maturity) L.push(`   maturity: ${impl.maturity}`);
   for (const p of impl.produces) L.push(`   makes: ${productName(lib, p.product)}${p.qty ? " — " + qtyText(p.qty) : ""}`);
   if (impl.tags?.length) L.push(`   tags: ${impl.tags.join(", ")}`);
-  L.push("   params: " + Object.entries(impl.params).map(([k, p]) => `${k}=${p.kind === "state" ? p.default : qtyText(p.default)}`).join(", "));
+  if (Object.keys(impl.params).length) L.push("   params: " + Object.entries(impl.params).map(([k, p]) => `${k}=${p.kind === "state" ? p.default : qtyText(p.default)}`).join(", "));
   if (impl.applies) {
     L.push("   applies: " + Object.entries(impl.applies).map(([k, b]) => `${k}${b.min ? " ≥ " + qtyText(b.min) : ""}${b.max ? " ≤ " + qtyText(b.max) : ""}`).join("; "));
   }
-  L.push("   ingredients:");
-  for (const n of impl.nodes) {
-    const opt = n.optional ? " (optional)" : "";
-    if (n.kind === "input") {
-      L.push(n.open ? `     - (open) ${productName(lib, n.product)}${opt}` : `     - ${qtyText(n.qty)} ${productName(lib, n.product)}${n.utility ? " (utility)" : ""}${opt}`);
-    } else if (n.kind === "use") {
-      const st = n.state ? ` [${Object.values(n.state).join(", ")}]` : "";
-      L.push(`     - ${qtyText(n.qty)} ${productName(lib, n.product)}${st} → ${pinLabel(n.select)} (${n.measured} transform)${opt}`);
-    } else if (n.kind === "choice") {
-      const opts = Object.entries(n.options)
-        .map(([k, o]) => `${k}${o.qty ? " " + qtyText(o.qty) : "qty_text" in o && o.qty_text ? " " + o.qty_text : ""}${"select" in o ? ` → ${pinLabel(o.select)}` : ""}`)
-        .join(" | ");
-      L.push(`     - choose ${n.id}${opt}: ${opts} (default ${n.default})`);
+  if (impl.maturity === "L0") {
+    L.push("   raw ingredient lines:");
+    for (const line of impl.raw_ingredients ?? []) L.push(`     - ${line}`);
+  } else {
+    L.push("   ingredients:");
+    for (const n of impl.nodes) {
+      const opt = n.optional ? " (optional)" : "";
+      if (n.kind === "input") {
+        L.push(n.open ? `     - (open) ${productName(lib, n.product)}${opt}` : `     - ${qtyText(n.qty)} ${productName(lib, n.product)}${n.utility ? " (utility)" : ""}${opt}`);
+      } else if (n.kind === "use") {
+        const st = n.state ? ` [${Object.values(n.state).join(", ")}]` : "";
+        L.push(`     - ${qtyText(n.qty)} ${productName(lib, n.product)}${st} → ${pinLabel(n.select)} (${n.measured} transform)${opt}`);
+      } else if (n.kind === "choice") {
+        const opts = Object.entries(n.options)
+          .map(([k, o]) => `${k}${o.qty ? " " + qtyText(o.qty) : "qty_text" in o && o.qty_text ? " " + o.qty_text : ""}${"select" in o ? ` → ${pinLabel(o.select)}` : ""}`)
+          .join(" | ");
+        L.push(`     - choose ${n.id}${opt}: ${opts} (default ${n.default})`);
+      }
     }
   }
   L.push("   steps:");

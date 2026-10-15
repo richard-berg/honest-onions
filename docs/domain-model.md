@@ -282,6 +282,8 @@ erDiagram
 | L2 | Explicit DAG edges, time models, equipment | Scheduler, focus mode, conflict detection |
 | L3 | Uses canonical Products and Implementations; full conversion facts; paraphrased prose | DRY updates, publishing to the commons |
 
+`Implementation.maturity` may record one of these levels; older fixtures without it remain unclassified. An L0 import stores `raw_ingredients` as unparsed strings and its ordered steps as a chain of generic `op` nodes. L0 can be displayed, but expansion (including scaling and shopping-list generation) is refused until ingredients are structured at L1.
+
 **Lint examples:**
 - "4 cups onions, chopped" is a hidden sub-recipe → extract a `use` of `onion, chopped`.
 - "Chicken breasts, dry-brined overnight" → extract it, and note the 12–24 h make-ahead window that moves the start of the Cook.

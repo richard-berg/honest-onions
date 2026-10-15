@@ -7,6 +7,7 @@
   "type": "module",
   "exports": {
     "./core": "./src/core/index.ts",
+    "./lint": "./src/lint/index.ts",
     "./scale": "./src/scale/index.ts",
     "./render": "./src/render/index.ts"
   },

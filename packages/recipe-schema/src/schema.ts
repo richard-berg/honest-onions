@@ -38,6 +38,7 @@ const Duration = z.union([
 ]);
 
 const Attention = z.enum(["active", "passive", "intermittent"]);
+export const MaturityLevel = z.enum(["L0", "L1", "L2", "L3"]);
 const Time = z.strictObject({
   attention: z.union([
     Attention,
@@ -196,6 +197,8 @@ const EquipmentCount = z.string().refine((s) => parsePer(s) !== undefined || isC
 export const Implementation = z.strictObject({
   id: Id,
   name: z.string().optional(),
+  maturity: MaturityLevel.optional(),
+  raw_ingredients: z.array(z.string().min(1)).optional(),
   produces: z.array(z.strictObject({ port: z.string(), product: Id, state: State.optional(), qty: Amount.optional() })).min(1),
   params: z.record(z.string(), Param),
   applies: z.record(z.string(), z.strictObject({ min: QtyStr.optional(), max: QtyStr.optional() })).optional(),
@@ -205,6 +208,21 @@ export const Implementation = z.strictObject({
   equipment: z.record(z.string(), z.looseObject({ count: EquipmentCount.optional() })).optional(),
   nodes: z.array(Node),
   outputs: z.record(z.string(), Output),
+}).superRefine((impl, ctx) => {
+  if (impl.maturity !== "L0") return;
+  if (!impl.raw_ingredients?.length || impl.raw_ingredients.some((line) => !line.trim())) {
+    ctx.addIssue({ code: "custom", path: ["raw_ingredients"], message: "L0 requires non-empty unparsed ingredient lines" });
+  }
+  const orderedRawSteps = impl.nodes.every((node, index) =>
+    node.kind === "op" &&
+    !node.in?.length &&
+    (index === 0
+      ? !node.after?.length
+      : node.after?.length === 1 && node.after[0] === impl.nodes[index - 1]?.id),
+  );
+  if (!impl.nodes.length || !orderedRawSteps) {
+    ctx.addIssue({ code: "custom", path: ["nodes"], message: "L0 requires an ordered chain of op nodes without structured inputs" });
+  }
 });
 
 export const Product = z.strictObject({
@@ -247,6 +265,7 @@ export type Node = z.infer<typeof Node>;
 export type InItem = z.infer<typeof InItem>;
 export type ControlEdge = z.infer<typeof ControlEdge>;
 export type Implementation = z.infer<typeof Implementation>;
+export type MaturityLevel = z.infer<typeof MaturityLevel>;
 export type Product = z.infer<typeof Product>;
 export type Bundle = z.infer<typeof Bundle>;
 export type OpNode = z.infer<typeof OpNode>;

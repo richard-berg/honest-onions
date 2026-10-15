@@ -183,6 +183,19 @@ const MAX_DEPTH = 12;
 export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): Expansion {
   const root = lib.implementations.get(rootId);
   if (!root) throw new Error(`unknown implementation ${rootId}`);
+  if (root.maturity === "L0") {
+    return {
+      root: rootId,
+      factor: ONE,
+      nodes: [],
+      selections: [],
+      decisions: [],
+      batches: [],
+      dropped: [],
+      issues: [`${rootId}: L0 raw imports cannot be expanded or scaled; parse ingredients to reach L1 first`],
+      outputs: {},
+    };
+  }
   const issues: string[] = [];
   const nodes: XNode[] = [];
   const dropped: Dropped[] = [];
@@ -592,7 +605,11 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     }
     const implId = pin.implementation;
     const child = lib.implementations.get(implId);
-    const problems = child ? check(child, use, demand, state, f) : [{ text: `unknown implementation ${implId}`, fatal: true }];
+    const problems = !child
+      ? [{ text: `unknown implementation ${implId}`, fatal: true }]
+      : child.maturity === "L0"
+        ? [{ text: `${child.id} is L0 and cannot be used as a sub-recipe`, fatal: true }]
+        : check(child, use, demand, state, f);
     const sel: Selection = { ...selection, problems: problems.map((p) => p.text) };
     const at = selections.push(sel) - 1;
     for (const p of problems) issues.push(`${path}: ${implId}: ${p.text}`);

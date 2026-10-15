@@ -1,8 +1,9 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { Bundle, type Implementation, type Node, type Pin, cmp, contentId, convertQuantity, displayQuantity, displayRational, parseQuantity, parseStrictJson, quantityRatio, rat } from "@honestonions/recipe-schema";
+import { Bundle, Implementation, MaturityLevel, type Implementation as RecipeImplementation, type Node, type Pin, cmp, contentId, convertQuantity, displayQuantity, displayRational, parseQuantity, parseStrictJson, quantityRatio, rat } from "@honestonions/recipe-schema";
 import { allergens, buildLibrary, dependents, expand, graphIssues, upstream } from "../src/core/index.ts";
+import { maturitySuggestions } from "../src/lint/index.ts";
 import { renderImplementation } from "../src/render/index.ts";
 import { panAreaScale, shoppingList } from "../src/scale/index.ts";
 
@@ -72,7 +73,7 @@ describe("marinade and batch-searing fixture", () => {
 });
 
 describe("baking pan-area scaling", () => {
-  const roundPans = (impl: Implementation, id: string) => {
+  const roundPans = (impl: RecipeImplementation, id: string) => {
     const equipment = impl.equipment?.[id];
     if (
       !equipment ||
@@ -99,6 +100,47 @@ describe("baking pan-area scaling", () => {
     const areaScaledBatch = panAreaScale(source, target, "27/32");
     expect(areaScaledBatch.factor).toEqual(rat(27, 32));
     expect(areaScaledBatch.warning).toBeUndefined();
+  });
+
+  describe("L0 raw imports", () => {
+    const raw = lib.implementations.get("biscuits-flaky-buttermilk-l0")!;
+
+    it("validates explicit maturity levels and requires raw ingredients plus an ordered op chain at L0", () => {
+      expect(MaturityLevel.options).toEqual(["L0", "L1", "L2", "L3"]);
+      expect(Implementation.safeParse({ ...raw, raw_ingredients: [] }).success).toBe(false);
+      expect(Implementation.safeParse({
+        ...raw,
+        nodes: raw.nodes.map((node, index) => index === 1 && node.kind === "op" ? { ...node, after: [] } : node),
+      }).success).toBe(false);
+    });
+
+    it("renders the paraphrased raw lines and offers L1 and L2 maturity suggestions", () => {
+      const card = renderImplementation(raw, lib);
+      expect(card).toContain("maturity: L0");
+      expect(card).toContain("raw ingredient lines:");
+      expect(card).toContain("3 US cups all-purpose flour; higher-protein flour preferred");
+      expect(maturitySuggestions(raw)).toEqual([
+        {
+          rule: "maturity-l1",
+          at: raw.id,
+          suggest: "Parse the 8 raw ingredient lines into quantities, units, and resolved Products.",
+        },
+        {
+          rule: "maturity-l2",
+          at: raw.id,
+          suggest: "Add ingredient-to-operation edges, time models, and equipment.",
+        },
+      ]);
+    });
+
+    it("refuses L0 expansion and produces no scaled ingredients or shopping-list lines", () => {
+      const exp = expand(lib, raw.id, { params: { biscuits: "18 {biscuit}" } });
+      expect(exp.nodes).toEqual([]);
+      expect(exp.issues).toEqual([
+        "biscuits-flaky-buttermilk-l0: L0 raw imports cannot be expanded or scaled; parse ingredients to reach L1 first",
+      ]);
+      expect(shoppingList(exp, lib).lines).toEqual([]);
+    });
   });
 
   it("flags a double cornbread batch in the unchanged 10-inch skillet", () => {

@@ -1,0 +1,106 @@
+{
+  "format": "recipe-graph/0-draft",
+  "fixture": {
+    "id": "raw",
+    "status": "draft-1: R4c L0 raw import; for operator review",
+    "exercises": [
+      "The flaky buttermilk biscuits are imported at L0 with unparsed ingredient lines and a linear step chain.",
+      "L0 remains displayable but cannot be expanded, scaled, or converted into a shopping list until its ingredients are structured."
+    ]
+  },
+  "sources": [
+    {
+      "id": "src-biscuits-raw",
+      "title": "Ultimate Flaky Buttermilk Biscuits",
+      "publisher": "Cook's Illustrated",
+      "url": "https://www.cooksillustrated.com/recipes/8496-ultimate-flaky-buttermilk-biscuits",
+      "retrieved": "2026-10-15",
+      "via": "operator's recipe library",
+      "license_status": "paraphrased"
+    }
+  ],
+  "implementations": [
+    {
+      "id": "biscuits-flaky-buttermilk-l0",
+      "name": "Flaky buttermilk biscuits (raw import)",
+      "maturity": "L0",
+      "raw_ingredients": [
+        "3 US cups all-purpose flour; higher-protein flour preferred",
+        "2 US tablespoons granulated sugar",
+        "4 US teaspoons baking powder",
+        "1/2 US teaspoon baking soda",
+        "1 1/2 US teaspoons table salt",
+        "16 US tablespoons unsalted butter, frozen; reserve 2 tablespoons for brushing",
+        "1 1/4 US cups chilled buttermilk",
+        "All-purpose flour for the work surface and handling"
+      ],
+      "produces": [{ "port": "out", "product": "biscuits", "qty": "9 {biscuit}" }],
+      "params": {},
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-biscuits-raw" }],
+        "note": "Ingredient lines and steps are paraphrased and remain unparsed at L0."
+      },
+      "nodes": [
+        {
+          "id": "dry",
+          "kind": "op",
+          "technique": "step",
+          "text": "Whisk together the flour, sugar, baking powder, baking soda, and salt.",
+          "provenance": { "spans": ["src-biscuits-raw step 1"] }
+        },
+        {
+          "id": "butter",
+          "kind": "op",
+          "technique": "step",
+          "after": ["dry"],
+          "text": "Coat the frozen butter in the flour mixture, grate most of it into the bowl, and toss gently.",
+          "provenance": { "spans": ["src-biscuits-raw step 1"] }
+        },
+        {
+          "id": "dough",
+          "kind": "op",
+          "technique": "step",
+          "after": ["butter"],
+          "text": "Fold in the chilled buttermilk just until a rough dough forms; avoid adding more liquid.",
+          "provenance": { "spans": ["src-biscuits-raw step 2"] }
+        },
+        {
+          "id": "laminate",
+          "kind": "op",
+          "technique": "step",
+          "after": ["dough"],
+          "text": "Press and fold the dough repeatedly, then roll it into a thick square.",
+          "provenance": { "spans": ["src-biscuits-raw step 3"] }
+        },
+        {
+          "id": "chill",
+          "kind": "op",
+          "technique": "step",
+          "after": ["laminate"],
+          "text": "Cover and chill the dough while heating the oven to 400 °F.",
+          "time": { "attention": "passive", "duration": "30 min" },
+          "provenance": { "spans": ["src-biscuits-raw step 3"] }
+        },
+        {
+          "id": "cut",
+          "kind": "op",
+          "technique": "step",
+          "after": ["chill"],
+          "text": "Trim the edges, cut the dough into nine squares, and arrange them on a lined baking sheet.",
+          "provenance": { "spans": ["src-biscuits-raw step 4"] }
+        },
+        {
+          "id": "bake",
+          "kind": "op",
+          "technique": "step",
+          "after": ["cut"],
+          "text": "Brush with the reserved melted butter and bake until the biscuits are tall and golden.",
+          "time": { "attention": "passive", "duration": "16-20 min" },
+          "provenance": { "spans": ["src-biscuits-raw step 4"] }
+        }
+      ],
+      "outputs": { "out": { "from": "bake" } }
+    }
+  ]
+}
