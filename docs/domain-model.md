@@ -151,6 +151,7 @@ erDiagram
 ## Edges
 - **Data edges** go from an output port to an input port.
 - An edge carries a **quantity**: all, a fraction, an absolute amount, or the remainder. This covers splitting, e.g. "reserve ¼ cup of the sauce for serving".
+  - **Fraction notation** (*Proposed*, R4c F2 #3): an edge's `qty` has no fraction form yet, so a split by fraction goes on the dividing op's output port: `"out": { "reserved": { "share": "1/2" }, "rest": { "qty": "remainder" } }` ("set half the marinade aside"). Each consumer edges from its port. Review in [#4](https://github.com/richard-berg/honest-onions/issues/4).
 - **Several outputs from one node:** for example, marinate → (meat, used marinade). Each consumer edges from the specific port it uses. That removes the "add the marinade" ambiguity.
 - **Control edges** (*Settled* 2026-10-11; the flow-graph `V-tm` label):
   - **start-when:** op B starts when op A reaches a state ("when the water boils, add the pasta"), without consuming A's output;
@@ -213,6 +214,7 @@ erDiagram
 - **Endpoint:**
   - sensory ("until golden") or measurable ("internal temp 165 °F");
   - the time estimate is advisory when an endpoint exists.
+  - **By state** (*Proposed*, R4c F2 #3): a measurable endpoint may be a table keyed by a state param, like a duration table: `"measurable": { "by": "doneness", "medium-rare": "125 [degF]", "medium": "135 [degF]" }`. Cards list every row; the cook's state picks the one that applies.
 - **Storage** (*Settled* by the operator 2026-10-13; replaces the single hold window):
   - Storage is an attribute of what a step outputs, not a step. A Product, an Implementation's output, or an op carries `storage`: one entry per condition, e.g. `[{ "condition": "fridge", "max": "7 d" }, { "condition": "freezer", "max": "12 mo" }]`. No condition means as made (`max: "0 s"`: serve at once).
   - An entry may say how to get the food in and out: `enter` ("cool uncovered 1 h, then refrigerate") and `exit` ("thaw a day in the fridge", "warm on the counter to 65-70 °F"). These come from the source or, later, a condition lexicon's defaults; never from engine code.

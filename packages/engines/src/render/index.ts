@@ -52,9 +52,16 @@ function timeText(node: Node, state: Readonly<Record<string, string>> = {}): str
 
 function endpointText(node: Node): string | undefined {
   if (node.kind !== "op") return undefined;
-  const ep = node.time?.endpoint as { measurable?: string; sensory?: string } | undefined;
+  const ep = node.time?.endpoint as { measurable?: string | Record<string, string>; sensory?: string } | undefined;
   if (!ep) return undefined;
-  return "until " + [ep.measurable ? qtyText(ep.measurable) : "", ep.sensory ?? ""].filter(Boolean).join("; ");
+  // A measurable may be a table by a state param ({ by: "doneness", "medium-rare": "125 [degF]", ... }).
+  const m = ep.measurable;
+  const measurable = typeof m === "string"
+    ? qtyText(m)
+    : m
+      ? Object.entries(m).filter(([k]) => k !== "by").map(([k, v]) => `${qtyText(v)} for ${k}`).join(" or ")
+      : "";
+  return "until " + [measurable, ep.sensory ?? ""].filter(Boolean).join("; ");
 }
 
 /** One Implementation as a readable recipe card. */

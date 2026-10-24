@@ -47,28 +47,48 @@ describe("pasta control edges and interjections", () => {
 });
 
 describe("marinade and batch-searing fixture", () => {
-  it("models a two-output marinade and renders the batch duration rate", () => {
-    const marinade = lib.implementations.get("thai-flank-steak-herb-salad")!;
-    expect(marinade.produces.map((p) => p.port)).toEqual(["salad", "dressing"]);
-    expect(marinade.outputs.dressing?.from).toBe("boil_dressing");
+  it("splits the marinade: a clean reserved half dresses the salad, the rest marinates the steak", () => {
+    const salad = lib.implementations.get("thai-flank-steak-herb-salad")!;
+    expect(salad.produces.map((p) => p.port)).toEqual(["salad"]);
+    const node = (id: string) => salad.nodes.find((n) => n.id === id)!;
+    expect(node("divide_marinade")).toMatchObject({ kind: "op", out: { reserved: { share: "1/2" }, rest: { qty: "remainder" } } });
+    expect(node("add_oil")).toMatchObject({ in: ["divide_marinade.rest", "oil"] });
+    expect(node("toss")).toMatchObject({ in: expect.arrayContaining(["divide_marinade.reserved"]) });
+    expect(Object.keys((node("marinate") as { out: object }).out)).toEqual(["steak", "spent"]);
+    expect(node("discard_marinade")).toMatchObject({ kind: "discard", in: ["marinate.spent"] });
 
-    const chili = lib.implementations.get("chili-con-carne-batched")!;
-    expect(renderImplementation(chili, lib)).toContain("batch 5 min per 1 lb");
-    expect(chili.nodes.find((n) => n.id === "onion")).toMatchObject({
-      kind: "input",
-      qty: "4 [cup_us]",
-      measured: "after",
-      prep: "chopped",
-    });
+    const exp = expand(lib, salad.id, { params: { doneness: "medium" } });
+    expect(exp.issues).toEqual([]);
+    expect(exp.nodes.find((n) => n.path === "finish_cool_side")?.state).toMatchObject({ doneness: "medium" });
+    expect(renderImplementation(salad, lib)).toContain("until 125 °F for medium-rare or 135 °F for medium");
   });
 
-  it("converts chopped onion volume to a reference count approximately", () => {
+  it("renders the batch duration rate and splits the bacon fat by edges", () => {
+    const chili = lib.implementations.get("chili-con-carne-batched")!;
+    expect(renderImplementation(chili, lib)).toContain("batch about 5 min per ¾–⅞ lb");
+    expect(chili.nodes.find((n) => n.id === "onion")).toMatchObject({
+      kind: "input",
+      qty: "~1 [cup_us]",
+      measured: "after",
+      prep: "minced",
+    });
+    const fat = chili.nodes.flatMap((n) => ("in" in n ? (n.in ?? []) : []))
+      .filter((i) => typeof i !== "string" && i.from === "fry_bacon.fat");
+    expect(fat.map((i) => typeof i !== "string" && i.qty)).toEqual(["2 [tsp_us]", "2 [tsp_us]", "3 [tbs_us]", "remainder"]);
+
+    const exp = expand(lib, chili.id, { params: { servings: "12 {serving}" }, choose: { thickener: "cornstarch" } });
+    expect(exp.issues).toEqual([]);
+    expect(line(exp, "cornstarch")).toBe("6 tbsp");
+    expect(line(exp, "masa-harina")).toBeUndefined();
+  });
+
+  it("converts the minced onion volume to a reference count approximately", () => {
     const converted = convertQuantity(
-      parseQuantity("4 [cup_us]"),
+      parseQuantity("~1 [cup_us]"),
       parseQuantity("1 {medium-onion}"),
       lib.products.get("onion-yellow")!.conversions!,
     )!;
-    expect(displayQuantity(converted)).toBe("about 5⅞ medium-onions");
+    expect(displayQuantity(converted)).toBe("about 1½ medium-onions");
   });
 });
 

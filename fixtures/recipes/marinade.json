@@ -2,12 +2,15 @@
   "format": "recipe-graph/0-draft",
   "fixture": {
     "id": "marinade",
-    "status": "draft-1: R4c F2; for operator review",
+    "status": "draft-2: R4c F2; quantities, times, and temperatures checked against the sources (#3); for operator review (#4)",
     "exercises": [
-      "A marinade implementation emits the steak and a clean reserved portion boiled into dressing",
-      "A chili implementation records skillet batch capacity and time per batch",
-      "The onion quantity is measured after chopping and uses a verified USDA FDC count-to-volume conversion",
-      "Recipe quantities and timings are fixture-authored; the paired recipe sources have not yet been checked for those details"
+      "A multi-output marinade: half is reserved clean before the oil goes in and dresses the salad; the other half marinates the steak and leaves spent marinade to discard",
+      "Output ports pick the consumer: the divide op's reserved and rest ports, and the marinate op's steak and spent ports",
+      "A measurable endpoint by a state param: the steak finishes at 125 °F for medium-rare or 135 °F for medium",
+      "Sear in batches: the chili's beef browns in four batches of about 5 minutes, written as a time per batch quantity",
+      "A residue reused: the bacon's rendered fat is split between the batches, the onions, and a remainder kept aside",
+      "An input measured after its transform ('1 medium onion, minced (about 1 cup)') converts to onion counts through a verified USDA FDC fact",
+      "Choice options with their own inputs (masa harina or cornstarch slurry) and a refrigerated make-ahead with enter and exit steps"
     ]
   },
   "sources": [
@@ -15,13 +18,26 @@
       "id": "src-thai-steak-salad",
       "title": "Thai-Style Marinated Flank Steak and Herb Salad",
       "publisher": "Serious Eats",
-      "role": "operator-selected source pairing; recipe details not transcribed"
+      "url": "https://www.seriouseats.com/recipes/2011/05/thai-style-marinated-flank-steak-and-herb-sal.html",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased",
+      "dropped": ["the indoor skillet alternative (step 3); see expect.open"]
     },
     {
       "id": "src-chili-con-carne",
-      "title": "Chili con Carne",
+      "title": "Chili Con Carne",
       "publisher": "Cook's Illustrated",
-      "role": "operator-selected source pairing; recipe details not transcribed"
+      "url": "https://www.cooksillustrated.com/recipes/819-chili-con-carne",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased",
+      "dropped": [
+        "headnote rationale",
+        "suggested sides and garnishes",
+        "optional extra heat (cayenne, hot sauce, or pequin chiles near the end)",
+        "the chile-toasting illustrations (summarized in the pods options' note)"
+      ]
     }
   ],
   "products": [
@@ -29,174 +45,639 @@
     {
       "id": "thai-steak-salad",
       "name": "Thai-style flank steak herb salad",
-      "conversions": [{ "qty": "1 {serving}", "equals": "1/4 [lb_av]", "provenance": { "authored": ["equals"] } }]
+      "state": { "doneness": { "values": ["medium-rare", "medium"], "doc": "the steak's doneness by internal temperature" } },
+      "conversions": [
+        {
+          "qty": "6 {serving}",
+          "equals": "1 {batch}",
+          "provenance": { "spans": ["src-thai-steak-salad yield"], "note": "the source serves 6 to 8; the fixture takes the larger serving" }
+        }
+      ]
     },
-    { "id": "thai-dressing", "name": "boiled lime-fish-sauce dressing" },
+    { "id": "thai-marinade", "name": "palm sugar, fish sauce, and lime marinade" },
+    { "id": "spent-marinade", "name": "spent marinade" },
+    { "id": "palm-sugar", "name": "palm sugar" },
+    { "id": "sugar-brown", "name": "brown sugar" },
     { "id": "fish-sauce", "name": "fish sauce", "allergens": ["fish"] },
     { "id": "lime-juice", "name": "lime juice" },
+    { "id": "thai-chili-powder", "name": "Thai chili powder" },
+    { "id": "oil-vegetable", "name": "vegetable oil", "is_a": ["oil-neutral"] },
+    { "id": "charcoal", "name": "charcoal" },
     { "id": "mint", "name": "fresh mint" },
     { "id": "cilantro", "name": "fresh cilantro" },
-    { "id": "thai-basil", "name": "Thai basil" },
-    { "id": "bean-sprouts", "name": "bean sprouts" },
+    { "id": "chives", "name": "fresh chives" },
+    { "id": "basil", "name": "fresh basil" },
+    { "id": "bean-sprouts", "name": "mung bean sprouts" },
     {
       "id": "chili-con-carne",
       "name": "chili con carne",
-      "conversions": [{ "qty": "1 {serving}", "equals": "1 {bowl}", "provenance": { "authored": ["equals"] } }]
+      "conversions": [{ "qty": "6 {serving}", "equals": "1 {batch}", "provenance": { "spans": ["src-chili-con-carne yield"] } }]
     },
-    { "id": "tomatoes-canned", "name": "canned tomatoes" },
-    { "id": "chili-powder", "name": "chili powder" }
+    { "id": "beef-chuck-roast", "name": "beef chuck roast", "allergens": ["beef"] },
+    { "id": "beef-fat-trim", "name": "trimmed beef fat" },
+    { "id": "chili-powder-ancho", "name": "ancho chili powder" },
+    { "id": "chili-powder-new-mexico", "name": "New Mexico chili powder" },
+    { "id": "chile-ancho-dried", "name": "dried ancho chile" },
+    { "id": "chile-new-mexico-dried", "name": "dried New Mexico chile" },
+    { "id": "cumin-seed", "name": "cumin seed" },
+    { "id": "oregano-dried", "name": "dried oregano" },
+    { "id": "chile-paste", "name": "chile and spice paste" },
+    { "id": "jalapeno", "name": "jalapeño" },
+    { "id": "tomatoes-crushed-canned", "name": "canned crushed tomatoes" },
+    { "id": "tomato-sauce", "name": "plain tomato sauce" },
+    { "id": "masa-harina", "name": "masa harina" }
   ],
   "implementations": [
     {
       "id": "thai-flank-steak-herb-salad",
-      "name": "Thai-style flank steak herb salad (fixture-authored draft)",
-      "produces": [
-        { "port": "salad", "product": "thai-steak-salad", "qty": "4 {serving}" },
-        { "port": "dressing", "product": "thai-dressing", "qty": "1/4 [cup_us]" }
-      ],
-      "params": { "servings": { "kind": "scale", "default": "4 {serving}" } },
+      "name": "Thai-style marinated flank steak and herb salad",
+      "produces": [{ "port": "salad", "product": "thai-steak-salad", "qty": "6 {serving}" }],
+      "params": {
+        "servings": { "kind": "scale", "default": "6 {serving}" },
+        "doneness": { "kind": "state", "of": "thai-steak-salad.doneness", "default": "medium-rare" }
+      },
       "provenance": {
-        "authored": ["all quantities", "all timings", "nodes.reserve_clean_marinade", "outputs.dressing"],
-        "note": "The source pairing is operator-selected, but no source recipe quantities or prose are asserted in this draft."
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-thai-steak-salad" }],
+        "authored": ["params.doneness.default"],
+        "note": "The source lists medium-rare first; the fixture makes it the default."
       },
       "equipment": {
-        "bowl": { "type": "mixing-bowl" },
-        "grill": { "type": "grill" },
-        "saucepan": { "type": "saucepan" }
+        "saucepan": { "type": "saucepan", "size": "small" },
+        "burner": { "type": "burner" },
+        "bowl": { "type": "mixing-bowl", "size": "small" },
+        "container": { "type": "storage-container", "size": "small" },
+        "bag": { "type": "zipper-lock-bag", "size": "1 [gal_us]" },
+        "chimney": { "type": "chimney-starter", "size": "large" },
+        "grill": { "type": "charcoal-grill", "lid": true },
+        "thermometer": { "type": "instant-read-thermometer" },
+        "board": { "type": "cutting-board" },
+        "knife": { "type": "chef-knife" },
+        "serving_bowl": { "type": "mixing-bowl", "size": "large" }
       },
       "nodes": [
-        { "id": "steak", "kind": "input", "product": "flank-steak", "qty": "1 [lb_av]", "provenance": { "authored": ["qty"] } },
-        { "id": "fish_sauce", "kind": "input", "product": "fish-sauce", "qty": "2 [tbs_us]", "provenance": { "authored": ["qty"] } },
-        { "id": "lime_juice", "kind": "input", "product": "lime-juice", "qty": "2 [tbs_us]", "provenance": { "authored": ["qty"] } },
-        { "id": "garlic", "kind": "input", "product": "garlic", "qty": "1 [tsp_us]", "prep": "minced", "provenance": { "authored": ["qty"] } },
-        { "id": "sugar", "kind": "input", "product": "sugar-granulated", "qty": "1 [tsp_us]", "provenance": { "authored": ["qty"] } },
+        {
+          "id": "sugar",
+          "kind": "choice",
+          "default": "palm",
+          "options": {
+            "palm": { "product": "palm-sugar", "qty": "1/2 [cup_us]" },
+            "brown": { "product": "sugar-brown", "qty": "1/2 [cup_us]" }
+          },
+          "provenance": { "spans": ["src-thai-steak-salad ing marinade 1"] }
+        },
+        { "id": "water", "kind": "input", "product": "water", "utility": true, "qty": "1/4 [cup_us]", "provenance": { "spans": ["src-thai-steak-salad ing marinade 2"] } },
+        { "id": "fish_sauce", "kind": "input", "product": "fish-sauce", "qty": "3 [tbs_us]", "provenance": { "spans": ["src-thai-steak-salad ing marinade 3"] } },
+        { "id": "lime_juice", "kind": "input", "product": "lime-juice", "qty": "1/3 [cup_us]", "provenance": { "spans": ["src-thai-steak-salad ing marinade 4"] } },
+        { "id": "garlic", "kind": "input", "product": "garlic", "qty": "2 {clove}", "prep": "grated on a rasp", "provenance": { "spans": ["src-thai-steak-salad ing marinade 5"] } },
+        {
+          "id": "chili",
+          "kind": "choice",
+          "default": "thai",
+          "options": {
+            "thai": { "product": "thai-chili-powder", "qty": "1 [tbs_us]" },
+            "flakes": { "product": "red-pepper-flakes", "qty": "1 [tbs_us]" }
+          },
+          "provenance": { "spans": ["src-thai-steak-salad ing marinade 6"] }
+        },
+        { "id": "oil", "kind": "input", "product": "oil-vegetable", "qty": "1/4 [cup_us]", "provenance": { "spans": ["src-thai-steak-salad ing marinade 7"] } },
+        { "id": "steak", "kind": "input", "product": "flank-steak", "qty": "~2 [lb_av]", "note": "one whole flank steak", "provenance": { "spans": ["src-thai-steak-salad ing marinade 8"] } },
+        { "id": "mint", "kind": "input", "product": "mint", "qty": "1/2 [cup_us]", "prep": "leaves, loosely packed", "provenance": { "spans": ["src-thai-steak-salad ing salad 1"] } },
+        { "id": "cilantro", "kind": "input", "product": "cilantro", "qty": "1/2 [cup_us]", "prep": "leaves, loosely packed", "provenance": { "spans": ["src-thai-steak-salad ing salad 2"] } },
+        { "id": "chives", "kind": "input", "product": "chives", "state": { "size": "small" }, "qty": "1 {bunch}", "prep": "cut into 1 1/2-inch lengths", "provenance": { "spans": ["src-thai-steak-salad ing salad 3"] } },
+        { "id": "basil", "kind": "input", "product": "basil", "qty": "1/2 [cup_us]", "prep": "loosely packed", "provenance": { "spans": ["src-thai-steak-salad ing salad 4"] } },
+        { "id": "shallots", "kind": "input", "product": "shallot", "qty": "4", "prep": "thinly sliced", "provenance": { "spans": ["src-thai-steak-salad ing salad 5"] } },
+        { "id": "sprouts", "kind": "input", "product": "bean-sprouts", "qty": "1-2 [cup_us]", "provenance": { "spans": ["src-thai-steak-salad ing salad 6"] } },
+        {
+          "id": "charcoal",
+          "kind": "input",
+          "product": "charcoal",
+          "utility": true,
+          "scaling": "fixed",
+          "qty": "1 {chimney}",
+          "note": "a large chimney, full",
+          "provenance": { "spans": ["src-thai-steak-salad step 2"] }
+        },
+        {
+          "id": "dissolve_sugar",
+          "kind": "op",
+          "technique": "dissolve",
+          "in": ["water", "sugar"],
+          "uses": ["saucepan", "burner"],
+          "settings": { "burner": "medium" },
+          "text": "Warm {sugar} with {water} in the small saucepan until it dissolves completely.",
+          "time": { "attention": "intermittent", "endpoint": { "sensory": "sugar fully dissolved" } },
+          "provenance": { "spans": ["src-thai-steak-salad step 1"] }
+        },
         {
           "id": "mix_marinade",
           "kind": "op",
           "technique": "mix",
-          "in": ["fish_sauce", "lime_juice", "garlic", "sugar"],
-          "text": "Whisk the fish sauce, lime juice, garlic, and sugar into a marinade.",
+          "in": ["dissolve_sugar", "fish_sauce", "lime_juice", "garlic", "chili"],
+          "uses": ["bowl"],
+          "text": "Move the syrup to a small bowl and stir in {fish_sauce}, {lime_juice}, {garlic}, and {chili}.",
           "time": { "attention": "active" },
-          "provenance": { "authored": ["text"] }
+          "out": { "out": { "product": "thai-marinade", "vessel": "bowl" } },
+          "provenance": { "spans": ["src-thai-steak-salad step 1"] }
         },
         {
-          "id": "reserve_clean_marinade",
+          "id": "divide_marinade",
           "kind": "op",
           "technique": "divide",
           "in": ["mix_marinade"],
-          "text": "Before the steak touches it, reserve a clean portion of marinade for dressing.",
+          "uses": ["bowl", "container"],
+          "text": "Pour half the marinade into a small container and set it aside for the salad.",
+          "time": { "attention": "active" },
           "out": {
-            "steak_portion": { "qty": "remainder" },
-            "clean_portion": { "qty": "1/4 [cup_us]" }
+            "reserved": { "product": "thai-marinade", "share": "1/2", "vessel": "container" },
+            "rest": { "product": "thai-marinade", "qty": "remainder", "vessel": "bowl" }
           },
-          "provenance": { "authored": ["text", "out.steak_portion", "out.clean_portion.qty"] }
+          "provenance": { "spans": ["src-thai-steak-salad step 1"] }
         },
         {
-          "id": "marinate_steak",
+          "id": "add_oil",
+          "kind": "op",
+          "technique": "whisk",
+          "in": ["divide_marinade.rest", "oil"],
+          "uses": ["bowl"],
+          "text": "Whisk {oil} into the marinade left in the bowl.",
+          "time": { "attention": "active" },
+          "provenance": { "spans": ["src-thai-steak-salad step 1"] }
+        },
+        {
+          "id": "marinate",
           "kind": "op",
           "technique": "marinate",
-          "in": ["steak", "reserve_clean_marinade.steak_portion"],
-          "text": "Coat the steak in the remaining marinade and chill.",
-          "time": { "attention": "passive", "duration": "30 min" },
-          "provenance": { "authored": ["text", "time.duration"] }
+          "actor": "food",
+          "in": ["steak", "add_oil"],
+          "uses": ["bag"],
+          "text": "Seal {steak} in the bag with the oiled marinade, pressing out the air, and let it marinate, turning it now and then.",
+          "time": { "attention": { "class": "intermittent", "polls": "1-3" }, "duration": "1-12 h" },
+          "out": {
+            "steak": { "product": "flank-steak", "state": { "prep": "marinated" }, "vessel": "bag" },
+            "spent": { "product": "spent-marinade", "vessel": "bag" }
+          },
+          "provenance": { "spans": ["src-thai-steak-salad step 1"], "authored": ["time.attention.polls"] }
         },
         {
-          "id": "grill_steak",
+          "id": "pat_dry",
+          "kind": "op",
+          "technique": "pat-dry",
+          "in": ["marinate.steak"],
+          "text": "Take the steak out of the marinade and pat it dry with paper towels.",
+          "time": { "attention": "active" },
+          "provenance": { "spans": ["src-thai-steak-salad step 2"] }
+        },
+        {
+          "id": "discard_marinade",
+          "kind": "discard",
+          "in": ["marinate.spent"],
+          "frees": "bag",
+          "note": "The marinade that held the raw steak is not used again.",
+          "provenance": { "spans": ["src-thai-steak-salad step 2"] }
+        },
+        {
+          "id": "light_coals",
+          "kind": "op",
+          "technique": "light",
+          "actor": "appliance",
+          "in": ["charcoal"],
+          "uses": ["chimney"],
+          "text": "Light a large chimney full of {charcoal} and wait until the coals are coated in gray ash.",
+          "time": { "attention": "passive", "endpoint": { "sensory": "coals coated in gray ash" } },
+          "provenance": { "spans": ["src-thai-steak-salad step 2"] }
+        },
+        {
+          "id": "preheat_grill",
+          "kind": "op",
+          "technique": "preheat",
+          "actor": "appliance",
+          "in": ["light_coals"],
+          "uses": ["grill"],
+          "text": "Spread the coals over half the grill, set the grate on, cover, and let it heat; then scrape the grate clean.",
+          "time": { "attention": "passive", "duration": "5 min" },
+          "effects": { "grill": "two-zone, hot" },
+          "provenance": { "spans": ["src-thai-steak-salad step 2"] }
+        },
+        {
+          "id": "char_first_side",
           "kind": "op",
           "technique": "grill",
-          "in": ["marinate_steak"],
-          "text": "Grill the steak, then let it rest before slicing thinly.",
-          "time": { "attention": "intermittent", "duration": "8 min", "endpoint": { "sensory": "browned outside; doneness to preference" } },
-          "out": { "steak": { "state": { "cooked": "grilled, rested, sliced" } } },
-          "provenance": { "authored": ["text", "time.duration", "time.endpoint"] }
+          "in": ["pat_dry", "preheat_grill"],
+          "uses": ["grill"],
+          "text": "Grill the steak over the hot side until well charred.",
+          "time": { "attention": "intermittent", "duration": "~3 min", "endpoint": { "sensory": "well charred" } },
+          "provenance": { "spans": ["src-thai-steak-salad step 2"] }
         },
         {
-          "id": "boil_dressing",
+          "id": "char_second_side",
           "kind": "op",
-          "technique": "boil",
-          "in": ["reserve_clean_marinade.clean_portion"],
-          "text": "Boil the clean reserved marinade briefly to make a dressing.",
-          "time": { "attention": "active", "duration": "1 min" },
-          "provenance": { "authored": ["text", "time.duration"] }
+          "technique": "grill",
+          "in": ["char_first_side"],
+          "uses": ["grill"],
+          "text": "Flip it and char the second side the same way.",
+          "time": { "attention": "intermittent", "duration": "~3 min", "endpoint": { "sensory": "well charred" } },
+          "provenance": { "spans": ["src-thai-steak-salad step 2"] }
         },
-        { "id": "mint", "kind": "input", "product": "mint", "qty": "1/2 [cup_us]", "prep": "leaves", "provenance": { "authored": ["qty"] } },
-        { "id": "cilantro", "kind": "input", "product": "cilantro", "qty": "1/2 [cup_us]", "prep": "leaves", "provenance": { "authored": ["qty"] } },
-        { "id": "basil", "kind": "input", "product": "thai-basil", "qty": "1/2 [cup_us]", "prep": "leaves", "provenance": { "authored": ["qty"] } },
-        { "id": "sprouts", "kind": "input", "product": "bean-sprouts", "qty": "1 [cup_us]", "provenance": { "authored": ["qty"] } },
         {
-          "id": "assemble",
+          "id": "finish_cool_side",
           "kind": "op",
-          "technique": "assemble",
-          "in": ["grill_steak.steak", "mint", "cilantro", "basil", "sprouts"],
-          "text": "Arrange the sliced steak with the herbs and sprouts; plate it with the boiled dressing.",
+          "technique": "grill",
+          "in": ["char_second_side"],
+          "uses": ["grill", "thermometer"],
+          "text": "Move the steak to the cooler side, cover, and cook until the center reaches {doneness}.",
+          "time": {
+            "attention": "intermittent",
+            "duration": "~5 min",
+            "endpoint": { "measurable": { "by": "doneness", "medium-rare": "125 [degF]", "medium": "135 [degF]" } }
+          },
+          "provenance": { "spans": ["src-thai-steak-salad step 2"] }
+        },
+        {
+          "id": "rest",
+          "kind": "op",
+          "technique": "rest",
+          "actor": "food",
+          "in": ["finish_cool_side"],
+          "uses": ["board"],
+          "text": "Rest the steak on the cutting board, loosely tented with foil.",
+          "time": { "attention": "passive", "duration": ">=5 min" },
+          "provenance": { "spans": ["src-thai-steak-salad step 2"] }
+        },
+        {
+          "id": "slice",
+          "kind": "op",
+          "technique": "slice",
+          "in": ["rest"],
+          "uses": ["board", "knife"],
+          "text": "Slice the steak thinly across the grain.",
           "time": { "attention": "active" },
-          "provenance": { "authored": ["text"] }
+          "provenance": { "spans": ["src-thai-steak-salad step 4"] }
+        },
+        {
+          "id": "toss",
+          "kind": "op",
+          "technique": "toss",
+          "in": ["slice", "mint", "cilantro", "chives", "basil", "shallots", "sprouts", "divide_marinade.reserved"],
+          "uses": ["serving_bowl"],
+          "text": "Toss the sliced beef in the large bowl with {mint}, {cilantro}, {chives}, {basil}, {shallots}, {sprouts}, and the reserved marinade.",
+          "time": { "attention": "active" },
+          "out": { "out": { "product": "thai-steak-salad", "vessel": "serving_bowl" } },
+          "provenance": { "spans": ["src-thai-steak-salad step 4"] }
         }
       ],
       "outputs": {
-        "salad": { "from": "assemble", "vessel": "platter" },
-        "dressing": { "from": "boil_dressing", "vessel": "small bowl" }
+        "salad": {
+          "from": "toss",
+          "vessel": "serving_bowl",
+          "storage": [{ "max": "0 s", "note": "serve immediately" }],
+          "provenance": { "spans": ["src-thai-steak-salad step 4"] }
+        }
       }
     },
     {
       "id": "chili-con-carne-batched",
-      "name": "Chili con carne with batch-seared beef (fixture-authored draft)",
+      "name": "Chili con carne with batch-seared beef",
       "produces": [{ "port": "out", "product": "chili-con-carne", "qty": "6 {serving}" }],
       "params": { "servings": { "kind": "scale", "default": "6 {serving}" } },
       "provenance": {
-        "authored": ["all quantities", "all timings", "equipment.skillet.batch_capacity", "nodes.onion"],
-        "note": "The source pairing is operator-selected, but no source recipe quantities or prose are asserted in this draft."
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-chili-con-carne" }],
+        "authored": ["nodes.sear_beef.time.duration.per"]
       },
       "equipment": {
-        "skillet": { "type": "skillet", "batch_capacity": "1 [lb_av]" },
-        "pot": { "type": "heavy pot" }
+        "board": { "type": "cutting-board" },
+        "knife": { "type": "chef-knife" },
+        "skillet": { "type": "skillet" },
+        "burner_b": { "type": "burner" },
+        "grinder": { "type": "spice-grinder" },
+        "paste_bowl": { "type": "mixing-bowl", "size": "small" },
+        "pot": { "type": "dutch-oven", "note": "or a large, heavy soup kettle" },
+        "burner": { "type": "burner" },
+        "spoon": { "type": "slotted-spoon" },
+        "plate": { "type": "plate", "note": "lined with paper towels" },
+        "fat_bowl": { "type": "mixing-bowl", "size": "small" },
+        "slurry_bowl": { "type": "mixing-bowl", "size": "small" }
       },
       "nodes": [
-        { "id": "beef", "kind": "input", "product": "beef-ground", "qty": "2 [lb_av]", "provenance": { "authored": ["qty"] } },
+        {
+          "id": "ancho",
+          "kind": "choice",
+          "default": "powder",
+          "options": {
+            "powder": { "product": "chili-powder-ancho", "qty": "3 [tbs_us]" },
+            "pods": { "product": "chile-ancho-dried", "state": { "size": "medium", "form": "toasted and ground" }, "qty": "3" }
+          },
+          "note": "Pods weigh about 1/2 oz together. To toast: about 6 min in a 350 °F oven until puffed and fragrant; once cool, stem, seed, tear, and grind to a powder (30-45 s). The pods' steps are not modeled as ops (a choice between op sequences, #74).",
+          "provenance": { "spans": ["src-chili-con-carne ing 1", "src-chili-con-carne chiles 1-2"] }
+        },
+        {
+          "id": "new_mexico",
+          "kind": "choice",
+          "default": "powder",
+          "options": {
+            "powder": { "product": "chili-powder-new-mexico", "qty": "3 [tbs_us]" },
+            "pods": { "product": "chile-new-mexico-dried", "state": { "size": "medium", "form": "toasted and ground" }, "qty": "3" }
+          },
+          "note": "Pods weigh about 3/4 oz together; toast and grind them as for the ancho.",
+          "provenance": { "spans": ["src-chili-con-carne ing 2", "src-chili-con-carne chiles 1-2"] }
+        },
+        { "id": "cumin", "kind": "input", "product": "cumin-seed", "qty": "2 [tbs_us]", "provenance": { "spans": ["src-chili-con-carne ing 3"] } },
+        { "id": "oregano", "kind": "input", "product": "oregano-dried", "qty": "2 [tsp_us]", "note": "Mexican oregano preferred", "provenance": { "spans": ["src-chili-con-carne ing 4"] } },
+        {
+          "id": "water",
+          "kind": "input",
+          "product": "water",
+          "utility": true,
+          "qty": "15/2 [cup_us]",
+          "note": "divided: 1/2 cup for the paste, 7 cups for the simmer",
+          "provenance": { "spans": ["src-chili-con-carne ing 5", "src-chili-con-carne step 1", "src-chili-con-carne step 2"] }
+        },
+        { "id": "beef", "kind": "input", "product": "beef-chuck-roast", "qty": "4 [lb_av]", "note": "one roast", "provenance": { "spans": ["src-chili-con-carne ing 6", "src-chili-con-carne headnote"] } },
+        { "id": "salt", "kind": "input", "product": "salt-table", "qty": "2 [tsp_us]", "note": "plus more to season at the end", "provenance": { "spans": ["src-chili-con-carne ing 7"] } },
+        { "id": "bacon", "kind": "input", "product": "bacon", "qty": "8 [oz_av]", "note": "7 or 8 slices", "provenance": { "spans": ["src-chili-con-carne ing 8"] } },
+        {
+          "id": "onion",
+          "kind": "input",
+          "product": "onion-yellow",
+          "qty": "~1 [cup_us]",
+          "measured": "after",
+          "prep": "minced",
+          "note": "1 medium onion",
+          "provenance": { "spans": ["src-chili-con-carne ing 9"] }
+        },
+        { "id": "garlic", "kind": "input", "product": "garlic", "state": { "size": "medium" }, "qty": "5 {clove}", "prep": "minced", "provenance": { "spans": ["src-chili-con-carne ing 10"] } },
+        { "id": "jalapenos", "kind": "input", "product": "jalapeno", "state": { "size": "small" }, "qty": "4-5", "prep": "cored, seeded, and minced", "provenance": { "spans": ["src-chili-con-carne ing 11"] } },
+        {
+          "id": "tomatoes",
+          "kind": "choice",
+          "default": "crushed",
+          "options": {
+            "crushed": { "product": "tomatoes-crushed-canned", "qty": "1 [cup_us]" },
+            "sauce": { "product": "tomato-sauce", "qty": "1 [cup_us]" }
+          },
+          "provenance": { "spans": ["src-chili-con-carne ing 12"] }
+        },
+        { "id": "lime_juice", "kind": "input", "product": "lime-juice", "qty": "2 [tbs_us]", "note": "from 1 medium lime", "provenance": { "spans": ["src-chili-con-carne ing 13"] } },
+        {
+          "id": "thickener",
+          "kind": "choice",
+          "default": "masa",
+          "options": {
+            "masa": {
+              "inputs": [
+                { "product": "masa-harina", "qty": "5 [tbs_us]" },
+                { "product": "water", "qty": "2/3 [cup_us]", "utility": true }
+              ]
+            },
+            "cornstarch": {
+              "inputs": [
+                { "product": "cornstarch", "qty": "3 [tbs_us]" },
+                { "product": "water", "qty": "3 [tbs_us]", "utility": true }
+              ]
+            }
+          },
+          "provenance": { "spans": ["src-chili-con-carne ing 14", "src-chili-con-carne step 3"] }
+        },
+        { "id": "pepper", "kind": "input", "product": "pepper-black", "state": { "form": "ground" }, "note": "to taste", "provenance": { "spans": ["src-chili-con-carne ing 15"] } },
+        {
+          "id": "toast_cumin",
+          "kind": "op",
+          "technique": "toast",
+          "in": ["cumin"],
+          "uses": ["skillet", "burner_b"],
+          "settings": { "burner_b": "medium" },
+          "text": "Toast {cumin} in the dry skillet until fragrant.",
+          "time": { "attention": "intermittent", "duration": "~4 min", "endpoint": { "sensory": "fragrant" } },
+          "provenance": { "spans": ["src-chili-con-carne ing 3"] }
+        },
+        {
+          "id": "grind_cumin",
+          "kind": "op",
+          "technique": "grind",
+          "in": ["toast_cumin"],
+          "uses": ["grinder"],
+          "text": "Grind the toasted cumin.",
+          "time": { "attention": "active" },
+          "provenance": { "spans": ["src-chili-con-carne ing 3"] }
+        },
+        {
+          "id": "make_paste",
+          "kind": "op",
+          "technique": "mix",
+          "in": ["ancho", "new_mexico", "grind_cumin", "oregano", { "from": "water", "qty": "1/2 [cup_us]" }],
+          "uses": ["paste_bowl"],
+          "text": "Combine {ancho}, {new_mexico}, the cumin, and {oregano} in a small bowl, then stir in {water} to make a thick paste.",
+          "time": { "attention": "active" },
+          "out": { "out": { "product": "chile-paste", "vessel": "paste_bowl" } },
+          "provenance": { "spans": ["src-chili-con-carne step 1"] }
+        },
+        {
+          "id": "trim_beef",
+          "kind": "op",
+          "technique": "trim",
+          "in": ["beef"],
+          "uses": ["board", "knife"],
+          "text": "Trim the excess fat from {beef} and cut the meat into 1-inch cubes.",
+          "time": { "attention": "active" },
+          "out": {
+            "cubes": { "product": "beef-chuck-roast", "state": { "cut": "1-inch cubes" }, "qty": "3-7/2 [lb_av]" },
+            "trim": { "product": "beef-fat-trim", "qty": "1/2-1 [lb_av]" }
+          },
+          "provenance": { "spans": ["src-chili-con-carne ing 6", "src-chili-con-carne headnote"] }
+        },
+        {
+          "id": "discard_trim",
+          "kind": "discard",
+          "in": ["trim_beef.trim"],
+          "provenance": { "spans": ["src-chili-con-carne headnote"] }
+        },
+        {
+          "id": "salt_beef",
+          "kind": "op",
+          "technique": "toss",
+          "in": ["trim_beef.cubes", "salt"],
+          "text": "Toss the cubes with {salt} and set aside.",
+          "time": { "attention": "active" },
+          "provenance": { "spans": ["src-chili-con-carne step 1"] }
+        },
+        {
+          "id": "cut_bacon",
+          "kind": "op",
+          "technique": "cut",
+          "in": ["bacon"],
+          "uses": ["board", "knife"],
+          "text": "Cut {bacon} into 1/4-inch pieces.",
+          "time": { "attention": "active" },
+          "provenance": { "spans": ["src-chili-con-carne ing 8"] }
+        },
+        {
+          "id": "fry_bacon",
+          "kind": "op",
+          "technique": "fry",
+          "in": ["cut_bacon"],
+          "uses": ["pot", "burner", "spoon", "plate", "fat_bowl"],
+          "settings": { "burner": "medium-low" },
+          "text": "Cook the bacon in the pot until the fat renders and the bacon is crisp. Lift the bacon onto the lined plate, then pour the fat into a small bowl, leaving a little in the pot.",
+          "time": { "attention": "intermittent", "duration": "~10 min", "endpoint": { "sensory": "fat rendered; bacon crisp" } },
+          "out": {
+            "bacon": { "product": "bacon", "state": { "doneness": "crisp" }, "vessel": "plate" },
+            "fat": { "product": "bacon-fat", "vessel": "fat_bowl" }
+          },
+          "provenance": { "spans": ["src-chili-con-carne step 2"] }
+        },
         {
           "id": "sear_beef",
           "kind": "op",
           "technique": "sear",
-          "in": ["beef"],
-          "text": "Sear the ground beef in uncrowded batches, returning each batch to the pot.",
-          "time": { "attention": "intermittent", "duration": { "per": "1 [lb_av]", "batch": "5 min" } },
-          "provenance": { "authored": ["text", "time.duration"] }
+          "in": [
+            "salt_beef",
+            { "from": "fry_bacon.fat", "qty": "2 [tsp_us]" },
+            { "from": "fry_bacon.fat", "qty": "2 [tsp_us]", "as_needed": true }
+          ],
+          "uses": ["pot", "burner"],
+          "settings": { "burner": "medium-high" },
+          "text": "Brown the beef well on all sides in uncrowded batches, adding a little more bacon fat to the pot as needed. Set the browned beef aside.",
+          "time": {
+            "attention": "intermittent",
+            "duration": { "per": "3/4-7/8 [lb_av]", "batch": "~5 min" },
+            "endpoint": { "sensory": "well browned on all sides" }
+          },
+          "provenance": {
+            "spans": ["src-chili-con-carne step 2", "src-chili-con-carne headnote"],
+            "inferred": true,
+            "note": "The source gives four batches of the 3 to 3 1/2 lb of trimmed cubes, about 5 min each; the per-batch weight is that divided by four. The extra fat is 2 tsp per batch as needed."
+          }
         },
-        { "id": "onion", "kind": "input", "product": "onion-yellow", "qty": "4 [cup_us]", "measured": "after", "prep": "chopped", "provenance": { "authored": ["qty", "measured", "prep"] } },
-        { "id": "garlic", "kind": "input", "product": "garlic", "qty": "2 [tsp_us]", "prep": "minced", "provenance": { "authored": ["qty"] } },
         {
-          "id": "cook_aromatics",
+          "id": "saute_onion",
           "kind": "op",
           "technique": "saute",
-          "in": ["onion", "garlic"],
+          "in": [{ "from": "fry_bacon.fat", "qty": "3 [tbs_us]" }, "onion"],
           "after": ["sear_beef"],
-          "text": "Soften the chopped onion and garlic in the pot.",
-          "time": { "attention": "active", "duration": "8 min" },
-          "provenance": { "authored": ["text", "time.duration"] }
+          "uses": ["pot", "burner"],
+          "settings": { "burner": "medium" },
+          "text": "Put more of the bacon fat in the empty pot and cook {onion} until softened.",
+          "time": { "attention": "intermittent", "duration": "5-6 min", "endpoint": { "sensory": "softened" } },
+          "provenance": { "spans": ["src-chili-con-carne step 2"] }
         },
-        { "id": "tomatoes", "kind": "input", "product": "tomatoes-canned", "qty": "28 [oz_av]", "provenance": { "authored": ["qty"] } },
-        { "id": "cumin", "kind": "input", "product": "cumin-ground", "qty": "2 [tsp_us]", "provenance": { "authored": ["qty"] } },
-        { "id": "chili", "kind": "input", "product": "chili-powder", "qty": "2 [tbs_us]", "provenance": { "authored": ["qty"] } },
+        {
+          "id": "keep_fat",
+          "kind": "discard",
+          "in": [{ "from": "fry_bacon.fat", "qty": "remainder" }],
+          "frees": "fat_bowl",
+          "note": "Any bacon fat left over; keep it for another use.",
+          "provenance": { "spans": ["src-chili-con-carne step 2"], "authored": ["note"] }
+        },
+        {
+          "id": "saute_aromatics",
+          "kind": "op",
+          "technique": "saute",
+          "in": ["saute_onion", "garlic", "jalapenos"],
+          "uses": ["pot", "burner"],
+          "text": "Add {garlic} and {jalapenos} and cook until fragrant.",
+          "time": { "attention": "active", "duration": "~1 min", "endpoint": { "sensory": "fragrant" } },
+          "provenance": { "spans": ["src-chili-con-carne step 2"] }
+        },
+        {
+          "id": "bloom_paste",
+          "kind": "op",
+          "technique": "saute",
+          "in": ["saute_aromatics", "make_paste"],
+          "uses": ["pot", "burner"],
+          "text": "Add the chile paste and cook until fragrant.",
+          "time": { "attention": "active", "duration": "2-3 min", "endpoint": { "sensory": "fragrant" } },
+          "provenance": { "spans": ["src-chili-con-carne step 2"] }
+        },
         {
           "id": "simmer",
           "kind": "op",
           "technique": "simmer",
-          "in": ["sear_beef", "cook_aromatics", "tomatoes", "cumin", "chili"],
-          "text": "Add the beef and seasonings to the pot and simmer until thickened.",
-          "time": { "attention": "passive", "duration": "90 min" },
-          "out": { "out": { "state": { "thickened": "simmered" } } },
-          "provenance": { "authored": ["text", "time.duration"] }
+          "in": ["bloom_paste", "fry_bacon.bacon", "sear_beef", "tomatoes", "lime_juice", { "from": "water", "qty": "7 [cup_us]" }],
+          "uses": ["pot", "burner"],
+          "text": "Return the bacon and beef to the pot with {tomatoes}, {lime_juice}, and {water}. Bring it up to a simmer and hold it there until the beef is tender and the liquid has darkened and begun to thicken.",
+          "time": {
+            "attention": "passive",
+            "duration": "~2 h",
+            "endpoint": { "sensory": "beef tender; liquid darkened and just thickening" }
+          },
+          "provenance": { "spans": ["src-chili-con-carne step 2"] }
+        },
+        {
+          "id": "make_slurry",
+          "kind": "op",
+          "technique": "mix",
+          "in": ["thickener"],
+          "uses": ["slurry_bowl"],
+          "text": "Stir {thickener} into a smooth paste in a small bowl.",
+          "time": { "attention": "active" },
+          "provenance": { "spans": ["src-chili-con-carne step 3"] }
+        },
+        {
+          "id": "thicken",
+          "kind": "op",
+          "technique": "simmer",
+          "in": ["simmer", "make_slurry"],
+          "uses": ["pot", "burner"],
+          "settings": { "burner": "medium" },
+          "text": "Raise the heat, stir in the paste, and simmer until thickened.",
+          "time": { "attention": "intermittent", "duration": "5-10 min", "endpoint": { "sensory": "thickened" } },
+          "provenance": { "spans": ["src-chili-con-carne step 3"] }
+        },
+        {
+          "id": "season",
+          "kind": "op",
+          "technique": "season",
+          "in": ["thicken", "pepper"],
+          "uses": ["pot"],
+          "text": "Season generously with more salt and with {pepper}.",
+          "time": { "attention": "active" },
+          "provenance": { "spans": ["src-chili-con-carne step 3"] }
         }
       ],
-      "outputs": { "out": { "from": "simmer", "vessel": "pot" } }
+      "outputs": {
+        "out": {
+          "from": "season",
+          "vessel": "pot",
+          "storage": [
+            { "max": "0 s", "note": "serve right away" },
+            {
+              "condition": "fridge",
+              "max": "5 d",
+              "note": "preferred: refrigerate overnight",
+              "enter": { "technique": "cool", "text": "Let the chili cool slightly, then cover and refrigerate." },
+              "exit": { "technique": "reheat", "text": "Reheat before serving." }
+            }
+          ],
+          "provenance": { "spans": ["src-chili-con-carne step 3"] }
+        }
+      }
     }
   ],
   "expect": {
+    "edges": [
+      "The Thai marinade divides into a reserved half (port reserved, written share 1/2) that dresses the salad and the rest, which takes the oil and marinates the steak.",
+      "Marinating yields two ports: the steak goes on to the grill and the spent marinade is discarded.",
+      "The bacon fat is split by edges: 2 tsp to sear, 2 tsp more as needed, 3 tbsp for the onion, and the remainder kept aside.",
+      "The chili water is split: 1/2 cup into the paste and 7 cups into the simmer."
+    ],
+    "render": [
+      { "case": "chili-con-carne-batched", "then": "the sear step reads 'batch about 5 min per ¾–⅞ lb'" },
+      { "case": "thai-flank-steak-herb-salad", "then": "the cool-side step reads 'until 125 °F for medium-rare or 135 °F for medium'" }
+    ],
     "open": [
-      "Operator review: confirm the source URLs and recipe-specific quantities and timings; all recipe quantities and timings in this draft are explicitly fixture-authored."
+      "Thai dressing: the source tosses the reserved half in raw (it never touches the steak); the draft's boiled dressing and its separate output are gone. Is the reserved/rest split, plus marinate → steak and spent marinade, enough of the multi-output example?",
+      "Fractional split: the half is written on the divide op's port as share 1/2 (Proposed), since an edge's qty has no fraction yet. The domain model says an edge may carry a fraction. Keep it on the port, or move it to the edge?",
+      "Doneness: the cool-side endpoint is a measurable table keyed by the doneness state param (Proposed), like the duration tables. Is a state param right for a cook's doneness pick?",
+      "The indoor alternative (skillet with 2 tbsp oil over high heat to 125 or 135 °F, then rest 5-10 min on a rack) is a choice between op sequences (#74) and is left out.",
+      "Chili onion: the source says '1 medium onion, minced (about 1 cup)'. The fixture writes ~1 cup measured after, which the FDC fact turns into about 1½ medium onions; the source equates 1 medium onion with 1 cup. FDC has no minced portion, only chopped. Which should the shopping list follow?",
+      "Chili water: the 7 1/2 cups 'divided' covers the paste (1/2 cup) and the simmer (7 cups); the masa slurry's 2/3 cup (or the cornstarch's 3 tbsp) is on top of that, so it's on the thickener options.",
+      "Sear batches: the source gives a batch count (four), not a capacity. The fixture derives ¾–⅞ lb per batch from the trimmed weight. Should the notation carry a batch count instead?",
+      "Dried-chile pods: the toasting and grinding steps are a note on the choice, not ops (#74)."
     ],
     "resolved": [
-      "USDA FDC 170000 portions: 1 cup chopped raw onion = 160 g (portion 85855); 1 medium raw onion = 110 g (portion 85860). The derived count-to-volume conversion is approximate because these are reference portion weights."
+      "Sources confirmed against the operator's Paprika export (2026-10-11): Serious Eats' Thai-Style Marinated Flank Steak and Herb Salad; Cook's Illustrated's Chili Con Carne. Every quantity, time, and temperature is now the source's.",
+      "USDA FDC 170000 (Onions, raw; SR Legacy) portions, verified against the FDC API 2026-10-23: 1 cup chopped = 160 g (portion 85855); 1 medium (2 1/2 in) = 110 g (portion 85860). The derived count-to-volume fact in staples.json is approximate because these are reference portion weights."
     ]
   }
 }
