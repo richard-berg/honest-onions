@@ -172,8 +172,8 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
     - The recipe format id is the vendor-neutral `recipe-graph/<version>`, matching the public spec repo (ADR-015), so that other apps can adopt it.
   - **Fallback:** Seventh Clove.
   - **Baker gap:** use laminated dough as secondary imagery, e.g. a croissant cross-section beside the onion rings. The timing-honesty promise covers baking too: hidden overnight chills, proofing "until doubled", and nonlinear scaling.
-  - **Still to check:** trademarks in classes 9/42 and app-store collisions ⚠️, and the price of each domain at registration.
-  - **Renamed 2026-10-11:** the repo, folder, packages and fixtures moved from the codename `grapheaty` (see roadmap R9).
+  - **Still to check:** trademarks in classes 9/42 and app-store collisions ⚠️ ([#90](https://github.com/richard-berg/honest-onions/issues/90)), and the price of each domain at registration ([#91](https://github.com/richard-berg/honest-onions/issues/91)).
+  - **Renamed 2026-10-11:** the repo, folder, packages and fixtures moved from the codename `grapheaty` (roadmap R9).
 - **Owned domains (pre-decision):** grapheaty.com and sporkanddagger.com.
 - **Constraint when naming:** the general audience doesn't care about graph theory, so the name should sell calm and accurate cooking, not data structures. Nerd puns can live in sub-brands, e.g. the CLI or the format name.
 - When naming, check trademarks in class 9/42 and app-store collisions. "Fork"-based names are crowded (Forkable, forkify, Recipe-Fork…).
@@ -231,17 +231,17 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
     - Treat the "v1" list as a **v1.0 store launch**, staged after M0.
     - Move voice and video per step to v1.x unless a cheap path appears. Video drives storage and egress cost.
   - **Settled by roadmap D1 (2026-10-11):** M0 dogfood → v1.0 store launch → v1.x (voice, video per step).
-- **G2. Legal review** of the crawl posture, EU database right, ToS (including the CC0 publish dedication and the relicense clause), and the paraphrase-and-publish flow. Get a cheap, scoped consult before crawling anything at scale.
+- **G2. Legal review** ([#88](https://github.com/richard-berg/honest-onions/issues/88), [#89](https://github.com/richard-berg/honest-onions/issues/89)) of the crawl posture, EU database right, ToS (including the CC0 publish dedication and the relicense clause), and the paraphrase-and-publish flow. Get a cheap, scoped consult before crawling anything at scale.
 - **G3. Licensing:** *Settled* (roadmap D2): a CLA plus an AGPL §7 app-store permission. Tactus should follow.
-- **G4. Shared mutable household state.**
+- **G4. Shared mutable household state** ([#105](https://github.com/richard-berg/honest-onions/issues/105)).
   - Grocery lists, pantry, and meal plans are edited concurrently, e.g. two people in a store, so they need near-real-time sync.
   - Git-style branch and merge is wrong for them.
   - Recipes and lists need **different sync models** (see [technical-design](technical-design.md) ADR-005).
-- **G5. Cold start of the commons.**
+- **G5. Cold start of the commons** ([#54](https://github.com/richard-berg/honest-onions/issues/54)).
   - DRY only pays once canonical Products exist.
   - **Hypothesis:** usage follows a Zipf curve. A few hundred Products ("onion, diced", "garlic, minced", "butter, softened", "whipped cream, soft peaks") cover most recipe intermediates.
-  - Validate this with corpus analysis ([roadmap](roadmap.md) R3).
-- **G6. LLMs undercut the curated-DAG value.**
+  - Validate this with corpus analysis (R3, [#54](https://github.com/richard-berg/honest-onions/issues/54)).
+- **G6. LLMs undercut the curated-DAG value** ([#49](https://github.com/richard-berg/honest-onions/issues/49), [#99](https://github.com/richard-berg/honest-onions/issues/99)).
   - Competitors (KitchenCadence) already convert a URL into an overlap-aware plan at import time.
   - **Our answer:**
     - LLM conversion is the *importer*, not the product.
@@ -252,20 +252,20 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
       - household equipment and preferences;
       - reproducibility, since the same version gives the same plan.
   - The day-one auto-conversion still has to be good enough to compete with those apps.
-- **G7. Readability under composition.**
+- **G7. Readability under composition** ([#34](https://github.com/richard-berg/honest-onions/issues/34)).
   - Transcluding "sweat onions" into a parent must read naturally ("sweat the onions and celery in the Dutch oven"). That needs parameterized child prose and a renderer that compiles to a flat, printable recipe.
   - Over-DRY is also a risk, the "left-pad problem". Commons norms should discourage trivial extractions.
-- **G8. Scaling non-linearity.**
+- **G8. Scaling non-linearity** ([#5](https://github.com/richard-berg/honest-onions/issues/5)).
   - Problem areas: baking chemistry, pan geometry and bake time, seasoning, and discrete units (eggs).
   - **v1:** linear by default, with rules declared by the child (fixed, step-function, round to a practical unit) and warnings. Make no accuracy promises for baking scale-ups.
-- **G9. Equipment entry burden.** Users won't enter an inventory. Offer kitchen profile templates ("typical US apartment kitchen") with quick edits, and infer from Cooks where possible.
-- **G10. Timing-model data sparsity.**
+- **G9. Equipment entry burden** ([#110](https://github.com/richard-berg/honest-onions/issues/110)). Users won't enter an inventory. Offer kitchen profile templates ("typical US apartment kitchen") with quick edits, and infer from Cooks where possible.
+- **G10. Timing-model data sparsity** ([#111](https://github.com/richard-berg/honest-onions/issues/111)).
   - Per-user models need a lot of data.
   - **v1:** a commons prior × a per-user speed multiplier, with Bayesian shrinkage.
   - Off-app distraction shows up as outliers, so use robust estimators.
-- **G11. Hands-free in the kitchen.** Tapping to time steps conflicts with messy hands. Voice is in v1 per the interview, but see G1. The alternatives are large tap targets, a knuckle-friendly "next" area, and possibly proximity or gesture input.
+- **G11. Hands-free in the kitchen** ([#101](https://github.com/richard-berg/honest-onions/issues/101), [#116](https://github.com/richard-berg/honest-onions/issues/116)). Tapping to time steps conflicts with messy hands. Voice is in v1 per the interview, but see G1. The alternatives are large tap targets, a knuckle-friendly "next" area, and possibly proximity or gesture input.
 - **G12. Meal planner = planned Cooks.** *Settled* (roadmap D3): a planner entry *is* a Cook with a scheduled serve time. See [domain-model](domain-model.md).
-- **G13. Product taxonomy design.**
+- **G13. Product taxonomy design** ([#58](https://github.com/richard-berg/honest-onions/issues/58)).
   - Is "diced onion" a specialization of "chopped onion"?
   - How are states (raw, chopped, sweated) composed?
   - How does it map to USDA FoodData Central foods?

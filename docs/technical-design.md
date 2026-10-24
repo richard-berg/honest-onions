@@ -106,7 +106,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - deterministic;
   - golden tests and property-based tests (fast-check).
 - **Why:** offline-first needs them on the device, and pure engines are the best target for unsupervised AI agents.
-- **Golden corpus:** `fixtures/recipes/`, hand-authored hard cases ([roadmap](roadmap.md) R4).
+- **Golden corpus:** `fixtures/recipes/`, hand-authored hard cases (see the R4 close-out epic, [#1](https://github.com/richard-berg/honest-onions/issues/1)).
 
 ## ADR-005 Two sync models (Proposed; spike in R6, deferred until before v1.0 offline)
 1. **Recipes and history:**
@@ -119,7 +119,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
      - a hosted local-first sync engine on Postgres (PowerSync, ElectricSQL, Zero);
      - a CRDT library (Automerge, Yjs, Loro);
      - hand-rolled LWW-per-field with server ordering;
-   - **Open:** pick one after the spike. The choice must be self-hostable under the AGPL.
+   - **Open:** pick one after the spike ([#105](https://github.com/richard-berg/honest-onions/issues/105)). The choice must be self-hostable under the AGPL.
 - **Storage:**
   - device: SQLite (expo-sqlite);
   - web: SQLite-WASM on OPFS.
@@ -150,7 +150,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - TS ports;
   - LLM only.
 
-  Decide after R3.
+  Decide after R3 ([#56](https://github.com/richard-berg/honest-onions/issues/56)).
 - **Rules:**
   - Every LLM-produced node carries **source-span provenance**.
   - Narrative prose is dropped at extraction; instructional asides are kept as notes to fold in later.
@@ -220,7 +220,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - Public recipe pages need server rendering, structured data (schema.org), and edge caching for SEO.
   - SEO is how recipe sites acquire users.
 - The household app can stay an SPA/PWA.
-- **Open:** the SSR framework (React Router framework mode vs Next vs Astro islands). Not needed for M0.
+- **Open:** the SSR framework (React Router framework mode vs Next vs Astro islands). Not needed for M0 ([#113](https://github.com/richard-berg/honest-onions/issues/113)).
 
 ## ADR-011 Nutrition and food data (Settled 2026-10-11)
 - **Rule:** the CC0 reference data takes in only CC0 and public-domain sources. Any source that requires attribution or share-alike stays in a **separate, linked dataset** under its own license, joined to Products by ID and shown with its attribution.
@@ -234,7 +234,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - Other national tables (e.g. UK CoFID, Canada CNF): merged only if public domain or CC0; otherwise linked. Check each one.
   - **Open Food Facts:** branded, barcoded products (pantry and barcode features, v1.0). A **linked ODbL dataset**, never merged into the CC0 layers.
     - ✅ verified 2026-10-11 on its terms page: the database is ODbL, individual contents are DbCL, and images are CC BY-SA 3.0. Attribution must link to OFF or the product page.
-    - ODbL §4.5 should allow it inside a Collective Database next to our independent CC0 databases without share-alike spreading to them ⚠️ (to verify in the R1 legal brief).
+    - ODbL §4.5 should allow it inside a Collective Database next to our independent CC0 databases without share-alike spreading to them ⚠️ (to verify in the legal brief, [#88](https://github.com/richard-berg/honest-onions/issues/88)).
 - **Exposure:** in the data model from L1. The UI follows the scope decision (G1).
 
 ## ADR-012 Telemetry privacy (Settled posture)
@@ -297,7 +297,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - a schema.org export from us;
   - optional MPL-2.0 engines and MIT converters they could choose to adopt.
 - **Talk to the maintainer** about hosting and donation economics (R12).
-- **Revisit only if** one of the D4 triggers fires ([roadmap](roadmap.md)).
+- **Revisit only if** one of the D4 triggers fires ([roadmap](roadmap.md#decision-log); checked in [#95](https://github.com/richard-berg/honest-onions/issues/95)).
 
 ## ADR-015 Harvestable by design (Settled 2026-10-11, D4)
 **Risk:** the most common outcome for a solo DIY project is abandonware, with none of its ideas reaching the wider ecosystem.
@@ -377,9 +377,10 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 - No cross-request cache without namespace and viewer in the key (inherited from Tactus ADR-006).
 
 ## Open items (in phase order)
-1. Corpus analysis and conversion-quality spike (R3).
-2. Golden fixtures and schema v0 (R4).
-3. Prototype engines: scale and schedule (R5).
-4. Sync spike for mutable household state (R6, deferred until before v1.0 offline).
-5. Legal consult (G2) and licensing mechanics (G3).
-6. Choosing an SSR framework for the commons (later).
+Tracked in the [Honest Onions Project](https://github.com/users/richard-berg/projects/2):
+1. Corpus analysis and conversion-quality spike, R3 ([#49](https://github.com/richard-berg/honest-onions/issues/49)); the Python question ([#56](https://github.com/richard-berg/honest-onions/issues/56)).
+2. Golden fixtures and schema v0, R4 ([#1](https://github.com/richard-berg/honest-onions/issues/1)); format spec and conformance ([#14](https://github.com/richard-berg/honest-onions/issues/14)).
+3. Prototype engines: scale and schedule, R5 ([#22](https://github.com/richard-berg/honest-onions/issues/22)).
+4. Sync spike for mutable household state, R6, deferred until before v1.0 offline ([#105](https://github.com/richard-berg/honest-onions/issues/105)).
+5. Legal consult, G2 ([#88](https://github.com/richard-berg/honest-onions/issues/88), [#89](https://github.com/richard-berg/honest-onions/issues/89)); licensing mechanics, G3 ([#77](https://github.com/richard-berg/honest-onions/issues/77), [#78](https://github.com/richard-berg/honest-onions/issues/78)).
+6. Choosing an SSR framework for the commons, later ([#113](https://github.com/richard-berg/honest-onions/issues/113)).

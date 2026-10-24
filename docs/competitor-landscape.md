@@ -2,7 +2,7 @@
 
 **Sources:**
 - Items marked ✅ were checked against their websites on 2026-10-11.
-- Items marked ⚠️ come from prior knowledge and **need hands-on verification** ([roadmap](roadmap.md) R2).
+- Items marked ⚠️ come from prior knowledge and **need hands-on verification** (R2: [#92](https://github.com/richard-berg/honest-onions/issues/92), [#93](https://github.com/richard-berg/honest-onions/issues/93), [#94](https://github.com/richard-berg/honest-onions/issues/94)).
 
 ## Summary
 The idea is ten years old, and in the meantime **every single pillar has been productized by someone**:
@@ -81,7 +81,7 @@ Not yet covered there:
 - per-ingredient volume ↔ mass ↔ each conversion;
 - costing.
 
-Examples are **Meez**, **Galley**, **Apicbase**, and ChefTec. They are worth studying for the data model of units, yield, and nested recipes, not for UX or market. (Meez's site didn't load on 2026-10-11, so verify in R2.)
+Examples are **Meez**, **Galley**, **Apicbase**, and ChefTec. They are worth studying for the data model of units, yield, and nested recipes, not for UX or market. (Meez's site didn't load on 2026-10-11, so verify in [#94](https://github.com/richard-berg/honest-onions/issues/94).)
 
 ## Hosted and economic precedents
 - **RecipeSage**: an AGPL hobby project, free hosted, with donations covering server and image costs. ✅ This is direct evidence that the model is viable at hobby scale in this domain.

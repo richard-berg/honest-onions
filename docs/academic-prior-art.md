@@ -180,7 +180,7 @@ Contact details appear in the papers themselves. Don't copy personal emails into
 - **Pan et al. (ACM MM 2020), "Multi-modal Cooking Workflow Construction for Food Recipes"** (NUS).
 - **Ohsugi & Matsushita (CEA@IJCAI 2018), "Presentation of failure-prone processes in a cooking recipe"**. Relevant to focus-mode warnings at risky steps.
 - **Kagawa et al. (ICADL 2023, with Yamakata).** Studies how document structure affects users' decisions about recipes. Relevant to how we render recipes.
-- ⚠️ To verify:
+- ⚠️ To verify ([#94](https://github.com/richard-berg/honest-onions/issues/94)):
   - Jermsurawong & Habash (EMNLP 2015) SIMMR, ingredient–instruction dependency trees;
   - Kiddon et al. (EMNLP 2015) "Mise en Place";
   - Tasse & Smith (2008) MILK/SOUR CREAM;
@@ -243,8 +243,8 @@ Recorded as Open in [technical-design.md](technical-design.md).
   - Kumbhakern's stages: simplify → standardize → parse → recover implicit steps;
   - ingredient-parser as a deterministic first pass;
   - the Python question.
-- **[roadmap.md](roadmap.md):**
-  - R3 uses the English r-FG corpus for edge-level eval and the coreference-recall lesson;
-  - R4 runs the 2/1/0 coverage rubric and a FODA feature diagram;
-  - R5 uses an exact branch-and-bound oracle;
-  - new R10 (technique lexicon v0) and R11 (academic outreach).
+- **The backlog** ([Project](https://github.com/users/richard-berg/projects/2)):
+  - R3 uses the English r-FG corpus for edge-level eval and the coreference-recall lesson ([#51](https://github.com/richard-berg/honest-onions/issues/51), [#53](https://github.com/richard-berg/honest-onions/issues/53));
+  - R4 runs the 2/1/0 coverage rubric and a FODA feature diagram ([#11](https://github.com/richard-berg/honest-onions/issues/11), [#12](https://github.com/richard-berg/honest-onions/issues/12));
+  - R5 uses an exact scheduling oracle ([#33](https://github.com/richard-berg/honest-onions/issues/33));
+  - R10 (technique lexicon v0, [#64](https://github.com/richard-berg/honest-onions/issues/64)) and R11 (academic outreach, [#81](https://github.com/richard-berg/honest-onions/issues/81), [#82](https://github.com/richard-berg/honest-onions/issues/82), [#83](https://github.com/richard-berg/honest-onions/issues/83)).

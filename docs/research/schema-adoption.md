@@ -6,7 +6,7 @@
 - I checked primary sources on 2026-10-11. ✅ = verified at the linked URL; ⚠️ = unverified or secondary.
 - Candidates are scored 2/1/0 (explicit/implicit/missing) on 17 features taken from the two draft fixtures (`fixtures/recipes/whipped-cream.yaml`, `carbonara.yaml`). The draft fixtures serve as requirements probes.
 - This is our own rubric, in the spirit of Kumbhakern et al.'s 29-item rubric. Their rubric text is CC BY-NC-ND, so it is cited, not copied.
-- **Not done yet:** the FODA feature diagram from R4, and a look at CWL and PDDL for ideas. Both are low priority and can happen when R4 resumes.
+- **Not done yet:** the FODA feature diagram from R4, and a look at CWL and PDDL for ideas. Both are low priority ([#12](https://github.com/richard-berg/honest-onions/issues/12)).
 
 ## TL;DR
 1. **Adopt nothing wholesale.**
@@ -166,7 +166,7 @@ The last row is a target, not a result: the drafts were written to exercise ever
   - So `½ cup`, `1/2 cup`, and `0.5 cup` all canonicalize to `1/2 cup`, and `2 1/4 lb` becomes `9/4 lb`.
   - **Parsing:** map Unicode vulgar fractions explicitly. NFKC is wrong here, because it produces U+2044, not `/` ✅. Read decimals as exact (`0.33` → 33/100; never guess 1/3).
   - The renderer turns `9/4 lb` back into "2¼ lb" for display.
-  - **Compound quantities** like "1 cup plus 2 tbsp" need a `+` form, or a list. To settle when R4 resumes.
+  - **Compound quantities** like "1 cup plus 2 tbsp" need a `+` form, or a list. R4b adopted the ` + ` form (*Provisional*; ratification in [#7](https://github.com/richard-berg/honest-onions/issues/7)).
 - **Unit lexicon (our own, CC0):**
   - lowercase singular IDs (`cup`, `tbsp`, `g`, `pinch`, `clove`, `slice`, `stick`);
   - explicit regional variants (`cup-us`, `cup-metric`, `cup-au`) so "match the source units" stays unambiguous;
@@ -176,7 +176,7 @@ The last row is a target, not a result: the drafts were written to exercise ever
   - It is no-charge but **revocable**.
   - It forbids derivative works and using it "to develop a different standard for identifying units".
   - It has no pinch, clove, or stick, and annotations like `{clove}` are discarded and treated as the unit `1`.
-  - **Reference UCUM codes only, never ship UCUM content.** Added to the R1 legal brief: does a lexicon mapping to UCUM codes count as "a different standard"? ⚠️
+  - **Reference UCUM codes only, never ship UCUM content.** Added to the legal brief ([#88](https://github.com/richard-berg/honest-onions/issues/88)): does a lexicon mapping to UCUM codes count as "a different standard"? ⚠️
 - **QUDT** (CC BY 4.0 ✅) unit IRIs are the safer target for the JSON-LD context.
 
 ## Decisions (operator, 2026-10-11)

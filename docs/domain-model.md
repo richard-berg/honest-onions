@@ -48,13 +48,13 @@ erDiagram
   - *Proposed* (R4b buttermilk cluster): written as `conversions: [{ "qty": "1 [cup_us]", "equals": "245 g" }]`. Expansion uses them only when a parent measures the Product *after* the transform; converted amounts are marked approximate.
 - **Buying is a pin, not an Implementation** (*Settled* by the operator 2026-10-11: pins and purchases are orthogonal). A Product can be bought, made, or both; each `use` pins one of:
   - **a recipe:** `{ "implementation": "id" }`, optionally locked to a version: `"version": "sha-256:…"` (the library rejects a lock that doesn't match the recipe's content hash);
-  - **a purchase:** `{ "buy": {} }`, optionally naming a SKU: `{ "buy": { "sku": "…" } }`. The use becomes a shopping-list leaf in the parent's units, and it must be `measured: "after"`. A SKU registry is *Open*.
+  - **a purchase:** `{ "buy": {} }`, optionally naming a SKU: `{ "buy": { "sku": "…" } }`. The use becomes a shopping-list leaf in the parent's units, and it must be `measured: "after"`. A SKU registry is *Open* ([#106](https://github.com/richard-berg/honest-onions/issues/106)).
   - Something that is neither, like "store-bought whipped cream with sugar the cook folds in", is just part of the parent recipe: an input, another input, and an op. It is not a pin. It becomes a sub-recipe only if an author extracts one.
 - **Allergens** (*Settled* by the operator 2026-10-11: tag what a recipe *has*, never what it lacks):
   - A Product's `allergens` describe its **bought** form (buttermilk: dairy).
   - A recipe's allergens are derived from the leaves of its expansion, so a made Product picks up whatever its chosen Implementation uses. Nothing is ever tagged `x-free`.
   - Much later, a client-side "dairy-free" picker is a filter that **excludes** recipes containing dairy ingredients. It doesn't select sub-recipes.
-- **Taxonomy (Open, G13):**
+- **Taxonomy (Open, G13; [#58](https://github.com/richard-berg/honest-onions/issues/58)):**
   - specialization ("diced" is-a "chopped");
   - state composition (raw → chopped → sweated);
   - substitution relationships. **They are directional** (*Settled* by the operator 2026-10-11): a recipe that calls for buttermilk can use powder + water, but a recipe that calls for buttermilk powder can't use buttermilk. In the model this falls out of Implementations: buttermilk-from-powder makes buttermilk, never the reverse;
@@ -80,7 +80,7 @@ erDiagram
 - **Forks** record their upstream ref and base version (*Settled*: forks track upstream, with semantic merge).
 - **A whole meal is an Implementation too.** Its output is "Thanksgiving dinner for 12", and its nodes use the dish Products.
   - *Proposed* (R4b H3, `menu.json`): a menu has one scale param (guests), and each dish is a `use` whose amount is a per-guest rate (see *Units*).
-  - **Outputs, not courses** (*Settled* by the operator 2026-10-14): a meal has one output per dish, not grouped into a hierarchy. Assembling components (plating them together, a sub-recipe as a garnish) is a step only when the meal has a specific plan for it; the menu's pie plated with cream is one, the risotto served beside the biscuits is not. *Proposed:* serving order and times belong to the Cook, as a serve-by time per output (R5).
+  - **Outputs, not courses** (*Settled* by the operator 2026-10-14): a meal has one output per dish, not grouped into a hierarchy. Assembling components (plating them together, a sub-recipe as a garnish) is a step only when the meal has a specific plan for it; the menu's pie plated with cream is one, the risotto served beside the biscuits is not. *Proposed:* serving order and times belong to the Cook, as a serve-by time per output ([#32](https://github.com/richard-berg/honest-onions/issues/32)).
   - **Leftovers are outputs** (*Settled* by the operator 2026-10-14): when a whole batch makes more than the meal draws (the plate takes 1 serving per guest of a whole pie), the rest is an output of its own (`leftover_pie` from the pie's `use`), and the expansion reports how much.
   - **Portions** (*Settled* by the operator 2026-10-13 and 2026-10-14): **every dish Product carries a serving fact**, written as a conversion (`8 {serving}` = `1 {pie}`; `1 {serving}` = `5/4 [cup_us]`); the library flags any Product counted in `{serving}` without one. A recipe's `{serving}` param counts the Product's servings. A menu that asks for servings goes through the fact; it may override it by writing the Product's own unit (soup: `1 [cup_us] per {guest}` as a starter).
 
@@ -146,7 +146,7 @@ erDiagram
   - flow-graph Ac verbs;
   - the UQAC action vocabulary;
   - Kumbhakern et al.'s planned lexicon.
-- **Collaboration:** this is a candidate open (CC BY) lexicon to co-develop. See [academic-prior-art](academic-prior-art.md) and [roadmap](roadmap.md) R10.
+- **Collaboration:** this is a candidate open (CC BY) lexicon to co-develop. See [academic-prior-art](academic-prior-art.md) and the lexicon epic ([#64](https://github.com/richard-berg/honest-onions/issues/64)).
 
 ## Edges
 - **Data edges** go from an output port to an input port.
@@ -193,7 +193,7 @@ erDiagram
     - **Named units** (clove, stick, slice, pinch, can) are **Product-scoped** conversion facts, not units of measure.
     - Conversion factors come from NIST (public domain), not from UCUM's tables.
     - No UCUM files are vendored into MIT packages. The UCUM license forbids modification and "a different standard", but allows software that interoperates with an unmodified UCUM.
-  - **Notation** (*Provisional* 2026-10-11; confirm after the composition corpus, roadmap R4b):
+  - **Notation** (*Provisional* 2026-10-11; ratification tracked in [#7](https://github.com/richard-berg/honest-onions/issues/7)):
     - named units use UCUM annotation syntax: `1 {pinch}`, `8 {serving}`, `3 {clove}`;
     - compound amounts are joined with ` + `: `1 [cup_us] + 2 [tbs_us]`. They are stored as the source wrote them, but **never displayed as compounds**: renderers merge them into the largest unit ("1⅛ cups"; operator preference, 2026-10-11);
     - plain counts have no unit (`5`), with size in the node's state;
@@ -220,7 +220,7 @@ erDiagram
   - Cooling that changes the food (a custard setting, a filling cooling before assembly) stays a step, or a state the parent requires.
   - A parent's `use` may carry a `hold` that only **tightens** the child's storage for the same condition.
   - min/max rests ("rest 10–30 min") stay in the op's duration.
-  - **Required states, not timings** (*Settled* by the operator 2026-10-11): when what matters is a state at the next step (dough at 65-70 °F when rolled), record the state, not "right away". The scheduler picks how to reach it from the deadline: roll at once, or store in the fridge and leave by the entry's `exit` (temper on the counter for hours). The scheduler decides *when*, never *what*. *Open:* a structured notation for the required state at the consuming step.
+  - **Required states, not timings** (*Settled* by the operator 2026-10-11): when what matters is a state at the next step (dough at 65-70 °F when rolled), record the state, not "right away". The scheduler picks how to reach it from the deadline: roll at once, or store in the fridge and leave by the entry's `exit` (temper on the counter for hours). The scheduler decides *when*, never *what*. *Open:* a structured notation for the required state at the consuming step ([#29](https://github.com/richard-berg/honest-onions/issues/29)).
 - **Loops:** represented as batched or periodic durations on one op ("sear in batches", "baste every 15 min"). The recipe graph stays acyclic.
 - **Vessel occupancy** (*Settled* 2026-10-11; inspired by Kumbhakern et al.'s Transfer/environment lineage):
   - Each output port records **which vessel holds it**.
@@ -260,7 +260,7 @@ erDiagram
   - the cook or cooks (one in v1).
 - **Schedule:** computed with list scheduling, constrained by resources and working backward from the deadline. It replans live when a step runs late.
 - **CookEvents:** step start and stop, timer events, notes, photos, a rating, and deviations ("used 2 onions").
-- **Meal planner entries are planned Cooks** (*Settled* 2026-10-11; G12, roadmap D3).
+- **Meal planner entries are planned Cooks** (*Settled* 2026-10-11; G12, [roadmap](roadmap.md#decision-log) D3).
 
 ## Timing telemetry
 - **TimingSample:** derived from CookEvents and keyed by (implementation, stable node ID, version, quantity, equipment, user).
@@ -324,7 +324,8 @@ The two YAML probes are in `fixtures/probes-yaml/`.
 - **Ratio groups:** inputs that must keep a ratio (eggs and yolks in an emulsion) declare a `ratio_group`. They scale and round together, with a warning.
 
 ## Open questions
-- **From the fixture probes** (Q numbers refer to the probe headers):
+Each open question is tracked as an issue; record the outcome here (marked *Settled*) when it closes.
+- **From the fixture probes** ([#8](https://github.com/richard-berg/honest-onions/issues/8); Q numbers refer to the probe headers):
   - staple Product stubs and where they live (Q6);
   - source-span addressing without committing source text (Q7);
   - whether Implementation applicability (minimum or maximum quantity) is declared or derived from equipment capacity (Q8);
@@ -335,11 +336,11 @@ The two YAML probes are in `fixtures/probes-yaml/`.
   - how utility inputs such as boiling water scale (Q15);
   - recording dropped source content (Q17);
   - compound quantities ("1 cup plus 2 tbsp").
-- **Product taxonomy and state algebra (G13).** This blocks L3.
-- **Parameterized child prose (G7).** Options:
+- **Product taxonomy and state algebra (G13).** This blocks L3. ([#58](https://github.com/richard-berg/honest-onions/issues/58))
+- **Parameterized child prose (G7)** ([#34](https://github.com/richard-berg/honest-onions/issues/34)). Options:
   - template slots bound by the parent (`{ingredients}`, `{vessel}`);
   - LLM rendering at compile time, cached per Version;
   - both.
-- **Multiple params per recipe.** Can a recipe scale by servings *and* by pan size?
-- **Floating range.** Do floating dependents float over compatible changes only on the same branch, or also across forks?
-- **Namespacing for canonical Products vs Implementations.** Should Products be global (one shared registry, as in Wikidata) while Implementations stay namespaced (as on GitHub)?
+- **Multiple params per recipe.** Can a recipe scale by servings *and* by pan size? ([#73](https://github.com/richard-berg/honest-onions/issues/73))
+- **Floating range** ([#45](https://github.com/richard-berg/honest-onions/issues/45)). Do floating dependents float over compatible changes only on the same branch, or also across forks?
+- **Namespacing for canonical Products vs Implementations** ([#60](https://github.com/richard-berg/honest-onions/issues/60)). Should Products be global (one shared registry, as in Wikidata) while Implementations stay namespaced (as on GitHub)?

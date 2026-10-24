@@ -15,7 +15,8 @@ It follows the same "Lichess model" as [../tactus](../tactus/AGENTS.md): one fla
 - Concept interview: **done** (2026-10-11).
 - Domain model v0 sketch, technical design v0, and competitor landscape: **done** (2026-10-11).
 - Academic prior-art review: **done** (2026-10-11).
-- **Tactus has priority until Sept 2027.** Work here is limited to design, research, and pure-engine prototypes. See [docs/roadmap.md](docs/roadmap.md) for the next steps (R1–R13) and decisions (D1–D5, all settled).
+- **Tactus has priority until Sept 2027.** Work here is limited to design, research, and pure-engine prototypes. See [docs/roadmap.md](docs/roadmap.md) for the phases and decisions (D1–D5, all settled).
+- **Backlog:** every concrete task, operator action, and open design decision is a GitHub issue in the [Honest Onions Project](https://github.com/users/richard-berg/projects/2). The docs hold design and research, not todo lists.
 
 ## Read first
 - [docs/product-requirements.md](docs/product-requirements.md): positioning, pillars, v1 scope, the content and legal posture, licensing, and **open design gaps G1–G13**.
@@ -23,7 +24,8 @@ It follows the same "Lichess model" as [../tactus](../tactus/AGENTS.md): one fla
 - [docs/technical-design.md](docs/technical-design.md): ADRs. **Inherit Tactus ADRs by default** and record any divergence.
 - [docs/competitor-landscape.md](docs/competitor-landscape.md): RecipeSage, KitchenCadence, Time To Plate, Git Cookin', Cooklang, flow-graph research, and B2B kitchen software.
 - [docs/academic-prior-art.md](docs/academic-prior-art.md): flow-graph corpora (Kyoto/Tokyo), NAIST scheduling, the Ashoka action-graph DSL, Corel, Peterson's recipe DAGs, reusable code and data, and collaborator candidates.
-- [docs/roadmap.md](docs/roadmap.md): phases and issue-ready tasks.
+- [docs/roadmap.md](docs/roadmap.md): phases, Project conventions, and the decision log.
+- [docs/fixture-authoring.md](docs/fixture-authoring.md): sources, conventions, operator rules, and workflow for fixture work.
 
 ## Conventions for agents
 - Items marked **Settled** in the docs stand unless the user reopens them. Items marked **Proposed** await review; items marked **Open** need research.
@@ -40,7 +42,10 @@ It follows the same "Lichess model" as [../tactus](../tactus/AGENTS.md): one fla
   - For `½` and `°F`, set `[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)`.
   - Put multi-line commands in a script file; pasted multi-line commands get split.
   - Commit with explicit paths, never `git add -A`: other sessions may be editing.
-- **Current work:** see roadmap **R4c, F4 "An L0 raw import"**.
+- **Current work:** take the top item in the Project's **Agent queue** view (Status Ready, Executor Agent, by priority). Each issue is a self-contained spec, and its "Blocked by" list must be closed first.
+  - When you finish, comment a short outcome on the issue and update the docs it names.
+  - Record decision outcomes in the referenced doc (marked *Settled*).
+  - Don't add task lists to the docs: file an issue instead (labels `type:*` and `area:*`, a milestone, and the Project fields).
 - Never put verbatim third-party recipe prose or images into fixtures, commits, or public content. Paraphrase it and record provenance.
 - **Borrowing code or data:** follow the license tiers in technical-design ADR-016.
   - Record every source in that package's `THIRD_PARTY.md`.
