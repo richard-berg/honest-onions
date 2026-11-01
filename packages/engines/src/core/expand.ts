@@ -102,7 +102,7 @@ export interface Selection {
   /** The option key, when the use is a choice option. */
   readonly option?: string;
   readonly problems: readonly string[];
-  /** What the child makes, in its param units, when whole steps round the demand up. */
+  /** What the child makes, in its param units, when whole steps or the use's `min` raise the demand. */
   readonly made?: Quantity;
   /** What's left over after the demand, in the demand's units. */
   readonly surplus?: Quantity;
@@ -115,7 +115,7 @@ export interface Batch {
   readonly path: string;
   readonly impl: string;
   readonly product: string;
-  /** The summed demand in the child's param units, rounded up to whole steps. */
+  /** The summed demand in the child's param units, raised to the largest member's `min` and rounded up to whole steps. */
   readonly made: Quantity;
   readonly members: readonly { readonly path: string; readonly demand: Quantity; readonly state: Readonly<Record<string, string>> }[];
 }
@@ -154,6 +154,8 @@ interface Sub {
   readonly demand: Quantity;
   /** The demand in the child's param units, before rounding. */
   readonly measure: Quantity;
+  /** The use's `min` in the child's param units. */
+  readonly floor?: Quantity;
   readonly state: Readonly<Record<string, string>>;
   key?: string | null;
   batch?: string;
@@ -202,6 +204,8 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
   const selections: Selection[] = [];
   const decisions: Decision[] = [];
   const aliases = new Map<string, string>();
+  /** Each expanded use's child outputs, so a parent can draw a byproduct port as "use.port". */
+  const usePorts = new Map<string, { prefix: string; outputs: Implementation["outputs"] }>();
   let subs: Sub[] = [];
   const batches = new Map<string, Batch>();
 
@@ -214,6 +218,16 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     let cur = ref;
     for (let hops = 0; hops < 64; hops++) {
       const node = cur.includes(".") ? cur.slice(0, cur.lastIndexOf(".")) : cur;
+      const use = node !== cur ? usePorts.get(node) : undefined;
+      if (use) {
+        const out = use.outputs[cur.slice(node.length + 1)];
+        if (!out) {
+          issues.push(`${ref}: the sub-recipe has no output ${cur.slice(node.length + 1)}`);
+          return undefined;
+        }
+        cur = `${use.prefix}/${out.from}`;
+        continue;
+      }
       const next = aliases.get(node);
       if (next === undefined) return present.has(node) ? cur : undefined;
       cur = next;
@@ -343,6 +357,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     keep(issues, (i) => i);
     subs = subs.filter((s) => !under(s.path));
     for (const k of [...aliases.keys()]) if (under(k)) aliases.delete(k);
+    for (const k of [...usePorts.keys()]) if (under(k)) usePorts.delete(k);
   }
 
   /**
@@ -422,8 +437,11 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       prune(s.path);
       issues.splice(0, issues.length, ...issues.filter((i) => !i.startsWith(`${s.path}: `)));
       const at = selections.findIndex((x) => x.at === s.path);
-      selections[at] = { ...selections[at]!, problems: [], batch: name };
+      // The batch reports what is made and left over; a member keeps only its own demand.
+      const { made: _made, surplus: _surplus, ...own } = selections[at]!;
+      selections[at] = { ...own, problems: [], batch: name };
       aliases.delete(s.path);
+      usePorts.set(s.path, { prefix: name, outputs: s.child.outputs });
       nodes.push({ ...s.base, product: s.use.product, qty: s.demand, batch: name, inputs: [{ from: `${name}/${s.child.outputs[s.port]!.from}`, qty: s.demand }] });
       s.batch = name;
     }
@@ -435,12 +453,15 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     const param = parseQuantity(demandParam(child, use.measured)![1].default);
     const sum = group.reduce((acc, s) => add(acc, quantityRatio(s.measure, param)!), ZERO);
     const measure = scaled(param, sum, group.some((s) => s.measure.terms[0]!.approx));
-    const problems = check(child, use, measure, { ...state }, first.parent);
+    // The batch is at least the largest member's minimum.
+    const floor = group.map((s) => s.floor).filter((q) => q !== undefined).sort((a, b) => compareQuantities(b, a)!)[0];
+    const make = floor && compareQuantities(floor, measure)! > 0 ? floor : measure;
+    const problems = check(child, use, make, { ...state }, first.parent);
     const sel: Selection = { at: name, product: use.product, state, demand: measure, measured: use.measured, impl: child.id, override: false, problems: problems.map((p) => p.text) };
     const at = selections.push(sel) - 1;
     for (const p of problems) issues.push(`${name}: ${child.id}: ${p.text}`);
     const fixed = new Map((first.inner ?? []).map((d) => [d.path.slice(first.path.length + 1), d.option]));
-    const made = expandChild(child, use.measured, measure, measure, { ...state }, name, {}, fixed, [...first.parent.stack, child.id], first.parent.approx);
+    const made = expandChild(child, use.measured, make, make, { ...state }, name, {}, fixed, [...first.parent.stack, child.id], first.parent.approx) ?? (make !== measure ? make : undefined);
     if (made) {
       const surplus = minus(made, measure);
       selections[at] = { ...sel, made, ...(surplus ? { surplus } : {}) };
@@ -605,11 +626,14 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     }
     const implId = pin.implementation;
     const child = lib.implementations.get(implId);
+    // "Make at least one recipe": the minimum is in the use's own units and doesn't scale.
+    const floor = child && floorOf(use, child, demand, path);
+    const make = floor && compareQuantities(floor, demand)! > 0 ? floor : demand;
     const problems = !child
       ? [{ text: `unknown implementation ${implId}`, fatal: true }]
       : child.maturity === "L0"
         ? [{ text: `${child.id} is L0 and cannot be used as a sub-recipe`, fatal: true }]
-        : check(child, use, demand, state, f);
+        : check(child, use, make, state, f);
     const sel: Selection = { ...selection, problems: problems.map((p) => p.text) };
     const at = selections.push(sel) - 1;
     for (const p of problems) issues.push(`${path}: ${implId}: ${p.text}`);
@@ -618,7 +642,10 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       return;
     }
     const port = portFor(lib, child, use.product)!.port;
-    const measure = inParamUnits(demand, demandParam(child, use.measured)![1].default, use, child, port)!;
+    const pdefault = demandParam(child, use.measured)![1].default;
+    const measure = inParamUnits(demand, pdefault, use, child, port)!;
+    const floorMeasure = floor && inParamUnits(floor, pdefault, use, child, port);
+    const makeMeasure = make === demand ? measure : floorMeasure!;
     const bindings: Record<string, Binding> = {};
     for (const [k, b] of Object.entries(use.bind ?? {})) {
       bindings[k] = {
@@ -630,14 +657,25 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     // The outermost recipe's fix wins; keys under this use's id address the child.
     const fixed = new Map(Object.entries(use.choose ?? {}));
     for (const [k, v] of f.fixed) if (k.startsWith(`${use.id}/`)) fixed.set(k.slice(use.id.length + 1), v);
-    const made = expandChild(child, use.measured, measure, demand, state, path, bindings, fixed, [...f.stack, child.id], f.approx);
-    if (made) {
-      const back = convertQuantity(made, demand, outputFacts(use, child, port));
+    const made = expandChild(child, use.measured, makeMeasure, make, state, path, bindings, fixed, [...f.stack, child.id], f.approx);
+    if (made || make !== demand) {
+      const back = made ? convertQuantity(made, demand, outputFacts(use, child, port)) : make;
       const surplus = back && minus(back, demand);
-      selections[at] = { ...sel, made, ...(surplus ? { surplus } : {}) };
+      selections[at] = { ...sel, made: made ?? makeMeasure, ...(surplus ? { surplus } : {}) };
     }
-    subs.push({ path, use, base, parent: f, child, port, demand, measure, state });
+    subs.push({ path, use, base, parent: f, child, port, demand, measure, ...(floorMeasure ? { floor: floorMeasure } : {}), state });
     aliases.set(path, `${path}/${child.outputs[port]!.from}`);
+    usePorts.set(path, { prefix: path, outputs: child.outputs });
+  }
+
+  /** A use's `min` in its demand's units; undefined (with an issue) when the two don't compare. */
+  function floorOf(use: UseNode, child: Implementation, demand: Quantity, path: string): Quantity | undefined {
+    if (!use.min) return undefined;
+    const port = portFor(lib, child, use.product);
+    if (!port) return undefined;
+    const floor = convertQuantity(parseQuantity(use.min), demand, outputFacts(use, child, port.port));
+    if (!floor) issues.push(`${path}: min ${use.min} not comparable with ${formatQuantity(demand)}`);
+    return floor;
   }
 
   /** Visits a pinned child at a demand in its param units; returns what it makes when whole steps round the demand up. */

@@ -66,13 +66,15 @@ const doubleUse: Rule = {
       // An unquantified input is an as-needed pool (bench flour), drawn on wherever it's needed.
       const n = node.get(id);
       if (n?.kind === "input" && n.qty === undefined) continue;
-      const whole = ds.filter((d) => d.ref === id && takesAll(d));
+      // A use's "node.port" is another of its sub-recipe's outputs (a byproduct), not part of the asked-for one.
+      const mine = n?.kind === "use" ? ds.filter((d) => d.ref === id) : ds;
+      const whole = mine.filter((d) => d.ref === id && takesAll(d));
       if (whole.length > 1) {
         found.push({ at: `${impl.id}/${id}`, message: `taken whole by more than one step: ${list(whole)}` });
         continue;
       }
-      if (whole.length && ds.length > 1) {
-        found.push({ at: `${impl.id}/${id}`, message: `taken whole by ${list(whole)}, but also drawn by ${list(ds.filter((d) => !whole.includes(d)))}; split it with quantities and "remainder"` });
+      if (whole.length && mine.length > 1) {
+        found.push({ at: `${impl.id}/${id}`, message: `taken whole by ${list(whole)}, but also drawn by ${list(mine.filter((d) => !whole.includes(d)))}; split it with quantities and "remainder"` });
         continue;
       }
       for (const [ref, same] of Map.groupBy(ds, (d) => d.ref)) {

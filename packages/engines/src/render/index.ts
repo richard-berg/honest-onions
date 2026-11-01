@@ -95,7 +95,7 @@ export function renderImplementation(impl: Implementation, lib: Library): string
         L.push(n.open ? `     - (open) ${productName(lib, n.product)}${opt}` : `     - ${qtyText(n.qty)} ${productName(lib, n.product)}${n.utility ? " (utility)" : ""}${opt}`);
       } else if (n.kind === "use") {
         const st = n.state ? ` [${Object.values(n.state).join(", ")}]` : "";
-        L.push(`     - ${qtyText(n.qty)} ${productName(lib, n.product)}${st} → ${pinLabel(n.select)} (${n.measured} transform)${opt}`);
+        L.push(`     - ${qtyText(n.qty)} ${productName(lib, n.product)}${st}${n.min ? ` (at least ${qtyText(n.min)})` : ""} → ${pinLabel(n.select)} (${n.measured} transform)${opt}`);
       } else if (n.kind === "choice") {
         const opts = Object.entries(n.options)
           .map(([k, o]) => `${k}${o.qty ? " " + qtyText(o.qty) : "qty_text" in o && o.qty_text ? " " + o.qty_text : ""}${"select" in o ? ` → ${pinLabel(o.select)}` : ""}`)

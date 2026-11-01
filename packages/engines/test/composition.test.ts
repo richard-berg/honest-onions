@@ -725,6 +725,10 @@ describe("stock composition", () => {
     expect(Object.fromEntries(dependents(lib, "stock-beef").map((d) => [d.impl, d.pin]))).toEqual({
       "demi-glace-beef": "stock-beef-brown-pressure-cooked",
       "french-onion-soup": "buy",
+      // Through the demi-glace (complex.json).
+      "boeuf-bourguignon-chefsteps": "stock-beef-brown-pressure-cooked",
+      "poutine-modern": "stock-beef-brown-pressure-cooked",
+      "menu-chefsteps-tasting": "stock-beef-brown-pressure-cooked",
     });
     expect(dependents(lib, "stock-vegetable").map((d) => d.impl).sort()).toEqual([
       "menu-fall-dinner",
@@ -990,5 +994,91 @@ describe("menu composition", () => {
     const l = withImpls(two(true), two(false));
     expect(expand(l, "two-creams-true").batches).toEqual([]);
     expect(expand(l, "two-creams-false").batches.map((b) => displayQuantity(b.made))).toEqual(["2 cups"]);
+  });
+});
+
+describe("complex composition (#10): depth, fan-in, and partly used sub-recipes", () => {
+  const MENU = "menu-chefsteps-tasting";
+  const DEMI = "batch:demi-glace-beef";
+  const sel = (exp: ReturnType<typeof expand>, at: string) => exp.selections.find((s) => s.at === at)!;
+  const node = (exp: ReturnType<typeof expand>, path: string) => exp.nodes.find((n) => n.path === path);
+  const shown = (q: Parameters<typeof displayQuantity>[0] | undefined) => (q ? displayQuantity(q) : undefined);
+
+  it("a use's min makes at least one recipe; what the plate doesn't take is a leftover output", () => {
+    const exp = expand(lib, "poutine-modern");
+    expect(exp.issues).toEqual([]);
+    expect(["demi", "sauce", "fries"].map((at) => [at, shown(sel(exp, at).demand), shown(sel(exp, at).made), shown(sel(exp, at).surplus)])).toEqual([
+      ["demi", "100 g", "225 g", "125 g"],
+      ["sauce", "75 g", "600 g", "525 g"],
+      ["fries", "275 g", "330 g", "55 g"],
+    ]);
+    const text = renderExpansion(exp, lib);
+    expect(text).toContain("demi_left: beef demi-glace ← demi/season (left over: 125 g)");
+    expect(text).toContain("fries_left: thin-cut French fries ← fries/season (left over: 55 g)");
+    expect(renderImplementation(lib.implementations.get("poutine-modern")!, lib)).toContain("100 g per serving beef demi-glace (at least 225 g)");
+  });
+
+  it("gram sub-recipes scale from servings; above its min a use scales exactly and leaves nothing over", () => {
+    const exp = expand(lib, "poutine-modern", { params: { servings: "3 {serving}" } });
+    expect([sel(exp, "demi").made, sel(exp, "demi").surplus]).toEqual([undefined, undefined]);
+    expect(shown(sel(exp, "fries").demand)).toBe("825 g");
+    expect(line(exp, "potatoes-russet")).toBe("3000 g");
+    expect(shown(sel(exp, "sauce").surplus)).toBe("375 g");
+  });
+
+  it("the menu makes the demi-glace once for the bourguignon and the poutine, four recipe levels deep", () => {
+    const exp = expand(lib, MENU);
+    expect(exp.issues).toEqual([]);
+    const b = exp.batches.find((x) => x.path === DEMI)!;
+    expect(b.members.map((m) => [m.path, displayQuantity(m.demand)])).toEqual([
+      ["beef/demi", "225 g"],
+      ["poutine/demi", "200 g"],
+    ]);
+    expect(displayQuantity(b.made)).toBe("425 g");
+    // Joining the batch, a member keeps only its demand; the batch reports what's made.
+    expect([sel(exp, "poutine/demi").batch, sel(exp, "poutine/demi").made, sel(exp, "poutine/demi").surplus]).toEqual([DEMI, undefined, undefined]);
+    expect(sel(exp, DEMI).surplus).toBeUndefined();
+    expect(exp.nodes.filter((n) => n.node.id === "feet").map((n) => n.path)).toEqual([`${DEMI}/stock/feet`]);
+    expect(quantityRatio(sel(exp, `${DEMI}/stock`).demand, parseQuantity("1300 g"))).toEqual(rat(17, 9));
+  });
+
+  it("a shared batch is at least its largest member's min", () => {
+    const exp = expand(lib, MENU, { params: { guests: "1 {guest}" } });
+    expect(shown(sel(exp, DEMI).demand)).toBe("106¼ g");
+    expect(shown(exp.batches.find((x) => x.path === DEMI)!.made)).toBe("225 g");
+    expect(shown(sel(exp, DEMI).surplus)).toBe("118¾ g");
+  });
+
+  it("kept separate, each demi-glace is its own, and their stocks then share a batch", () => {
+    const exp = expand(lib, MENU, { choose: { [DEMI]: "separate" } });
+    expect(exp.issues).toEqual([]);
+    expect(shown(sel(exp, "poutine/demi").surplus)).toBe("25 g");
+    expect(exp.batches.map((b) => [b.path, displayQuantity(b.made)])).toEqual([["batch:stock-beef-brown-pressure-cooked", "2600 g"]]);
+  });
+
+  it("a sub-recipe asked partway: the parcooked roots skip their own steaming, and the bourguignon steams them", () => {
+    const exp = expand(lib, "boeuf-bourguignon-chefsteps");
+    expect(exp.issues).toEqual([]);
+    expect(exp.dropped.filter((d) => d.reason === "state-guard").map((d) => d.path)).toEqual(["roots/steam", "roots/season"]);
+    expect(node(exp, "finish_roots")!.inputs.map((e) => e.from)).toEqual(["roots/shock", "steam_water"]);
+    expect(expand(lib, "baby-root-vegetables-chefsteps").dropped.filter((d) => d.reason === "state-guard")).toEqual([]);
+  });
+
+  it("one use, two outputs: the duck plate takes the breast and, as duck.crumble, the crumble from the same expansion", () => {
+    const exp = expand(lib, "duck-beet-chocolate-chefsteps");
+    expect(exp.issues).toEqual([]);
+    expect(exp.selections.filter((s) => s.impl === "duck-breast-sous-vide-crumble")).toHaveLength(1);
+    expect(node(exp, "plate_up")!.inputs.map((e) => e.from)).toEqual(["portion", "roasted/cut", "strain_beets.beets", "melt", "duck/season", "blush", "spinach"]);
+    expect(node(exp, "dry")!.inputs.map((e) => e.from)).toEqual(["duck/cook"]);
+    const bad = { ...lib.implementations.get("duck-beet-chocolate-chefsteps")!, id: "duck-bad-port" };
+    bad.nodes = bad.nodes.map((n) => (n.id === "plate_up" && n.kind === "op" ? { ...n, in: [...n.in!.filter((i) => i !== "duck.crumble"), "duck.skin"] } : n));
+    const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [bad] }]);
+    expect(expand(l, "duck-bad-port").issues).toEqual(["duck.skin: the sub-recipe has no output skin"]);
+  });
+
+  it("the canapé's beet gel is a whole recipe for a few rings; the rest is left over", () => {
+    const exp = expand(lib, MENU);
+    expect([shown(sel(exp, "canape/gel").demand), shown(sel(exp, "canape/gel").surplus)]).toEqual(["200 ml", "300 ml"]);
+    expect(allergens(expand(lib, "beet-caviar-blini-chefsteps"), lib).get("fish")).toEqual(["ikura"]);
   });
 });

@@ -1,0 +1,1788 @@
+{
+  "format": "recipe-graph/0-draft",
+  "fixture": {
+    "id": "complex",
+    "status": "draft-1: #10 (former R4b H4), ChefSteps depth and fan-in; awaiting operator review",
+    "exercises": [
+      "Depth: the menu's bourguignon uses the demi-glace (stock.json), which pins the pressure-cooked brown beef stock: four recipe levels",
+      "Fan-in: poutine draws three sub-recipes (demi-glace, cheese sauce, fries); the duck plate draws three (pickled beets, roasted beets, duck) plus both outputs of one of them",
+      "A shared batch within one tree: the menu's bourguignon and poutine both pin the demi-glace, so it is made once at the summed demand",
+      "Gram-based sub-recipes scaled from servings and per-plate rates: poutine's 275 g / 75 g / 100 g per {serving}",
+      "Partly consumed sub-recipes: '1 recipe; you'll use 100 g' is a per-plate draw with a use-level min of one batch (Proposed); the rest is a leftover output",
+      "A sub-recipe followed only partway: the bourguignon asks for the baby roots parcooked (a progressive state), so the roots' own steaming and seasoning drop out, and the parent steams them its own way",
+      "Two outputs of one sub-recipe in one parent: the duck plate takes the breast and, as 'duck.crumble', the skin crumble from the same expansion (Proposed)",
+      "Splits and byproducts: 400 g of beet juice taken and the rest discarded; pickled beets drained of their liquid; rendered duck fat and spent frying oil discarded",
+      "Plating as steps (Outputs, not courses): every dish ends in a plating op; the menu has one output per dish and no assembly of its own",
+      "Sources beyond Paprika: six sub-recipes from 2015 Wayback snapshots and one from the operator's Studio Pass clip"
+    ]
+  },
+  "sources": [
+    {
+      "id": "src-bourguignon",
+      "title": "Boeuf Bourguignon",
+      "publisher": "ChefSteps",
+      "url": "https://www.chefsteps.com/activities/boeuf-bourguignon",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased",
+      "dropped": [
+        "the braisier alternative: 149 °F / 65 °C for 24 hours (see expect.open)",
+        "the optional plating tips: slices kept warm in a low oven, warmed plates, greens tossed with the vegetables at the last minute (see expect.open)",
+        "the sous vide device promotion"
+      ]
+    },
+    {
+      "id": "src-poutine",
+      "title": "Poutine (Modern)",
+      "publisher": "ChefSteps",
+      "url": "https://www.chefsteps.com/activities/new-school-poutine",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-duck-plate",
+      "title": "Duck Breast, Beet, and Chocolate",
+      "publisher": "ChefSteps",
+      "url": "https://www.chefsteps.com/activities/duck-breast-beet-and-chocolate",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased",
+      "dropped": ["the sous vide device promotion"]
+    },
+    {
+      "id": "src-blini-plate",
+      "title": "Beet-Caviar Blini",
+      "publisher": "ChefSteps",
+      "url": "https://www.chefsteps.com/activities/blini",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased",
+      "dropped": ["the history of blini, the topping variations (smoked trout, herb, oyster, watercress), caviar buying and rinsing notes, and troubleshooting"]
+    },
+    {
+      "id": "src-blini",
+      "title": "Buckwheat Blini",
+      "publisher": "ChefSteps",
+      "url": "https://www.chefsteps.com/activities/buckwheat-blini",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased",
+      "dropped": ["serving suggestions (butter and syrup)"]
+    },
+    {
+      "id": "src-beet-gel",
+      "title": "Beet Fluid Gel",
+      "publisher": "ChefSteps",
+      "url": "https://www.chefsteps.com/activities/beet-fluid-gel",
+      "retrieved": "2026-10-11",
+      "via": "paprika-export",
+      "license_status": "paraphrased",
+      "dropped": ["the optional vacuum step to deepen the color", "the agar substitution tip", "hydrocolloid ratio notes"]
+    },
+    {
+      "id": "src-ash",
+      "title": "Scallion Ash",
+      "publisher": "ChefSteps",
+      "url": "https://www.chefsteps.com/activities/scallion-ash",
+      "archived": "https://web.archive.org/web/20150829072553/https://www.chefsteps.com/activities/scallion-ash",
+      "retrieved": "2026-11-01",
+      "via": "Internet Archive capture 20150829072553",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-cheese-sauce",
+      "title": "Cheddar Cheese Sauce",
+      "publisher": "ChefSteps",
+      "url": "https://www.chefsteps.com/activities/cheddar-cheese-sauce",
+      "archived": "https://web.archive.org/web/20150702092322/https://www.chefsteps.com/activities/cheddar-cheese-sauce",
+      "retrieved": "2026-11-01",
+      "via": "Internet Archive capture 20150702092322",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-fries",
+      "title": "Thin-Cut French Fries",
+      "publisher": "ChefSteps",
+      "url": "https://www.chefsteps.com/activities/thin-cut-french-fries",
+      "archived": "https://web.archive.org/web/20201223204408/https://www.chefsteps.com/api/v0/activities/thin-cut-french-fries",
+      "retrieved": "2026-11-01",
+      "via": "Internet Archive capture 20201223204408",
+      "license_status": "paraphrased",
+      "dropped": ["the potato-sorting technique link", "the vacuum-chamber drying tip", "the sugar-for-glucose substitution", "dipping-sauce links"]
+    },
+    {
+      "id": "src-pickled-beets",
+      "title": "Pickled Beets",
+      "publisher": "ChefSteps",
+      "url": "https://www.chefsteps.com/activities/pickled-beets",
+      "archived": "https://web.archive.org/web/20150714035150/https://www.chefsteps.com/activities/pickled-beets",
+      "retrieved": "2026-11-01",
+      "via": "Internet Archive capture 20150714035150",
+      "license_status": "paraphrased",
+      "dropped": ["the vacuum-chamber instant-pickling tip"]
+    },
+    {
+      "id": "src-roasted-beets",
+      "title": "Roasted Beets",
+      "publisher": "ChefSteps",
+      "url": "https://www.chefsteps.com/activities/roasted-beets",
+      "archived": "https://web.archive.org/web/20150901041144/https://www.chefsteps.com/activities/roasted-beets",
+      "retrieved": "2026-11-01",
+      "via": "Internet Archive capture 20150901041144",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-duck",
+      "title": "Duck Breast 135 °F and Duck Skin Crumble",
+      "publisher": "ChefSteps",
+      "url": "https://www.chefsteps.com/activities/duck-breast-135-f-and-duck-skin-crumble",
+      "archived": "https://web.archive.org/web/20150823193555/https://www.chefsteps.com/activities/duck-breast-135-f-and-duck-skin-crumble",
+      "retrieved": "2026-11-01",
+      "via": "Internet Archive capture 20150823193555",
+      "license_status": "paraphrased"
+    },
+    {
+      "id": "src-baby-roots",
+      "title": "Baby Root Vegetables",
+      "publisher": "ChefSteps",
+      "url": "https://www.chefsteps.com/activities/baby-root-vegetables",
+      "retrieved": "2026-11-01",
+      "via": "operator clip (Studio Pass page saved as PDF; step text the PDF lost transcribed by the operator, #125)",
+      "license_status": "paraphrased",
+      "dropped": ["the headnote's sourcing advice"]
+    },
+    {
+      "id": "src-menu-tasting",
+      "title": "ChefSteps tasting menu (composed for the fixture)",
+      "publisher": "operator, 2026-11-01",
+      "license_status": "original"
+    }
+  ],
+  "products": [
+    {
+      "id": "boeuf-bourguignon",
+      "name": "boeuf bourguignon (sous vide, scallion ash)",
+      "conversions": [{ "qty": "1 {serving}", "equals": "1 {plate}", "provenance": { "spans": ["src-bourguignon yield"], "note": "one plate" } }],
+      "provenance": { "status": "paraphrased", "spans": ["src-bourguignon"] }
+    },
+    {
+      "id": "baby-root-vegetables",
+      "name": "baby root vegetables",
+      "state": {
+        "stage": {
+          "values": ["parcooked", "steamed"],
+          "doc": "parcooked: roots blanched and shocked, ready to hold; steamed: warmed through in the pan and seasoned",
+          "progressive": true
+        }
+      },
+      "conversions": [
+        {
+          "qty": "1 {serving}",
+          "equals": "15",
+          "provenance": { "spans": ["src-baby-roots intro"], "note": "about 15 roots per guest, plus about 15 mushrooms if used" }
+        }
+      ],
+      "storage": [{ "condition": "fridge", "note": "parcooked, between paper towels" }],
+      "provenance": { "status": "paraphrased", "spans": ["src-baby-roots step 2"] }
+    },
+    {
+      "id": "scallion-ash",
+      "name": "scallion ash",
+      "provenance": { "status": "original", "note": "Charred dried scallions ground 1:1 with salt; counted in grams." }
+    },
+    {
+      "id": "cheese-sauce-cheddar",
+      "name": "cheddar cheese sauce",
+      "provenance": { "status": "original", "note": "Counted in grams, as ChefSteps writes it." }
+    },
+    { "id": "fries-thin-cut", "name": "thin-cut French fries", "provenance": { "status": "original", "note": "Fully fried and seasoned; counted in grams." } },
+    {
+      "id": "poutine",
+      "name": "poutine",
+      "conversions": [{ "qty": "1 {serving}", "equals": "450 g", "provenance": { "spans": ["src-poutine yield"] } }],
+      "provenance": { "status": "paraphrased", "spans": ["src-poutine"] }
+    },
+    { "id": "beets-pickled", "name": "pickled beet slices", "provenance": { "status": "original", "note": "Counted in slices; held in the pickling liquid." } },
+    { "id": "beets-roasted", "name": "roasted beet pieces", "provenance": { "status": "original", "note": "Counted in grams." } },
+    {
+      "id": "duck-breast-cooked",
+      "name": "duck breast, cooked sous vide",
+      "conversions": [{ "qty": "1 {serving}", "equals": "110 g", "provenance": { "spans": ["src-duck yield"] } }],
+      "provenance": { "status": "original" }
+    },
+    {
+      "id": "duck-skin-crumble",
+      "name": "duck skin crumble",
+      "provenance": { "status": "original", "note": "Crisp rendered duck skin with thyme and flake salt." }
+    },
+    {
+      "id": "duck-beet-chocolate",
+      "name": "duck breast, beet, and chocolate",
+      "conversions": [{ "qty": "1 {serving}", "equals": "1 {plate}", "provenance": { "spans": ["src-duck-plate yield"], "note": "one plate" } }],
+      "provenance": { "status": "paraphrased", "spans": ["src-duck-plate"] }
+    },
+    { "id": "blini-buckwheat", "name": "buckwheat blini", "provenance": { "status": "original", "note": "Counted in {blini}." } },
+    { "id": "beet-fluid-gel", "name": "beet fluid gel", "provenance": { "status": "original", "note": "Counted in milliliters, as the source yields it." } },
+    {
+      "id": "beet-caviar-blini",
+      "name": "beet-caviar blini",
+      "provenance": { "status": "paraphrased", "spans": ["src-blini-plate"], "note": "A canapé, counted in {blini}." }
+    }
+  ],
+  "implementations": [
+    {
+      "id": "scallion-ash",
+      "name": "Scallion ash",
+      "produces": [{ "port": "out", "product": "scallion-ash", "qty": "100 g" }],
+      "params": { "ash": { "kind": "scale", "default": "100 g" } },
+      "provenance": { "status": "paraphrased", "hadPrimarySource": [{ "ref": "src-ash" }], "authored": ["equipment"] },
+      "equipment": {
+        "oven": { "type": "oven" },
+        "sheet": { "type": "rimmed-baking-sheet", "note": "lined with parchment" },
+        "grinder": { "type": "spice-grinder" },
+        "container": { "type": "storage-container", "note": "airtight" }
+      },
+      "nodes": [
+        { "id": "scallions", "kind": "input", "product": "scallions", "qty": "~3 {bunch}", "provenance": { "spans": ["src-ash ing 1"] } },
+        {
+          "id": "salt",
+          "kind": "input",
+          "product": "salt-black-lava",
+          "note": "an equal weight to the dried scallions; any salt works, lava salt keeps the ash black",
+          "provenance": { "spans": ["src-ash ing 2", "src-ash step 4"] }
+        },
+        {
+          "id": "arrange",
+          "kind": "op",
+          "technique": "arrange",
+          "in": ["scallions"],
+          "uses": ["sheet"],
+          "text": "Rinse {scallions} well in cold water, dry them, and lay them on the lined tray without overlapping.",
+          "time": { "attention": "active", "duration": "~5 min" },
+          "provenance": { "spans": ["src-ash step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "dehydrate",
+          "kind": "op",
+          "technique": "dehydrate",
+          "in": ["arrange"],
+          "uses": ["oven", "sheet"],
+          "settings": { "oven": "150 [degF]" },
+          "text": "Dry the scallions in a 150 °F oven until brittle and crumbly.",
+          "time": { "attention": "passive", "duration": "10 h", "endpoint": { "sensory": "dry and crumbly" } },
+          "provenance": { "spans": ["src-ash step 1", "src-ash step 2"] }
+        },
+        {
+          "id": "char",
+          "kind": "op",
+          "technique": "roast",
+          "in": ["dehydrate"],
+          "uses": ["oven", "sheet"],
+          "settings": { "oven": "350 [degF]" },
+          "effects": { "oven": "350 [degF]" },
+          "text": "Turn the oven up to 350 °F and roast the scallions until black.",
+          "time": { "attention": "intermittent", "duration": "5-10 min", "endpoint": { "sensory": "black all over" } },
+          "provenance": { "spans": ["src-ash step 3"] }
+        },
+        {
+          "id": "grind",
+          "kind": "op",
+          "technique": "grind",
+          "in": ["char", "salt"],
+          "uses": ["grinder"],
+          "text": "Weigh the charred scallions and an equal weight of {salt}, then grind them together in batches to a fine powder.",
+          "time": { "attention": "active", "duration": "~5 min" },
+          "provenance": { "spans": ["src-ash step 4"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": {
+        "out": {
+          "from": "grind",
+          "vessel": "container",
+          "storage": [{ "note": "use right away, or keep airtight" }],
+          "provenance": { "spans": ["src-ash step 4"] }
+        }
+      }
+    },
+    {
+      "id": "baby-root-vegetables-chefsteps",
+      "name": "Baby root vegetables",
+      "produces": [{ "port": "out", "product": "baby-root-vegetables", "qty": "4 {serving}", "state": { "stage": "$stage" } }],
+      "params": {
+        "servings": { "kind": "scale", "default": "4 {serving}" },
+        "stage": { "kind": "state", "of": "baby-root-vegetables.stage", "default": "steamed" }
+      },
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-baby-roots" }],
+        "note": "Step 3's text was lost from the clip; the operator transcribed steps 2 and 3 (#125)."
+      },
+      "equipment": {
+        "pot": { "type": "pot" },
+        "burner": { "type": "burner" },
+        "ice_bowl": { "type": "bowl", "size": "large", "note": "ice bath" },
+        "towels": { "type": "paper-towel" },
+        "pan": { "type": "skillet", "note": "a sauté pan" }
+      },
+      "nodes": [
+        {
+          "id": "roots",
+          "kind": "input",
+          "product": "baby-roots-raw",
+          "qty": "60",
+          "note": "whatever is in season: baby carrots, turnips, purple onions",
+          "provenance": { "spans": ["src-baby-roots ing 1"] }
+        },
+        {
+          "id": "mushrooms",
+          "kind": "input",
+          "optional": true,
+          "product": "mushrooms-buna-shimeji",
+          "qty": "60",
+          "provenance": { "spans": ["src-baby-roots ing 2"] }
+        },
+        { "id": "ice", "kind": "input", "product": "ice", "utility": true, "provenance": { "spans": ["src-baby-roots ing 3"] } },
+        { "id": "blanch_water", "kind": "input", "product": "water", "utility": true, "provenance": { "spans": ["src-baby-roots step 2"] } },
+        { "id": "steam_water", "kind": "input", "product": "water", "utility": true, "provenance": { "spans": ["src-baby-roots step 3"] } },
+        { "id": "lemon", "kind": "input", "optional": true, "product": "lemon-juice", "provenance": { "spans": ["src-baby-roots ing 4"] } },
+        { "id": "oil", "kind": "input", "optional": true, "product": "olive-oil-extra-virgin", "provenance": { "spans": ["src-baby-roots ing 5"] } },
+        { "id": "salt", "kind": "input", "product": "salt-kosher", "note": "the source: Salt", "provenance": { "spans": ["src-baby-roots ing 6"] } },
+        { "id": "pepper", "kind": "input", "product": "pepper-black", "provenance": { "spans": ["src-baby-roots ing 7"] } },
+        {
+          "id": "clean",
+          "kind": "op",
+          "technique": "trim",
+          "in": ["roots"],
+          "text": "Gently clean the dirt and stray bits off {roots}, leaving the tops on; they're delicate.",
+          "time": { "attention": "active", "duration": "~15 min" },
+          "provenance": { "spans": ["src-baby-roots step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "boil",
+          "kind": "op",
+          "technique": "boil",
+          "in": ["blanch_water"],
+          "uses": ["pot", "burner"],
+          "text": "Bring a pot of {blanch_water} to a boil, and set up an ice bath.",
+          "time": { "attention": "intermittent", "duration": "~10 min", "endpoint": { "sensory": "rolling boil" } },
+          "provenance": { "spans": ["src-baby-roots step 2"], "authored": ["time.duration", "time.endpoint.sensory"] }
+        },
+        {
+          "id": "blanch",
+          "kind": "op",
+          "technique": "blanch",
+          "in": ["clean", "boil"],
+          "uses": ["pot", "burner"],
+          "text": "Working 6 to 8 at a time, dip only the roots into the boiling water, keeping the tops out. Test a couple first: most need 1 to 2 minutes.",
+          "time": { "attention": "active", "duration": "15-20 min", "endpoint": { "sensory": "roots just tender" } },
+          "provenance": { "spans": ["src-baby-roots step 2"], "authored": ["time.duration"], "note": "about 9 batches of 1-2 min each" }
+        },
+        {
+          "id": "shock",
+          "kind": "op",
+          "technique": "chill",
+          "in": ["blanch", "ice"],
+          "uses": ["ice_bowl", "towels"],
+          "text": "Plunge each batch into the {ice} bath to stop the cooking; once cold, lift out and pat dry.",
+          "time": { "attention": "active", "duration": "~5 min" },
+          "storage": [{ "condition": "fridge", "note": "between paper towels until serving" }],
+          "provenance": { "spans": ["src-baby-roots step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "steam",
+          "kind": "op",
+          "technique": "steam",
+          "when": { "stage": "steamed" },
+          "in": ["shock", "mushrooms", "steam_water"],
+          "uses": ["pan", "burner"],
+          "settings": { "burner": "medium-low" },
+          "text": "Just before serving, warm a sauté pan over medium-low heat, add the vegetables (and {mushrooms}) with a splash of {steam_water}, and steam them lightly, stirring gently, until warm and a little tender.",
+          "time": { "attention": "active", "duration": "~2 min", "endpoint": { "sensory": "warmed through, a little tender" } },
+          "provenance": { "spans": ["src-baby-roots step 3"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "season",
+          "kind": "op",
+          "technique": "season",
+          "when": { "stage": "steamed" },
+          "in": ["steam", "lemon", "oil", "salt", "pepper"],
+          "text": "Season to taste with a squeeze of {lemon}, a drizzle of {oil}, {salt}, and {pepper}.",
+          "time": { "attention": "active", "duration": "~30 s" },
+          "provenance": { "spans": ["src-baby-roots step 3"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": { "out": { "from": "season", "provenance": { "spans": ["src-baby-roots step 3"] } } }
+    },
+    {
+      "id": "boeuf-bourguignon-chefsteps",
+      "name": "Boeuf bourguignon (ChefSteps)",
+      "produces": [{ "port": "out", "product": "boeuf-bourguignon", "qty": "4 {serving}" }, { "port": "ash_left", "product": "scallion-ash" }],
+      "params": { "servings": { "kind": "scale", "default": "4 {serving}" } },
+      "provenance": { "status": "paraphrased", "hadPrimarySource": [{ "ref": "src-bourguignon" }], "authored": ["outputs.ash_left"] },
+      "equipment": {
+        "board": { "type": "cutting-board" },
+        "knife": { "type": "chef-knife" },
+        "bags": { "type": "plastic-bag", "count": "3", "note": "sous vide bags, one per piece" },
+        "bath": { "type": "sous-vide-circulator" },
+        "plate": { "type": "plate" },
+        "towels": { "type": "paper-towel" },
+        "strainer": { "type": "fine-mesh-strainer", "note": "a tea strainer" },
+        "pan": { "type": "skillet", "note": "a sauté pan" },
+        "saucepan": { "type": "saucepan", "size": "small" },
+        "burner_a": { "type": "burner" },
+        "burner_b": { "type": "burner" },
+        "plates": { "type": "plate", "count": "1 per {serving}" }
+      },
+      "nodes": [
+        { "id": "beef", "kind": "input", "product": "beef-chuck-roast", "qty": "3/2 kg", "provenance": { "spans": ["src-bourguignon ing 1"] } },
+        {
+          "id": "demi",
+          "kind": "use",
+          "product": "demi-glace-beef",
+          "qty": "225 g",
+          "measured": "after",
+          "select": { "implementation": "demi-glace-beef" },
+          "note": "the source: 1 recipe",
+          "provenance": { "spans": ["src-bourguignon ing 2"], "note": "'1 recipe': the demi-glace's 225 g yield" }
+        },
+        {
+          "id": "ash",
+          "kind": "use",
+          "product": "scallion-ash",
+          "qty": "100 g",
+          "measured": "after",
+          "select": { "implementation": "scallion-ash" },
+          "note": "the source: 1 recipe; the dusting takes what it needs",
+          "provenance": { "spans": ["src-bourguignon ing 3"], "note": "'1 recipe': the ash's 100 g yield" }
+        },
+        {
+          "id": "roots",
+          "kind": "use",
+          "product": "baby-root-vegetables",
+          "state": { "stage": "parcooked" },
+          "qty": "4 {serving}",
+          "measured": "after",
+          "select": { "implementation": "baby-root-vegetables-chefsteps" },
+          "note": "the source: 1 recipe, followed through its step 2; this recipe steams them itself",
+          "provenance": { "spans": ["src-bourguignon ing 4", "src-bourguignon step 7"] }
+        },
+        { "id": "steam_water", "kind": "input", "product": "water", "utility": true, "provenance": { "spans": ["src-bourguignon step 13"] } },
+        { "id": "flake_salt", "kind": "input", "product": "salt-black-lava", "provenance": { "spans": ["src-bourguignon ing 5", "src-bourguignon step 20"] } },
+        {
+          "id": "trim",
+          "kind": "op",
+          "technique": "trim",
+          "in": ["beef"],
+          "uses": ["board", "knife"],
+          "text": "Trim {beef} of stringy connective tissue and big pieces of fat; don't fuss, since the long cook melts the rest.",
+          "time": { "attention": "active", "duration": "~10 min" },
+          "provenance": { "spans": ["src-bourguignon step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "carve",
+          "kind": "op",
+          "technique": "cut",
+          "in": ["trim"],
+          "uses": ["board", "knife"],
+          "text": "Cut the meat into three even pieces, each about the size of a filet mignon, so they slice neatly and take the ash evenly.",
+          "time": { "attention": "active", "duration": "~5 min" },
+          "provenance": { "spans": ["src-bourguignon step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "bag",
+          "kind": "op",
+          "technique": "seal",
+          "in": ["carve"],
+          "uses": ["bags"],
+          "text": "Bag each piece on its own.",
+          "time": { "attention": "active", "duration": "~3 min" },
+          "provenance": { "spans": ["src-bourguignon step 5"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "cook",
+          "kind": "op",
+          "technique": "cook",
+          "in": ["bag"],
+          "uses": ["bath"],
+          "settings": { "bath": "135 [degF]" },
+          "text": "Cook the beef sous vide at 135 °F for 24 hours.",
+          "time": { "attention": "passive", "duration": "24 h" },
+          "provenance": { "spans": ["src-bourguignon step 6"] }
+        },
+        {
+          "id": "pat_dry",
+          "kind": "op",
+          "technique": "pat-dry",
+          "in": ["cook"],
+          "uses": ["plate", "towels"],
+          "text": "Unbag the beef onto a plate and pat it dry with paper towels so the ash will stick.",
+          "time": { "attention": "active", "duration": "~2 min" },
+          "provenance": { "spans": ["src-bourguignon step 8"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "dust",
+          "kind": "op",
+          "technique": "coat",
+          "in": ["pat_dry", { "from": "ash", "as_needed": true }],
+          "uses": ["strainer"],
+          "text": "Dust the meat all over with {ash} through a tea strainer, for an even crust.",
+          "time": { "attention": "active", "duration": "~3 min" },
+          "provenance": { "spans": ["src-bourguignon step 9"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "slice",
+          "kind": "op",
+          "technique": "slice",
+          "in": ["dust"],
+          "uses": ["board", "knife"],
+          "text": "Slice into even portions, wiping the knife between slices; handle the slices only by their uncoated sides.",
+          "time": { "attention": "active", "duration": "~5 min" },
+          "provenance": { "spans": ["src-bourguignon step 10", "src-bourguignon step 11"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "finish_roots",
+          "kind": "op",
+          "technique": "steam",
+          "in": ["roots", "steam_water"],
+          "uses": ["pan", "burner_a"],
+          "settings": { "burner_a": "low" },
+          "text": "Put {roots} in a sauté pan over low heat with a little {steam_water}, just to steam them, for about 45 seconds; then take them off the heat.",
+          "time": { "attention": "active", "duration": "~45 s" },
+          "provenance": { "spans": ["src-bourguignon step 12", "src-bourguignon step 13", "src-bourguignon step 14"] }
+        },
+        {
+          "id": "reheat_demi",
+          "kind": "op",
+          "technique": "heat",
+          "in": ["demi"],
+          "uses": ["saucepan", "burner_b"],
+          "text": "Reheat {demi} just before serving.",
+          "time": { "attention": "intermittent", "duration": "3-5 min", "endpoint": { "sensory": "hot" } },
+          "provenance": { "spans": ["src-bourguignon step 15"], "authored": ["time.duration", "time.endpoint.sensory"] }
+        },
+        {
+          "id": "plate_up",
+          "kind": "op",
+          "technique": "plate",
+          "in": ["slice", "finish_roots", "reheat_demi", "flake_salt"],
+          "uses": ["plates"],
+          "text": "Plate the beef with the vegetables and the demi-glace, adding one component to every plate before the next, and finish with {flake_salt} to taste.",
+          "time": { "attention": "active", "duration": "~5 min" },
+          "provenance": { "spans": ["src-bourguignon step 20", "src-bourguignon step 21"], "authored": ["time.duration", "in"] }
+        }
+      ],
+      "outputs": {
+        "out": { "from": "plate_up", "provenance": { "spans": ["src-bourguignon step 21"] } },
+        "ash_left": { "from": "ash", "provenance": { "authored": ["from"], "note": "what the dusting doesn't take" } }
+      }
+    },
+    {
+      "id": "cheese-sauce-cheddar-sous-vide",
+      "name": "Cheddar cheese sauce",
+      "produces": [{ "port": "out", "product": "cheese-sauce-cheddar", "qty": "600 g" }],
+      "params": { "sauce": { "kind": "scale", "default": "600 g" } },
+      "provenance": { "status": "paraphrased", "hadPrimarySource": [{ "ref": "src-cheese-sauce" }] },
+      "equipment": {
+        "bath": { "type": "sous-vide-circulator" },
+        "board": { "type": "cutting-board" },
+        "knife": { "type": "chef-knife" },
+        "bag": { "type": "plastic-bag", "note": "vacuum bag" },
+        "sealer": { "type": "vacuum-sealer" },
+        "blender": { "type": "blender" }
+      },
+      "nodes": [
+        { "id": "emmental", "kind": "input", "product": "emmental", "qty": "213 g", "provenance": { "spans": ["src-cheese-sauce ing 1"] } },
+        { "id": "cheddar", "kind": "input", "product": "cheddar-white-aged", "qty": "87 g", "provenance": { "spans": ["src-cheese-sauce ing 2"] } },
+        {
+          "id": "milk",
+          "kind": "input",
+          "product": "milk-whole",
+          "qty": "300 g",
+          "note": "the source: Milk",
+          "provenance": { "spans": ["src-cheese-sauce ing 3"] }
+        },
+        { "id": "citrate", "kind": "input", "product": "sodium-citrate", "qty": "9 g", "provenance": { "spans": ["src-cheese-sauce ing 4"] } },
+        { "id": "salt", "kind": "input", "product": "salt-kosher", "qty": "3 g", "provenance": { "spans": ["src-cheese-sauce ing 5"] } },
+        { "id": "shmp", "kind": "input", "product": "sodium-hexametaphosphate", "qty": "3/4 g", "provenance": { "spans": ["src-cheese-sauce ing 6"] } },
+        {
+          "id": "slice",
+          "kind": "op",
+          "technique": "slice",
+          "in": ["emmental", "cheddar"],
+          "uses": ["board", "knife"],
+          "text": "Slice {emmental} and {cheddar} thin, about 3 mm.",
+          "time": { "attention": "active", "duration": "~5 min" },
+          "provenance": { "spans": ["src-cheese-sauce step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "bag",
+          "kind": "op",
+          "technique": "seal",
+          "in": ["slice", "milk", "citrate", "salt", "shmp"],
+          "uses": ["bag", "sealer"],
+          "text": "Bag the cheese with {milk}, {citrate}, {salt}, and {shmp}, shake briefly to mix, and vacuum-seal.",
+          "time": { "attention": "active", "duration": "~2 min" },
+          "provenance": { "spans": ["src-cheese-sauce step 3"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "cook",
+          "kind": "op",
+          "technique": "cook",
+          "in": ["bag"],
+          "uses": ["bath"],
+          "settings": { "bath": "75 Cel" },
+          "text": "Cook in a 75 °C water bath until the cheese has fully melted.",
+          "time": { "attention": "passive", "duration": "~15 min", "endpoint": { "sensory": "cheese fully melted" } },
+          "provenance": { "spans": ["src-cheese-sauce step 1", "src-cheese-sauce step 4"] }
+        },
+        {
+          "id": "blend",
+          "kind": "op",
+          "technique": "blend",
+          "in": ["cook"],
+          "uses": ["blender"],
+          "text": "Blend until thick, glossy, and smooth: the sauce turns whiter as it emulsifies and stops changing color when it's done.",
+          "time": { "attention": "active", "duration": "~1 min", "endpoint": { "sensory": "white, shiny, no longer changing color" } },
+          "provenance": { "spans": ["src-cheese-sauce step 5"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": {
+        "out": {
+          "from": "blend",
+          "storage": [{ "condition": "warm water bath", "note": "hold until serving" }],
+          "provenance": { "spans": ["src-cheese-sauce step 5"] }
+        }
+      }
+    },
+    {
+      "id": "fries-thin-cut-sous-vide",
+      "name": "Thin-cut French fries",
+      "produces": [{ "port": "out", "product": "fries-thin-cut", "qty": "330 g" }],
+      "params": { "fries": { "kind": "scale", "default": "330 g" } },
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-fries" }],
+        "note": "Steps 8 and 11 heat a pot of frying oil; the second may reuse the first's oil (the source says 'a large pot of oil')."
+      },
+      "equipment": {
+        "bath": { "type": "sous-vide-circulator" },
+        "peeler": { "type": "vegetable-peeler" },
+        "board": { "type": "cutting-board" },
+        "knife": { "type": "chef-knife" },
+        "hold_bowl": { "type": "bowl", "size": "large", "note": "water to keep the potatoes from browning" },
+        "brine_bowl": { "type": "bowl" },
+        "bags": { "type": "plastic-bag", "note": "about 500 g of fries per bag" },
+        "sealer": { "type": "vacuum-sealer", "note": "or clip the open bags over the bath's edge" },
+        "rack": { "type": "wire-rack" },
+        "pot": { "type": "pot", "size": "large", "note": "half full of oil" },
+        "burner": { "type": "burner" },
+        "thermometer": { "type": "thermometer" },
+        "spider": { "type": "slotted-spoon" },
+        "freezer": { "type": "freezer" },
+        "towels": { "type": "paper-towel" }
+      },
+      "nodes": [
+        {
+          "id": "potatoes",
+          "kind": "input",
+          "product": "potatoes-russet",
+          "qty": "1200 g",
+          "note": "Burbank russets, about 3 large, unpeeled",
+          "provenance": { "spans": ["src-fries ing 1"] }
+        },
+        { "id": "water", "kind": "input", "product": "water", "qty": "1000 g", "provenance": { "spans": ["src-fries ing 2"] } },
+        { "id": "salt", "kind": "input", "product": "salt-table", "qty": "15 g", "note": "the source: Salt", "provenance": { "spans": ["src-fries ing 3"] } },
+        { "id": "glucose", "kind": "input", "product": "glucose-syrup", "qty": "10 g", "note": "DE 42", "provenance": { "spans": ["src-fries ing 4"] } },
+        { "id": "soda", "kind": "input", "product": "baking-soda", "qty": "5/2 g", "provenance": { "spans": ["src-fries ing 5"] } },
+        { "id": "oil", "kind": "input", "product": "oil-neutral", "note": "for frying", "provenance": { "spans": ["src-fries ing 6"] } },
+        { "id": "hold_water", "kind": "input", "product": "water", "utility": true, "provenance": { "spans": ["src-fries step 2"] } },
+        { "id": "salt_fine", "kind": "input", "product": "salt-kosher", "prep": "ground fine", "provenance": { "spans": ["src-fries ing 7"] } },
+        { "id": "pepper", "kind": "input", "product": "pepper-black", "prep": "ground fine", "provenance": { "spans": ["src-fries ing 8"] } },
+        {
+          "id": "peel",
+          "kind": "op",
+          "technique": "peel",
+          "in": ["potatoes", "hold_water"],
+          "uses": ["peeler", "hold_bowl"],
+          "text": "Peel {potatoes} and keep them in {hold_water} so they don't brown.",
+          "time": { "attention": "active", "duration": "~5 min" },
+          "provenance": { "spans": ["src-fries step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "cut",
+          "kind": "op",
+          "technique": "cut",
+          "in": ["peel"],
+          "uses": ["board", "knife", "hold_bowl"],
+          "text": "Cut into batons 9 mm thick, keeping them under water.",
+          "time": { "attention": "active", "duration": "~10 min" },
+          "provenance": { "spans": ["src-fries step 3"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "brine",
+          "kind": "op",
+          "technique": "stir",
+          "in": ["water", "salt", "glucose", "soda"],
+          "uses": ["brine_bowl"],
+          "text": "Stir {water}, {salt}, {glucose}, and {soda} into a brine.",
+          "time": { "attention": "active", "duration": "~2 min" },
+          "provenance": { "spans": ["src-fries step 4"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "bag",
+          "kind": "op",
+          "technique": "seal",
+          "in": ["cut", "brine"],
+          "uses": ["bags", "sealer"],
+          "text": "Bag the fries in one even layer with an equal weight of brine (bags of about 500 g are easier to handle), then vacuum-seal, or clip the open bags over the side.",
+          "time": { "attention": "active", "duration": "~5 min" },
+          "provenance": { "spans": ["src-fries step 5"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "cook",
+          "kind": "op",
+          "technique": "cook",
+          "in": ["bag"],
+          "uses": ["bath"],
+          "settings": { "bath": "90 Cel" },
+          "text": "Cook in a 90 °C water bath until very tender, nearly falling apart.",
+          "time": { "attention": "passive", "duration": "~15 min", "endpoint": { "sensory": "very tender, nearly falling apart" } },
+          "provenance": { "spans": ["src-fries step 1", "src-fries step 6"] }
+        },
+        {
+          "id": "dry",
+          "kind": "op",
+          "technique": "cool",
+          "in": ["cook"],
+          "uses": ["rack"],
+          "text": "Lift the fries out gently and lay them on a wire rack, not touching, to cool and dry on the surface.",
+          "time": { "attention": "passive", "duration": "~20 min", "endpoint": { "sensory": "surface dry" } },
+          "provenance": { "spans": ["src-fries step 7"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "heat_oil",
+          "kind": "op",
+          "technique": "heat",
+          "in": ["oil"],
+          "uses": ["pot", "burner", "thermometer"],
+          "text": "Heat {oil}, about half the depth of a large pot, to 130 °C.",
+          "time": { "attention": "intermittent", "duration": "~15 min", "endpoint": { "measurable": "130 Cel" } },
+          "provenance": { "spans": ["src-fries step 8"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "blanch_fry",
+          "kind": "op",
+          "technique": "fry",
+          "in": ["dry", "heat_oil"],
+          "uses": ["pot", "burner", "spider"],
+          "text": "Fry the fries in small batches until the surface feels dry and firm, about 5 minutes a batch.",
+          "time": { "attention": "active", "duration": "~5 min", "endpoint": { "sensory": "surface dry and firm when lifted" } },
+          "out": { "fries": {}, "oil": {} },
+          "note": "per batch",
+          "provenance": { "spans": ["src-fries step 9"] }
+        },
+        {
+          "id": "freeze",
+          "kind": "op",
+          "technique": "freeze",
+          "in": ["blanch_fry.fries"],
+          "uses": ["rack", "freezer"],
+          "text": "Cool and dry the fries on a rack, then freeze them. Once frozen they keep for months; vacuum-pack them gently to keep them from going rancid.",
+          "time": { "attention": "passive", "duration": "~2 h", "endpoint": { "sensory": "frozen solid" } },
+          "storage": [{ "condition": "freezer", "note": "several months; vacuum-packed once frozen" }],
+          "provenance": { "spans": ["src-fries step 10"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "reheat_oil",
+          "kind": "op",
+          "technique": "heat",
+          "in": ["blanch_fry.oil"],
+          "uses": ["pot", "burner", "thermometer"],
+          "text": "Heat the oil to 190 °C.",
+          "time": { "attention": "intermittent", "duration": "~10 min", "endpoint": { "measurable": "190 Cel" } },
+          "provenance": { "spans": ["src-fries step 11"], "authored": ["time.duration", "in"] }
+        },
+        {
+          "id": "finish_fry",
+          "kind": "op",
+          "technique": "fry",
+          "in": ["freeze", "reheat_oil"],
+          "uses": ["pot", "burner", "spider"],
+          "text": "Fry from frozen until golden and the bubbling slows to a trickle, about 1 3/4 minutes.",
+          "time": { "attention": "active", "duration": "~105 s", "endpoint": { "sensory": "golden; bubbles slow to a trickle" } },
+          "out": { "fries": {}, "oil": {} },
+          "provenance": { "spans": ["src-fries step 12"] }
+        },
+        {
+          "id": "spent_oil",
+          "kind": "discard",
+          "in": ["finish_fry.oil"],
+          "note": "the source doesn't say; strain and keep it if you like",
+          "provenance": { "authored": ["kind"] }
+        },
+        {
+          "id": "season",
+          "kind": "op",
+          "technique": "season",
+          "in": ["finish_fry.fries", "salt_fine", "pepper"],
+          "uses": ["towels"],
+          "text": "Drain on paper towels, then season with {salt_fine} and {pepper}.",
+          "time": { "attention": "active", "duration": "~1 min" },
+          "provenance": { "spans": ["src-fries step 13"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": { "out": { "from": "season", "provenance": { "spans": ["src-fries step 13"] } } }
+    },
+    {
+      "id": "poutine-modern",
+      "name": "Poutine (modern)",
+      "produces": [
+        { "port": "out", "product": "poutine", "qty": "1 {serving}" },
+        { "port": "demi_left", "product": "demi-glace-beef" },
+        { "port": "sauce_left", "product": "cheese-sauce-cheddar" },
+        { "port": "fries_left", "product": "fries-thin-cut" }
+      ],
+      "params": { "servings": { "kind": "scale", "default": "1 {serving}" } },
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-poutine" }],
+        "authored": ["outputs.demi_left", "outputs.sauce_left", "outputs.fries_left"],
+        "note": "Each sub-recipe is '1 recipe' for one 450 g plate that uses part of it: a per-plate draw with a minimum of one batch (use.min, Proposed). What the plate doesn't take is left over."
+      },
+      "equipment": { "dish": { "type": "plate", "count": "1 per {serving}", "note": "warmed" } },
+      "nodes": [
+        {
+          "id": "demi",
+          "kind": "use",
+          "product": "demi-glace-beef",
+          "qty": "100 g per {serving}",
+          "min": "225 g",
+          "measured": "after",
+          "select": { "implementation": "demi-glace-beef" },
+          "note": "the source: 1 recipe; you'll use 100 g",
+          "provenance": { "spans": ["src-poutine ing 1", "src-poutine step 1"] }
+        },
+        {
+          "id": "sauce",
+          "kind": "use",
+          "product": "cheese-sauce-cheddar",
+          "qty": "75 g per {serving}",
+          "min": "600 g",
+          "measured": "after",
+          "select": { "implementation": "cheese-sauce-cheddar-sous-vide" },
+          "hold": { "condition": "warm water bath", "note": "until you're ready to use it" },
+          "note": "the source: 1 recipe; you'll need 75 g",
+          "provenance": { "spans": ["src-poutine ing 2", "src-poutine step 2"] }
+        },
+        {
+          "id": "fries",
+          "kind": "use",
+          "product": "fries-thin-cut",
+          "qty": "275 g per {serving}",
+          "min": "330 g",
+          "measured": "after",
+          "select": { "implementation": "fries-thin-cut-sous-vide" },
+          "note": "the source: 1 recipe; you'll need 275 g",
+          "provenance": { "spans": ["src-poutine ing 3", "src-poutine step 3"] }
+        },
+        {
+          "id": "plate_up",
+          "kind": "op",
+          "technique": "plate",
+          "in": [
+            { "from": "fries", "qty": "275 g per {serving}" },
+            { "from": "sauce", "qty": "75 g per {serving}" },
+            { "from": "demi", "qty": "100 g per {serving}" }
+          ],
+          "uses": ["dish"],
+          "text": "Pile {fries} on a warm dish, then drizzle with {sauce} and {demi}.",
+          "time": { "attention": "active", "duration": "~1 min" },
+          "storage": [{ "max": "0 s", "note": "serve immediately" }],
+          "provenance": { "spans": ["src-poutine step 4", "src-poutine step 5"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": {
+        "out": { "from": "plate_up", "provenance": { "spans": ["src-poutine step 5"] } },
+        "demi_left": { "from": "demi" },
+        "sauce_left": { "from": "sauce" },
+        "fries_left": { "from": "fries" }
+      }
+    },
+    {
+      "id": "beets-pickled-quick",
+      "name": "Pickled beets",
+      "produces": [{ "port": "out", "product": "beets-pickled", "qty": "~12 {slice}" }],
+      "params": { "slices": { "kind": "scale", "default": "12 {slice}" } },
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-pickled-beets" }],
+        "authored": ["params.slices", "produces"],
+        "note": "The source gives no yield; the duck plate's 'about 12 slices' from its one beet."
+      },
+      "equipment": {
+        "board": { "type": "cutting-board" },
+        "knife": { "type": "paring-knife" },
+        "mandoline": { "type": "mandoline" },
+        "bowl": { "type": "bowl" },
+        "whisk": { "type": "whisk" },
+        "container": { "type": "storage-container" }
+      },
+      "nodes": [
+        { "id": "beet", "kind": "input", "product": "beets", "qty": "1", "provenance": { "spans": ["src-pickled-beets ing 1"] } },
+        { "id": "vinegar", "kind": "input", "product": "vinegar-champagne", "qty": "175 g", "provenance": { "spans": ["src-pickled-beets ing 2"] } },
+        { "id": "water", "kind": "input", "product": "water", "qty": "75 g", "provenance": { "spans": ["src-pickled-beets ing 3"] } },
+        {
+          "id": "sugar",
+          "kind": "input",
+          "product": "sugar-granulated",
+          "qty": "50 g",
+          "note": "the source: Sugar",
+          "provenance": { "spans": ["src-pickled-beets ing 4"] }
+        },
+        {
+          "id": "salt",
+          "kind": "input",
+          "product": "salt-table",
+          "qty": "5 g",
+          "note": "the source: Salt",
+          "provenance": { "spans": ["src-pickled-beets ing 5"] }
+        },
+        {
+          "id": "peel",
+          "kind": "op",
+          "technique": "peel",
+          "in": ["beet"],
+          "uses": ["board", "knife"],
+          "text": "Trim and peel the beet; gloves and a sheet of parchment keep the mess down.",
+          "time": { "attention": "active", "duration": "~3 min" },
+          "provenance": { "spans": ["src-pickled-beets step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "slice",
+          "kind": "op",
+          "technique": "slice",
+          "in": ["peel"],
+          "uses": ["mandoline"],
+          "text": "Slice it on the mandoline's thinnest setting.",
+          "time": { "attention": "active", "duration": "~2 min" },
+          "provenance": { "spans": ["src-pickled-beets step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "brine",
+          "kind": "op",
+          "technique": "whisk",
+          "in": ["vinegar", "water", "sugar", "salt"],
+          "uses": ["bowl", "whisk"],
+          "text": "Whisk {vinegar}, {water}, {sugar}, and {salt} until the sugar and salt dissolve.",
+          "time": { "attention": "active", "duration": "~2 min", "endpoint": { "sensory": "sugar and salt dissolved" } },
+          "provenance": { "spans": ["src-pickled-beets step 3"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "pickle",
+          "kind": "op",
+          "technique": "marinate",
+          "in": ["slice", "brine"],
+          "uses": ["container"],
+          "text": "Cover the slices with the pickling liquid in a covered container and leave at least an hour.",
+          "time": { "attention": "passive", "duration": "1 h" },
+          "storage": [{ "condition": "fridge", "note": "in the pickling liquid; the duck plate says a day ahead" }],
+          "provenance": { "spans": ["src-pickled-beets step 4"] }
+        }
+      ],
+      "outputs": { "out": { "from": "pickle", "vessel": "container", "provenance": { "spans": ["src-pickled-beets step 5"] } } }
+    },
+    {
+      "id": "beets-roasted-whole",
+      "name": "Roasted beets",
+      "produces": [{ "port": "out", "product": "beets-roasted", "qty": "120 g" }],
+      "params": { "beets": { "kind": "scale", "default": "120 g" } },
+      "provenance": { "status": "paraphrased", "hadPrimarySource": [{ "ref": "src-roasted-beets" }] },
+      "equipment": {
+        "oven": { "type": "oven" },
+        "sheet": { "type": "rimmed-baking-sheet", "note": "lined with parchment" },
+        "board": { "type": "cutting-board" },
+        "knife": { "type": "paring-knife" }
+      },
+      "nodes": [
+        { "id": "beets", "kind": "input", "product": "beets", "qty": "2", "provenance": { "spans": ["src-roasted-beets ing 1"] } },
+        { "id": "salt", "kind": "input", "product": "salt-flake", "provenance": { "spans": ["src-roasted-beets ing 2"] } },
+        {
+          "id": "roast",
+          "kind": "op",
+          "technique": "roast",
+          "in": ["beets"],
+          "uses": ["oven", "sheet"],
+          "settings": { "oven": "325 [degF]" },
+          "text": "Roast {beets} on the lined tray in a 325 °F oven for 1 hour.",
+          "time": { "attention": "passive", "duration": "1 h" },
+          "provenance": { "spans": ["src-roasted-beets step 1", "src-roasted-beets step 2"] }
+        },
+        {
+          "id": "cool",
+          "kind": "op",
+          "technique": "cool",
+          "in": ["roast"],
+          "text": "Let the beets cool.",
+          "time": { "attention": "passive", "duration": "~30 min", "endpoint": { "sensory": "cool enough to handle" } },
+          "provenance": { "spans": ["src-roasted-beets step 3"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "peel",
+          "kind": "op",
+          "technique": "peel",
+          "in": ["cool"],
+          "uses": ["board", "knife"],
+          "text": "Trim the ends and peel off the skins (gloves and parchment help).",
+          "time": { "attention": "active", "duration": "~5 min" },
+          "provenance": { "spans": ["src-roasted-beets step 3"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "cut",
+          "kind": "op",
+          "technique": "cut",
+          "in": ["peel", "salt"],
+          "uses": ["board", "knife"],
+          "text": "Cut into bite-sized pieces and season with a little {salt}.",
+          "time": { "attention": "active", "duration": "~3 min" },
+          "storage": [{ "condition": "fridge", "note": "the duck plate says a day ahead" }],
+          "provenance": { "spans": ["src-roasted-beets step 4"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": { "out": { "from": "cut", "provenance": { "spans": ["src-roasted-beets step 4"] } } }
+    },
+    {
+      "id": "duck-breast-sous-vide-crumble",
+      "name": "Duck breast 135 °F and duck skin crumble",
+      "produces": [{ "port": "out", "product": "duck-breast-cooked", "qty": "4 {serving}" }, { "port": "crumble", "product": "duck-skin-crumble" }],
+      "params": { "servings": { "kind": "scale", "default": "4 {serving}" } },
+      "provenance": { "status": "paraphrased", "hadPrimarySource": [{ "ref": "src-duck" }] },
+      "equipment": {
+        "board": { "type": "cutting-board" },
+        "knife": { "type": "paring-knife" },
+        "bag": { "type": "plastic-bag", "note": "vacuum bag" },
+        "sealer": { "type": "vacuum-sealer" },
+        "bath": { "type": "sous-vide-circulator" },
+        "dewar": { "type": "bowl", "note": "insulated, for liquid nitrogen" },
+        "processor": { "type": "food-processor" },
+        "pan": { "type": "skillet" },
+        "burner": { "type": "burner" },
+        "strainer": { "type": "fine-mesh-strainer" },
+        "towels": { "type": "paper-towel" },
+        "container": { "type": "storage-container", "note": "airtight" }
+      },
+      "nodes": [
+        { "id": "duck", "kind": "input", "product": "duck-breast", "qty": "450 g", "note": "Mallard, skin on", "provenance": { "spans": ["src-duck ing 1"] } },
+        { "id": "oil", "kind": "input", "product": "olive-oil-extra-virgin", "qty": "30 g", "provenance": { "spans": ["src-duck ing 2"] } },
+        { "id": "thyme_sprigs", "kind": "input", "product": "thyme", "qty": "4 g", "prep": "sprigs", "provenance": { "spans": ["src-duck ing 3"] } },
+        { "id": "salt", "kind": "input", "product": "salt-flake", "qty": "8/5 g", "provenance": { "spans": ["src-duck ing 4"] } },
+        { "id": "thyme_leaves", "kind": "input", "product": "thyme", "qty": "1/2 g", "prep": "picked leaves", "provenance": { "spans": ["src-duck ing 5"] } },
+        { "id": "ln2", "kind": "input", "product": "liquid-nitrogen", "utility": true, "provenance": { "spans": ["src-duck step 4", "src-duck step 5"] } },
+        {
+          "id": "skin",
+          "kind": "op",
+          "technique": "remove",
+          "in": ["duck"],
+          "uses": ["board", "knife"],
+          "text": "Pull the skin off {duck}, mostly with your fingers and a knife where needed; keep the skin.",
+          "time": { "attention": "active", "duration": "~5 min" },
+          "out": { "breast": {}, "skin": {} },
+          "provenance": { "spans": ["src-duck step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "bag",
+          "kind": "op",
+          "technique": "seal",
+          "in": ["skin.breast", "oil", "thyme_sprigs"],
+          "uses": ["bag", "sealer"],
+          "text": "Bag the breast with {oil} and {thyme_sprigs} and vacuum-seal.",
+          "time": { "attention": "active", "duration": "~2 min" },
+          "provenance": { "spans": ["src-duck step 3"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "cook",
+          "kind": "op",
+          "technique": "cook",
+          "in": ["bag"],
+          "uses": ["bath"],
+          "settings": { "bath": "57 Cel" },
+          "text": "Cook in a 57 °C water bath for 60 minutes.",
+          "time": { "attention": "passive", "duration": "60 min" },
+          "storage": [{ "condition": "fridge", "note": "or serve now; the duck plate holds it in the warm bath until plating" }],
+          "provenance": { "spans": ["src-duck step 1", "src-duck step 3"] }
+        },
+        {
+          "id": "freeze_skin",
+          "kind": "op",
+          "technique": "freeze",
+          "in": ["skin.skin", "ln2"],
+          "uses": ["dewar"],
+          "text": "While the breast cooks, submerge the skin in {ln2}; lift it out when the boil settles to a steady roll.",
+          "time": { "attention": "active", "duration": "~2 min", "endpoint": { "sensory": "the boil slows to a steady roll" } },
+          "provenance": { "spans": ["src-duck step 4"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "crumble",
+          "kind": "op",
+          "technique": "pulse",
+          "in": ["freeze_skin", { "from": "ln2", "as_needed": true }],
+          "uses": ["processor"],
+          "text": "Process the frozen skin to even crumbs, adding a splash of liquid nitrogen if the fat starts to melt.",
+          "time": { "attention": "active", "duration": "~1 min" },
+          "provenance": { "spans": ["src-duck step 5"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "render",
+          "kind": "op",
+          "technique": "fry",
+          "in": ["crumble"],
+          "uses": ["pan", "burner"],
+          "settings": { "burner": "low" },
+          "text": "Cook the crumbs in a pan over low heat: the fat renders out and the skin fries in it. Go until dark golden brown.",
+          "time": { "attention": "intermittent", "duration": "10-15 min", "endpoint": { "sensory": "dark golden brown" } },
+          "provenance": { "spans": ["src-duck step 6", "src-duck step 7"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "drain",
+          "kind": "op",
+          "technique": "strain",
+          "in": ["render"],
+          "uses": ["strainer", "towels"],
+          "text": "Strain the crumbs and spread them on paper towels to drain.",
+          "time": { "attention": "active", "duration": "~2 min" },
+          "out": { "crumbs": {}, "fat": {} },
+          "provenance": { "spans": ["src-duck step 7"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "duck_fat",
+          "kind": "discard",
+          "in": ["drain.fat"],
+          "note": "the source doesn't say what to do with the rendered fat",
+          "provenance": { "authored": ["kind"] }
+        },
+        {
+          "id": "season",
+          "kind": "op",
+          "technique": "toss",
+          "in": ["drain.crumbs", "thyme_leaves", "salt"],
+          "uses": ["container"],
+          "text": "Toss the crisp crumbs with {thyme_leaves} and {salt}; keep them airtight in the fridge.",
+          "time": { "attention": "active", "duration": "~1 min" },
+          "storage": [{ "condition": "fridge", "note": "the duck plate says a day ahead" }],
+          "provenance": { "spans": ["src-duck step 8"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": {
+        "out": { "from": "cook", "vessel": "bag", "provenance": { "spans": ["src-duck step 9"] } },
+        "crumble": { "from": "season", "vessel": "container", "provenance": { "spans": ["src-duck step 8"] } }
+      }
+    },
+    {
+      "id": "duck-beet-chocolate-chefsteps",
+      "name": "Duck breast, beet, and chocolate",
+      "produces": [{ "port": "out", "product": "duck-beet-chocolate", "qty": "4 {serving}" }],
+      "params": { "servings": { "kind": "scale", "default": "4 {serving}" } },
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-duck-plate" }],
+        "note": "The duck recipe's two outputs feed this plate through one use: the breast as 'duck', the crumble as 'duck.crumble' (Proposed)."
+      },
+      "equipment": {
+        "bath": { "type": "sous-vide-circulator", "note": "a second bath at 95 °F, or a pot on the stove with a thermometer" },
+        "piping_bag": { "type": "piping-bag" },
+        "sealer": { "type": "vacuum-sealer" },
+        "board": { "type": "cutting-board" },
+        "knife": { "type": "chef-knife" },
+        "towels": { "type": "paper-towel" },
+        "strainer": { "type": "strainer" },
+        "scissors": { "type": "kitchen-shears" },
+        "plates": { "type": "plate", "count": "1 per {serving}", "note": "warmed" }
+      },
+      "nodes": [
+        {
+          "id": "pickled",
+          "kind": "use",
+          "product": "beets-pickled",
+          "qty": "12 {slice}",
+          "measured": "after",
+          "select": { "implementation": "beets-pickled-quick" },
+          "note": "the source: 1 recipe, about 12 slices",
+          "provenance": { "spans": ["src-duck-plate ing 1", "src-duck-plate step 1"] }
+        },
+        {
+          "id": "roasted",
+          "kind": "use",
+          "product": "beets-roasted",
+          "qty": "120 g",
+          "measured": "after",
+          "select": { "implementation": "beets-roasted-whole" },
+          "note": "the source: 1 recipe, about 12 bite-sized pieces",
+          "provenance": { "spans": ["src-duck-plate ing 2", "src-duck-plate step 2"] }
+        },
+        {
+          "id": "duck",
+          "kind": "use",
+          "product": "duck-breast-cooked",
+          "qty": "4 {serving}",
+          "measured": "after",
+          "select": { "implementation": "duck-breast-sous-vide-crumble" },
+          "hold": { "condition": "warm water bath", "note": "the breast is made the same day and held in its bath until plating" },
+          "note": "the source: 1 recipe; its crumble comes along as duck.crumble",
+          "provenance": { "spans": ["src-duck-plate ing 3", "src-duck-plate step 3"] }
+        },
+        { "id": "chocolate", "kind": "input", "product": "chocolate-dark", "qty": "45 g", "provenance": { "spans": ["src-duck-plate ing 4"] } },
+        { "id": "blush", "kind": "input", "product": "microgreens-beet-blush", "qty": "8", "provenance": { "spans": ["src-duck-plate ing 5"] } },
+        { "id": "spinach", "kind": "input", "product": "microgreens-tropical-spinach", "qty": "8", "provenance": { "spans": ["src-duck-plate ing 6"] } },
+        {
+          "id": "melt",
+          "kind": "op",
+          "technique": "melt",
+          "in": ["chocolate"],
+          "uses": ["piping_bag", "sealer", "bath"],
+          "settings": { "bath": "95 [degF]" },
+          "text": "Put {chocolate} in a piping bag, vacuum-seal the top, and melt it in 95 °F water.",
+          "time": { "attention": "passive", "duration": "~20 min", "endpoint": { "sensory": "fully melted" } },
+          "provenance": { "spans": ["src-duck-plate step 6"], "authored": ["time.duration", "time.endpoint.sensory"] }
+        },
+        {
+          "id": "dry",
+          "kind": "op",
+          "technique": "pat-dry",
+          "in": ["duck"],
+          "uses": ["towels"],
+          "text": "Take the duck out of its bath, pat it dry gently, and remove the tender.",
+          "time": { "attention": "active", "duration": "~2 min" },
+          "provenance": { "spans": ["src-duck-plate step 7"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "portion",
+          "kind": "op",
+          "technique": "slice",
+          "in": ["dry"],
+          "uses": ["board", "knife"],
+          "text": "Cut the breast lengthwise into one portion per serving.",
+          "time": { "attention": "active", "duration": "~2 min" },
+          "provenance": { "spans": ["src-duck-plate step 8"], "authored": ["time.duration"], "note": "the source: four portions" }
+        },
+        {
+          "id": "strain_beets",
+          "kind": "op",
+          "technique": "strain",
+          "in": ["pickled"],
+          "uses": ["strainer"],
+          "text": "Drain {pickled} of their liquid.",
+          "time": { "attention": "active", "duration": "~1 min" },
+          "out": { "beets": {}, "liquid": {} },
+          "provenance": { "spans": ["src-duck-plate step 10"], "authored": ["time.duration"] }
+        },
+        { "id": "pickle_liquid", "kind": "discard", "in": ["strain_beets.liquid"], "provenance": { "spans": ["src-duck-plate step 10"] } },
+        {
+          "id": "plate_up",
+          "kind": "op",
+          "technique": "plate",
+          "in": ["portion", "roasted", "strain_beets.beets", "melt", "duck.crumble", "blush", "spinach"],
+          "uses": ["plates", "scissors"],
+          "text": "On warm plates, lay one slice of duck on each. Arrange {roasted} and the pickled beets around it. Snip the end of the piping bag and pipe a little chocolate on each side of the duck, dust the duck with the skin crumble, and lay {blush} and {spinach} along the breast.",
+          "time": { "attention": "active", "duration": "~5 min" },
+          "provenance": {
+            "spans": ["src-duck-plate step 9", "src-duck-plate step 10", "src-duck-plate step 11", "src-duck-plate step 12", "src-duck-plate step 13"],
+            "authored": ["time.duration"]
+          }
+        }
+      ],
+      "outputs": { "out": { "from": "plate_up", "provenance": { "spans": ["src-duck-plate step 13"] } } }
+    },
+    {
+      "id": "blini-buckwheat-potato",
+      "name": "Buckwheat blini",
+      "produces": [{ "port": "out", "product": "blini-buckwheat", "qty": "30 {blini}" }],
+      "params": { "blini": { "kind": "scale", "default": "30 {blini}" } },
+      "provenance": { "status": "paraphrased", "hadPrimarySource": [{ "ref": "src-blini" }] },
+      "equipment": {
+        "pot": { "type": "pot" },
+        "burner": { "type": "burner" },
+        "sieve": { "type": "fine-mesh-strainer", "note": "a #40 drum sieve" },
+        "spatula": { "type": "rubber-spatula" },
+        "bowl": { "type": "bowl", "size": "medium" },
+        "whisk": { "type": "whisk" },
+        "pan": { "type": "skillet", "surface": "nonstick" },
+        "offset": { "type": "offset-spatula" },
+        "tray": { "type": "rimmed-baking-sheet" }
+      },
+      "nodes": [
+        {
+          "id": "potatoes",
+          "kind": "input",
+          "product": "potatoes-yukon-gold",
+          "qty": "200 g",
+          "note": "about 3, unpeeled",
+          "provenance": { "spans": ["src-blini ing 1"] }
+        },
+        { "id": "buckwheat", "kind": "input", "product": "flour-buckwheat", "qty": "8 g", "provenance": { "spans": ["src-blini ing 2"] } },
+        { "id": "pastry_flour", "kind": "input", "product": "flour-pastry", "qty": "8 g", "provenance": { "spans": ["src-blini ing 3"] } },
+        { "id": "salt", "kind": "input", "product": "salt-table", "qty": "4 g", "note": "the source: Salt", "provenance": { "spans": ["src-blini ing 4"] } },
+        { "id": "baking_powder", "kind": "input", "product": "baking-powder", "qty": "2 g", "provenance": { "spans": ["src-blini ing 5"] } },
+        { "id": "creme", "kind": "input", "product": "creme-fraiche", "qty": "56 g", "provenance": { "spans": ["src-blini ing 6"] } },
+        { "id": "eggs", "kind": "input", "product": "egg", "qty": "100 g", "note": "about 2 large", "provenance": { "spans": ["src-blini ing 7"] } },
+        { "id": "water", "kind": "input", "product": "water", "utility": true, "provenance": { "spans": ["src-blini step 1"] } },
+        {
+          "id": "temper",
+          "kind": "op",
+          "technique": "rest",
+          "in": ["creme", "eggs"],
+          "text": "Weigh {eggs} and {creme} separately and leave them out to lose their chill; cold crème fraîche won't emulsify into the potato.",
+          "time": { "attention": "passive", "duration": "~30 min", "endpoint": { "sensory": "room temperature" } },
+          "out": { "creme": {}, "eggs": {} },
+          "provenance": { "spans": ["src-blini step 5", "src-blini step 6"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "simmer",
+          "kind": "op",
+          "technique": "simmer",
+          "in": ["potatoes", "water"],
+          "uses": ["pot", "burner"],
+          "text": "Cover the unpeeled {potatoes} with {water}, bring to a boil, then simmer covered until a fork slides out without resistance.",
+          "time": { "attention": "intermittent", "duration": "25-30 min", "endpoint": { "sensory": "fork-tender" } },
+          "provenance": { "spans": ["src-blini step 1"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "rice",
+          "kind": "op",
+          "technique": "press",
+          "in": ["simmer"],
+          "uses": ["sieve"],
+          "text": "Peel the potatoes while hot and pass the flesh through the sieve.",
+          "time": { "attention": "active", "duration": "~5 min" },
+          "provenance": { "spans": ["src-blini step 2", "src-blini step 3"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "enrich",
+          "kind": "op",
+          "technique": "mix",
+          "in": ["rice", "temper.creme"],
+          "uses": ["spatula"],
+          "text": "While the potato is still hot, work in the crème fraîche with a spatula until smooth.",
+          "time": { "attention": "active", "duration": "~2 min", "endpoint": { "sensory": "smooth, fully incorporated" } },
+          "provenance": { "spans": ["src-blini step 4"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "dry_mix",
+          "kind": "op",
+          "technique": "whisk",
+          "in": ["buckwheat", "pastry_flour", "salt", "baking_powder"],
+          "uses": ["bowl", "whisk"],
+          "text": "Gently mix {buckwheat}, {pastry_flour}, {salt}, and {baking_powder} in a bowl.",
+          "time": { "attention": "active", "duration": "~1 min" },
+          "provenance": { "spans": ["src-blini step 7"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "batter",
+          "kind": "op",
+          "technique": "mix",
+          "in": ["enrich", "dry_mix"],
+          "uses": ["spatula"],
+          "text": "Mix the dry ingredients into the potato by hand until smooth.",
+          "time": { "attention": "active", "duration": "~1 min" },
+          "provenance": { "spans": ["src-blini step 8"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "add_eggs",
+          "kind": "op",
+          "technique": "mix",
+          "in": ["batter", "temper.eggs"],
+          "uses": ["spatula"],
+          "text": "Mix in the eggs one at a time until fully incorporated.",
+          "time": { "attention": "active", "duration": "~2 min" },
+          "provenance": { "spans": ["src-blini step 9"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "cook",
+          "kind": "op",
+          "technique": "griddle",
+          "in": ["add_eggs"],
+          "uses": ["pan", "burner", "offset"],
+          "settings": { "burner": "medium-high" },
+          "text": "Spoon six 3/4-inch dollops into a cold nonstick pan, then set it over medium-high heat; when steam escapes from under the blini, flip them and cook about 1 minute more. Repeat with the rest of the batter, starting each batch in a cold pan.",
+          "time": { "attention": "active", "duration": "15-20 min", "endpoint": { "sensory": "steam escapes underneath, then about 1 min on the second side" } },
+          "provenance": { "spans": ["src-blini step 10", "src-blini step 11", "src-blini step 13"], "authored": ["time.duration"], "note": "5 batches of 6" }
+        },
+        {
+          "id": "rest",
+          "kind": "op",
+          "technique": "rest",
+          "in": ["cook"],
+          "uses": ["tray"],
+          "text": "Rest the blini 10 minutes so the starch sets; warm, they're mushy.",
+          "time": { "attention": "passive", "duration": "10 min" },
+          "storage": [{ "note": "wrapped in plastic at room temperature; several hours ahead" }],
+          "provenance": { "spans": ["src-blini step 12"] }
+        }
+      ],
+      "outputs": { "out": { "from": "rest", "provenance": { "spans": ["src-blini step 12", "src-blini-plate step 1", "src-blini-plate step 2"] } } }
+    },
+    {
+      "id": "beet-fluid-gel-gellan",
+      "name": "Beet fluid gel",
+      "produces": [{ "port": "out", "product": "beet-fluid-gel", "qty": "500 mL" }],
+      "params": { "gel": { "kind": "scale", "default": "500 mL" } },
+      "provenance": { "status": "paraphrased", "hadPrimarySource": [{ "ref": "src-beet-gel" }] },
+      "equipment": {
+        "board": { "type": "cutting-board" },
+        "knife": { "type": "chef-knife" },
+        "juicer": { "type": "juicer" },
+        "sieve": { "type": "fine-mesh-strainer" },
+        "bowl": { "type": "bowl" },
+        "whisk": { "type": "whisk" },
+        "pot": { "type": "pot", "size": "large", "note": "bigger than you'd think: it foams" },
+        "burner": { "type": "burner" },
+        "thermometer": { "type": "thermometer" },
+        "ice_bowl": { "type": "bowl", "size": "large", "note": "ice bath" },
+        "blender": { "type": "blender" },
+        "fine_sieve": { "type": "fine-mesh-strainer", "note": "#120" },
+        "container": { "type": "storage-container" }
+      },
+      "nodes": [
+        {
+          "id": "beets",
+          "kind": "input",
+          "product": "beets",
+          "qty": "15",
+          "note": "or enough for 400 g of juice; you may need fewer",
+          "provenance": { "spans": ["src-beet-gel ing 1"] }
+        },
+        { "id": "balsamic", "kind": "input", "product": "vinegar-balsamic", "qty": "100 g", "provenance": { "spans": ["src-beet-gel ing 2"] } },
+        {
+          "id": "gellan",
+          "kind": "input",
+          "product": "gellan-gum-low-acyl",
+          "qty": "5 g",
+          "note": "Kelcogel F",
+          "provenance": { "spans": ["src-beet-gel ing 3"] }
+        },
+        { "id": "salt", "kind": "input", "product": "salt-table", "qty": "5 g", "note": "the source: Salt", "provenance": { "spans": ["src-beet-gel ing 4"] } },
+        { "id": "xanthan", "kind": "input", "product": "xanthan-gum", "qty": "1/2 g", "provenance": { "spans": ["src-beet-gel ing 5"] } },
+        { "id": "ice", "kind": "input", "product": "ice", "utility": true, "provenance": { "spans": ["src-beet-gel ing 6"] } },
+        {
+          "id": "cube",
+          "kind": "op",
+          "technique": "cut",
+          "in": ["beets"],
+          "uses": ["board", "knife"],
+          "text": "Peel {beets} (on parchment, to save cleanup) and cut them into 1-inch cubes.",
+          "time": { "attention": "active", "duration": "~15 min" },
+          "provenance": { "spans": ["src-beet-gel step 1", "src-beet-gel step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "juice",
+          "kind": "op",
+          "technique": "juice",
+          "in": ["cube"],
+          "uses": ["juicer"],
+          "text": "Juice the beets.",
+          "time": { "attention": "active", "duration": "~10 min" },
+          "provenance": { "spans": ["src-beet-gel step 3"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "strain",
+          "kind": "op",
+          "technique": "strain",
+          "in": ["juice"],
+          "uses": ["sieve"],
+          "text": "Pass the juice through a fine-mesh sieve.",
+          "time": { "attention": "active", "duration": "~2 min" },
+          "provenance": { "spans": ["src-beet-gel step 4"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "spare_juice",
+          "kind": "discard",
+          "in": [{ "from": "strain", "qty": "remainder" }],
+          "note": "any juice beyond the 400 g",
+          "provenance": { "spans": ["src-beet-gel step 3", "src-beet-gel step 4"] }
+        },
+        {
+          "id": "liquid",
+          "kind": "op",
+          "technique": "whisk",
+          "in": [{ "from": "strain", "qty": "400 g" }, "balsamic"],
+          "uses": ["bowl", "whisk"],
+          "text": "Whisk 400 g of the juice with {balsamic}.",
+          "time": { "attention": "active", "duration": "~1 min" },
+          "provenance": { "spans": ["src-beet-gel step 4", "src-beet-gel step 5"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "dry_mix",
+          "kind": "op",
+          "technique": "mix",
+          "in": ["gellan", "salt", "xanthan"],
+          "text": "Mix {gellan}, {salt}, and {xanthan} by hand so the gellan won't clump.",
+          "time": { "attention": "active", "duration": "~1 min" },
+          "provenance": { "spans": ["src-beet-gel step 8"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "disperse",
+          "kind": "op",
+          "technique": "whisk",
+          "in": ["liquid", "dry_mix"],
+          "uses": ["bowl", "whisk"],
+          "text": "Whisk the dry mix into the liquid, taking your time to disperse it well.",
+          "time": { "attention": "active", "duration": "~2 min" },
+          "provenance": { "spans": ["src-beet-gel step 9", "src-beet-gel step 10"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "hydrate",
+          "kind": "op",
+          "technique": "heat",
+          "in": ["disperse"],
+          "uses": ["pot", "burner", "thermometer"],
+          "settings": { "burner": "medium" },
+          "text": "Heat in the large pot over medium heat to 203 °F (or just bring it to a boil) to hydrate the gellan.",
+          "time": { "attention": "intermittent", "duration": "~10 min", "endpoint": { "measurable": "203 [degF]" } },
+          "provenance": { "spans": ["src-beet-gel step 13", "src-beet-gel step 14"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "set",
+          "kind": "op",
+          "technique": "chill",
+          "in": ["hydrate", "ice"],
+          "uses": ["ice_bowl"],
+          "text": "Pour into a bowl over an {ice} bath and stir slowly until cold (or chill it in the fridge), until set firm and brittle.",
+          "time": { "attention": "passive", "duration": "~20 min", "endpoint": { "sensory": "brittle and firm" } },
+          "provenance": { "spans": ["src-beet-gel step 12", "src-beet-gel step 15"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "blend",
+          "kind": "op",
+          "technique": "blend",
+          "in": ["set"],
+          "uses": ["blender"],
+          "text": "Blend, starting on low and pushing the gel down until it catches; blend slowly to keep air out.",
+          "time": { "attention": "active", "duration": "~2 min" },
+          "provenance": { "spans": ["src-beet-gel step 16", "src-beet-gel step 17", "src-beet-gel step 18"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "pass",
+          "kind": "op",
+          "technique": "strain",
+          "in": ["blend"],
+          "uses": ["fine_sieve"],
+          "text": "Pass the gel through a very fine sieve.",
+          "time": { "attention": "active", "duration": "~3 min" },
+          "provenance": { "spans": ["src-beet-gel step 19"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": {
+        "out": {
+          "from": "pass",
+          "vessel": "container",
+          "storage": [{ "condition": "fridge", "max": "7 d" }, { "condition": "freezer" }],
+          "provenance": { "spans": ["src-beet-gel step 24", "src-beet-gel step 25"] }
+        }
+      }
+    },
+    {
+      "id": "beet-caviar-blini-chefsteps",
+      "name": "Beet-caviar blini",
+      "produces": [{ "port": "out", "product": "beet-caviar-blini", "qty": "30 {blini}" }, { "port": "gel_left", "product": "beet-fluid-gel" }],
+      "params": { "blini": { "kind": "scale", "default": "30 {blini}" } },
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-blini-plate" }],
+        "authored": ["outputs.gel_left"],
+        "note": "'1 recipe' of beet gel (500 mL) for 30 small rings: most of it is left over."
+      },
+      "equipment": {
+        "squeeze_bottle": { "type": "squeeze-bottle", "note": "fine tip" },
+        "bowl": { "type": "bowl", "size": "small" },
+        "spatula": { "type": "rubber-spatula" },
+        "piping_bag": { "type": "piping-bag", "note": "#5 round tip" },
+        "towels": { "type": "paper-towel" },
+        "platter": { "type": "platter" }
+      },
+      "nodes": [
+        {
+          "id": "blini",
+          "kind": "use",
+          "product": "blini-buckwheat",
+          "qty": "30 {blini}",
+          "measured": "after",
+          "select": { "implementation": "blini-buckwheat-potato" },
+          "note": "the source: 1 recipe",
+          "provenance": { "spans": ["src-blini-plate ing 1", "src-blini-plate step 1"] }
+        },
+        {
+          "id": "gel",
+          "kind": "use",
+          "product": "beet-fluid-gel",
+          "qty": "500 mL",
+          "min": "500 mL",
+          "measured": "after",
+          "select": { "implementation": "beet-fluid-gel-gellan" },
+          "note": "the source: 1 recipe, in a fine-tipped squeeze bottle",
+          "provenance": { "spans": ["src-blini-plate ing 2", "src-blini-plate step 4"] }
+        },
+        { "id": "creme", "kind": "input", "product": "creme-fraiche", "qty": "200 g", "provenance": { "spans": ["src-blini-plate ing 3"] } },
+        { "id": "chervil", "kind": "input", "product": "chervil", "provenance": { "spans": ["src-blini-plate ing 4"] } },
+        { "id": "ikura", "kind": "input", "product": "ikura", "qty": "57 g", "note": "or as needed", "provenance": { "spans": ["src-blini-plate ing 5"] } },
+        { "id": "salt", "kind": "input", "product": "salt-black-lava", "note": "or Maldon flake salt", "provenance": { "spans": ["src-blini-plate ing 6"] } },
+        {
+          "id": "smooth",
+          "kind": "op",
+          "technique": "stir",
+          "in": ["creme"],
+          "uses": ["bowl", "spatula", "piping_bag"],
+          "text": "Stir {creme} smooth in a small bowl, gently (overworking thins it), and load it into the piping bag.",
+          "time": { "attention": "active", "duration": "~2 min" },
+          "provenance": { "spans": ["src-blini-plate step 5", "src-blini-plate step 6"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "pick",
+          "kind": "op",
+          "technique": "pick",
+          "in": ["chervil"],
+          "uses": ["towels"],
+          "text": "Pick the brightest {chervil} leaves and keep them between damp paper towels somewhere cool.",
+          "time": { "attention": "active", "duration": "~5 min" },
+          "provenance": { "spans": ["src-blini-plate step 7", "src-blini-plate step 8"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "assemble",
+          "kind": "op",
+          "technique": "assemble",
+          "in": ["blini", { "from": "gel", "as_needed": true }, "smooth", "ikura", "salt", "pick"],
+          "uses": ["squeeze_bottle", "piping_bag", "platter"],
+          "text": "Only moments before serving, pipe a small ring of beet gel in the middle of each blini, fill the ring with crème fraîche, and top each with a few eggs of {ikura}, a light sprinkle of {salt}, and one chervil leaf.",
+          "time": { "attention": "active", "duration": "~10 min" },
+          "storage": [{ "max": "0 s", "note": "the gel bleeds into the cream and the roe dulls" }],
+          "provenance": {
+            "spans": ["src-blini-plate step 9", "src-blini-plate step 10", "src-blini-plate step 11", "src-blini-plate step 12", "src-blini-plate step 14"],
+            "authored": ["time.duration"]
+          }
+        }
+      ],
+      "outputs": { "out": { "from": "assemble", "provenance": { "spans": ["src-blini-plate step 13"] } }, "gel_left": { "from": "gel" } }
+    },
+    {
+      "id": "menu-chefsteps-tasting",
+      "name": "ChefSteps tasting menu",
+      "produces": [
+        { "port": "canape", "product": "beet-caviar-blini", "qty": "3 {blini} per {guest}" },
+        { "port": "duck", "product": "duck-beet-chocolate", "qty": "1 {serving} per {guest}" },
+        { "port": "beef", "product": "boeuf-bourguignon", "qty": "1 {serving} per {guest}" },
+        { "port": "poutine", "product": "poutine", "qty": "1/2 {serving} per {guest}" }
+      ],
+      "params": { "guests": { "kind": "scale", "default": "4 {guest}" } },
+      "provenance": { "status": "original", "hadPrimarySource": [{ "ref": "src-menu-tasting" }] },
+      "equipment": {},
+      "nodes": [
+        {
+          "id": "canape",
+          "kind": "use",
+          "product": "beet-caviar-blini",
+          "qty": "3 {blini} per {guest}",
+          "measured": "after",
+          "select": { "implementation": "beet-caviar-blini-chefsteps" },
+          "provenance": { "status": "original", "spans": ["src-menu-tasting"], "authored": ["qty"] }
+        },
+        {
+          "id": "duck",
+          "kind": "use",
+          "product": "duck-beet-chocolate",
+          "qty": "1 {serving} per {guest}",
+          "measured": "after",
+          "select": { "implementation": "duck-beet-chocolate-chefsteps" },
+          "provenance": { "status": "original", "spans": ["src-menu-tasting"], "authored": ["qty"] }
+        },
+        {
+          "id": "beef",
+          "kind": "use",
+          "product": "boeuf-bourguignon",
+          "qty": "1 {serving} per {guest}",
+          "measured": "after",
+          "select": { "implementation": "boeuf-bourguignon-chefsteps" },
+          "provenance": { "status": "original", "spans": ["src-menu-tasting"], "authored": ["qty"] }
+        },
+        {
+          "id": "poutine",
+          "kind": "use",
+          "product": "poutine",
+          "qty": "1/2 {serving} per {guest}",
+          "measured": "after",
+          "select": { "implementation": "poutine-modern" },
+          "note": "a half plate, as the last savory course",
+          "provenance": { "status": "original", "spans": ["src-menu-tasting"], "authored": ["qty"] }
+        }
+      ],
+      "outputs": { "canape": { "from": "canape" }, "duck": { "from": "duck" }, "beef": { "from": "beef" }, "poutine": { "from": "poutine" } }
+    }
+  ],
+  "expect": {
+    "select": [
+      {
+        "case": "menu-chefsteps-tasting",
+        "then": "every dish is pinned by the menu; the demi-glace's stock choice is the cook's (homemade by default), as in stock.json; the baby roots' mushrooms, lemon, and olive oil are optional and left out by default"
+      },
+      {
+        "case": "boeuf-bourguignon-chefsteps",
+        "then": "the roots are asked parcooked: the roots recipe's steam and season steps drop out (state guard), and the bourguignon's finish_roots steams them"
+      }
+    ],
+    "scale": [
+      {
+        "case": "poutine-modern",
+        "then": "1 plate: 275 g fries, 75 g sauce, 100 g demi-glace; each sub-recipe is made at its min (330 g, 600 g, 225 g), leaving 55 g fries, 525 g sauce, and 125 g demi-glace (the leftover outputs)"
+      },
+      {
+        "case": "poutine-modern --set servings=\"3 {serving}\"",
+        "then": "825 g fries (x 5/2 of the fries recipe: 3000 g potatoes), 225 g sauce (still the 600 g min), 300 g demi-glace (above its min, no leftover)"
+      },
+      {
+        "case": "menu-chefsteps-tasting",
+        "then": "4 guests: 12 blini (x 2/5 of the blini recipe), 4 duck plates and 4 bourguignon (x 1), 2 poutine servings (550 g fries, x 5/3); the blini's gel use asks 200 mL but makes its 500 mL min, so 300 mL left over"
+      }
+    ],
+    "batch": [
+      {
+        "case": "menu-chefsteps-tasting",
+        "then": "batch:demi-glace-beef makes 425 g: 225 g for beef/demi, 200 g for poutine/demi; above poutine's 225 g min, so nothing left over; its stock is made once at 425/225 of 1300 g"
+      },
+      {
+        "case": "menu-chefsteps-tasting --set guests=\"1 {guest}\"",
+        "then": "56 1/4 g + 50 g = 106 1/4 g is below poutine's 225 g min, so the batch makes 225 g and 118 3/4 g is left over"
+      },
+      {
+        "case": "menu-chefsteps-tasting --choose batch:demi-glace-beef=separate",
+        "then": "two demi-glaces, and poutine's alone makes its 225 g min (25 g left over); their two stocks, now separate uses with the same key, share batch:stock-beef-brown-pressure-cooked (2600 g)"
+      }
+    ],
+    "allergens": [
+      { "case": "canape", "then": "dairy, egg, fish, gluten, wheat (crème fraîche, egg, ikura, pastry flour)" },
+      { "case": "beef", "then": "beef" },
+      {
+        "case": "poutine",
+        "then": "dairy (the cheese sauce); the demi-glace's stock adds none, since beef-feet and beef-ground carry no beef tag (see expect.open)"
+      },
+      { "case": "duck", "then": "no listed allergens (dark chocolate's bought form is untagged)" }
+    ],
+    "open": [
+      "Use-level min (Proposed): is 'make at least one recipe' the right reading of ChefSteps' '1 recipe … you'll use 100 g'? Should it be a whole-batch step instead (2 plates of poutine: one 225 g demi-glace, or 200 g)? Today min only raises a small demand; above it, the sub-recipe scales exactly",
+      "Use port refs (Proposed): the duck plate draws the crumble as 'duck.crumble', another output of the same expansion, instead of a second use (which would cook the duck twice). Ratify the notation",
+      "Bourguignon: the plating tips toss 'fresh greens' with the vegetables, but no greens are listed. Add an optional input, or leave them out?",
+      "Bourguignon: the source offers 149 °F / 65 °C for 24 h for a braisier texture. A texture choice would need a choice over an op's settings, which the model can't express yet (dropped)",
+      "Scallion ash: '1 recipe' (100 g) for 4 servings, of which the dusting takes an unknown share; modeled as linear, with the rest as ash_left. Should it be a min instead?",
+      "Baby roots asked parcooked: the roots recipe's seasoning inputs (salt, pepper) carry no state guard, so they stay on the shopping list even though only the skipped steps use them",
+      "Duck: the tender is removed and not used, and the rendered skin fat is discarded; the source says nothing about either",
+      "Pickled beets: no yield in the source; 'about 12 slices' comes from the duck plate's ingredient line",
+      "Sous vide: the sample kitchen has no circulator, so there is no expect.schedule case; the two baths at once (duck at 57 °C, chocolate at 95 °F) are left for #126's multi-day schedule work",
+      "Menu: half a plate of poutine per guest is the operator's composition, not a source amount",
+      "Staples: beef-chuck-roast is tagged beef, but beef-feet and beef-ground (the beef stock's meat) aren't, so a demi-glace dish shows no beef allergen. Tag them? That changes stock.json's allergen results"
+    ],
+    "resolved": [
+      {
+        "q": "How to model a partly consumed sub-recipe (#10)",
+        "a": "operator 2026-11-01: a use-level minimum, reported as a leftover through the surplus path (Proposed)"
+      },
+      { "q": "What tree shares the demi-glace", "a": "operator 2026-11-01: a ChefSteps tasting menu for 4 (blini, duck, bourguignon, poutine)" },
+      { "q": "Baby roots step 2 and 3 text missing from the clip", "a": "operator transcribed them 2026-11-01 (#125); stored privately with the clip" }
+    ]
+  }
+}

@@ -168,6 +168,8 @@ const UseNode = z.strictObject({
   /** Fixes choices inside the pinned recipe: path relative to it -> option ("include"/"omit" for optional nodes). */
   choose: z.record(z.string(), z.string()).optional(),
   hold: Hold.optional(),
+  /** Make at least this much, unscaled (the source's "1 recipe; you'll use 100 g"); what the parent doesn't draw is left over. */
+  min: QtyStr.optional(),
 });
 
 export const Node = z.discriminatedUnion("kind", [InputNode, UseNode, ChoiceNode, OpNode, DiscardNode]);
