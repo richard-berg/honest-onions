@@ -409,3 +409,47 @@ describe("schedule: imputed storage limits where none is written (#10)", () => {
     expect(text).not.toMatch(/poutine\/sauce\/cook \(cook\).*imputed/);
   });
 });
+
+describe("schedule: multi-day plated dishes (plated.json, #126)", () => {
+  const D = 86400;
+  const keeps = (tl: Timeline) => tl.issues.filter((i) => /but keeps/.test(i) && !/keeps 0 s/.test(i));
+
+  it("jelly of quail: the 24-36 h thaw filtration runs overnight two days out, and the parfait sets a full day before serving", () => {
+    const tl = schedule(expand(lib, "jelly-of-quail-fat-duck"), lib, { equipment });
+    expect(hard(tl.issues)).toEqual([]);
+    expect(keeps(tl)).toEqual([]);
+    const filter = task(tl, "jelly/filter");
+    expect(filter.range).toEqual({ min: 24 * H, max: 36 * H });
+    expect(filter.end - filter.start).toBe(30 * H);
+    // After the filtration: reduce, chill, and a 12 h herb infusion before the jelly is set.
+    expect(filter.end).toBeLessThanOrEqual(task(tl, "jelly/infuse").start);
+    expect(task(tl, "jelly/infuse").end - task(tl, "jelly/infuse").start).toBe(12 * H);
+    expect(task(tl, "jelly/bouillon/strain").end).toBeLessThanOrEqual(task(tl, "jelly/pressure").start);
+    expect(task(tl, "jelly/bouillon/blanch").start).toBeLessThan(-2 * D);
+    // The parfait marinates 24 h, then sets at least 24 h in the fridge.
+    expect(task(tl, "parfait/marinate").end - task(tl, "parfait/marinate").start).toBe(24 * H);
+    expect(task(tl, "parfait/set").start).toBeLessThanOrEqual(-24 * H);
+    expect(task(tl, "serve").end).toBe(0);
+  });
+
+  it("gazpacho: the ice cream base matures overnight (8-24 h) before it is churned", () => {
+    const tl = schedule(expand(lib, "red-cabbage-gazpacho-mustard-ice-cream-fat-duck"), lib, { equipment });
+    expect(hard(tl.issues)).toEqual([]);
+    expect(keeps(tl)).toEqual([]);
+    const mature = task(tl, "ice_cream/mature");
+    expect(mature.range).toEqual({ min: 8 * H, max: 24 * H });
+    expect(mature.end - mature.start).toBe(16 * H);
+    expect(mature.end).toBeLessThanOrEqual(task(tl, "ice_cream/churn").start);
+    expect(task(tl, "pour").end).toBe(0);
+  });
+
+  it("venison: two 8-hour veal stock extractions; the first waits in the pot through the second, which the source doesn't say how to hold", () => {
+    const tl = schedule(expand(lib, "venison-granola-alinea"), lib, { equipment });
+    expect(hard(tl.issues)).toEqual([]);
+    expect(task(tl, "sauce/stock/first").end - task(tl, "sauce/stock/first").start).toBe(8 * H);
+    expect(task(tl, "sauce/stock/second").start).toBeGreaterThanOrEqual(task(tl, "sauce/stock/first_strain").end);
+    expect(keeps(tl)).toEqual([
+      "sauce/stock/first_strain: waits 8 h 10 min for sauce/stock/reduce, but keeps 2 h (imputed: no storage limit is written; set one on the recipe)",
+    ]);
+  });
+});

@@ -732,6 +732,8 @@ describe("stock composition", () => {
     });
     expect(dependents(lib, "stock-vegetable").map((d) => d.impl).sort()).toEqual([
       "menu-fall-dinner",
+      // Its liquid is a choice: toasted corn stock (a subtype), bought vegetable stock, or water (plated.json, #126).
+      "polenta-pressure-cooked-mcah",
       "risotto-butternut-pressure-cooker",
       "risotto-corn-pressure-cooker",
       "soup-roasted-broccoli-buttermilk",

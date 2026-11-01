@@ -16,6 +16,7 @@ How agents and the operator write and change the golden fixtures in `fixtures/re
   - Page extracts live in `C:\Users\passp\honest-onions-private\book-scans\`: one folder per dish with a page-range PDF, per-page PNGs, and a text-layer dump where the PDF has one. `manifest.json` gives the book, ISBN, source PDF, and PDF and printed pages. Never copy them into the repo.
   - Each folder also has a `transcript.txt`: a verbatim, private transcription with `[page: …]` markers, `## component` sections, uncertain readings flagged `[?]`, and closing TRANSCRIBER NOTES (cross-references outside the packet, oddities). The operator has the physical books and resolves the `[?]` flags.
   - *Proposed:* a book source is `{ "via": "book-scan <slug>", "license_status": "private-source" }`, with publisher, ISBN, and printed pages. A node cites a section as `"<source id> § <component heading>"`, since books don't number their steps.
+    - A book that does number its steps (Modernist Cuisine at Home) is cited by them, `"<source id> step N"` (#126). When one packet holds several recipes, each gets its own source, and `audit.py` narrows the transcript to the `# ` block whose title matches the source's.
   - The full books are PDFs in the operator's Calibre library under `\\zecora\Media\media\books\library\`. Extract with PyMuPDF; most pages are image scans, so read the PNGs. `%TEMP%\gy-books\crop.py <slug> <pdf-page> x0 y0 x1 y1 [width]` renders a zoomed region.
 
 ## Fixture conventions
