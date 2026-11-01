@@ -670,7 +670,7 @@
       "provenance": {
         "status": "paraphrased",
         "hadPrimarySource": [{ "ref": "src-fries" }],
-        "note": "Steps 8 and 11 heat a pot of frying oil; the second may reuse the first's oil (the source says 'a large pot of oil')."
+        "note": "Steps 8 and 11 each heat a large pot of frying oil; the source doesn't say the second reuses the first's, so each draws on the oil."
       },
       "equipment": {
         "bath": { "type": "sous-vide-circulator" },
@@ -785,7 +785,6 @@
           "uses": ["pot", "burner", "spider"],
           "text": "Fry the fries in small batches until the surface feels dry and firm, about 5 minutes a batch.",
           "time": { "attention": "active", "duration": "~5 min", "endpoint": { "sensory": "surface dry and firm when lifted" } },
-          "out": { "fries": {}, "oil": {} },
           "note": "per batch",
           "provenance": { "spans": ["src-fries step 9"] }
         },
@@ -793,7 +792,7 @@
           "id": "freeze",
           "kind": "op",
           "technique": "freeze",
-          "in": ["blanch_fry.fries"],
+          "in": ["blanch_fry"],
           "uses": ["rack", "freezer"],
           "text": "Cool and dry the fries on a rack, then freeze them. Once frozen they keep for months; vacuum-pack them gently to keep them from going rancid.",
           "time": { "attention": "passive", "duration": "~2 h", "endpoint": { "sensory": "frozen solid" } },
@@ -804,11 +803,11 @@
           "id": "reheat_oil",
           "kind": "op",
           "technique": "heat",
-          "in": ["blanch_fry.oil"],
+          "in": ["oil"],
           "uses": ["pot", "burner", "thermometer"],
-          "text": "Heat the oil to 190 °C.",
+          "text": "Heat a large pot of {oil} to 190 °C.",
           "time": { "attention": "intermittent", "duration": "~10 min", "endpoint": { "measurable": "190 Cel" } },
-          "provenance": { "spans": ["src-fries step 11"], "authored": ["time.duration", "in"] }
+          "provenance": { "spans": ["src-fries step 11"], "authored": ["time.duration"] }
         },
         {
           "id": "finish_fry",
@@ -1772,8 +1771,9 @@
       },
       {
         "case": "menu-chefsteps-tasting, serve by T",
-        "then": "five bath uses at four temperatures on the one circulator, about 26 1/2 h in all: the beef's 24 h bath at 135 °F ends just before serving, and the duck (135 °F, 1 h) rides in it; the fries (90 °C), cheese sauce (75 °C), and chocolate (95 °F) take turns the day before. Issues report the sample kitchen's gaps (juicer, squeeze bottle, vacuum sealer, mandoline, food processor, spice grinder, pressure cooker); the blini and the poutine can't wait but are made early, since the menu has one serve-by time (#32)"
-      }
+        "then": "five bath uses at four temperatures take turns on the one circulator, about 28 1/2 h in all. The cheese sauce (75 °C) and chocolate (95 °F) are made on the day, within their imputed 2 h. The fries' bath on the day pushes the beef's 24 h bath to end at 14:45 for a 19:00 dinner: 'beef/cook waits 4 h, but keeps 2 h (imputed)' is reported. The sample kitchen's gaps are reported, and the blini and the poutine can't wait but are made early, since the menu has one serve-by time (#32)"
+      },
+      { "case": "beef + duck alone (schedule.test.ts)", "then": "the duck (135 °F, 1 h) goes into the beef's 135 °F bath while it runs: one run, one preheat" }
     ],
     "allergens": [
       { "case": "canape", "then": "dairy, egg, fish, gluten, wheat (crème fraîche, egg, ikura, pastry flour)" },
@@ -1787,7 +1787,8 @@
       "Duck: the tender is removed and not used, and the rendered skin fat is discarded; the source says nothing about either",
       "Pickled beets: no yield in the source; 'about 12 slices' comes from the duck plate's ingredient line",
       "Menu: half a plate of poutine per guest is the operator's composition, not a source amount",
-      "Schedule: the cheese sauce and the melted chocolate have no storage limit, so the menu makes them the day before, when the circulator is free; in a kitchen they're made shortly before serving. Give them limits, or let the cook re-time them?"
+      "Schedule: with one circulator, the beef can't hold its bath until dinner unless the fries' bath, dry, first fry, and freeze move to the day before; the one-pass placer doesn't find that, so the beef's wait past its imputed 2 h is reported. Better placement (a search over such moves) is future scheduler work",
+      "Storage: the beef out of its bath, the cheese sauce held in warm water, and the melted chocolate have no written limit in their sources (checked 2026-11-01); they keep the imputed 2 h until an author sets one"
     ],
     "resolved": [
       {
@@ -1804,6 +1805,10 @@
       },
       { "q": "The sample kitchen's missing equipment", "a": "operator 2026-11-01: leave the gaps; the scheduler reports them and the tests expect them" },
       { "q": "Plates that can't wait under one serve-by time", "a": "operator 2026-11-01: OK until #32" },
+      {
+        "q": "Food with no written storage limit counted as keeping forever",
+        "a": "operator 2026-11-01: impute a limit by condition (USDA FSIS: 2 h out of refrigeration, fridge 3 days, freezer 3 months), enforce it, and label it imputed (domain model › Schedule)"
+      },
       {
         "q": "Sous vide steps without a circulator in the sample kitchen",
         "a": "operator 2026-11-01: add an immersion circulator to the sample kitchen and a schedule case"

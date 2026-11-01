@@ -25,7 +25,8 @@ export function renderTimeline(tl: Timeline, exp: Expansion, serveBy: number): s
   const L = [`schedule (${tl.mode === "jit" ? "just in time" : "relaxed"}): serve by ${clock(0, serveBy)}; start by ${clock(first, serveBy)}, ${fmt(-first)} before`, ""];
   for (const t of tl.tasks) {
     const who = t.load === 100 ? "cook" : t.load > 0 ? `cook ${t.load}%` : "";
-    L.push(`  ${clock(t.start, serveBy).padEnd(5)}–${clock(t.end, serveBy).padEnd(5)}  ${fmt(t.end - t.start).padStart(12)}  ${who.padEnd(8)} ${label(t)}  [${lanesOf(t).join(", ")}]`);
+    const keep = t.imputedKeep !== undefined ? `  (keeps ≤ ${fmt(t.imputedKeep)}, imputed)` : "";
+    L.push(`  ${clock(t.start, serveBy).padEnd(5)}–${clock(t.end, serveBy).padEnd(5)}  ${fmt(t.end - t.start).padStart(12)}  ${who.padEnd(8)} ${label(t)}  [${lanesOf(t).join(", ")}]${keep}`);
   }
   const lanes = [...new Set(tl.tasks.flatMap((t) => t.resources))];
   L.push("", "lanes:");

@@ -28,7 +28,8 @@
  * Ties go to the smaller node path, so the result is deterministic. Relaxed mode then looks for the
  * latest slot (in 1-minute steps, up to 12 h earlier, within storage limits and the window) that keeps
  * every 20-minute window's cook load at or under 70%, and falls back to the plain latest slot. All
- * rules run; the timeline keeps the better by the mode's goals in order, with the settled tolerance.
+ * rules run; the timeline that breaks the fewest hard constraints wins, then the better by the mode's
+ * goals in order, with the settled tolerance.
  */
 import { type Implementation, type Quantity, type StorageEntry, parsePer, parseQuantity, termToBase } from "@honestonions/recipe-schema";
 import { type EquipmentRegistry, type Expansion, type Library, type ResolvedEquipment, type XNode, canServe, slotTypes, storageOf } from "../core/index.ts";
@@ -62,6 +63,8 @@ export interface Task {
   readonly settings?: Readonly<Record<string, string>>;
   /** Added by the scheduler, not a step of the recipe: a preheat or a temperature change. */
   readonly inferred?: true;
+  /** How long the output may wait, in seconds, when that limit is imputed (no storage max written) and the output does wait. */
+  readonly imputedKeep?: number;
 }
 
 export interface Goals {
@@ -96,6 +99,14 @@ interface Edge {
   readonly op: string;
   /** The producer's storage limit on the wait, in seconds; undefined if unlimited. */
   readonly max: number | undefined;
+  /** The limit is imputed: no storage max was written for it. */
+  readonly imputed?: boolean;
+}
+
+/** A storage limit in seconds, and whether it was imputed (no max written) rather than authored. */
+interface Limit {
+  readonly max: number | undefined;
+  readonly imputed: boolean;
 }
 
 /** What an op needs of a stateful lane (an oven), as its slots say: the state (if named), whether it sets it, and how many places (racks). */
@@ -142,7 +153,7 @@ interface Op {
   readonly preds: Edge[];
   readonly succs: Edge[];
   /** Set when the op makes a root output: that output's storage limit. */
-  deadline?: { readonly max: number | undefined };
+  deadline?: Limit;
 }
 
 interface Placed {
@@ -162,11 +173,13 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
   const ops = buildOps(exp, lib, opts, stateful, issues);
   const forced = new Map<string, number>();
   const groups = buildGroups(ops, forced);
-  let best: { placed: Placed[]; goals: Goals } | undefined;
+  // A timeline that keeps its storage limits and resources beats one that doesn't; then the mode's goals decide.
+  let best: { placed: Placed[]; goals: Goals; broken: number } | undefined;
   for (const rule of ["perishable", "critical", "heat"] as const) {
     const placed = place(ops, groups, rule, mode, opts.available?.[0], stateful);
     const goals = measure(ops, placed);
-    if (!best || compareGoals(mode, goals, best.goals) < 0) best = { placed, goals };
+    const broken = validate(ops, [...placed, ...preheats(placed, stateful)], forced, stateful).length;
+    if (!best || broken < best.broken || (broken === best.broken && compareGoals(mode, goals, best.goals) < 0)) best = { placed, goals, broken };
   }
   const { goals } = best!;
   const placed = [...best!.placed, ...preheats(best!.placed, stateful)];
@@ -182,10 +195,23 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
       const range = p.inferred?.range ?? rangeOf(ops.get(p.path)!.range);
       const heat = p.heat.map((h) => [resourceOf(h, stateful), h.state] as const);
       const lanes = [...(p.load > 0 ? ["cook"] : []), ...new Set([...p.needs.map((n) => n.lane), ...heat.map(([r]) => r)])];
-      return { node: p.path, start: p.start, end: p.end, load: p.load, resources: lanes, range, ...(heat.length ? { settings: Object.fromEntries(heat) } : {}), ...(p.inferred ? { inferred: true as const } : {}) };
+      const keep = p.inferred ? undefined : imputedKeep(ops.get(p.path)!, placed);
+      return { node: p.path, start: p.start, end: p.end, load: p.load, resources: lanes, range, ...(heat.length ? { settings: Object.fromEntries(heat) } : {}), ...(p.inferred ? { inferred: true as const } : {}), ...(keep !== undefined ? { imputedKeep: keep } : {}) };
     })
     .sort((a, b) => a.start - b.start || a.end - b.end || cmpStr(a.node, b.node));
   return { mode, tasks, goals, issues: [...new Set(issues)] };
+}
+
+/** The op's imputed storage limit, where its output waits at least half of it (for a consumer, or for serving): where the guess matters. */
+function imputedKeep(op: Op, placed: readonly Placed[]): number | undefined {
+  const at = new Map(placed.map((p) => [p.path, p]));
+  const end = at.get(op.x.path)!.end;
+  const matters = (wait: number, max: number) => wait > 0 && wait >= max / 2;
+  const keeps = [
+    ...op.succs.filter((s) => s.imputed && matters(at.get(s.op)!.start - end, s.max!)).map((s) => s.max!),
+    ...(op.deadline?.imputed && matters(-end, op.deadline.max!) ? [op.deadline.max!] : []),
+  ];
+  return keeps.length ? Math.min(...keeps) : undefined;
 }
 
 const rangeOf = (r: { readonly min: number; readonly max: number | undefined }): Task["range"] => (r.max === undefined ? { min: r.min } : { min: r.min, max: r.max });
@@ -255,18 +281,23 @@ function buildOps(exp: Expansion, lib: Library, opts: ScheduleOptions, stateful:
     memo.set(path, out);
     return out;
   };
-  const limit = (p: string) => limitOf(storageFor(ops.get(p)!.x, lib));
+  // A preheat makes no food, so nothing limits how long its heat waits.
+  const limit = (p: string): Limit => {
+    const op = ops.get(p)!;
+    return op.x.node.kind === "op" && op.x.node.technique === "preheat" ? { max: undefined, imputed: false } : limitOf(storageFor(op.x, lib));
+  };
   for (const op of ops.values()) {
     for (const p of new Set(sources(op.x).flatMap((f) => opPreds(f)))) {
       if (p === op.x.path) continue;
-      const max = limit(p);
-      op.preds.push({ op: p, max });
-      ops.get(p)!.succs.push({ op: op.x.path, max });
+      const l = limit(p);
+      const edge = (to: string): Edge => ({ op: to, max: l.max, ...(l.imputed ? { imputed: true } : {}) });
+      op.preds.push(edge(p));
+      ops.get(p)!.succs.push(edge(op.x.path));
     }
   }
   bridgeHeat(ops, raw, stateful, limit);
   for (const out of new Set(Object.values(exp.outputs))) {
-    for (const p of opPreds(out.split(".")[0]!)) ops.get(p)!.deadline = { max: limit(p) };
+    for (const p of opPreds(out.split(".")[0]!)) ops.get(p)!.deadline = limit(p);
   }
   return ops;
 }
@@ -277,7 +308,7 @@ function buildOps(exp: Expansion, lib: Library, opts: ScheduleOptions, stateful:
  * preheats set, if they agree (else "on"); a preheat to a state comes before the steps that need it,
  * unless they come before it; and a run starting with such a step keeps room for that preheat.
  */
-function bridgeHeat(ops: Map<string, Op>, raw: ReadonlyMap<string, readonly RawHeat[]>, stateful: StatefulLanes, limit: (p: string) => number | undefined) {
+function bridgeHeat(ops: Map<string, Op>, raw: ReadonlyMap<string, readonly RawHeat[]>, stateful: StatefulLanes, limit: (p: string) => Limit) {
   const instance = (o: Op) => `${o.x.impl} ${o.x.path.slice(0, o.x.path.lastIndexOf("/") + 1)}`;
   const preheats = [...raw].filter(([, hs]) => hs.some((h) => h.exclusive)).map(([p]) => ops.get(p)!);
   const setsTo = (o: Op, lane: string) => (raw.get(o.x.path) ?? []).filter((h) => h.exclusive && h.lane === lane).map((h) => h.state!);
@@ -301,9 +332,9 @@ function bridgeHeat(ops: Map<string, Op>, raw: ReadonlyMap<string, readonly RawH
       if (!h.sets) {
         for (const t of mine.filter((t) => setsTo(t, h.lane).includes(state))) {
           if (!op.preds.some((e) => e.op === t.x.path) && !reaches(path, t.x.path)) {
-            const max = limit(t.x.path);
-            op.preds.push({ op: t.x.path, max });
-            t.succs.push({ op: path, max });
+            const { max, imputed } = limit(t.x.path);
+            op.preds.push({ op: t.x.path, max, ...(imputed ? { imputed } : {}) });
+            t.succs.push({ op: path, max, ...(imputed ? { imputed } : {}) });
           }
           if (op.preds.some((e) => e.op === t.x.path)) lead = Math.max(lead, t.dur);
         }
@@ -462,14 +493,23 @@ function storageFor(p: XNode, lib: Library): readonly StorageEntry[] | undefined
   return impl.outputs[port]!.storage ?? (product ? storageOf(lib, product) : undefined);
 }
 
-/** As made if listed, else the most lenient condition (choosing and entering a condition is #30). */
-function limitOf(storage: readonly StorageEntry[] | undefined): number | undefined {
-  if (!storage) return undefined;
+/**
+ * As made if listed, else the most lenient condition (choosing and entering a condition is #30).
+ * Where no max is written, one is imputed by condition from USDA FSIS guidance (operator, 2026-11-01, #10):
+ * out of refrigeration 2 hours (the Danger Zone rule; as made, or any other condition), refrigerated
+ * leftovers 3 days (FSIS: 3 to 4), frozen 3 months (FSIS: 3 to 4, for quality).
+ */
+function limitOf(storage: readonly StorageEntry[] | undefined): Limit {
+  const one = (s: StorageEntry | undefined): Limit =>
+    s?.max !== undefined ? { max: seconds(s.max), imputed: false } : { max: IMPUTED(s?.condition), imputed: true };
+  if (!storage) return one(undefined);
   const asMade = storage.find((s) => !s.condition);
-  if (asMade) return asMade.max === undefined ? undefined : seconds(asMade.max);
-  const maxes = storage.flatMap((s) => (s.max === undefined ? [] : [seconds(s.max)]));
-  return maxes.length ? Math.max(...maxes) : undefined;
+  if (asMade) return one(asMade);
+  return storage.map(one).sort((a, b) => b.max! - a.max! || Number(a.imputed) - Number(b.imputed))[0]!;
 }
+
+const IMPUTED = (condition: string | undefined): number =>
+  condition && /fridge|refrigerat/i.test(condition) ? 3 * 86400 : condition && /freez/i.test(condition) ? 3 * 2629800 : 2 * 3600;
 
 const seconds = (q: string) => span(q)?.typ ?? 0;
 
@@ -752,6 +792,8 @@ function measure(ops: Map<string, Op>, placed: readonly Placed[]): Goals {
 }
 
 /** Hard-constraint violations: order, waits beyond storage (or beyond what a no-wait group forces), outputs not ready by T, over-booked resources, and stateful items at the wrong state. */
+const IMPUTED_NOTE = " (imputed: no storage limit is written; set one on the recipe)";
+
 function validate(ops: Map<string, Op>, placed: readonly Placed[], forced: ReadonlyMap<string, number>, stateful: StatefulLanes): string[] {
   const at = new Map(placed.map((p) => [p.path, p]));
   const out: string[] = [];
@@ -761,11 +803,11 @@ function validate(ops: Map<string, Op>, placed: readonly Placed[], forced: Reado
       const wait = at.get(s.op)!.start - me.end;
       const allowed = s.max === undefined ? undefined : Math.max(s.max, forced.get(`${op.x.path}→${s.op}`) ?? 0);
       if (wait < 0) out.push(`${s.op} starts before ${op.x.path} ends`);
-      else if (allowed !== undefined && wait > allowed) out.push(`${op.x.path}: waits ${fmt(wait)} for ${s.op}, but keeps ${fmt(s.max!)}`);
+      else if (allowed !== undefined && wait > allowed) out.push(`${op.x.path}: waits ${fmt(wait)} for ${s.op}, but keeps ${fmt(s.max!)}${s.imputed ? IMPUTED_NOTE : ""}`);
     }
     if (op.deadline) {
       if (me.end > 0) out.push(`${op.x.path}: ends after serving`);
-      else if (op.deadline.max !== undefined && -me.end > op.deadline.max) out.push(`${op.x.path}: ready ${fmt(-me.end)} before serving, but keeps ${fmt(op.deadline.max)}`);
+      else if (op.deadline.max !== undefined && -me.end > op.deadline.max) out.push(`${op.x.path}: ready ${fmt(-me.end)} before serving, but keeps ${fmt(op.deadline.max)}${op.deadline.imputed ? IMPUTED_NOTE : ""}`);
     }
   }
   // Loads only rise when a task starts, so checking each task against those that started before it covers every instant.
