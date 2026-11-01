@@ -35,6 +35,9 @@
 #   Q10 Equipment declared once per Implementation as named slots; ops reference slots (this draft).
 #   Q11 "oz" in a cocktail is fl oz; in chocolate it's mass. The importer resolves by Product dimension;
 #       should the fixture keep the as-written unit too?
+#
+# Status (2026-10-31, #8): Q6-Q10 are settled by use in fixtures/recipes (see domain-model.md › Open
+# questions); Q11 is deferred to #120.
 
 format: recipe-graph/0-draft
 fixture: whipped-cream

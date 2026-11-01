@@ -45,7 +45,7 @@ erDiagram
   - allergens;
   - a nutrition link.
   - *Settled:* conversion facts live **on the Product**, seeded from USDA FDC portion data and editable by the community. Revised by the operator 2026-10-13: the Product holds the defaults (its bought form), and an Implementation's output may override them, since density depends on yield and evaporation.
-  - *Proposed* (R4b buttermilk cluster): written as `conversions: [{ "qty": "1 [cup_us]", "equals": "245 g" }]`. Expansion uses them only when a parent measures the Product *after* the transform; converted amounts are marked approximate.
+  - *Settled by use* 2026-10-31 (#7; reviewed in R4b and #4; the expander and shopping list use it): written as `conversions: [{ "qty": "1 [cup_us]", "equals": "245 g" }]`. Expansion uses them only when a parent measures the Product *after* the transform; converted amounts are marked approximate.
 - **Buying is a pin, not an Implementation** (*Settled* by the operator 2026-10-11: pins and purchases are orthogonal). A Product can be bought, made, or both; each `use` pins one of:
   - **a recipe:** `{ "implementation": "id" }`, optionally locked to a version: `"version": "sha-256:…"` (the library rejects a lock that doesn't match the recipe's content hash);
   - **a purchase:** `{ "buy": {} }`, optionally naming a SKU: `{ "buy": { "sku": "…" } }`. The use becomes a shopping-list leaf in the parent's units, and it must be `measured: "after"`. A SKU registry is *Open* ([#106](https://github.com/richard-berg/honest-onions/issues/106)).
@@ -74,13 +74,13 @@ erDiagram
 
 ## Implementation (a recipe)
 - **What it is:** a named, owned recipe that **produces one or more Products**: a primary output plus byproducts, e.g. stock → stock + cooked chicken.
-  - *Proposed* (R4b H1): a byproduct is a second `produces` entry with its own output port, e.g. the blind-baked shell's sugar weights → `sugar-toasted`. Expansion uses the port of the Product the parent asked for.
+  - *Settled by use* 2026-10-31 (#7; reviewed in R4b H1, #2, and #4; the expander picks the port): a byproduct is a second `produces` entry with its own output port, e.g. the blind-baked shell's sugar weights → `sugar-toasted`, or leftover bacon fat. Expansion uses the port of the Product the parent asked for.
 - **Owner:** a namespace (`user/…`, `household/…`, `org/…`, `canonical/…`), with a visibility of private, household, or public.
 - **Contents:** a set of branches (mutable refs) pointing into the history graph of Versions.
 - **Forks** record their upstream ref and base version (*Settled*: forks track upstream, with semantic merge).
 - **A whole meal is an Implementation too.** Its output is "Thanksgiving dinner for 12", and its nodes use the dish Products.
-  - *Proposed* (R4b H3, `menu.json`): a menu has one scale param (guests), and each dish is a `use` whose amount is a per-guest rate (see *Units*).
-  - **Outputs, not courses** (*Settled* by the operator 2026-10-14): a meal has one output per dish, not grouped into a hierarchy. Assembling components (plating them together, a sub-recipe as a garnish) is a step only when the meal has a specific plan for it; the menu's pie plated with cream is one, the risotto served beside the biscuits is not. *Proposed:* serving order and times belong to the Cook, as a serve-by time per output ([#32](https://github.com/richard-berg/honest-onions/issues/32)).
+  - *Settled by use* 2026-10-31 (#7; reviewed in R4b H3, `menu.json`; the expander scales rates): a menu has one scale param (guests), and each dish is a `use` whose amount is a per-guest rate (see *Units*).
+  - **Outputs, not courses** (*Settled* by the operator 2026-10-14): a meal has one output per dish, not grouped into a hierarchy. Assembling components (plating them together, a sub-recipe as a garnish) is a step only when the meal has a specific plan for it; the menu's pie plated with cream is one, the risotto served beside the biscuits is not. *Proposed* until the scheduler implements it ([#32](https://github.com/richard-berg/honest-onions/issues/32)): serving order and times belong to the Cook, as a serve-by time per output.
   - **Leftovers are outputs** (*Settled* by the operator 2026-10-14): when a whole batch makes more than the meal draws (the plate takes 1 serving per guest of a whole pie), the rest is an output of its own (`leftover_pie` from the pie's `use`), and the expansion reports how much.
   - **Portions** (*Settled* by the operator 2026-10-13 and 2026-10-14): **every dish Product carries a serving fact**, written as a conversion (`8 {serving}` = `1 {pie}`; `1 {serving}` = `5/4 [cup_us]`); the library flags any Product counted in `{serving}` without one. A recipe's `{serving}` param counts the Product's servings. A menu that asks for servings goes through the fact; it may override it by writing the Product's own unit (soup: `1 [cup_us] per {guest}` as a starter).
 
@@ -113,14 +113,14 @@ erDiagram
 | `choice` | A closed set of alternatives inside one recipe, with the author's default. An option is plain ingredients (butter OR oil) or a pinned `use` (homemade stock OR bought). Resolved per Cook; see *Choices*. |
 
 - **Optional:** any node can be optional (garnish). Optional subtrees drop out of the shopping list unless the user picks them.
-  - *Proposed* (R4b H1): an optional `use` drops out and is listed as optional. An optional `op` drops out and passes its first input through, so a topping or an "if needed" step doesn't break the chain.
+  - *Settled by use* 2026-10-31 (#7; reviewed in R4b H1; the expander and shopping list implement it; `baking.json`'s crumb coat): an optional `use` drops out and is listed as optional. An optional `op` drops out and passes its first input through, so a topping or an "if needed" step doesn't break the chain.
   - An optional node is a yes/no choice (`include` / `omit`, default omit), resolved like any other.
 - **Choices** (*Settled* by the operator 2026-10-13):
   - **The engine that turns a recipe into a Cook stays rote:** lookups, arithmetic, and search over options the data declares. It never invents a substitute or ranks alternatives.
   - **People make the choices,** and every choice is recorded. An author may bake a choice in (a pin) or defer it to Cook time (a `choice`). A deferred choice is resolved, in order, by a parent recipe that fixes it, the cook's explicit pick, a saved preference, then the author's default. The expansion lists every decision with who made it: the up-front prompts for a Cook.
   - **A parent may fix a child's choice:** `"choose": { "stock": "bought" }` on the `use` (paths relative to the child). Unfixed choices bubble up as one flat list of prompts, so nesting doesn't multiply forks.
   - **Saved preferences** pick only among offered options: per recipe (`"demi-glace-beef/stock": "bought"`) or per Product and pin (`"stock-chicken": "stock-chicken-brown-pressure-cooked"`), matched by equality. If several options match, the default stands and the cook is asked.
-  - *Proposed* (R4b H3): an option that is a `use` may `bind` the parent's inputs into the child's open inputs, like a plain `use` (the menu's sugar into whichever whipped cream the cook picks).
+  - *Settled by use* 2026-10-31 (#7; reviewed in R4b H3; the expander implements it): an option that is a `use` may `bind` the parent's inputs into the child's open inputs, like a plain `use` (the menu's sugar into whichever whipped cream the cook picks).
   - **Forks** are for real divergence (an author's edits), not for enumerating combinations of choices.
 - **Anonymous intermediates:**
   - Ports don't need a named Product. "The dry mix" can stay local.
@@ -153,7 +153,7 @@ erDiagram
 - An edge carries a **quantity**: all, a fraction, an absolute amount, or the remainder. This covers splitting, e.g. "reserve ¼ cup of the sauce for serving".
   - **Fraction notation** (*Settled* by the operator 2026-10-31, #4): a fraction is an edge quantity in `%` of whatever the source makes: `{ "from": "mix_marinade", "qty": "50 %" }` ("set half the marinade aside"), with `remainder` for the rest. A `%` edge doesn't scale with the recipe. (It replaces the R4c F2 draft's `share` on an output port.)
 - **Several outputs from one node:** for example, marinate → (meat, used marinade). Each consumer edges from the specific port it uses. That removes the "add the marinade" ambiguity.
-- **Draws** (*Proposed* 2026-10-31, from the #2 review; checked by the `double-use` and `unconsumed-*` lint rules):
+- **Draws** (*Settled by use* 2026-10-31, #7; from the #2 review; the `double-use` and `unconsumed-*` lint rules enforce them):
   - A node or port taken whole (no `qty`) can't be drawn by anything else. Split it with measured amounts and `remainder`.
   - "The rest" (`remainder`, or an Implementation output beside measured draws, like the menu's leftover pie) goes to exactly one place. As-needed draws (0 to the rest) don't count against that.
   - An unquantified input is an as-needed pool (bench flour) that any step may draw on.
@@ -195,19 +195,20 @@ erDiagram
   - **Quantity grammar** (*Settled* 2026-10-11, R4a): compact strings everywhere, including the canonical form: `[~]<n>[/<d>][-<n>[/<d>]] <unit>`.
     - Numbers are exact, reduced rationals; no decimals or mixed numbers in the canonical form.
     - So `½ cup`, `1/2 cup`, and `0.5 cup` all become `1/2 [cup_us]`. Renderers display "½ cup".
+    - **Kitchen fractions only** (*Settled* by the operator 2026-10-31, #5; the whole user-facing app): stored values stay exact, but anything a cook sees uses only halves, thirds, quarters, and eighths. Other values round to the nearest of those and read "about" (27/32 cup → "about ⅞ cup"; never below ⅛). Scale factors that aren't kitchen fractions read as a percentage to the nearest 5% ("down about 15%", "up about 20%").
   - **Unit identity** (*Settled* 2026-10-11, R4a):
     - **Measurement units are UCUM codes**, referenced unmodified: `[cup_us]`, `[tbs_us]`, `[lb_av]`, `g`, `mL`, `[degF]`.
     - Regional variants are explicit (`[cup_us]` vs `[cup_m]`), so fixtures can match the source's units.
     - **Named units** (clove, stick, slice, pinch, can) are **Product-scoped** conversion facts, not units of measure.
     - Conversion factors come from NIST (public domain), not from UCUM's tables.
     - No UCUM files are vendored into MIT packages. The UCUM license forbids modification and "a different standard", but allows software that interoperates with an unmodified UCUM.
-  - **Notation** (*Provisional* 2026-10-11; ratification tracked in [#7](https://github.com/richard-berg/honest-onions/issues/7)):
+  - **Notation** (*Settled by use* 2026-10-31, #7; every fixture and the quantity grammar use it):
     - named units use UCUM annotation syntax: `1 {pinch}`, `8 {serving}`, `3 {clove}`;
-    - compound amounts are joined with ` + `: `1 [cup_us] + 2 [tbs_us]`. They are stored as the source wrote them, but **never displayed as compounds**: renderers merge them into the largest unit ("1⅛ cups"; operator preference, 2026-10-11);
+    - compound amounts are joined with ` + `: `1 [cup_us] + 2 [tbs_us]`. They are stored as the source wrote them, but **never displayed as compounds**: renderers merge them into the largest unit ("1⅛ cups"; operator preference, 2026-10-11). A merge that isn't a kitchen fraction reads "about" (1 tbsp + ½ tsp → "about 1⅛ tbsp");
     - plain counts have no unit (`5`), with size in the node's state;
     - per-unit counts for equipment: `1 per {serving}`.
     - **Rates** (*Settled* by the operator 2026-10-14: real data over notes): any amount a recipe writes (an input, a `use`, a choice option, an edge, a bind) may be a rate on one of its params' units: `"1 [cup_us] per {guest}"`. The engine multiplies it by the param's value, so a menu's portions read directly and scale with the guest count.
-    - **Purchase units** (*Proposed*, H3): a Product may list `purchase_units` (butter: `[lb_av]`, `{stick}`). The shopping list totals the Product in the biggest one that wastes at most one of the smallest (5½ sticks → 6 sticks, not 2 lb; 3¾ lb → 4 lb). Merged and converted totals keep the "about" wording, even through an exact unit fact (operator 2026-10-14).
+    - **Purchase units** (*Settled by use* 2026-10-31, #7; reviewed in H3; the shopping list implements it): a Product may list `purchase_units` (butter: `[lb_av]`, `{stick}`). The shopping list totals the Product in the biggest one that wastes at most one of the smallest (5½ sticks → 6 sticks, not 2 lb; 3¾ lb → 4 lb). Merged and converted totals keep the "about" wording, even through an exact unit fact (operator 2026-10-14).
     - **No recipe-relative unit** (*Settled* by the operator 2026-10-11): a source's "1 recipe Easy Pie Dough" or "0.25 recipe stock" is written in the Product's own unit (`2 {crust}`, `750 g`), with the source's wording in provenance. Not every sub-recipe has a canonical batch, and Product units stay accurate across refactors. Fixing a source's demand (Apple-Pecan says "1 recipe" but rolls one crust) is the author's call; a lint may suggest it.
 
 ## Time model (on `op`; *Settled*: all of the following are in the v1 data model)
@@ -240,10 +241,10 @@ erDiagram
 - **Equipment state:**
   - ops declare equipment with properties (oven @ 425 °F, burner ≥ medium, 12" skillet);
   - the scheduler inserts **preheat** and **cleaning** ops and detects conflicts, such as two oven temperatures at once or not enough clean spatulas.
-- **Pan-area scaling (R4c F3 prototype):**
+- **Pan-area scaling** (*Settled* by the operator 2026-10-31, #5; G8 v1):
   - round pans record shape, count, and diameter as equipment geometry;
-  - the scale helper computes the exact area ratio from diameter squared and pan count. A requested batter scale that differs from this ratio emits an advisory that depth and bake time may change;
-  - this is not a fit/capacity guarantee or bake-time formula. It never swaps pans or changes a requested scale; a cook must reassess the recipe.
+  - the scale helper computes the exact area ratio from diameter squared and pan count. When the batter scale differs from it, the helper warns that depth and bake time change and **suggests** the area-matched scale ("scale the batter down about 15% for 2 9-inch round pans"); the cook confirms;
+  - this is not a fit/capacity guarantee or bake-time formula. It never swaps pans or changes a requested scale on its own.
 
 ## Equipment
 - **EquipmentType:** an oven, a burner, a stand mixer, a 12" skillet, a 3 qt bowl, a spatula, and so on. Each type has capacity attributes (volume, burner count, rack count) and substitution rules (a 5 qt bowl satisfies a 3 qt requirement).
@@ -292,7 +293,7 @@ erDiagram
 | L2 | Explicit DAG edges, time models, equipment | Scheduler, focus mode, conflict detection |
 | L3 | Uses canonical Products and Implementations; full conversion facts; paraphrased prose | DRY updates, publishing to the commons |
 
-`Implementation.maturity` may record one of these levels; older fixtures without it remain unclassified. An L0 import stores `raw_ingredients` as unparsed strings and its ordered steps as a chain of generic `op` nodes. L0 can be displayed, but expansion (including scaling and shopping-list generation) is refused until ingredients are structured at L1.
+`Implementation.maturity` may record one of these levels; recipes without it remain unclassified (*Settled* by the operator 2026-10-31, #6). An L0 import stores `raw_ingredients` as unparsed strings and its ordered steps as a chain of generic `op` nodes. L0 can be displayed, but expansion (including scaling and shopping-list generation) is refused until ingredients are structured at L1 (*Settled* by the operator 2026-10-31, #6; `raw.json`).
 
 **Lint examples:**
 - "4 cups onions, chopped" is a hidden sub-recipe → extract a `use` of `onion, chopped`.
@@ -335,17 +336,16 @@ The two YAML probes are in `fixtures/probes-yaml/`.
 
 ## Open questions
 Each open question is tracked as an issue; record the outcome here (marked *Settled*) when it closes.
-- **From the fixture probes** ([#8](https://github.com/richard-berg/honest-onions/issues/8); Q numbers refer to the probe headers):
-  - staple Product stubs and where they live (Q6);
-  - source-span addressing without committing source text (Q7);
-  - whether Implementation applicability (minimum or maximum quantity) is declared or derived from equipment capacity (Q8);
-  - one op per mixer speed stage vs one op with stages (Q9);
-  - equipment as named slots per Implementation (Q10);
-  - keeping the as-written unit next to the resolved one (Q11);
-  - side-effect equipment state, e.g. draining hot water warms the bowl (Q14);
-  - how utility inputs such as boiling water scale (Q15);
-  - recording dropped source content (Q17);
-  - compound quantities ("1 cup plus 2 tbsp").
+- **From the fixture probes** (#8, closed 2026-10-31; Q numbers refer to the probe headers). *Settled by use*, as the reviewed fixtures and engines already do it:
+  - Q6: staple Product stubs live in `fixtures/recipes/staples.json` (opaque ids come with #59);
+  - Q7: source spans are `"<source-id> step N"` / `"ing N"` strings in `provenance.spans`; source text is never committed (importers may refine the addressing, #52);
+  - Q8: applicability is declared (`applies` min/max on the Implementation); scaling outside it is an issue, never a silent switch;
+  - Q9: one op per mixer speed stage (the electric-mixer whipped cream); split batches rely on it;
+  - Q10: equipment is named slots per Implementation, referenced by ops' `uses` (the graph check rejects unknown slots);
+  - Q15: utility inputs carry `utility: true` and scale linearly unless `scaling: "fixed"` (the fool's soaking water);
+  - Q17: dropped source content is listed in the source's `dropped` array;
+  - compound quantities: ` + ` notation (see *Units › Notation*).
+  - **Deferred:** Q11, keeping the as-written unit ([#120](https://github.com/richard-berg/honest-onions/issues/120), with the R3 spike); Q14, side-effect equipment state ([#121](https://github.com/richard-berg/honest-onions/issues/121), with the scheduler's equipment slices).
 - **Product taxonomy and state algebra (G13).** This blocks L3. ([#58](https://github.com/richard-berg/honest-onions/issues/58))
 - **Parameterized child prose (G7)** ([#34](https://github.com/richard-berg/honest-onions/issues/34)). Options:
   - template slots bound by the parent (`{ingredients}`, `{vessel}`);

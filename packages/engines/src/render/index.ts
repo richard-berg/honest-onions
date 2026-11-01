@@ -1,4 +1,4 @@
-import { type Implementation, type Node, type Quantity, type StorageEntry, contentId, displayQuantity, displayRational, parseQuantity, parseRate } from "@honestonions/recipe-schema";
+import { type Implementation, type Node, type Quantity, type StorageEntry, contentId, displayQuantity, displayScale, parseQuantity, parseRate } from "@honestonions/recipe-schema";
 import { type Expansion, type Library, type XNode, allergens, dependents, pinLabel, productName, topoOrder, upstream } from "../core/index.ts";
 import { type ShoppingList, shoppingList } from "../scale/index.ts";
 
@@ -120,7 +120,7 @@ function storageText(storage: readonly StorageEntry[] | undefined): string {
 
 /** The whole expanded recipe graph as one flat sequence, labelled by sub-recipe. */
 export function renderExpansion(exp: Expansion, lib: Library): string {
-  const L: string[] = [`# ${lib.implementations.get(exp.root)?.name ?? exp.root} — expanded (scale ×${displayRational(exp.factor)})`];
+  const L: string[] = [`# ${lib.implementations.get(exp.root)?.name ?? exp.root} — expanded (scale ${displayScale(exp.factor)})`];
   if (exp.rounded) L.push(`  ${exp.rounded.param}: asked ${displayQuantity(exp.rounded.asked)}, makes ${displayQuantity(exp.rounded.made)} (whole batches only)`);
   if (exp.selections.length) {
     L.push("", "sub-recipe choices:");

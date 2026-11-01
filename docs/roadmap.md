@@ -37,6 +37,7 @@ The Project is a copy of the Tactus project layout.
   - Fixture work follows [fixture-authoring.md](fixture-authoring.md).
   - When done, comment a short outcome, and update the docs the issue names.
 - **Decision issues:** record their outcome in the design doc they reference (marked *Settled*) before closing.
+- **Settled by use** (operator, 2026-10-31): notation is *Settled* when an engine or lint rule implements it, or a reviewed fixture from a real source exercises it, not by reading the docs alone. Until then it stays *Proposed* and names the issue that will exercise it (control edges: #119 or #28). Fixture reviews start from `pnpm hon check` (lint) and a source check, not a read-through.
 
 ## Decision log
 - **D1 [settled 2026-10-11] Scope staging (G1):**

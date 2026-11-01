@@ -57,7 +57,12 @@ describe("quantity grammar", () => {
     expect(displayQuantity(parseQuantity("175-180 [degF]"))).toBe("175–180 °F");
     expect(displayQuantity(parseQuantity("1 {pinch}"))).toBe("1 pinch");
     expect(displayQuantity(parseQuantity("1 [cup_us] + 2 [tbs_us]"))).toBe("1⅛ cups");
-    expect(displayQuantity(parseQuantity("1 [tbs_us] + 1/2 [tsp_us]"))).toBe("1⅙ tbsp");
+    expect(displayQuantity(parseQuantity("1 [tbs_us] + 1/2 [tsp_us]"))).toBe("about 1⅛ tbsp");
+    // Only halves, thirds, quarters, and eighths are shown; anything else rounds and says "about" (operator, 2026-10-31).
+    expect(displayQuantity(parseQuantity("27/32 [cup_us]"))).toBe("about ⅞ cup");
+    expect(displayQuantity(parseQuantity("11/16 [cup_us]"))).toBe("about ⅔ cup");
+    expect(displayQuantity(parseQuantity("1/16 [tsp_us]"))).toBe("about ⅛ tsp");
+    expect(displayQuantity(parseQuantity("2/3-5/6 [cup_us]"))).toBe("about ⅔–⅞ cup");
     expect(displayQuantity(parseQuantity("3 mo"))).toBe("3 months");
   });
 

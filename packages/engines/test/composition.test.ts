@@ -123,7 +123,7 @@ describe("marinade and batch-searing fixture", () => {
       equivalent: { qty: "~1 [cup_us]", measured: "after" },
     });
     const converted = convertQuantity(parseQuantity("1 {medium-onion}"), parseQuantity("1 [cup_us]"), lib.products.get("onion-yellow")!.conversions!)!;
-    expect(displayQuantity(converted)).toBe("about ¾ cup");
+    expect(displayQuantity(converted)).toBe("about ⅔ cup");
     expect(lintImplementation(chili, lib).filter((s) => s.rule === "equivalent-mismatch")).toEqual([
       { rule: "equivalent-mismatch", severity: "warning", at: "chili-con-carne-batched/onion", message: expect.stringContaining("(the source is +45%)") },
     ]);
@@ -151,9 +151,12 @@ describe("baking pan-area scaling", () => {
 
     const target = { shape: "round" as const, count: "2", diameter: "9 [in_i]" };
     const fullBatch = panAreaScale(source, target, "1");
-    expect(displayRational(fullBatch.factor)).toBe("27/32");
+    // Exact inside; a cook never sees "27/32".
+    expect(fullBatch.factor).toEqual(rat(27, 32));
+    expect(fullBatch.suggestion).toBe("scale the batter down about 15% for 2 9-inch round pans");
     expect(fullBatch.warning).toContain("batter depth will change and bake time needs reassessment");
-    expect(fullBatch.warning).toContain("The selected pan is retained");
+    expect(fullBatch.warning).toContain("The selected pans are kept");
+    expect(fullBatch.warning).not.toMatch(/\d+\/\d+/);
 
     const areaScaledBatch = panAreaScale(source, target, "27/32");
     expect(areaScaledBatch.factor).toEqual(rat(27, 32));
@@ -208,7 +211,7 @@ describe("baking pan-area scaling", () => {
       { shape: "round", count: "1", diameter: "10 [in_i]" },
       "2",
     ).warning;
-    expect(warning).toContain("requested scale 2 does not match the target pan-area factor 1");
+    expect(warning).toContain("the batter scale (×2) doesn't match 1 10-inch round pan (they'd want ×1)");
   });
 
   it("rejects malformed or dimensionally incomparable pan geometry", () => {
@@ -232,7 +235,7 @@ describe("whipped-cream composition", () => {
     expect(exp.selections[0]).toMatchObject({ impl: "whipped-cream-electric-mixer", override: false, problems: [] });
     expect(line(exp, "heavy-cream")).toBe("2 cups");
     expect(line(exp, "sugar-granulated")).toBe("6 tbsp (need 5⅔)");
-    expect(line(exp, "vanilla-extract")).toBe("2 tbsp (need 1⅙)");
+    expect(line(exp, "vanilla-extract")).toBe("2 tbsp (need about 1⅛)");
     expect(shoppingList(exp).optional.map((o) => o.product)).toEqual(["cocoa-powder"]);
     const order = exp.nodes.map((n) => n.path);
     expect(order.indexOf("cream/high")).toBeGreaterThan(order.indexOf("temper"));
@@ -704,7 +707,7 @@ describe("menu composition", () => {
     const exp = expand(lib, MENU);
     const b = exp.batches.find((x) => x.path === STOCK);
     expect(b!.members.map((m) => [m.path, displayQuantity(m.demand)])).toEqual([
-      ["soup/stock", "9/10 qt"],
+      ["soup/stock", "about ⅞ qt"],
       ["main/stock", "1½ qt"],
     ]);
     // 0.9 qt + 1.5 qt = 9.6 cups at 240 g: 2304 g of the 3000 g recipe.
@@ -788,8 +791,8 @@ describe("menu composition", () => {
 
   it("portions: the Product's serving (pie), the menu's own amount (soup), or the recipe's servings (risotto)", () => {
     const exp = expand(lib, MENU);
-    expect(line(exp, "buttermilk")).toBe("3 cups (need 2 17/30)");
-    expect(displayQuantity(node(exp, "soup/broccoli")!.qty!)).toBe("1⅕ lb");
+    expect(line(exp, "buttermilk")).toBe("3 cups (need about 2⅝)");
+    expect(displayQuantity(node(exp, "soup/broccoli")!.qty!)).toBe("about 1¼ lb");
     expect(displayQuantity(node(exp, "main/rice")!.qty!)).toBe("2¼ cups");
     const menu = lib.implementations.get(MENU)!;
     const byServing = { ...menu, id: "menu-soup-servings", nodes: menu.nodes.map((n) => (n.id === "soup" ? { ...n, qty: "1 {serving} per {guest}" } : n)) } as Implementation;

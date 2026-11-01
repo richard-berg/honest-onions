@@ -71,25 +71,38 @@ const NICE: Record<string, string> = Object.fromEntries(
   Object.entries(VULGAR).map(([glyph, [n, d]]) => [`${n}/${d}`, glyph]),
 );
 
-/** Display form: 9/4 -> "2¼"; falls back to "2 7/16". */
+/** Display form: 9/4 -> "2¼". User-facing text only shows denominators 2, 3, 4, and 8; anything else is rounded and marked "about". */
 export function displayRational(r: Rational): string {
+  if (!isKitchen(r)) return `about ${displayRational(roundKitchen(r))}`;
   const whole = r.n / r.d;
   const rest = rat(r.n - whole * r.d, r.d);
   if (rest.n === 0n) return `${whole}`;
-  const frac = NICE[formatRational(rest)];
-  if (frac) return whole === 0n ? frac : `${whole}${frac}`;
-  return whole === 0n ? formatRational(rest) : `${whole} ${formatRational(rest)}`;
+  const frac = NICE[formatRational(rest)]!;
+  return whole === 0n ? frac : `${whole}${frac}`;
 }
 
 export function toNumber(r: Rational): number {
   return Number(r.n) / Number(r.d);
 }
 
-/** Nearest eighth (sixteenth below ⅛), for showing approximate amounts. */
+/** Whole numbers and halves, thirds, quarters, and eighths: the only fractions shown to a cook (operator, 2026-10-31). */
+export const isKitchen = (r: Rational) => [1n, 2n, 3n, 4n, 8n].includes(r.d);
+
+/** Nearest eighth or third, for showing approximate amounts; never rounds a positive amount to 0 (⅛ at least). */
 export function roundKitchen(r: Rational): Rational {
-  const steps = cmp(r, rat(1, 8)) < 0 ? 16n : 8n;
-  const n = (2n * r.n * steps + r.d) / (2n * r.d);
-  return n === 0n ? r : rat(n, steps);
+  if (isKitchen(r)) return r;
+  const near = (steps: bigint) => rat((2n * r.n * steps + r.d) / (2n * r.d), steps);
+  const [e, t] = [near(8n), near(3n)];
+  const dist = (x: Rational) => { const d = sub(x, r); return d.n < 0n ? rat(-d.n, d.d) : d; };
+  const best = cmp(dist(t), dist(e)) < 0 ? t : e;
+  return best.n === 0n && r.n > 0n ? rat(1, 8) : best;
+}
+
+/** A scale factor for a cook: "×2", "×½", or, when it isn't a kitchen fraction, "down about 15%" / "up about 20%" (nearest 5%). */
+export function displayScale(r: Rational): string {
+  if (isKitchen(r)) return `×${displayRational(r)}`;
+  const pct = Math.round(((toNumber(r) - 1) * 100) / 5) * 5;
+  return pct === 0 ? "×1 (about)" : `${pct < 0 ? "down" : "up"} about ${Math.abs(pct)}%`;
 }
 
 export function ceil(r: Rational): Rational {

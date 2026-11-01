@@ -2,12 +2,13 @@
   "format": "recipe-graph/0-draft",
   "fixture": {
     "id": "baking",
-    "status": "draft-1: R4c pan-area scaling exercise; for operator review",
+    "status": "draft-2: R4c F3; checked against the source and operator-reviewed (#5)",
     "exercises": [
       "The existing cornbread uses one 10-inch round skillet; its pan geometry is explicit.",
-      "BraveTart's Devil's Food Cake yields 16 servings across three 8-inch round pans.",
-      "A hypothetical change to two 9-inch pans has area factor 27/32; requesting the full batch warns that batter depth and bake time may change.",
-      "Pan-area scaling is an advisory exact-geometry comparison, not a bake-time formula or a silent pan substitution."
+      "BraveTart's Devil's Food Cake bakes in three 8-inch round pans.",
+      "A change to two 9-inch pans has an exact area factor of 27/32 (internal); the cook sees 'down about 15%', and a full batch warns that batter depth and bake time change.",
+      "Pan-area scaling is advisory: it suggests, the cook confirms; never a bake-time formula or a silent pan substitution.",
+      "Batter held for a second round of baking: storage of 90 min at room temperature."
     ],
     "panAreaExample": {
       "implementation": "devils-food-cake-bravetart",
@@ -33,7 +34,7 @@
       "id": "devils-food-cake",
       "name": "Devil's food cake",
       "allergens": ["dairy", "egg", "gluten", "wheat"],
-      "conversions": [{ "qty": "1 {serving}", "equals": "1/16 {cake}", "provenance": { "spans": ["src-devils-food yield"] } }]
+      "conversions": [{ "qty": "1 {serving}", "equals": "1/16 {cake}", "provenance": { "authored": ["qty", "equals"], "note": "The archived page gives no yield; 16 slices is the fixture's estimate." } }]
     },
     { "id": "cake-frosting", "name": "cake frosting" },
     { "id": "chocolate-wafer-crumbs", "name": "chocolate wafer crumbs", "allergens": ["gluten", "wheat"] }
@@ -47,22 +48,25 @@
       "provenance": {
         "status": "paraphrased",
         "hadPrimarySource": [{ "ref": "src-devils-food" }],
-        "authored": ["equipment.cake_pans.shape", "equipment.cake_pans.count", "fixture.panAreaExample"]
+        "authored": ["equipment.cake_pans.shape", "products.devils-food-cake.conversions", "fixture.panAreaExample"]
       },
       "equipment": {
         "oven": { "type": "oven" },
         "pot": { "type": "stainless-steel-pot", "capacity": "5 [qt_us]" },
+        "burner": { "type": "burner" },
         "cake_pans": {
           "type": "round-cake-pan",
           "shape": "round",
           "count": "3",
           "diameter": "8 [in_i]",
           "depth": "3 [in_i]",
-          "lining": "parchment",
+          "lining": "parchment, greased with pan spray",
           "note": "The source allows 2-inch-deep pans but reports more doming and less rise; three-inch depth is preferred."
         },
         "rack": { "type": "wire-rack" },
-        "cake_turntable": { "type": "cake-turntable" }
+        "cake_turntable": { "type": "cake-turntable" },
+        "spatula": { "type": "offset-spatula" },
+        "fridge": { "type": "refrigerator" }
       },
       "nodes": [
         { "id": "butter", "kind": "input", "product": "butter-unsalted", "qty": "340 g", "provenance": { "spans": ["src-devils-food ing 1"] } },
@@ -81,8 +85,11 @@
           "kind": "op",
           "technique": "melt",
           "in": ["butter", "coffee"],
-          "uses": ["pot"],
-          "text": "Warm the butter and brewed coffee together in the pot until the butter melts."
+          "uses": ["pot", "burner"],
+          "settings": { "burner": "low" },
+          "text": "Warm the butter and brewed coffee together in the pot until the butter melts, then take it off the heat.",
+          "time": { "attention": "intermittent", "endpoint": { "sensory": "butter melted" } },
+          "provenance": { "spans": ["src-devils-food step 2"] }
         },
         {
           "id": "mix",
@@ -99,7 +106,8 @@
           "technique": "portion",
           "in": ["mix"],
           "uses": ["cake_pans"],
-          "text": "Divide the batter evenly among the prepared pans, about 23 ounces in each.",
+          "text": "Divide the batter evenly among the prepared pans, about 23 ounces in each. Batter waiting for a free pan keeps up to 90 minutes at room temperature, though it rises a little less.",
+          "storage": [{ "max": "90 min", "note": "batter held at room temperature for a second round of baking; slightly less rise" }],
           "provenance": { "spans": ["src-devils-food step 3"] }
         },
         {
@@ -108,10 +116,10 @@
           "technique": "bake",
           "in": ["portion"],
           "uses": ["cake_pans", "oven"],
-          "settings": { "oven": "350 [degF]" },
-          "text": "Bake until the layers are set but still yield slightly to a light touch.",
-          "time": { "attention": "passive", "duration": "30 min", "endpoint": { "sensory": "set layers with a slight impression under light touch" } },
-          "provenance": { "spans": ["src-devils-food step 3"] }
+          "settings": { "oven": "350 [degF]", "rack": "lower-middle" },
+          "text": "Bake until the layers are firm but a fingertip still leaves an impression in the puffy crust; a toothpick should come out with a few crumbs.",
+          "time": { "attention": "passive", "duration": "~30 min", "endpoint": { "sensory": "firm, but a fingertip leaves an impression; a few crumbs on a toothpick" } },
+          "provenance": { "spans": ["src-devils-food step 1", "src-devils-food step 3"] }
         },
         {
           "id": "cool",
@@ -120,7 +128,7 @@
           "actor": "food",
           "in": ["bake"],
           "uses": ["cake_pans", "rack"],
-          "text": "Cool the layers in their pans before turning them out.",
+          "text": "Cool the layers in their pans, then loosen the edges, turn them out onto the rack, peel off the parchment, and set them right side up.",
           "time": { "attention": "passive", "duration": "1 h" },
           "provenance": { "spans": ["src-devils-food step 4"] }
         },
@@ -128,10 +136,10 @@
           "id": "frosting",
           "kind": "use",
           "product": "cake-frosting",
-          "qty": "1",
+          "qty": "6-7 [cup_us]",
           "measured": "after",
           "select": { "buy": {} },
-          "note": "One recipe quantity of chocolate Swiss buttercream or another frosting; the cake source refers to a separate frosting recipe.",
+          "note": "The source calls for its own Chocolate Swiss Buttercream recipe, or 6-7 cups of another frosting; the buttercream isn't a fixture yet, so this pins a purchase.",
           "provenance": { "spans": ["src-devils-food ing 12"] }
         },
         {
@@ -144,17 +152,73 @@
           "provenance": { "spans": ["src-devils-food ing 13"] }
         },
         {
-          "id": "assemble",
+          "id": "frost",
           "kind": "op",
-          "technique": "assemble",
-          "in": ["cool", "frosting", "crumbs"],
-          "uses": ["cake_turntable"],
-          "text": "Stack the layers with frosting between them, coat the exterior, and optionally finish it with the wafer crumbs.",
-          "time": { "attention": "active", "duration": "30 min" },
-          "provenance": { "spans": ["src-devils-food step 5", "src-devils-food step 6"] }
+          "technique": "frost",
+          "in": ["cool", "frosting"],
+          "uses": ["cake_turntable", "spatula"],
+          "text": "Level the layers. Stack them on the turntable with exactly 1 cup of frosting spread edge to edge on each, then coat the sides with another cup, as smoothly as you can.",
+          "time": { "attention": "active" },
+          "provenance": { "spans": ["src-devils-food step 5"] }
+        },
+        {
+          "id": "chill",
+          "kind": "op",
+          "technique": "chill",
+          "actor": "food",
+          "in": ["frost"],
+          "uses": ["fridge"],
+          "text": "Refrigerate until the frosting is firm.",
+          "time": { "attention": "passive", "duration": "~30 min", "endpoint": { "sensory": "frosting hardened" } },
+          "provenance": { "spans": ["src-devils-food step 6"] }
+        },
+        {
+          "id": "coat_crumbs",
+          "kind": "op",
+          "technique": "coat",
+          "optional": true,
+          "in": ["chill", "crumbs"],
+          "text": "Press the cookie crumbs over the outside of the chilled cake.",
+          "time": { "attention": "active" },
+          "provenance": { "spans": ["src-devils-food step 6"] }
+        },
+        {
+          "id": "temper",
+          "kind": "op",
+          "technique": "rest",
+          "actor": "food",
+          "in": ["coat_crumbs"],
+          "text": "Let the cake come back to cool room temperature before serving.",
+          "time": { "attention": "passive", "endpoint": { "sensory": "cool room temperature" } },
+          "provenance": { "spans": ["src-devils-food step 7"] }
         }
       ],
-      "outputs": { "out": { "from": "assemble", "vessel": "cake_turntable" } }
+      "outputs": {
+        "out": {
+          "from": "temper",
+          "storage": [
+            { "condition": "cool room temperature, under a cake dome", "max": "24 h", "note": "whole frosted cake" },
+            { "condition": "cool room temperature, slices wrapped individually", "max": "3 d", "note": "after cutting, up to 3 days more" }
+          ],
+          "provenance": { "spans": ["src-devils-food step 7"] }
+        }
+      }
     }
-  ]
+  ],
+  "expect": {
+    "scale": [
+      { "case": "three 8-inch pans → two 9-inch pans, full batch", "then": "advisory: suggests 'scale the batter down about 15% for 2 9-inch round pans' (exact factor 27/32, never shown) and warns that batter depth and bake time change; the pans are kept" },
+      { "case": "three 8-inch pans → two 9-inch pans, batter at the area factor", "then": "no warning" },
+      { "case": "cornbread ×2 in the same 10-inch skillet", "then": "warns: the batter scale (×2) doesn't match 1 10-inch round pan (they'd want ×1)" }
+    ],
+    "schedule": [
+      { "case": "fewer pans than layers", "then": "the batter waiting for a pan keeps 90 min at room temperature (slightly less rise), so a cook with one or two pans can bake in rounds" }
+    ],
+    "open": [],
+    "resolved": [
+      "Source re-checked against the Internet Archive capture (2026-10-31): the frosting is the source's 6-7 cups (not '1' recipe), assembly is frost → chill ~30 min → optional crumb coat → back to cool room temperature (no invented 30-minute step), and the low heat, rack position, batter hold, and storage come from the source. The 16-serving yield isn't in the capture and is marked authored.",
+      "Operator (2026-10-31, #5; G8 v1): pan-area scaling is advisory. The helper warns when the batter scale doesn't fit the pans and suggests the area-matched scale; the cook confirms. It never swaps pans, guarantees a fit, or changes bake time.",
+      "Operator (2026-10-31, #5): no figure a cook sees uses a fraction outside halves, thirds, quarters, and eighths (no '27/32'); scale factors read as '×2' or 'down about 15%'. This holds for the whole app, not just the pan helper."
+    ]
+  }
 }

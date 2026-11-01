@@ -25,6 +25,9 @@
 #   Q16 Ratio groups: declare emulsion-critical inputs as a group that scales together and rounds jointly
 #       (this draft: `ratio_group`), vs per-input rounding plus a lint.
 #   Q17 Dropped source content: brand recommendations are dropped; record the drop in provenance?
+#
+# Status (2026-10-31, #8): Q15 and Q17 are settled by use in fixtures/recipes (see domain-model.md ›
+# Open questions); Q14 is deferred to #121. Q12, Q13, Q16 were settled 2026-10-11.
 
 format: recipe-graph/0-draft
 fixture: carbonara

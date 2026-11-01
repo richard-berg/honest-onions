@@ -1,4 +1,4 @@
-import { type Rational, ONE, add, cmp, displayRational, div, formatRational, mul, parseRational, roundKitchen } from "./rational.ts";
+import { type Rational, ONE, add, cmp, displayRational, div, formatRational, isKitchen, mul, parseRational, roundKitchen } from "./rational.ts";
 import { type Dimension, isNamedUnit, unitDef } from "./units.ts";
 
 /**
@@ -182,7 +182,9 @@ function collapse(q: Quantity): Quantity {
 export function displayQuantity(q: Quantity): string {
   return collapse(q).terms
     .map((raw) => {
-      const t = raw.approx ? { ...raw, lo: roundKitchen(raw.lo), ...(raw.hi ? { hi: roundKitchen(raw.hi) } : {}) } : raw;
+      // A value only a computer could measure (27/32 cup) is shown rounded, as "about".
+      const rough = raw.approx || !isKitchen(raw.lo) || (raw.hi !== undefined && !isKitchen(raw.hi));
+      const t = rough ? { ...raw, approx: true, lo: roundKitchen(raw.lo), ...(raw.hi ? { hi: roundKitchen(raw.hi) } : {}) } : raw;
       const big = t.hi ?? t.lo;
       const many = cmp(big, { n: 1n, d: 1n }) > 0;
       let n = displayRational(t.lo) + (t.hi ? `–${displayRational(t.hi)}` : "");

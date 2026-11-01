@@ -2,7 +2,7 @@
   "format": "recipe-graph/0-draft",
   "fixture": {
     "id": "raw",
-    "status": "draft-1: R4c L0 raw import; for operator review",
+    "status": "draft-2: R4c F4; operator-reviewed (#6)",
     "exercises": [
       "The flaky buttermilk biscuits are imported at L0 with unparsed ingredient lines and a linear step chain.",
       "L0 remains displayable but cannot be expanded, scaled, or converted into a shopping list until its ingredients are structured."
@@ -95,12 +95,26 @@
           "kind": "op",
           "technique": "step",
           "after": ["cut"],
-          "text": "Brush with the reserved melted butter and bake until the biscuits are tall and golden.",
-          "time": { "attention": "passive", "duration": "16-20 min" },
-          "provenance": { "spans": ["src-biscuits-raw step 4"] }
+          "text": "Brush with the reserved melted butter and bake until the tops are golden brown, turning the sheet halfway through.",
+          "time": { "attention": "passive", "duration": "22-25 min" },
+          "provenance": { "spans": ["src-biscuits-raw step 4", "src-biscuits-raw step 5"] }
         }
       ],
       "outputs": { "out": { "from": "bake" } }
     }
-  ]
+  ],
+  "expect": {
+    "expand": [
+      { "case": "biscuits-flaky-buttermilk-l0", "then": "refused with the issue 'L0 raw imports cannot be expanded or scaled; parse ingredients to reach L1 first': no steps, no shopping list" }
+    ],
+    "lint": [
+      { "rule": "maturity-l1", "at": "biscuits-flaky-buttermilk-l0", "suggest": "parse the 8 raw ingredient lines into quantities, units, and resolved Products" },
+      { "rule": "maturity-l2", "at": "biscuits-flaky-buttermilk-l0", "suggest": "add ingredient-to-operation edges, time models, and equipment" }
+    ],
+    "open": [],
+    "resolved": [
+      "Operator (2026-10-31, #6): expanding an L0 recipe is refused (no scaling, no shopping list) until its ingredients are parsed to L1; display still works.",
+      "Operator (2026-10-31, #6): Implementation.maturity stays optional; recipes without it are unclassified."
+    ]
+  }
 }

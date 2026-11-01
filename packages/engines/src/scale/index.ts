@@ -10,6 +10,7 @@ import {
   convertQuantity,
   displayQuantity,
   displayRational,
+  displayScale,
   div,
   isNamedUnit,
   measureKey,
@@ -47,13 +48,15 @@ export interface RoundPanSet {
 }
 
 export interface PanAreaScale {
-  /** The exact ingredient-scale factor that preserves batter depth in the target pans. */
+  /** The exact ingredient-scale factor that preserves batter depth in the target pans (internal; never shown as is). */
   readonly factor: Rational;
+  /** For the cook, when the requested scale changes batter depth: scale the batter by the area instead ("down about 15%"). The cook confirms. */
+  readonly suggestion?: string;
   /** Present when the requested scale changes batter depth and may change bake time. */
   readonly warning?: string;
 }
 
-/** Suggests a scale from round-pan area; it never changes the selected pans or bake time. */
+/** Suggests a scale from round-pan area (G8 v1: advisory, the cook confirms); it never changes the selected pans or bake time. */
 export function panAreaScale(source: RoundPanSet, target: RoundPanSet, requestedScale: string): PanAreaScale {
   const panCount = (count: string) => {
     if (!/^[1-9]\d*$/.test(count)) throw new Error(`pan count must be a positive integer: ${count}`);
@@ -68,11 +71,17 @@ export function panAreaScale(source: RoundPanSet, target: RoundPanSet, requested
     rat(panCount(target.count), panCount(source.count)),
     mul(diameterRatio, diameterRatio),
   );
+  const size = (d: string) => {
+    const t = parseQuantity(d).terms[0]!;
+    return t.unit === "[in_i]" && !t.hi ? `${displayRational(t.lo)}-inch` : displayQuantity(parseQuantity(d));
+  };
+  const pans = (p: RoundPanSet) => `${p.count} ${size(p.diameter)} round pan${p.count === "1" ? "" : "s"}`;
   return cmp(requested, factor) === 0
     ? { factor }
     : {
         factor,
-        warning: `requested scale ${displayRational(requested)} does not match the target pan-area factor ${displayRational(factor)}; batter depth will change and bake time needs reassessment. The selected pan is retained.`,
+        suggestion: `scale the batter ${displayScale(factor)} for ${pans(target)}`,
+        warning: `the batter scale (${displayScale(requested)}) doesn't match ${pans(target)} (they'd want ${displayScale(factor)}); batter depth will change and bake time needs reassessment. The selected pans are kept.`,
       };
 }
 

@@ -258,6 +258,8 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
 - **G8. Scaling non-linearity** ([#5](https://github.com/richard-berg/honest-onions/issues/5)).
   - Problem areas: baking chemistry, pan geometry and bake time, seasoning, and discrete units (eggs).
   - **v1:** linear by default, with rules declared by the child (fixed, step-function, round to a practical unit) and warnings. Make no accuracy promises for baking scale-ups.
+  - **Pan geometry, v1** (*Settled* by the operator 2026-10-31, [#5](https://github.com/richard-berg/honest-onions/issues/5)): advisory. The app warns when the batter scale doesn't fit the pans and suggests the area-matched scale; the cook confirms. It never changes pans or bake time.
+  - **Numbers a cook sees** (*Settled* by the operator 2026-10-31, #5): only halves, thirds, quarters, and eighths, or a rounded percentage ("scale down about 15%"), never a figure like 27/32. See [domain model › Units](domain-model.md#quantities-units-and-scaling).
 - **G9. Equipment entry burden** ([#110](https://github.com/richard-berg/honest-onions/issues/110)). Users won't enter an inventory. Offer kitchen profile templates ("typical US apartment kitchen") with quick edits, and infer from Cooks where possible.
 - **G10. Timing-model data sparsity** ([#111](https://github.com/richard-berg/honest-onions/issues/111)).
   - Per-user models need a lot of data.
