@@ -1,5 +1,5 @@
 import { type Implementation, type Node, convertQuantity, displayQuantity, parseQuantity } from "@honestonions/recipe-schema";
-import { type Library, conversionsOf, dependencies, nodeOfRef, refOf } from "../core/index.ts";
+import { type Library, conversionsOf, nodeOfRef, refOf } from "../core/index.ts";
 
 /** A rule's finding. Errors make a recipe wrong; warnings ask the author to decide (fix, or record it in `expect.lint`). */
 export interface Suggestion {
@@ -85,20 +85,22 @@ const doubleUse: Rule = {
   },
 };
 
-/** finish-together links two ops that must end at the same moment; neither can depend on the other. */
+/** finish-together links two ops that must end at the same moment; neither can wait for the other to finish. */
 const impossibleControl: Rule = {
   id: "impossible-control",
   severity: "error",
   check(impl) {
     const byId = new Map(impl.nodes.map((n) => [n.id, n]));
+    // Only finish-to-start edges (data and `after`); a start-when only orders starts, so its ops can still finish together.
+    const finishDeps = (n: Node) => [...("in" in n ? (n.in ?? []).map((i) => nodeOfRef(refOf(i))) : []), ...(n.kind === "op" ? (n.after ?? []) : [])];
     const ancestors = (id: string): Set<string> => {
       const seen = new Set<string>();
-      const stack = [...dependencies(byId.get(id)!)];
+      const stack = [...finishDeps(byId.get(id)!)];
       while (stack.length) {
         const d = stack.pop()!;
         if (seen.has(d) || !byId.has(d)) continue;
         seen.add(d);
-        stack.push(...dependencies(byId.get(d)!));
+        stack.push(...finishDeps(byId.get(d)!));
       }
       return seen;
     };

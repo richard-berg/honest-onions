@@ -98,7 +98,7 @@ export function renderImplementation(impl: Implementation, lib: Library): string
   let i = 0;
   for (const n of topoOrder(impl.nodes)) {
     if (n.kind !== "op") continue;
-    const extra = [n.when ? `only if ${Object.entries(n.when).map(([k, v]) => `${k} ∈ ${[v].flat().join("/")}`).join(", ")}` : "", endpointText(n), storageText(n.storage)].filter(Boolean);
+    const extra = [n.when ? `only if ${Object.entries(n.when).map(([k, v]) => `${k} ∈ ${[v].flat().join("/")}`).join(", ")}` : "", ...controlText(n.kind === "op" ? n.control : undefined), endpointText(n), storageText(n.storage)].filter(Boolean);
     L.push(`     ${String(++i).padStart(2)}. ${fillText(n.text, impl, lib)}${timeText(n)}${n.optional ? " (optional)" : ""}`);
     for (const e of extra) L.push(`         ${e}`);
   }
@@ -107,6 +107,11 @@ export function renderImplementation(impl: Implementation, lib: Library): string
     L.push(`   output ${port} ← ${out.from}${keeps ? `; ${keeps}` : ""}`);
   }
   return L.join("\n");
+}
+
+/** Control edges, for a reader: list order alone hides them (a step listed late may start early). */
+function controlText(control: readonly ({ type: "start-when"; from: string; state: string } | { type: "finish-together"; with: string })[] | undefined): string[] {
+  return (control ?? []).map((c) => (c.type === "start-when" ? `⇢ starts when ${c.from} is ${c.state}` : `⇉ finishes together with ${c.with}`));
 }
 
 function storageText(storage: readonly StorageEntry[] | undefined): string {
@@ -177,6 +182,7 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
     L.push(`  ${String(++i).padStart(2)}. ${where}${text}${timeText(n.node, n.state)}`);
     const ins = n.inputs.map((e) => edgeText(e, exp)).join(", ");
     if (ins) L.push(`      ← ${ins}`);
+    for (const c of controlText(n.control)) L.push(`      ${c}`);
   }
   const skipped = exp.dropped.filter((d) => d.reason === "state-guard");
   if (skipped.length) L.push("", "skipped by state: " + skipped.map((d) => d.path).join(", "));

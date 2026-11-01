@@ -54,7 +54,7 @@ describe("pasta: data edges, no-wait storage, and interjections", () => {
     }
   });
 
-  it("control edges survive expansion (no fixture has a genuine one yet; see #2)", () => {
+  it("control edges survive expansion (synthetic; the jollof fixture has the real ones)", () => {
     const op = (id: string, extra: object = {}) => ({ id, kind: "op" as const, technique: "x", text: id, ...extra });
     const sync: Implementation = {
       id: "sync",
@@ -74,6 +74,37 @@ describe("pasta: data edges, no-wait storage, and interjections", () => {
     expect(exp.issues).toEqual([]);
     expect(exp.nodes.find((n) => n.path === "chicken")?.control).toEqual([{ type: "finish-together", with: "rice" }]);
     expect(exp.nodes.find((n) => n.path === "onion")?.control).toEqual([{ type: "start-when", from: "oil", state: "shimmering" }]);
+  });
+});
+
+describe("jollof: genuine control edges from a real source (#119)", () => {
+  const jollof = lib.implementations.get("jollof-chicken-thighs")!;
+  const op = (id: string) => jollof.nodes.find((n) => n.id === id)!;
+
+  it("finishes the chicken with the rice, and starts the chicken when the rice goes in the oven", () => {
+    expect(op("roast_chicken")).toMatchObject({ control: [{ type: "finish-together", with: "bake_rice" }] });
+    expect(op("salt_chicken")).toMatchObject({ control: [{ type: "start-when", from: "bake_rice", state: "in the oven" }] });
+    // "Once the sauce is done reducing" is the end of the simmer: a plain after, not a start-when.
+    expect(op("toast_rice")).toMatchObject({ after: ["simmer_sauce"] });
+    expect(op("toast_rice")).not.toHaveProperty("control");
+    // Starting later doesn't stop two ops finishing together, so the lint accepts it.
+    expect(lintImplementation(jollof, lib)).toEqual([]);
+
+    const exp = expand(lib, jollof.id);
+    expect(exp.nodes.find((n) => n.path === "roast_chicken")?.control).toEqual([{ type: "finish-together", with: "bake_rice" }]);
+    expect(exp.nodes.find((n) => n.path === "salt_chicken")?.control).toEqual([{ type: "start-when", from: "bake_rice", state: "in the oven" }]);
+    const text = renderExpansion(exp, lib);
+    expect(text).toContain("⇢ starts when bake_rice is in the oven");
+    expect(text).toContain("⇉ finishes together with bake_rice");
+  });
+
+  it("reports that a spice mix in parts can't be sized from a demand in grams", () => {
+    const exp = expand(lib, jollof.id);
+    expect(exp.issues).toEqual(["spice: jollof-spice-mix: demand 15 g not comparable with batch 43/2 {part}"]);
+    // The mix itself is fine on its own, in parts.
+    const mix = expand(lib, "jollof-spice-mix", { includeOptional: true });
+    expect(mix.issues).toEqual([]);
+    expect(line(mix, "ginger-ground")).toBe("4 parts");
   });
 });
 

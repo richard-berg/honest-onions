@@ -69,6 +69,16 @@ describe("impossible-control", () => {
     const i = impl([op("a", []), op("b", [], { control: [{ type: "finish-together", with: "a" }] }), op("last", ["a", "b"])]);
     expect(rules(i)).toEqual([]);
   });
+
+  it("allows finish-together after a start-when: starting later doesn't stop the ops finishing together", () => {
+    const i = impl([
+      op("bake", []),
+      op("sear", [], { control: [{ type: "start-when", from: "bake", state: "in the oven" }] }),
+      op("roast", ["sear"], { control: [{ type: "finish-together", with: "bake" }] }),
+      op("last", ["bake", "roast"]),
+    ]);
+    expect(rules(i)).toEqual([]);
+  });
 });
 
 describe("unconsumed-port and unconsumed-rest", () => {
