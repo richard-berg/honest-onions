@@ -137,7 +137,8 @@ erDiagram
 - **What it is:** a controlled vocabulary of cooking verbs (`sweat`, `whip`, `baste`, `sear`, `fold`, `transfer`…).
 - **Each entry has:**
   - **parameter slots** (e.g. `baste(target, frequency)`);
-  - defaults for attention class and duration model;
+  - defaults for attention class and duration model, and for an intermittent step, its polling: a typical check interval and time per check (*Settled* by the operator 2026-11-01, #123);
+  - whether it must **never be left unattended** (broil, deep-fry, flambé, caramel), whatever the equipment allows (#123);
   - typical equipment;
   - pre- and postconditions (e.g. postcondition "surface browned");
   - synonyms for LLM normalization.
@@ -217,7 +218,10 @@ erDiagram
   - `active`: hands busy;
   - `passive`: walk away;
   - `intermittent`: "stir occasionally", with a polling interval and a per-poll cost.
-  - **Cook load** (*Settled* by the operator 2026-10-31, #24): the scheduler treats the cook as a resource with 100% capacity. Each step takes a share for its whole duration: `active` 100% (even the best prep cook chops one thing at a time), `passive` 0%, `intermittent` the per-poll cost ÷ the poll interval (tossing a pan 10 s every minute ≈ 17%, so an experienced cook can run five). The per-user multipliers (G10) scale poll costs as well as durations. Summing shares assumes polls don't collide; focus mode staggers the prompts. *Open:* where the per-poll cost comes from and an explicit load override ([#123](https://github.com/richard-berg/honest-onions/issues/123)); fixtures write `polls` or `poll_every` only.
+  - **Cook load** (*Settled* by the operator 2026-10-31, #24): the scheduler treats the cook as a resource with 100% capacity. Each step takes a share for its whole duration: `active` 100% (even the best prep cook chops one thing at a time), `passive` 0%, `intermittent` the per-poll cost ÷ the poll interval (tossing a pan 10 s every minute ≈ 17%, so an experienced cook can run five). The per-user multipliers (G10) scale poll costs as well as durations. Summing shares assumes polls don't collide; focus mode staggers the prompts.
+    - **Polling data** (*Settled* by the operator 2026-11-01, #123): the check interval and the time per check default from the op's Technique in the lexicon; an op may override them with `poll_every` (an interval) or `polls` (a count spread over the duration), and `poll_cost` (*Proposed* until [#124](https://github.com/richard-berg/honest-onions/issues/124) and [#31](https://github.com/richard-berg/honest-onions/issues/31) implement it). An intermittent op whose Technique has no polling defaults is an issue, and the scheduler assumes 100% (over-reserving the cook is safer than double-booking).
+    - **No `load` field:** polls express any share (40% is 24 s of every minute) and also give focus mode its reminders; two notations for one fact would conflict. An editor may offer an attention slider that writes the interval.
+    - A step that leaves the hands mostly free but **keeps the cook at the stove** (deep-frying, watching caramel) is a station restriction, not a share ([#27](https://github.com/richard-berg/honest-onions/issues/27)).
 - **Duration:**
   - a range or distribution (min / typical / max, or distribution parameters);
   - **a function of quantity:** constant, linear, or batched (capacity C per batch, time per batch, optional overhead per batch).
@@ -243,15 +247,17 @@ erDiagram
 - **Equipment state:**
   - ops declare equipment with properties (oven @ 425 °F, burner ≥ medium, 12" skillet);
   - the scheduler inserts **preheat** and **cleaning** ops and detects conflicts, such as two oven temperatures at once or not enough clean spatulas.
-  - **Unattended** (*Settled* by the operator 2026-10-31, #24): a passive step may run while the cook is away (outside the Cook's availability windows) only if all its equipment is unattended-safe: the fridge, the freezer, and the counter by default. Heat appliances need an explicit flag (a slow cooker, a bread machine, or an oven if the household allows it). *Open:* where the flag lives ([#123](https://github.com/richard-berg/honest-onions/issues/123)).
+  - **Unattended** (*Settled* by the operator 2026-10-31, #24; revised 2026-11-01, #123): leaving a step alone needs two things.
+    - **Safe to leave:** a passive step may run while the cook is away (outside the Cook's availability windows) only if all its equipment is unattended-safe and its Technique isn't marked *never unattended*. EquipmentType carries `unattended`: true for the fridge, the freezer, the counter, and self-limiting appliances (slow cooker, rice cooker, bread machine); false for the oven, stovetop, and grill. A household's EquipmentItem may override it (some households leave a low oven on). There is no per-op flag until a fixture finds a hazard its Technique doesn't carry.
+    - **Someone to stop it:** the end of a passive step is a moment the cook must be present (taking the pie out), unless the step's duration range can stretch until the cook is back. A fridge chill of "2 h to overnight" or a marinade of "1–12 h" stretches; a 25-minute bake doesn't.
 - **Pan-area scaling** (*Settled* by the operator 2026-10-31, #5; G8 v1):
   - round pans record shape, count, and diameter as equipment geometry;
   - the scale helper computes the exact area ratio from diameter squared and pan count. When the batter scale differs from it, the helper warns that depth and bake time change and **suggests** the area-matched scale ("scale the batter down about 15% for 2 9-inch round pans"); the cook confirms;
   - this is not a fit/capacity guarantee or bake-time formula. It never swaps pans or changes a requested scale on its own.
 
 ## Equipment
-- **EquipmentType:** an oven, a burner, a stand mixer, a 12" skillet, a 3 qt bowl, a spatula, and so on. Each type has capacity attributes (volume, burner count, rack count) and substitution rules (a 5 qt bowl satisfies a 3 qt requirement).
-- **EquipmentItem:** a household's inventory (count, attributes). It is seeded from kitchen-profile templates (G9).
+- **EquipmentType:** an oven, a burner, a stand mixer, a 12" skillet, a 3 qt bowl, a spatula, and so on. Each type has capacity attributes (volume, burner count, rack count), substitution rules (a 5 qt bowl satisfies a 3 qt requirement), and whether it is safe to leave running unattended (*Time model › Equipment state › Unattended*).
+- **EquipmentItem:** a household's inventory (count, attributes, and an `unattended` override). It is seeded from kitchen-profile templates (G9).
 
 ## Household
 - Members and roles.
@@ -270,7 +276,8 @@ erDiagram
   - the scale or demanded quantity;
   - the **serve-by deadline**;
   - choice bindings, each with who made it (a parent recipe, the cook, a preference, or the default; see *Choices*);
-  - an equipment snapshot;
+  - an equipment snapshot, with each item's `unattended` resolved (type default, then household override);
+  - the **lexicon version**: the content id of the Technique lexicon whose defaults (polling, attention, duration, never unattended) the schedule used (*Settled* by the operator 2026-11-01, #123). Lexicon defaults live outside the recipe's Version, so without it a Cook couldn't reproduce its schedule;
   - the cook or cooks (one in v1);
   - the cook's **availability windows** (*Settled* by the operator 2026-10-31, #24): a list of `[start, end]` times when the cook can be in the kitchen ("today 5–7 pm", "Sunday 2–6 pm"). The default is one unbounded window ending at the deadline. An earliest start is the one-window case;
   - the **schedule mode**: `jit` or `relaxed` (see *Schedule*).
@@ -280,7 +287,7 @@ erDiagram
     - each edge's wait (the consumer's start − the producer's end) is between 0 and the storage `max` for the chosen condition;
     - equipment capacities and states hold;
     - the cook's load (*Time model › Cook load*) never exceeds 100%;
-    - every step with a nonzero load lies inside one availability window. Passive steps may run outside the windows only on unattended-safe equipment (*Equipment state*);
+    - every step with a nonzero load lies inside one availability window. Passive steps may run outside the windows only if they are safe to leave, and their end needs the cook present unless their duration can stretch until the cook is back (*Equipment state › Unattended*);
     - outputs are ready by their serve-by times.
   - Among valid schedules it minimizes these **goals**:
     - **Freshness** F = Σ (wait ÷ storage `max`) over edges between ops whose `max` is finite and nonzero: the share of each intermediate's storage life spent waiting. Thirty minutes costs stock (7 d) almost nothing and whipped cream (2 h) a quarter. Food that *improves* with time (a stew, a cold-fermented dough) isn't a freshness case: it is a minimum duration or a required state in the recipe.
