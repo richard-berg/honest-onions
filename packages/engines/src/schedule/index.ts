@@ -22,10 +22,12 @@
  * before a placed task starts, so those are the only candidates. Among ready groups, a priority rule
  * picks which one gets the latest slot:
  * - `perishable`: the shortest storage limit on its outgoing edges first (short waits: F);
- * - `critical`: the longest chain of work before it first (a late first step: S).
+ * - `critical`: the longest chain of work before it first (a late first step: S);
+ * - `heat`: the longest hold on a stateful item first (a 24-hour bath), then as `perishable`, so short
+ *   runs at other states fit around it and runs at the same state share it (#10).
  * Ties go to the smaller node path, so the result is deterministic. Relaxed mode then looks for the
  * latest slot (in 1-minute steps, up to 12 h earlier, within storage limits and the window) that keeps
- * every 20-minute window's cook load at or under 70%, and falls back to the plain latest slot. Both
+ * every 20-minute window's cook load at or under 70%, and falls back to the plain latest slot. All
  * rules run; the timeline keeps the better by the mode's goals in order, with the settled tolerance.
  */
 import { type Implementation, type Quantity, type StorageEntry, parsePer, parseQuantity, termToBase } from "@honestonions/recipe-schema";
@@ -161,7 +163,7 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
   const forced = new Map<string, number>();
   const groups = buildGroups(ops, forced);
   let best: { placed: Placed[]; goals: Goals } | undefined;
-  for (const rule of ["perishable", "critical"] as const) {
+  for (const rule of ["perishable", "critical", "heat"] as const) {
     const placed = place(ops, groups, rule, mode, opts.available?.[0], stateful);
     const goals = measure(ops, placed);
     if (!best || compareGoals(mode, goals, best.goals) < 0) best = { placed, goals };
@@ -515,14 +517,18 @@ function buildGroups(ops: Map<string, Op>, forced: Map<string, number>): Group[]
 
 // ---- placement ----
 
-function place(ops: Map<string, Op>, groups: readonly Group[], rule: "perishable" | "critical", mode: Mode, windowStart: number | undefined, stateful: StatefulLanes): Placed[] {
+function place(ops: Map<string, Op>, groups: readonly Group[], rule: "perishable" | "critical" | "heat", mode: Mode, windowStart: number | undefined, stateful: StatefulLanes): Placed[] {
   const groupOf = new Map<string, Group>();
   for (const g of groups) for (const p of g.offsets.keys()) groupOf.set(p, g);
   const head = heads(ops);
   const groupHead = (g: Group) => Math.max(...[...g.offsets].map(([p, off]) => head.get(p)! + off));
   const perish = (g: Group) =>
     Math.min(Infinity, ...[...g.offsets.keys()].flatMap((p) => [...ops.get(p)!.succs.filter((s) => groupOf.get(s.op) !== g).map((s) => s.max ?? Infinity), ops.get(p)!.deadline?.max ?? Infinity]).filter((m) => m > 0));
-  const priority = (g: Group): number[] => (rule === "perishable" ? [perish(g), -groupHead(g)] : [-groupHead(g)]);
+  // How long the group holds stateful items (an oven, a water bath): the longest goes first, so short runs at
+  // other states fit around it and runs at its state can share it.
+  const heatHeld = (g: Group) => [...g.offsets.keys()].reduce((s, p) => s + (ops.get(p)!.heat.length ? ops.get(p)!.dur : 0), 0);
+  const priority = (g: Group): number[] =>
+    rule === "perishable" ? [perish(g), -groupHead(g)] : rule === "heat" ? [-heatHeld(g), perish(g), -groupHead(g)] : [-groupHead(g)];
 
   const placed = new Map<string, Placed>();
   const done = new Set<Group>();

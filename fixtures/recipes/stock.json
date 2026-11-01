@@ -158,6 +158,7 @@
       "id": "stock-beef",
       "name": "beef stock",
       "aliases": ["beef broth"],
+      "allergens": ["beef"],
       "conversions": [
         {
           "qty": "1 [cup_us]",
@@ -1797,7 +1798,7 @@
       { "case": "risotto-perfect", "then": "dairy (butter, heavy cream through the whipped cream, Parmesan)" },
       { "case": "risotto-butternut-pressure-cooker", "then": "dairy and soy (miso)" },
       { "case": "chicken-breasts-bourbon-mustard", "then": "dairy, and gluten, soy, and wheat from the soy sauce" },
-      { "case": "french-onion-soup", "then": "dairy (butter, Gruyère), gluten and wheat (baguette)" }
+      { "case": "french-onion-soup", "then": "beef (the bought beef broth; tagged 2026-11-01, #10), dairy (butter, Gruyère), gluten and wheat (baguette)" }
     ],
     "scale": [
       { "case": "demi-glace-beef", "then": "1300 g of the 3000 g beef stock batch (13/30, same dimension, exact): 0.78 kg beef feet, 390 g ground beef" },

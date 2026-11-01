@@ -305,7 +305,11 @@ describe("schedule: sous vide baths in the ChefSteps fixtures (#10)", () => {
     ]);
     expect(task(tl, "preheat@sous-vide-circulator#2")).toMatchObject({ inferred: true, range: { min: 20 * M, max: 20 * M } });
     expect(task(tl, "plate_up").end).toBe(0);
-    expect(tl.issues).toContain("sauce/sealer: the kitchen has no vacuum-sealer");
+    expect(tl.issues.filter((i) => /the kitchen has no/.test(i))).toEqual([
+      "fries/sealer: the kitchen has no vacuum-sealer",
+      "sauce/sealer: the kitchen has no vacuum-sealer",
+      "demi/stock/cooker: the kitchen has no pressure-cooker",
+    ]);
   });
 
   it("bourguignon: the 24-hour bath starts the day before, after a preheat at 135 °F", () => {
@@ -320,13 +324,31 @@ describe("schedule: sous vide baths in the ChefSteps fixtures (#10)", () => {
     ]);
   });
 
-  it("the tasting menu: five bath uses at four temperatures share one circulator, one temperature at a time", () => {
+  it("the tasting menu: five bath uses at four temperatures share one circulator, one temperature at a time; the two at 135 °F share a run", () => {
     const tl = schedule(expand(lib, "menu-chefsteps-tasting"), lib, { equipment });
     expect(hard(tl.issues)).toEqual([]);
     const runs = onBath(tl);
     expect(new Set(runs.map((t) => t.settings?.[BATH]))).toEqual(new Set(["135 [degF]", "90 Cel", "75 Cel", "95 [degF]"]));
     for (const a of runs) for (const b of runs) if (a !== b && a.settings?.[BATH] !== b.settings?.[BATH]) expect(overlap(a, b), `${a.node} / ${b.node}`).toBe(false);
-    expect(task(tl, "beef/cook").start).toBeLessThan(-24 * H);
+    // Same temperature, so the duck rides in the beef's bath (it holds 4 bags) instead of taking a turn of its own.
+    const [beef, duck] = [task(tl, "beef/cook"), task(tl, "duck/duck/cook")];
+    expect([beef.settings?.[BATH], duck.settings?.[BATH]]).toEqual(["135 [degF]", "135 [degF]"]);
+    expect(duck.start >= beef.start && duck.end <= beef.end).toBe(true);
+    expect(runs.filter((t) => t.inferred && t.settings?.[BATH] === "135 [degF]")).toHaveLength(1);
+    expect(beef.end).toBeGreaterThanOrEqual(-30 * M);
+    // The sample kitchen's gaps are reported, not hidden (operator, 2026-11-01).
+    expect(tl.issues.filter((i) => /the kitchen has no/.test(i))).toEqual([
+      "canape/gel/juicer: the kitchen has no juicer",
+      "canape/squeeze_bottle: the kitchen has no squeeze-bottle",
+      "duck/duck/sealer: the kitchen has no vacuum-sealer",
+      "duck/pickled/mandoline: the kitchen has no mandoline",
+      "duck/sealer: the kitchen has no vacuum-sealer",
+      "duck/duck/processor: the kitchen has no food-processor",
+      "beef/ash/grinder: the kitchen has no spice-grinder",
+      "batch:demi-glace-beef/stock/cooker: the kitchen has no pressure-cooker",
+      "poutine/fries/sealer: the kitchen has no vacuum-sealer",
+      "poutine/sauce/sealer: the kitchen has no vacuum-sealer",
+    ]);
     // One serve-by time for the whole menu (#32): the two plates that can't wait are made early, and say so.
     expect(tl.issues.filter((i) => /keeps 0 s/.test(i)).map((i) => i.split(":")[0])).toEqual(["canape/assemble", "poutine/plate_up"]);
   });

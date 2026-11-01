@@ -1084,4 +1084,9 @@ describe("complex composition (#10): depth, fan-in, and partly used sub-recipes"
     expect([shown(sel(exp, "canape/gel").demand), shown(sel(exp, "canape/gel").surplus)]).toEqual(["200 ml", "300 ml"]);
     expect(allergens(expand(lib, "beet-caviar-blini-chefsteps"), lib).get("fish")).toEqual(["ikura"]);
   });
+
+  it("beef is tagged on the bought stock and on the homemade stock's meat (operator, 2026-11-01)", () => {
+    expect(allergens(expand(lib, "french-onion-soup"), lib).get("beef")).toEqual(["stock-beef"]);
+    expect([...allergens(expand(lib, "poutine-modern"), lib).keys()].sort()).toEqual(["beef", "dairy"]);
+  });
 });

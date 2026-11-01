@@ -1764,7 +1764,7 @@
     "schedule": [
       {
         "case": "poutine-modern, serve by T",
-        "then": "one circulator: preheat to 90 °C, the fries' 15 min bath, then a second inferred preheat to 75 °C for the cheese sauce's 15 min; plated at T. Issues name what the sample kitchen lacks (vacuum sealer, the stock's pressure cooker)"
+        "then": "one circulator: preheat to 90 °C, the fries' 15 min bath, then a second inferred preheat to 75 °C for the cheese sauce's 15 min; plated at T. Issues report what the sample kitchen lacks (a vacuum sealer for the fries and the sauce, a pressure cooker for the stock)"
       },
       {
         "case": "boeuf-bourguignon-chefsteps, serve by T",
@@ -1772,7 +1772,7 @@
       },
       {
         "case": "menu-chefsteps-tasting, serve by T",
-        "then": "five bath uses at four temperatures (135 °F beef and duck, 90 °C fries, 95 °F chocolate, 75 °C cheese sauce) take turns on the one circulator, about 28 1/2 h in all; the blini and the poutine can't wait but are made early, since the menu has one serve-by time (#32)"
+        "then": "five bath uses at four temperatures on the one circulator, about 26 1/2 h in all: the beef's 24 h bath at 135 °F ends just before serving, and the duck (135 °F, 1 h) rides in it; the fries (90 °C), cheese sauce (75 °C), and chocolate (95 °F) take turns the day before. Issues report the sample kitchen's gaps (juicer, squeeze bottle, vacuum sealer, mandoline, food processor, spice grinder, pressure cooker); the blini and the poutine can't wait but are made early, since the menu has one serve-by time (#32)"
       }
     ],
     "allergens": [
@@ -1787,8 +1787,7 @@
       "Duck: the tender is removed and not used, and the rendered skin fat is discarded; the source says nothing about either",
       "Pickled beets: no yield in the source; 'about 12 slices' comes from the duck plate's ingredient line",
       "Menu: half a plate of poutine per guest is the operator's composition, not a source amount",
-      "Schedule: the duck (135 °F, 1 h) could ride in the beef's 135 °F bath (it holds 4 bags), but the scheduler runs it on its own after the beef, which then finishes about 4 h before serving",
-      "Schedule: the sample kitchen still lacks a vacuum sealer, juicer, mandoline, squeeze bottle, food processor, spice grinder, and pressure cooker; add them, or leave the issues as the kitchen's honest gaps?"
+      "Schedule: the cheese sauce and the melted chocolate have no storage limit, so the menu makes them the day before, when the circulator is free; in a kitchen they're made shortly before serving. Give them limits, or let the cook re-time them?"
     ],
     "resolved": [
       {
@@ -1798,7 +1797,13 @@
       { "q": "Two outputs of one sub-recipe in one parent ('duck.crumble')", "a": "operator 2026-11-01: approved" },
       { "q": "The bourguignon's 'fresh greens', unlisted in its ingredients", "a": "operator 2026-11-01: add as optional" },
       { "q": "The bourguignon's 149 °F braisier alternative", "a": "operator 2026-11-01: OK to drop (a choice over an op's settings isn't expressible)" },
-      { "q": "beef-feet and beef-ground lack the beef allergen tag", "a": "operator 2026-11-01: tag both" },
+      { "q": "beef-feet and beef-ground lack the beef allergen tag", "a": "operator 2026-11-01: tag both; and the bought stock-beef too (stock.json)" },
+      {
+        "q": "The duck could share the beef's 135 °F bath",
+        "a": "operator 2026-11-01: share baths when the temperature matches (scheduler rule 'heat'; domain model › Oven state › Sharing a run)"
+      },
+      { "q": "The sample kitchen's missing equipment", "a": "operator 2026-11-01: leave the gaps; the scheduler reports them and the tests expect them" },
+      { "q": "Plates that can't wait under one serve-by time", "a": "operator 2026-11-01: OK until #32" },
       {
         "q": "Sous vide steps without a circulator in the sample kitchen",
         "a": "operator 2026-11-01: add an immersion circulator to the sample kitchen and a schedule case"
