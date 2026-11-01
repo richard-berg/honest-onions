@@ -148,8 +148,10 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
       const from = root.outputs[p.port]!.from;
       // An output from a node the recipe also draws a set amount from is what's left of it.
       const rest = root.nodes.some((n) => "in" in n && n.in?.some((i) => typeof i !== "string" && i.from === from && i.qty && i.qty !== "remainder"));
-      const over = exp.selections.find((s) => s.at === from)?.surplus;
-      L.push(`  ${p.port}: ${productName(lib, p.product)} ← ${exp.outputs[p.port] ?? from}${rest ? ` (left over: ${over ? displayQuantity(over) : "none"})` : ""}`);
+      const sel = exp.selections.find((s) => s.at === from);
+      // A use's surplus is known; an op port's amount isn't recorded, so it's just "the rest".
+      const left = sel ? `left over: ${sel.surplus ? displayQuantity(sel.surplus) : "none"}` : "the rest";
+      L.push(`  ${p.port}: ${productName(lib, p.product)} ← ${exp.outputs[p.port] ?? from}${rest ? ` (${left})` : ""}`);
     }
   }
   L.push("", "steps:");

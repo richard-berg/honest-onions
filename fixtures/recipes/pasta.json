@@ -5,7 +5,7 @@
     "status": "draft-2: R4c F1; rebuilt from the source after the operator review (#2)",
     "exercises": [
       "Pasta-cooking water is split: a measured cup is kept and the rest discarded; half a cup tempers the sauce and the rest is added as needed",
-      "Straining the bacon splits it into solids and fat; a measured tablespoon of fat starts the sauce and the rest is discarded",
+      "Straining the bacon splits it into solids and fat; a measured tablespoon of fat starts the sauce and the rest is a byproduct output",
       "A data edge, not a control edge: the pasta goes into the water the heat_water step brought to a boil",
       "Interjection: the garlic enters the browning bacon for its last ~30 seconds",
       "No waiting: the drained pasta, its water, and the tempered sauce keep 0 s, so drain, temper, and toss run back to back",
@@ -53,12 +53,15 @@
     {
       "id": "spaghetti-carbonara-bacon",
       "name": "Spaghetti carbonara with bacon",
-      "produces": [{ "port": "out", "product": "spaghetti-carbonara", "qty": "4 {serving}" }],
+      "produces": [
+        { "port": "out", "product": "spaghetti-carbonara", "qty": "4 {serving}" },
+        { "port": "fat", "product": "bacon-fat" }
+      ],
       "params": { "servings": { "kind": "scale", "default": "4 {serving}" } },
       "provenance": {
         "status": "paraphrased",
         "hadPrimarySource": [{ "ref": "src-carbonara" }],
-        "authored": ["nodes.discard_fat"]
+        "authored": ["outputs.fat"]
       },
       "equipment": {
         "board": { "type": "cutting-board" },
@@ -154,14 +157,6 @@
           "time": { "attention": "active", "duration": "1-2 min" },
           "out": { "sauce": { "product": "carbonara-sauce-base", "vessel": "sauce_bowl" } },
           "provenance": { "spans": ["src-carbonara step 1"], "authored": ["time.duration"] }
-        },
-        {
-          "id": "discard_fat",
-          "kind": "discard",
-          "in": [{ "from": "strain_bacon.fat", "qty": "remainder" }],
-          "frees": "fat_bowl",
-          "note": "The source uses only the tablespoon; keep the rest for another use or discard it.",
-          "provenance": { "spans": ["src-carbonara step 1"], "authored": ["note"] }
         },
         {
           "id": "heat_water",
@@ -264,6 +259,11 @@
           "vessel": "bowl",
           "storage": [{ "max": "0 s", "note": "serve immediately" }],
           "provenance": { "spans": ["src-carbonara step 3"] }
+        },
+        "fat": {
+          "from": "strain_bacon.fat",
+          "vessel": "fat_bowl",
+          "provenance": { "spans": ["src-carbonara step 1"], "note": "A byproduct: the source uses only the tablespoon and doesn't say what to do with the rest (operator, 2026-10-31)." }
         }
       }
     }
@@ -285,19 +285,18 @@
     ],
     "edges": [
       "The cooking water splits twice: a measured cup is kept and the rest discarded; half a cup of that tempers the sauce and the rest is added as needed.",
-      "Straining splits the bacon into solids and fat; one measured tablespoon of fat goes into the sauce base and the rest is discarded."
+      "Straining splits the bacon into solids and fat; one measured tablespoon of fat goes into the sauce base and the rest is the fat output, a byproduct."
     ],
-    "open": [
-      "Control edges: the source has neither a start-when nor a finish-together (the draft's were wrong: the lint flags them), so F1 no longer exercises them. Pick a source that does, such as Jollof with Garlicky Chicken Thighs in the Paprika export ('time it right' so the rice and chicken are ready together), or let the scheduler slice (#28) carry its own test cases?",
-      "No waiting: the headnote's 'work quickly' is written as storage max 0 s on the drained pasta, the reserved water, and the tempered sauce. Is that the right notation, or does it need a control edge of its own (start right after)?",
-      "Interjection: the source browns the bacon, then adds the garlic for about 30 seconds. Keep it as an interjection at the end of browning, or make it a separate step?",
-      "Bacon fat: the source measures 1 tablespoon and says nothing about the rest. The fixture discards it (with a note to keep it for another use). Right?"
-    ],
+    "open": [],
     "resolved": [
       "R4c F1 source confirmed by the operator: Foolproof Spaghetti Carbonara (Cook's Illustrated; bacon), matching the existing Paprika-export YAML probe.",
       "Control-edge notation: start-when names the triggering op and reached state; finish-together names a synchronization peer without creating an ordering dependency.",
-      "Operator review (2026-10-31): the 1/4 cup of reserved sauce base was fixture-authored and not in the source; removed. The cooking-water split already covers the measured-split case.",
-      "Operator review (2026-10-31): a static review of the JSON and CLI output can't confirm the control notation; the lint rules (double-use, impossible-control, unconsumed-rest) found three bugs in draft-1 that the review didn't."
+      "Operator review (2026-10-31): the 1/4 cup of reserved sauce base was fixture-authored and not in the source; removed. The source measures the base to fit the pasta, so none should be held back; other fixtures will cover a reserved split of that kind.",
+      "Operator review (2026-10-31): a static review of the JSON and CLI output can't confirm the control notation; the lint rules (double-use, impossible-control, unconsumed-rest) found three bugs in draft-1 that the review didn't.",
+      "Operator (2026-10-31): the carbonara has no genuine control edge, so F1 doesn't exercise one; a fixture from a real source that has them is #119 (candidate: Jollof with Garlicky Chicken Thighs). The notation stays Proposed until #119's review or #28.",
+      "Operator (2026-10-31): 'work quickly' is storage max 0 s on the outputs that can't wait (drain, reserve_water, temper_sauce); no new control edge.",
+      "Operator (2026-10-31): the garlic stays an interjection at the end of browning ({ before: end, for: ~30 s }), not a separate step.",
+      "Operator (2026-10-31): the bacon fat left after the measured tablespoon is a byproduct output (fat), not a discard."
     ]
   }
 }

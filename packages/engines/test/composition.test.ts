@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Bundle, Implementation, MaturityLevel, type Implementation as RecipeImplementation, type Node, type Pin, cmp, contentId, convertQuantity, displayQuantity, displayRational, parseQuantity, parseStrictJson, quantityRatio, rat } from "@honestonions/recipe-schema";
 import { allergens, buildLibrary, dependents, expand, graphIssues, upstream } from "../src/core/index.ts";
 import { maturitySuggestions } from "../src/lint/index.ts";
-import { renderImplementation } from "../src/render/index.ts";
+import { renderExpansion, renderImplementation } from "../src/render/index.ts";
 import { panAreaScale, shoppingList } from "../src/scale/index.ts";
 
 const dir = join(import.meta.dirname, "../../../fixtures/recipes");
@@ -41,6 +41,9 @@ describe("pasta: data edges, no-wait storage, and interjections", () => {
       .toEqual({ before: "end", for: "~30 s" });
     expect(exp.nodes.find((n) => n.path === "whisk_base")?.inputs.find((e) => e.from === "strain_bacon.fat")?.qty)
       .toEqual(parseQuantity("1 [tbs_us]"));
+    // The fat the sauce doesn't take is a byproduct output; its amount isn't recorded, so it's "the rest".
+    expect(renderExpansion(exp, lib)).toContain("fat: rendered bacon fat ← strain_bacon (the rest)");
+    expect(renderExpansion(expand(lib, "menu-fall-dinner"), lib)).toMatch(/leftover_pie: .* \(left over: /);
   });
 
   it("drain, temper, and toss can't wait: their outputs keep 0 s", () => {

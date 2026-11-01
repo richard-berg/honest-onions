@@ -162,14 +162,14 @@ erDiagram
   - **start-when:** op B starts when op A reaches a state ("start the rice when the chicken goes into the oven"), without consuming A's output. If B takes what A makes ("add the pasta to the boiling water"), that's a data edge, not start-when.
   - **finish-together:** align end times ("time the sauce to finish with the pasta"). Neither op may depend on the other, directly or through other steps (lint `impossible-control`).
   - Data edges imply finish-to-start. Control edges add the other dependencies the scheduler needs.
-  - **Notation (R4c F1):** an op's `control` array uses `{ "type": "start-when", "from": "<op>", "state": "<state>" }` or `{ "type": "finish-together", "with": "<op>" }`. The former is a directed dependency; the latter is a synchronization link, not an ordering dependency. No fixture has a genuine example yet: the carbonara's were wrong and were removed (#2).
-  - **No waiting** ("work quickly; the heat cooks the sauce"): written today as `storage` with `max: "0 s"` on the op whose output can't wait (the carbonara's drain and tempered sauce). Whether it needs a control edge of its own is open in #2.
+  - **Notation (R4c F1; *Proposed* until a genuine example, [#119](https://github.com/richard-berg/honest-onions/issues/119), or the scheduler, [#28](https://github.com/richard-berg/honest-onions/issues/28), exercises it):** an op's `control` array uses `{ "type": "start-when", "from": "<op>", "state": "<state>" }` or `{ "type": "finish-together", "with": "<op>" }`. The former is a directed dependency; the latter is a synchronization link, not an ordering dependency. The carbonara's examples were wrong and were removed (#2).
+  - **No waiting** (*Settled* by the operator 2026-10-31, #2): "work quickly; the heat cooks the sauce" is `storage` with `max: "0 s"` on each op whose output can't wait (the carbonara's drain, reserved water, and tempered sauce). It needs no control edge.
 - **Interjections** (*Settled* 2026-10-11; from Kumbhakern et al.):
   - A data edge can enter a *running* op at a relative point:
     - at an offset ("add the garlic for the last 1 min");
     - at a fraction ("halfway through");
     - repeating ("add water every 2 min").
-  - This models mid-op additions without splitting the op into fragments.
+  - This models mid-op additions without splitting the op into fragments. The carbonara's garlic, added for the last ~30 s of browning, is one (`{ "before": "end", "for": "~30 s" }`; operator 2026-10-31, #2).
 
 ## Quantities, units, and scaling
 - **Quantity expressions** are relative to the recipe params. They support:
