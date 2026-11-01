@@ -4,7 +4,7 @@
   "name": "Typical US apartment kitchen",
   "provenance": {
     "status": "original",
-    "note": "Authored sample (2026-11-01, #63) for scheduler tests: a modest kitchen without a stand mixer, food processor, grill, pressure cooker, or waffle iron, so recipes that need them report it."
+    "note": "Authored sample (2026-11-01, #63) for scheduler tests: a modest kitchen without a stand mixer, food processor, grill, pressure cooker, or waffle iron, so recipes that need them report it. One sous vide circulator (operator, 2026-11-01, #10)."
   },
   "items": [
     { "type": "oven", "count": 1 },
@@ -57,6 +57,7 @@
     { "type": "pastry-brush", "count": 1 },
     { "type": "hand-mixer", "count": 1 },
     { "type": "blender", "count": 1 },
+    { "type": "sous-vide-circulator", "count": 1, "note": "added 2026-11-01 (#10) for the ChefSteps fixtures" },
     { "type": "plate", "count": 8 },
     { "type": "soup-bowl", "count": 6 },
     { "type": "glass", "count": 8 },

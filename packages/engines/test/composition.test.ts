@@ -1004,7 +1004,7 @@ describe("complex composition (#10): depth, fan-in, and partly used sub-recipes"
   const node = (exp: ReturnType<typeof expand>, path: string) => exp.nodes.find((n) => n.path === path);
   const shown = (q: Parameters<typeof displayQuantity>[0] | undefined) => (q ? displayQuantity(q) : undefined);
 
-  it("a use's min makes at least one recipe; what the plate doesn't take is a leftover output", () => {
+  it("a use's step makes whole recipes; what the plate doesn't take is a leftover output", () => {
     const exp = expand(lib, "poutine-modern");
     expect(exp.issues).toEqual([]);
     expect(["demi", "sauce", "fries"].map((at) => [at, shown(sel(exp, at).demand), shown(sel(exp, at).made), shown(sel(exp, at).surplus)])).toEqual([
@@ -1015,18 +1015,20 @@ describe("complex composition (#10): depth, fan-in, and partly used sub-recipes"
     const text = renderExpansion(exp, lib);
     expect(text).toContain("demi_left: beef demi-glace ← demi/season (left over: 125 g)");
     expect(text).toContain("fries_left: thin-cut French fries ← fries/season (left over: 55 g)");
-    expect(renderImplementation(lib.implementations.get("poutine-modern")!, lib)).toContain("100 g per serving beef demi-glace (at least 225 g)");
+    expect(renderImplementation(lib.implementations.get("poutine-modern")!, lib)).toContain("100 g per serving beef demi-glace (in whole batches of 225 g)");
   });
 
-  it("gram sub-recipes scale from servings; above its min a use scales exactly and leaves nothing over", () => {
+  it("gram sub-recipes scale from servings, rounded up to whole batches: ceil(demand / one recipe)", () => {
     const exp = expand(lib, "poutine-modern", { params: { servings: "3 {serving}" } });
-    expect([sel(exp, "demi").made, sel(exp, "demi").surplus]).toEqual([undefined, undefined]);
-    expect(shown(sel(exp, "fries").demand)).toBe("825 g");
-    expect(line(exp, "potatoes-russet")).toBe("3000 g");
-    expect(shown(sel(exp, "sauce").surplus)).toBe("375 g");
+    expect(["demi", "sauce", "fries"].map((at) => [at, shown(sel(exp, at).demand), shown(sel(exp, at).made), shown(sel(exp, at).surplus)])).toEqual([
+      ["demi", "300 g", "450 g", "150 g"],
+      ["sauce", "225 g", "600 g", "375 g"],
+      ["fries", "825 g", "990 g", "165 g"],
+    ]);
+    expect(line(exp, "potatoes-russet")).toBe("3600 g");
   });
 
-  it("the menu makes the demi-glace once for the bourguignon and the poutine, four recipe levels deep", () => {
+  it("the menu makes the demi-glace for the bourguignon and the poutine together, four recipe levels deep: two whole batches", () => {
     const exp = expand(lib, MENU);
     expect(exp.issues).toEqual([]);
     const b = exp.batches.find((x) => x.path === DEMI)!;
@@ -1034,15 +1036,16 @@ describe("complex composition (#10): depth, fan-in, and partly used sub-recipes"
       ["beef/demi", "225 g"],
       ["poutine/demi", "200 g"],
     ]);
-    expect(displayQuantity(b.made)).toBe("425 g");
+    // 425 g is more than one 225 g batch, so two.
+    expect(displayQuantity(b.made)).toBe("450 g");
     // Joining the batch, a member keeps only its demand; the batch reports what's made.
     expect([sel(exp, "poutine/demi").batch, sel(exp, "poutine/demi").made, sel(exp, "poutine/demi").surplus]).toEqual([DEMI, undefined, undefined]);
-    expect(sel(exp, DEMI).surplus).toBeUndefined();
+    expect(shown(sel(exp, DEMI).surplus)).toBe("25 g");
     expect(exp.nodes.filter((n) => n.node.id === "feet").map((n) => n.path)).toEqual([`${DEMI}/stock/feet`]);
-    expect(quantityRatio(sel(exp, `${DEMI}/stock`).demand, parseQuantity("1300 g"))).toEqual(rat(17, 9));
+    expect(quantityRatio(sel(exp, `${DEMI}/stock`).demand, parseQuantity("1300 g"))).toEqual(rat(2));
   });
 
-  it("a shared batch is at least its largest member's min", () => {
+  it("a shared batch that fits in one recipe makes one", () => {
     const exp = expand(lib, MENU, { params: { guests: "1 {guest}" } });
     expect(shown(sel(exp, DEMI).demand)).toBe("106¼ g");
     expect(shown(exp.batches.find((x) => x.path === DEMI)!.made)).toBe("225 g");

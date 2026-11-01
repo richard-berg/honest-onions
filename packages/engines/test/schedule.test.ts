@@ -289,3 +289,45 @@ describe("schedule (#26): oven temperature, preheats, and racks", () => {
     expect(text).toMatch(/a \(bake\) {2}\[oven @ 350 °F, rimmed-baking-sheet\]|a \(bake\) {2}\[rimmed-baking-sheet, oven @ 350 °F\]/);
   });
 });
+
+describe("schedule: sous vide baths in the ChefSteps fixtures (#10)", () => {
+  const BATH = "sous-vide-circulator";
+  const onBath = (tl: Timeline) => tl.tasks.filter((t) => t.resources.includes(BATH)).sort((a, b) => a.start - b.start);
+
+  it("poutine: one circulator runs the fries at 90 °C, then reheats to 75 °C for the cheese sauce, each run after its own preheat", () => {
+    const tl = schedule(expand(lib, "poutine-modern"), lib, { equipment });
+    expect(hard(tl.issues)).toEqual([]);
+    expect(onBath(tl).map((t) => [t.node, t.settings?.[BATH]])).toEqual([
+      ["preheat@sous-vide-circulator", "90 Cel"],
+      ["fries/cook", "90 Cel"],
+      ["preheat@sous-vide-circulator#2", "75 Cel"],
+      ["sauce/cook", "75 Cel"],
+    ]);
+    expect(task(tl, "preheat@sous-vide-circulator#2")).toMatchObject({ inferred: true, range: { min: 20 * M, max: 20 * M } });
+    expect(task(tl, "plate_up").end).toBe(0);
+    expect(tl.issues).toContain("sauce/sealer: the kitchen has no vacuum-sealer");
+  });
+
+  it("bourguignon: the 24-hour bath starts the day before, after a preheat at 135 °F", () => {
+    const tl = schedule(expand(lib, "boeuf-bourguignon-chefsteps"), lib, { equipment });
+    expect(hard(tl.issues)).toEqual([]);
+    const cook = task(tl, "cook");
+    expect(cook.end - cook.start).toBe(24 * H);
+    expect(cook.start).toBeLessThan(-24 * H);
+    expect(onBath(tl).map((t) => [t.node, t.settings?.[BATH]])).toEqual([
+      ["preheat@sous-vide-circulator", "135 [degF]"],
+      ["cook", "135 [degF]"],
+    ]);
+  });
+
+  it("the tasting menu: five bath uses at four temperatures share one circulator, one temperature at a time", () => {
+    const tl = schedule(expand(lib, "menu-chefsteps-tasting"), lib, { equipment });
+    expect(hard(tl.issues)).toEqual([]);
+    const runs = onBath(tl);
+    expect(new Set(runs.map((t) => t.settings?.[BATH]))).toEqual(new Set(["135 [degF]", "90 Cel", "75 Cel", "95 [degF]"]));
+    for (const a of runs) for (const b of runs) if (a !== b && a.settings?.[BATH] !== b.settings?.[BATH]) expect(overlap(a, b), `${a.node} / ${b.node}`).toBe(false);
+    expect(task(tl, "beef/cook").start).toBeLessThan(-24 * H);
+    // One serve-by time for the whole menu (#32): the two plates that can't wait are made early, and say so.
+    expect(tl.issues.filter((i) => /keeps 0 s/.test(i)).map((i) => i.split(":")[0])).toEqual(["canape/assemble", "poutine/plate_up"]);
+  });
+});

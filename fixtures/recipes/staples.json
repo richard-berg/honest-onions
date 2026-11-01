@@ -133,8 +133,8 @@
     { "id": "chocolate-semisweet", "name": "semisweet chocolate" },
     { "id": "chicken-bones", "name": "chicken bones" },
     { "id": "chicken-breast-skin-on", "name": "skin-on chicken breast" },
-    { "id": "beef-feet", "name": "beef feet" },
-    { "id": "beef-ground", "name": "ground beef" },
+    { "id": "beef-feet", "name": "beef feet", "allergens": ["beef"] },
+    { "id": "beef-ground", "name": "ground beef", "allergens": ["beef"] },
     { "id": "onion-sweet", "name": "sweet onion" },
     { "id": "shallot", "name": "shallot" },
     { "id": "carrot", "name": "carrot" },
@@ -196,7 +196,8 @@
     { "id": "flour-buckwheat", "name": "buckwheat flour" },
     { "id": "flour-pastry", "name": "pastry flour", "allergens": ["gluten", "wheat"] },
     { "id": "gellan-gum-low-acyl", "name": "low-acyl gellan gum" },
-    { "id": "ice", "name": "ice" }
+    { "id": "ice", "name": "ice" },
+    { "id": "greens-fresh", "name": "fresh greens" }
   ],
   "implementations": []
 }

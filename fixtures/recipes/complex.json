@@ -2,15 +2,15 @@
   "format": "recipe-graph/0-draft",
   "fixture": {
     "id": "complex",
-    "status": "draft-1: #10 (former R4b H4), ChefSteps depth and fan-in; awaiting operator review",
+    "status": "draft-2: #10 (former R4b H4), ChefSteps depth and fan-in; operator review applied 2026-11-01",
     "exercises": [
       "Depth: the menu's bourguignon uses the demi-glace (stock.json), which pins the pressure-cooked brown beef stock: four recipe levels",
       "Fan-in: poutine draws three sub-recipes (demi-glace, cheese sauce, fries); the duck plate draws three (pickled beets, roasted beets, duck) plus both outputs of one of them",
       "A shared batch within one tree: the menu's bourguignon and poutine both pin the demi-glace, so it is made once at the summed demand",
       "Gram-based sub-recipes scaled from servings and per-plate rates: poutine's 275 g / 75 g / 100 g per {serving}",
-      "Partly consumed sub-recipes: '1 recipe; you'll use 100 g' is a per-plate draw with a use-level min of one batch (Proposed); the rest is a leftover output",
+      "Partly consumed sub-recipes: '1 recipe; you'll use 100 g' is a per-plate draw made in whole batches, ceil(demand / one recipe) (use.step); the rest is a leftover output",
       "A sub-recipe followed only partway: the bourguignon asks for the baby roots parcooked (a progressive state), so the roots' own steaming and seasoning drop out, and the parent steams them its own way",
-      "Two outputs of one sub-recipe in one parent: the duck plate takes the breast and, as 'duck.crumble', the skin crumble from the same expansion (Proposed)",
+      "Two outputs of one sub-recipe in one parent: the duck plate takes the breast and, as 'duck.crumble', the skin crumble from the same expansion",
       "Splits and byproducts: 400 g of beet juice taken and the rest discarded; pickled beets drained of their liquid; rendered duck fat and spent frying oil discarded",
       "Plating as steps (Outputs, not courses): every dish ends in a plating op; the menu has one output per dish and no assembly of its own",
       "Sources beyond Paprika: six sub-recipes from 2015 Wayback snapshots and one from the operator's Studio Pass clip"
@@ -26,8 +26,8 @@
       "via": "paprika-export",
       "license_status": "paraphrased",
       "dropped": [
-        "the braisier alternative: 149 °F / 65 °C for 24 hours (see expect.open)",
-        "the optional plating tips: slices kept warm in a low oven, warmed plates, greens tossed with the vegetables at the last minute (see expect.open)",
+        "the braisier alternative: 149 °F / 65 °C for 24 hours (operator: OK to drop)",
+        "the optional plating tips: slices kept warm in a low oven, warmed plates",
         "the sous vide device promotion"
       ]
     },
@@ -470,6 +470,13 @@
         { "id": "steam_water", "kind": "input", "product": "water", "utility": true, "provenance": { "spans": ["src-bourguignon step 13"] } },
         { "id": "flake_salt", "kind": "input", "product": "salt-black-lava", "provenance": { "spans": ["src-bourguignon ing 5", "src-bourguignon step 20"] } },
         {
+          "id": "greens",
+          "kind": "input",
+          "optional": true,
+          "product": "greens-fresh",
+          "provenance": { "spans": ["src-bourguignon step 19"], "note": "not in the ingredient list; optional per the operator 2026-11-01" }
+        },
+        {
           "id": "trim",
           "kind": "op",
           "technique": "trim",
@@ -565,11 +572,11 @@
           "id": "plate_up",
           "kind": "op",
           "technique": "plate",
-          "in": ["slice", "finish_roots", "reheat_demi", "flake_salt"],
+          "in": ["slice", "finish_roots", "greens", "reheat_demi", "flake_salt"],
           "uses": ["plates"],
-          "text": "Plate the beef with the vegetables and the demi-glace, adding one component to every plate before the next, and finish with {flake_salt} to taste.",
+          "text": "Plate the beef with the vegetables (tossed at the last minute with {greens}, if using, so they don't wilt) and the demi-glace, adding one component to every plate before the next, and finish with {flake_salt} to taste.",
           "time": { "attention": "active", "duration": "~5 min" },
-          "provenance": { "spans": ["src-bourguignon step 20", "src-bourguignon step 21"], "authored": ["time.duration", "in"] }
+          "provenance": { "spans": ["src-bourguignon step 19", "src-bourguignon step 20", "src-bourguignon step 21"], "authored": ["time.duration", "in"] }
         }
       ],
       "outputs": {
@@ -848,7 +855,7 @@
         "status": "paraphrased",
         "hadPrimarySource": [{ "ref": "src-poutine" }],
         "authored": ["outputs.demi_left", "outputs.sauce_left", "outputs.fries_left"],
-        "note": "Each sub-recipe is '1 recipe' for one 450 g plate that uses part of it: a per-plate draw with a minimum of one batch (use.min, Proposed). What the plate doesn't take is left over."
+        "note": "Each sub-recipe is '1 recipe' for one 450 g plate that uses part of it: a per-plate draw made in whole batches (use.step). What the plate doesn't take is left over."
       },
       "equipment": { "dish": { "type": "plate", "count": "1 per {serving}", "note": "warmed" } },
       "nodes": [
@@ -857,7 +864,7 @@
           "kind": "use",
           "product": "demi-glace-beef",
           "qty": "100 g per {serving}",
-          "min": "225 g",
+          "step": "225 g",
           "measured": "after",
           "select": { "implementation": "demi-glace-beef" },
           "note": "the source: 1 recipe; you'll use 100 g",
@@ -868,7 +875,7 @@
           "kind": "use",
           "product": "cheese-sauce-cheddar",
           "qty": "75 g per {serving}",
-          "min": "600 g",
+          "step": "600 g",
           "measured": "after",
           "select": { "implementation": "cheese-sauce-cheddar-sous-vide" },
           "hold": { "condition": "warm water bath", "note": "until you're ready to use it" },
@@ -880,7 +887,7 @@
           "kind": "use",
           "product": "fries-thin-cut",
           "qty": "275 g per {serving}",
-          "min": "330 g",
+          "step": "330 g",
           "measured": "after",
           "select": { "implementation": "fries-thin-cut-sous-vide" },
           "note": "the source: 1 recipe; you'll need 275 g",
@@ -1105,11 +1112,14 @@
           "technique": "cook",
           "in": ["bag"],
           "uses": ["bath"],
-          "settings": { "bath": "57 Cel" },
-          "text": "Cook in a 57 °C water bath for 60 minutes.",
+          "settings": { "bath": "135 [degF]" },
+          "text": "Cook in a 135 °F water bath for 60 minutes.",
           "time": { "attention": "passive", "duration": "60 min" },
           "storage": [{ "condition": "fridge", "note": "or serve now; the duck plate holds it in the warm bath until plating" }],
-          "provenance": { "spans": ["src-duck step 1", "src-duck step 3"] }
+          "provenance": {
+            "spans": ["src-duck step 1", "src-duck step 3"],
+            "note": "the source gives 57 °C / 135 °F; °F as in its title, so it can share a bath set for 135 °F"
+          }
         },
         {
           "id": "freeze_skin",
@@ -1185,7 +1195,7 @@
       "provenance": {
         "status": "paraphrased",
         "hadPrimarySource": [{ "ref": "src-duck-plate" }],
-        "note": "The duck recipe's two outputs feed this plate through one use: the breast as 'duck', the crumble as 'duck.crumble' (Proposed)."
+        "note": "The duck recipe's two outputs feed this plate through one use: the breast as 'duck', the crumble as 'duck.crumble'."
       },
       "equipment": {
         "bath": { "type": "sous-vide-circulator", "note": "a second bath at 95 °F, or a pot on the stove with a thermometer" },
@@ -1614,7 +1624,7 @@
           "kind": "use",
           "product": "beet-fluid-gel",
           "qty": "500 mL",
-          "min": "500 mL",
+          "step": "500 mL",
           "measured": "after",
           "select": { "implementation": "beet-fluid-gel-gellan" },
           "note": "the source: 1 recipe, in a fine-tipped squeeze bottle",
@@ -1719,7 +1729,7 @@
     "select": [
       {
         "case": "menu-chefsteps-tasting",
-        "then": "every dish is pinned by the menu; the demi-glace's stock choice is the cook's (homemade by default), as in stock.json; the baby roots' mushrooms, lemon, and olive oil are optional and left out by default"
+        "then": "every dish is pinned by the menu; the demi-glace's stock choice is the cook's (homemade by default), as in stock.json; the baby roots' mushrooms, lemon, and olive oil and the bourguignon's greens are optional and left out by default"
       },
       {
         "case": "boeuf-bourguignon-chefsteps",
@@ -1729,57 +1739,69 @@
     "scale": [
       {
         "case": "poutine-modern",
-        "then": "1 plate: 275 g fries, 75 g sauce, 100 g demi-glace; each sub-recipe is made at its min (330 g, 600 g, 225 g), leaving 55 g fries, 525 g sauce, and 125 g demi-glace (the leftover outputs)"
+        "then": "1 plate: 275 g fries, 75 g sauce, 100 g demi-glace; each sub-recipe is made in one whole batch (330 g, 600 g, 225 g), leaving 55 g fries, 525 g sauce, and 125 g demi-glace (the leftover outputs)"
       },
       {
         "case": "poutine-modern --set servings=\"3 {serving}\"",
-        "then": "825 g fries (x 5/2 of the fries recipe: 3000 g potatoes), 225 g sauce (still the 600 g min), 300 g demi-glace (above its min, no leftover)"
+        "then": "825 g fries: 3 batches (990 g, 3600 g potatoes), 165 g left; 225 g sauce: 1 batch (600 g), 375 g left; 300 g demi-glace: 2 batches (450 g), 150 g left"
       },
       {
         "case": "menu-chefsteps-tasting",
-        "then": "4 guests: 12 blini (x 2/5 of the blini recipe), 4 duck plates and 4 bourguignon (x 1), 2 poutine servings (550 g fries, x 5/3); the blini's gel use asks 200 mL but makes its 500 mL min, so 300 mL left over"
+        "then": "4 guests: 12 blini (x 2/5 of the blini recipe), 4 duck plates and 4 bourguignon (x 1), 2 poutine servings (550 g fries: 2 batches, 660 g, 110 g left); the blini's gel use asks 200 mL of a 500 mL batch, so 300 mL left over"
       }
     ],
     "batch": [
       {
         "case": "menu-chefsteps-tasting",
-        "then": "batch:demi-glace-beef makes 425 g: 225 g for beef/demi, 200 g for poutine/demi; above poutine's 225 g min, so nothing left over; its stock is made once at 425/225 of 1300 g"
+        "then": "batch:demi-glace-beef: 225 g for beef/demi + 200 g for poutine/demi = 425 g, more than one 225 g batch, so two (450 g, 25 g left over); its stock is made once for both, at 2600 g"
       },
-      {
-        "case": "menu-chefsteps-tasting --set guests=\"1 {guest}\"",
-        "then": "56 1/4 g + 50 g = 106 1/4 g is below poutine's 225 g min, so the batch makes 225 g and 118 3/4 g is left over"
-      },
+      { "case": "menu-chefsteps-tasting --set guests=\"1 {guest}\"", "then": "56 1/4 g + 50 g = 106 1/4 g fits in one batch: 225 g made, 118 3/4 g left over" },
       {
         "case": "menu-chefsteps-tasting --choose batch:demi-glace-beef=separate",
-        "then": "two demi-glaces, and poutine's alone makes its 225 g min (25 g left over); their two stocks, now separate uses with the same key, share batch:stock-beef-brown-pressure-cooked (2600 g)"
+        "then": "two demi-glaces: poutine's 200 g is one whole batch (25 g left over), the bourguignon's 225 g scales exactly; their two stocks, now separate uses with the same key, share batch:stock-beef-brown-pressure-cooked (2600 g)"
+      }
+    ],
+    "schedule": [
+      {
+        "case": "poutine-modern, serve by T",
+        "then": "one circulator: preheat to 90 °C, the fries' 15 min bath, then a second inferred preheat to 75 °C for the cheese sauce's 15 min; plated at T. Issues name what the sample kitchen lacks (vacuum sealer, the stock's pressure cooker)"
+      },
+      {
+        "case": "boeuf-bourguignon-chefsteps, serve by T",
+        "then": "the 24 h bath at 135 °F starts the day before, after a preheat; the scallion ash's 10 h dehydrating fills the oven the same morning"
+      },
+      {
+        "case": "menu-chefsteps-tasting, serve by T",
+        "then": "five bath uses at four temperatures (135 °F beef and duck, 90 °C fries, 95 °F chocolate, 75 °C cheese sauce) take turns on the one circulator, about 28 1/2 h in all; the blini and the poutine can't wait but are made early, since the menu has one serve-by time (#32)"
       }
     ],
     "allergens": [
       { "case": "canape", "then": "dairy, egg, fish, gluten, wheat (crème fraîche, egg, ikura, pastry flour)" },
-      { "case": "beef", "then": "beef" },
-      {
-        "case": "poutine",
-        "then": "dairy (the cheese sauce); the demi-glace's stock adds none, since beef-feet and beef-ground carry no beef tag (see expect.open)"
-      },
+      { "case": "beef", "then": "beef (the chuck, and the demi-glace's stock)" },
+      { "case": "poutine", "then": "beef (the demi-glace's stock), dairy (the cheese sauce)" },
       { "case": "duck", "then": "no listed allergens (dark chocolate's bought form is untagged)" }
     ],
     "open": [
-      "Use-level min (Proposed): is 'make at least one recipe' the right reading of ChefSteps' '1 recipe … you'll use 100 g'? Should it be a whole-batch step instead (2 plates of poutine: one 225 g demi-glace, or 200 g)? Today min only raises a small demand; above it, the sub-recipe scales exactly",
-      "Use port refs (Proposed): the duck plate draws the crumble as 'duck.crumble', another output of the same expansion, instead of a second use (which would cook the duck twice). Ratify the notation",
-      "Bourguignon: the plating tips toss 'fresh greens' with the vegetables, but no greens are listed. Add an optional input, or leave them out?",
-      "Bourguignon: the source offers 149 °F / 65 °C for 24 h for a braisier texture. A texture choice would need a choice over an op's settings, which the model can't express yet (dropped)",
-      "Scallion ash: '1 recipe' (100 g) for 4 servings, of which the dusting takes an unknown share; modeled as linear, with the rest as ash_left. Should it be a min instead?",
+      "Scallion ash: '1 recipe' (100 g) for 4 servings, of which the dusting takes an unknown share; modeled as linear, with the rest as ash_left. Should it be made in whole batches like poutine's sub-recipes?",
       "Baby roots asked parcooked: the roots recipe's seasoning inputs (salt, pepper) carry no state guard, so they stay on the shopping list even though only the skipped steps use them",
       "Duck: the tender is removed and not used, and the rendered skin fat is discarded; the source says nothing about either",
       "Pickled beets: no yield in the source; 'about 12 slices' comes from the duck plate's ingredient line",
-      "Sous vide: the sample kitchen has no circulator, so there is no expect.schedule case; the two baths at once (duck at 57 °C, chocolate at 95 °F) are left for #126's multi-day schedule work",
       "Menu: half a plate of poutine per guest is the operator's composition, not a source amount",
-      "Staples: beef-chuck-roast is tagged beef, but beef-feet and beef-ground (the beef stock's meat) aren't, so a demi-glace dish shows no beef allergen. Tag them? That changes stock.json's allergen results"
+      "Schedule: the duck (135 °F, 1 h) could ride in the beef's 135 °F bath (it holds 4 bags), but the scheduler runs it on its own after the beef, which then finishes about 4 h before serving",
+      "Schedule: the sample kitchen still lacks a vacuum sealer, juicer, mandoline, squeeze bottle, food processor, spice grinder, and pressure cooker; add them, or leave the issues as the kitchen's honest gaps?"
     ],
     "resolved": [
       {
         "q": "How to model a partly consumed sub-recipe (#10)",
-        "a": "operator 2026-11-01: a use-level minimum, reported as a leftover through the surplus path (Proposed)"
+        "a": "operator 2026-11-01: whole batches, a ceiling: the use's step makes ceil(demand / step) batches, so the demi-glace doubles only when the summed demand exceeds one batch; the rest is reported as left over"
+      },
+      { "q": "Two outputs of one sub-recipe in one parent ('duck.crumble')", "a": "operator 2026-11-01: approved" },
+      { "q": "The bourguignon's 'fresh greens', unlisted in its ingredients", "a": "operator 2026-11-01: add as optional" },
+      { "q": "The bourguignon's 149 °F braisier alternative", "a": "operator 2026-11-01: OK to drop (a choice over an op's settings isn't expressible)" },
+      { "q": "beef-feet and beef-ground lack the beef allergen tag", "a": "operator 2026-11-01: tag both" },
+      {
+        "q": "Sous vide steps without a circulator in the sample kitchen",
+        "a": "operator 2026-11-01: add an immersion circulator to the sample kitchen and a schedule case"
       },
       { "q": "What tree shares the demi-glace", "a": "operator 2026-11-01: a ChefSteps tasting menu for 4 (blini, duck, bourguignon, poutine)" },
       { "q": "Baby roots step 2 and 3 text missing from the clip", "a": "operator transcribed them 2026-11-01 (#125); stored privately with the clip" }

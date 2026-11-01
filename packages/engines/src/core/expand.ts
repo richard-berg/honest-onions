@@ -102,7 +102,7 @@ export interface Selection {
   /** The option key, when the use is a choice option. */
   readonly option?: string;
   readonly problems: readonly string[];
-  /** What the child makes, in its param units, when whole steps or the use's `min` raise the demand. */
+  /** What the child makes, in its param units, when whole steps (the child's or the use's) round the demand up. */
   readonly made?: Quantity;
   /** What's left over after the demand, in the demand's units. */
   readonly surplus?: Quantity;
@@ -115,7 +115,7 @@ export interface Batch {
   readonly path: string;
   readonly impl: string;
   readonly product: string;
-  /** The summed demand in the child's param units, raised to the largest member's `min` and rounded up to whole steps. */
+  /** The summed demand in the child's param units, rounded up to whole steps (the child's, or the largest a member's use declares). */
   readonly made: Quantity;
   readonly members: readonly { readonly path: string; readonly demand: Quantity; readonly state: Readonly<Record<string, string>> }[];
 }
@@ -154,8 +154,8 @@ interface Sub {
   readonly demand: Quantity;
   /** The demand in the child's param units, before rounding. */
   readonly measure: Quantity;
-  /** The use's `min` in the child's param units. */
-  readonly floor?: Quantity;
+  /** The use's `step` in the child's param units. */
+  readonly step?: Quantity;
   readonly state: Readonly<Record<string, string>>;
   key?: string | null;
   batch?: string;
@@ -454,8 +454,9 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     const sum = group.reduce((acc, s) => add(acc, quantityRatio(s.measure, param)!), ZERO);
     const measure = scaled(param, sum, group.some((s) => s.measure.terms[0]!.approx));
     // The batch is at least the largest member's minimum.
-    const floor = group.map((s) => s.floor).filter((q) => q !== undefined).sort((a, b) => compareQuantities(b, a)!)[0];
-    const make = floor && compareQuantities(floor, measure)! > 0 ? floor : measure;
+    // Whole batches of the largest step a member's use declares: ceil(summed demand / step).
+    const step = group.map((s) => s.step).filter((q) => q !== undefined).sort((a, b) => compareQuantities(b, a)!)[0];
+    const make = step ? roundUp(measure, step) : measure;
     const problems = check(child, use, make, { ...state }, first.parent);
     const sel: Selection = { at: name, product: use.product, state, demand: measure, measured: use.measured, impl: child.id, override: false, problems: problems.map((p) => p.text) };
     const at = selections.push(sel) - 1;
@@ -627,8 +628,8 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     const implId = pin.implementation;
     const child = lib.implementations.get(implId);
     // "Make at least one recipe": the minimum is in the use's own units and doesn't scale.
-    const floor = child && floorOf(use, child, demand, path);
-    const make = floor && compareQuantities(floor, demand)! > 0 ? floor : demand;
+    const step = child && stepOf(use, child, demand, path);
+    const make = step ? roundUp(demand, step) : demand;
     const problems = !child
       ? [{ text: `unknown implementation ${implId}`, fatal: true }]
       : child.maturity === "L0"
@@ -644,8 +645,8 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     const port = portFor(lib, child, use.product)!.port;
     const pdefault = demandParam(child, use.measured)![1].default;
     const measure = inParamUnits(demand, pdefault, use, child, port)!;
-    const floorMeasure = floor && inParamUnits(floor, pdefault, use, child, port);
-    const makeMeasure = make === demand ? measure : floorMeasure!;
+    const stepMeasure = step && inParamUnits(step, pdefault, use, child, port);
+    const makeMeasure = make === demand ? measure : inParamUnits(make, pdefault, use, child, port)!;
     const bindings: Record<string, Binding> = {};
     for (const [k, b] of Object.entries(use.bind ?? {})) {
       bindings[k] = {
@@ -663,19 +664,19 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       const surplus = back && minus(back, demand);
       selections[at] = { ...sel, made: made ?? makeMeasure, ...(surplus ? { surplus } : {}) };
     }
-    subs.push({ path, use, base, parent: f, child, port, demand, measure, ...(floorMeasure ? { floor: floorMeasure } : {}), state });
+    subs.push({ path, use, base, parent: f, child, port, demand, measure, ...(stepMeasure ? { step: stepMeasure } : {}), state });
     aliases.set(path, `${path}/${child.outputs[port]!.from}`);
     usePorts.set(path, { prefix: path, outputs: child.outputs });
   }
 
-  /** A use's `min` in its demand's units; undefined (with an issue) when the two don't compare. */
-  function floorOf(use: UseNode, child: Implementation, demand: Quantity, path: string): Quantity | undefined {
-    if (!use.min) return undefined;
+  /** A use's `step` in its demand's units; undefined (with an issue) when the two don't compare. */
+  function stepOf(use: UseNode, child: Implementation, demand: Quantity, path: string): Quantity | undefined {
+    if (!use.step) return undefined;
     const port = portFor(lib, child, use.product);
     if (!port) return undefined;
-    const floor = convertQuantity(parseQuantity(use.min), demand, outputFacts(use, child, port.port));
-    if (!floor) issues.push(`${path}: min ${use.min} not comparable with ${formatQuantity(demand)}`);
-    return floor;
+    const step = convertQuantity(parseQuantity(use.step), demand, outputFacts(use, child, port.port));
+    if (!step) issues.push(`${path}: step ${use.step} not comparable with ${formatQuantity(demand)}`);
+    return step;
   }
 
   /** Visits a pinned child at a demand in its param units; returns what it makes when whole steps round the demand up. */
