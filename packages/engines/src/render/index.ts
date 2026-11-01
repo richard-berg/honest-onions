@@ -35,10 +35,20 @@ export function fillText(
   });
 }
 
+/** "intermittent: check every 2 min, 15 sec each". The verb ("stir") will come from the Technique lexicon. */
+function attentionText(a: NonNullable<Extract<Node, { kind: "op" }>["time"]>["attention"]): string {
+  if (typeof a === "string") return a;
+  const how = [
+    a.poll_every ? `check every ${qtyText(a.poll_every)}` : a.polls === "1" ? "check once" : a.polls ? `check ${qtyText(a.polls)} times` : "",
+    a.poll_cost ? `${qtyText(a.poll_cost)} ${a.poll_every || a.polls ? "each" : "per check"}` : "",
+  ].filter(Boolean).join(", ");
+  return how ? `${a.class}: ${how}` : a.class;
+}
+
 function timeText(node: Node, state: Readonly<Record<string, string>> = {}): string {
   if (node.kind !== "op" || !node.time) return "";
   const t = node.time;
-  const att = typeof t.attention === "string" ? t.attention : t.attention.class;
+  const att = attentionText(t.attention);
   let d = "";
   if (typeof t.duration === "string") d = qtyText(t.duration);
   else if (t.duration) {

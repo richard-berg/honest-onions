@@ -1,4 +1,30 @@
-import { type Implementation, type InItem, type Node, parseQuantity, parseRate } from "@honestonions/recipe-schema";
+import { type Implementation, type InItem, type MeasureKey, type Node, type OpNode, type StorageEntry, measureKey, parseQuantity, parseRate } from "@honestonions/recipe-schema";
+
+type Time = NonNullable<OpNode["time"]>;
+
+/** Polling fields belong to intermittent steps: an interval or a count over the step, and a time per check. */
+export function attentionIssues(time: Time | undefined): string[] {
+  const a = time?.attention;
+  if (!a || typeof a === "string") return [];
+  const issues: string[] = [];
+  const set = (["polls", "poll_every", "poll_cost"] as const).filter((k) => a[k] !== undefined);
+  if (a.class !== "intermittent" && set.length) issues.push(`${set.join(", ")}: only intermittent steps poll (this one is ${a.class})`);
+  if (a.polls !== undefined && a.poll_every !== undefined) issues.push("polls and poll_every are exclusive");
+  const is = (q: string, key: MeasureKey) => parseQuantity(q).terms.every((t) => measureKey(t) === key);
+  if (a.polls !== undefined && !is(a.polls, "count")) issues.push(`polls ${a.polls} is not a count`);
+  for (const k of ["poll_every", "poll_cost"] as const) {
+    const q = a[k];
+    if (q !== undefined && !is(q, "time")) issues.push(`${k} ${q} is not a duration`);
+  }
+  return issues;
+}
+
+/** attentionIssues for the enter/exit steps of storage entries, labelled by condition. */
+export function storageAttentionIssues(storage: readonly StorageEntry[] | undefined): string[] {
+  return (storage ?? []).flatMap((s) =>
+    (["enter", "exit"] as const).flatMap((k) => attentionIssues(s[k]?.time).map((m) => `storage ${s.condition ?? "as made"} ${k}: ${m}`)),
+  );
+}
 
 export function refOf(item: InItem): string {
   return typeof item === "string" ? item : item.from;
@@ -46,6 +72,7 @@ export function graphIssues(impl: Implementation): string[] {
   for (const n of nodes) {
     for (const d of dependencies(n)) if (!ids.has(d)) at(n, `unknown dependency ${JSON.stringify(d)}`);
     if (n.kind === "op") {
+      for (const m of [...attentionIssues(n.time), ...storageAttentionIssues(n.storage)]) at(n, m);
       for (const s of n.uses ?? []) if (!slots.has(s)) at(n, `unknown equipment slot ${JSON.stringify(s)}`);
       for (const k of Object.keys(n.when ?? {})) if (params[k]?.kind !== "state") at(n, `'when' on non-state param ${k}`);
       for (const edge of n.control ?? []) {
@@ -69,6 +96,9 @@ export function graphIssues(impl: Implementation): string[] {
   }
   for (const [label, from] of outputs) {
     if (!ids.has(nodeOfRef(from))) issues.push(`${scope}: ${label} from unknown node ${from}`);
+  }
+  for (const [port, out] of Object.entries(impl.outputs)) {
+    for (const m of storageAttentionIssues(out.storage)) issues.push(`${scope}: output ${port} ${m}`);
   }
   try {
     topoOrder(nodes);

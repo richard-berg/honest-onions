@@ -11,6 +11,7 @@ import {
   parseRate,
   quantityRatio,
 } from "@honestonions/recipe-schema";
+import { storageAttentionIssues } from "./graph.ts";
 
 /** Short label for a pin: the Implementation id, or "buy" ("buy:sku"). */
 export function pinLabel(pin: Pin): string {
@@ -95,6 +96,7 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
       if (!products.has(sup)) issues.push(`product ${p.id}: unknown is_a ${sup}`);
       else if (lineage(lib, sup).includes(p.id)) issues.push(`product ${p.id}: is_a cycle through ${sup}`);
     }
+    for (const m of storageAttentionIssues(p.storage)) issues.push(`product ${p.id}: ${m}`);
   }
   // Storage limits: the Product carries defaults per condition; a use or an output may only tighten them.
   const loosens = (where: string, label: string, entry: { condition?: string | undefined; max?: string | undefined } | undefined, productId: string) => {

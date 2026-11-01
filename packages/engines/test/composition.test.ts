@@ -116,6 +116,52 @@ describe("jollof: genuine control edges from a real source (#119)", () => {
   });
 });
 
+describe("intermittent polling (#123, #124)", () => {
+  const op = (id: string, attention: unknown, extra: object = {}) => ({ id, kind: "op", technique: "x", text: id, time: { attention }, ...extra });
+  const impl = (nodes: object[], outputs: object = { out: { from: (nodes.at(-1) as { id: string }).id } }) =>
+    Implementation.parse({ id: "polling", produces: [{ port: "out", product: "water" }], params: {}, nodes, outputs });
+
+  it("renders the fixtures' check interval and count on cards", () => {
+    const card = (id: string) => renderImplementation(lib.implementations.get(id)!, lib);
+    expect(card("spaghetti-carbonara-bacon")).toContain("; intermittent: check every 1 min]");
+    expect(card("biscuits-flaky-buttermilk")).toContain("; intermittent: check once]");
+    expect(card("rhubarb-fool")).toContain("; intermittent: check 2–3 times]");
+  });
+
+  it("accepts poll_cost and renders it; there is no load field", () => {
+    const ok = impl([op("stir", { class: "intermittent", poll_every: "2 min", poll_cost: "15 s" }), op("taste", { class: "intermittent", poll_cost: "~10 s" }, { in: ["stir"] })]);
+    expect(graphIssues(ok)).toEqual([]);
+    const card = renderImplementation(ok, lib);
+    expect(card).toContain("[intermittent: check every 2 min, 15 sec each]");
+    expect(card).toContain("[intermittent: about 10 sec per check]");
+    expect(() => impl([op("stir", { class: "intermittent", load: "40 %" })])).toThrow();
+  });
+
+  it("checks polling fields: intermittent only, interval or count, and dimensions", () => {
+    const bad = impl(
+      [
+        op("chop", { class: "active", poll_cost: "15 s" }),
+        op("both", { class: "intermittent", polls: "2", poll_every: "1 min" }),
+        op("count", { class: "intermittent", polls: "2 min", poll_cost: "3" }),
+        op("every", { class: "intermittent", poll_every: "1 [cup_us]" }),
+        op("cool", "passive", {
+          storage: [{ condition: "fridge", max: "2 d", exit: { technique: "warm", text: "warm", time: { attention: { class: "passive", polls: "1" } } } }],
+        }),
+      ],
+      { out: { from: "cool", storage: [{ condition: "fridge", enter: { technique: "chill", text: "chill", time: { attention: { class: "active", poll_every: "5 min" } } } }] } },
+    );
+    expect(graphIssues(bad)).toEqual([
+      "polling/chop: poll_cost: only intermittent steps poll (this one is active)",
+      "polling/both: polls and poll_every are exclusive",
+      "polling/count: polls 2 min is not a count",
+      "polling/count: poll_cost 3 is not a duration",
+      "polling/every: poll_every 1 [cup_us] is not a duration",
+      "polling/cool: storage fridge exit: polls: only intermittent steps poll (this one is passive)",
+      "polling: output out storage fridge enter: poll_every: only intermittent steps poll (this one is active)",
+    ]);
+  });
+});
+
 describe("marinade and batch-searing fixture", () => {
   it("splits the marinade: a clean 50 % dresses the salad, the rest marinates the steak", () => {
     const salad = lib.implementations.get("thai-flank-steak-herb-salad")!;

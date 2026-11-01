@@ -39,11 +39,10 @@ const Duration = z.union([
 
 const Attention = z.enum(["active", "passive", "intermittent"]);
 export const MaturityLevel = z.enum(["L0", "L1", "L2", "L3"]);
+/** Polling ("stir occasionally"): a check interval or a count over the step, and the time per check. Intermittent only (graph check). */
+const Polling = z.strictObject({ class: Attention, polls: QtyStr.optional(), poll_every: QtyStr.optional(), poll_cost: QtyStr.optional() });
 const Time = z.strictObject({
-  attention: z.union([
-    Attention,
-    z.strictObject({ class: Attention, polls: QtyStr.optional(), poll_every: QtyStr.optional() }),
-  ]),
+  attention: z.union([Attention, Polling]),
   duration: Duration.optional(),
   endpoint: Loose.optional(),
 });
