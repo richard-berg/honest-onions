@@ -1,7 +1,7 @@
 # Honest Onions — competitor landscape and prior art (2026-10-11)
 
 **Sources:**
-- Items marked ✅ were checked against their websites on 2026-10-11.
+- Items marked ✅ were checked against their websites on 2026-10-11, unless a section gives another date.
 - Items marked ⚠️ come from prior knowledge and **need hands-on verification** (R2: [#92](https://github.com/richard-berg/honest-onions/issues/92), [#93](https://github.com/richard-berg/honest-onions/issues/93), [#94](https://github.com/richard-berg/honest-onions/issues/94)).
 
 ## Summary
@@ -29,6 +29,15 @@ Integration plus an open commons is the moat. The individual features are becomi
 | **Mealie** ✅ | FOSS self-hosted (FastAPI, Vue) | Groups and households, meal plans, shopping lists, AI providers, and a REST API. The creator also runs a hosted product, "Recipinned". |
 | **Tandoor** ✅ | FOSS self-hosted (Django) | Power-user search, merging ingredients and units, AI, and cookbooks. Its own docs say it is "not meant to be run as a public page". ⚠️ It supports recipes as steps of other recipes; verify how deep that goes. |
 | Mela, Crouton, Pestle, AnyList, Plan to Eat, Copy Me That, ReciMe, Samsung Food (formerly Whisk) ⚠️ | Commercial | Polished iOS UX benchmarks (cook mode, timers, import from social video). Teardown candidates for R2. |
+
+## Cookbook indexes and licensed cookbook text (checked 2026-11-01)
+
+| Product | Model | Notes |
+|---|---|---|
+| **CookShelf (merged with Eat Your Books)** ✅ | Subscription index of the books you own, with iOS and Android apps. Merger reported by the operator 2026-11-01; Eat Your Books' blog now redirects to an archive on `cookshelf.app` ✅. Eat Your Books was about $40 a year ⚠️ (a user quote on its site) | A search engine for your shelf:<ul><li>add books by barcode or title</li><li>search recipes across them by ingredient or dish</li><li>"open to the page in your actual book"</li><li>bookmarks, meal planning, a cooked log, and friends' activity</li></ul>**It holds no recipe text**: it points to a book and page. That's essential for books without a usable table of contents (*The Fat Duck Cookbook* has none; operator). For us:<ul><li>a scan list for importing book recipes: the ISBN and page become each recipe's provenance</li><li>a model for our crawl index: pointers, not prose (ADR-007)</li></ul>Export or API ⚠️ unverified. |
+| **ckbk** ✅ | Subscription ($4.99/month) to licensed full text | 175,000+ recipes from 1,000+ cookbooks, including culinary-school textbooks (Le Cordon Bleu, the French Culinary Institute, the CIA). The license is for reading in its app; moving recipes into another app is a terms-of-service question ⚠️ for the legal brief ([#88](https://github.com/richard-berg/honest-onions/issues/88)). More plausible as a future licensing partner than as a source. |
+
+**Takeaway:** importing book recipes is the gap. Indexes know where a recipe is, and licensed apps hold the text inside their walls. The user's own page scans plus the vision-LLM import path (ADR-006) fill that gap, with the index's book and page as provenance.
 
 ## Multi-dish scheduling (a 2025–26 wave; new since the idea)
 
