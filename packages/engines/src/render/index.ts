@@ -110,8 +110,11 @@ export function renderImplementation(impl: Implementation, lib: Library): string
 }
 
 /** Control edges, for a reader: list order alone hides them (a step listed late may start early). */
-function controlText(control: readonly ({ type: "start-when"; from: string; state: string } | { type: "finish-together"; with: string })[] | undefined): string[] {
-  return (control ?? []).map((c) => (c.type === "start-when" ? `⇢ starts when ${c.from} is ${c.state}` : `⇉ finishes together with ${c.with}`));
+function controlText(control: readonly ({ type: "start-when"; from: string; offset?: string | undefined; note?: string | undefined } | { type: "finish-together"; with: string })[] | undefined): string[] {
+  return (control ?? []).map((c) =>
+    c.type === "start-when"
+      ? `⇢ starts ${c.offset ? `${displayQuantity(parseQuantity(c.offset))} after` : "when"} ${c.from} starts${c.note ? ` ("${c.note}")` : ""}`
+      : `⇉ finishes together with ${c.with}`);
 }
 
 function storageText(storage: readonly StorageEntry[] | undefined): string {

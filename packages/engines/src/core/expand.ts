@@ -64,7 +64,7 @@ export interface XEdge {
 }
 
 export type XControlEdge =
-  | { readonly type: "start-when"; readonly from: string; readonly state: string }
+  | { readonly type: "start-when"; readonly from: string; readonly offset?: string | undefined; readonly note?: string | undefined }
   | { readonly type: "finish-together"; readonly with: string };
 
 export interface XNode {

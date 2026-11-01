@@ -64,7 +64,7 @@ describe("pasta: data edges, no-wait storage, and interjections", () => {
         op("rice"),
         op("chicken", { control: [{ type: "finish-together", with: "rice" }] }),
         op("oil"),
-        op("onion", { control: [{ type: "start-when", from: "oil", state: "shimmering" }] }),
+        op("onion", { control: [{ type: "start-when", from: "oil", offset: "2 min" }] }),
         op("plate", { in: ["rice", "chicken", "onion"] }),
       ],
       outputs: { out: { from: "plate" } },
@@ -73,7 +73,8 @@ describe("pasta: data edges, no-wait storage, and interjections", () => {
     const exp = expand(l, "sync");
     expect(exp.issues).toEqual([]);
     expect(exp.nodes.find((n) => n.path === "chicken")?.control).toEqual([{ type: "finish-together", with: "rice" }]);
-    expect(exp.nodes.find((n) => n.path === "onion")?.control).toEqual([{ type: "start-when", from: "oil", state: "shimmering" }]);
+    expect(exp.nodes.find((n) => n.path === "onion")?.control).toEqual([{ type: "start-when", from: "oil", offset: "2 min" }]);
+    expect(renderExpansion(exp, l)).toContain("⇢ starts 2 min after oil starts");
   });
 });
 
@@ -83,7 +84,7 @@ describe("jollof: genuine control edges from a real source (#119)", () => {
 
   it("finishes the chicken with the rice, and starts the chicken when the rice goes in the oven", () => {
     expect(op("roast_chicken")).toMatchObject({ control: [{ type: "finish-together", with: "bake_rice" }] });
-    expect(op("salt_chicken")).toMatchObject({ control: [{ type: "start-when", from: "bake_rice", state: "in the oven" }] });
+    expect(op("salt_chicken")).toMatchObject({ control: [{ type: "start-when", from: "bake_rice", note: "while this is in the oven" }] });
     // "Once the sauce is done reducing" is the end of the simmer: a plain after, not a start-when.
     expect(op("toast_rice")).toMatchObject({ after: ["simmer_sauce"] });
     expect(op("toast_rice")).not.toHaveProperty("control");
@@ -92,19 +93,26 @@ describe("jollof: genuine control edges from a real source (#119)", () => {
 
     const exp = expand(lib, jollof.id);
     expect(exp.nodes.find((n) => n.path === "roast_chicken")?.control).toEqual([{ type: "finish-together", with: "bake_rice" }]);
-    expect(exp.nodes.find((n) => n.path === "salt_chicken")?.control).toEqual([{ type: "start-when", from: "bake_rice", state: "in the oven" }]);
+    expect(exp.nodes.find((n) => n.path === "salt_chicken")?.control).toEqual([{ type: "start-when", from: "bake_rice", note: "while this is in the oven" }]);
     const text = renderExpansion(exp, lib);
-    expect(text).toContain("⇢ starts when bake_rice is in the oven");
+    expect(text).toContain('⇢ starts when bake_rice starts ("while this is in the oven")');
     expect(text).toContain("⇉ finishes together with bake_rice");
   });
 
-  it("reports that a spice mix in parts can't be sized from a demand in grams", () => {
+  it("makes the spice mix (in parts) in one whole batch: 15 g for the sauce, a sprinkle for the chicken, the rest left over", () => {
     const exp = expand(lib, jollof.id);
-    expect(exp.issues).toEqual(["spice: jollof-spice-mix: demand 15 g not comparable with batch 43/2 {part}"]);
-    // The mix itself is fine on its own, in parts.
-    const mix = expand(lib, "jollof-spice-mix", { includeOptional: true });
-    expect(mix.issues).toEqual([]);
-    expect(line(mix, "ginger-ground")).toBe("4 parts");
+    expect(exp.issues).toEqual([]);
+    const sel = exp.selections.find((s) => s.at === "spice")!;
+    expect(displayQuantity(sel.made!)).toBe("21½ parts");
+    expect(displayQuantity(sel.surplus!)).toBe("about 146¼ g");
+    const sauce = exp.nodes.find((n) => n.path === "toast_spices")!.inputs.find((e) => e.from === "spice/mix");
+    const chicken = exp.nodes.find((n) => n.path === "baste_chicken")!.inputs.find((e) => e.from === "spice/mix");
+    expect(sauce?.qty).toEqual(parseQuantity("15 g"));
+    expect(chicken).toMatchObject({ qty: "remainder", asNeeded: true });
+    expect(renderExpansion(exp, lib)).toContain("spice_mix: jollof spice mix ← spice/mix (left over: about 146¼ g)");
+    // Not bought: the shopping list has the mix's spices, not the mix.
+    expect(line(exp, "jollof-spice-mix")).toBeUndefined();
+    expect(line(exp, "ginger-ground")).toBe("4 parts");
   });
 });
 

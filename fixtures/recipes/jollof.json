@@ -2,14 +2,14 @@
   "format": "recipe-graph/0-draft",
   "fixture": {
     "id": "jollof",
-    "status": "draft-1: #119; genuine control edges from a real source; for operator review",
+    "status": "draft-2: #119; operator-reviewed",
     "exercises": [
       "finish-together: the chicken's oven finish and the rice's bake end together ('time it right ... ready at the same time'); neither waits for the other",
-      "start-when as a start-to-start link: the chicken prep starts when the rice goes into the oven ('prepare the chicken thighs while this is in the oven')",
+      "start-when as a start-to-start link: the chicken prep starts when the rice goes into the oven ({ from: bake_rice }, with the source's words as a note)",
       "Not a control edge: 'once the sauce is done reducing, toast the rice' is the end of the simmer, so it's a plain `after`",
       "Two ops share the oven at one temperature; the oven state comes from the preheat's effects (the scheduler bridges it, #26)",
-      "A ratio recipe in parts (the spice mix, in {part} units the cook sizes with a spoon of their choice) used by weight (15 g): the expansion reports that nothing links a part to grams",
-      "Source equivalents on inputs: '30 g (2 tbsp) vegetable oil', '3 g (2 tsp) curry powder', '454 g (16 oz) chicken stock'"
+      "A recipe in parts used by weight: the spice mix is made in whole batches of 21 1/2 parts, sized through the source's own '15 g (2 heaping tbsp)' with 1 part = 1 tbsp; the sauce takes 15 g, the chicken a sprinkle from the same batch, and the rest is a leftover output",
+      "Source equivalents on inputs: '30 g (2 tbsp) vegetable oil', '3 g (2 tsp) curry powder'"
     ]
   },
   "sources": [
@@ -53,11 +53,12 @@
       "id": "jollof-spice-mix",
       "name": "Jollof spice mix (in parts)",
       "produces": [{ "port": "out", "product": "jollof-spice-mix", "qty": "43/2 {part}" }],
-      "params": { "batch": { "kind": "scale", "measures": "output", "default": "43/2 {part}" } },
+      "params": { "batch": { "kind": "scale", "measures": "output", "default": "43/2 {part}", "step": "43/2 {part}" } },
       "provenance": {
         "status": "paraphrased",
         "hadPrimarySource": [{ "ref": "src-jollof" }],
-        "note": "'1 part' is a measuring spoon (or any spoon) of the cook's choice, by volume. The batch is the sum of the parts with both optional spices: 21 1/2."
+        "authored": ["params.batch.step", "outputs.out.conversions"],
+        "note": "'1 part' is a measuring spoon (or any spoon) of the cook's choice, by volume; the fixture picks 1 tbsp (#122). The batch is the sum of the parts with both optional spices: 21 1/2, about 1 1/3 cups. It's made in whole batches; what a recipe doesn't use is left over."
       },
       "equipment": { "container": { "type": "storage-container", "lid": true } },
       "nodes": [
@@ -89,6 +90,18 @@
           "from": "mix",
           "vessel": "container",
           "storage": [{ "condition": "sealed container", "note": "until ready to use; the source gives no limit" }],
+          "conversions": [
+            {
+              "qty": "1 {part}",
+              "equals": "15/2 g",
+              "provenance": {
+                "spans": ["src-jollof ing sauce 9"],
+                "inferred": true,
+                "note": "The source's '15 g (2 heaping tbsp)' of the mix, with 1 part = 1 tbsp (the fixture's pick; #122)."
+              }
+            },
+            { "qty": "1 {part}", "equals": "1 [tbs_us]", "provenance": { "authored": ["equals"], "note": "the part size the fixture picks; the source lets the cook choose the spoon (#122)" } }
+          ],
           "provenance": { "spans": ["src-jollof step 1"] }
         }
       }
@@ -96,7 +109,10 @@
     {
       "id": "jollof-chicken-thighs",
       "name": "Jollof rice with garlicky chicken thighs",
-      "produces": [{ "port": "out", "product": "jollof-rice" }],
+      "produces": [
+        { "port": "out", "product": "jollof-rice" },
+        { "port": "spice_mix", "product": "jollof-spice-mix" }
+      ],
       "params": { "batch": { "kind": "scale", "default": "1 {batch}" } },
       "provenance": {
         "status": "paraphrased",
@@ -146,8 +162,8 @@
           "qty": "15 g",
           "measured": "after",
           "select": { "implementation": "jollof-spice-mix" },
-          "note": "2 heaping tbsp",
-          "provenance": { "spans": ["src-jollof ing sauce 9"] }
+          "note": "2 heaping tbsp for the sauce; the chicken's sprinkle comes from the same batch, and the rest is left over",
+          "provenance": { "spans": ["src-jollof ing sauce 9", "src-jollof ing chicken 6"] }
         },
         { "id": "curry", "kind": "input", "product": "curry-powder", "qty": "3 g", "equivalent": { "qty": "2 [tsp_us]" }, "provenance": { "spans": ["src-jollof ing sauce 10"] } },
         { "id": "cayenne", "kind": "input", "product": "cayenne", "optional": true, "note": "to taste, for heat", "provenance": { "spans": ["src-jollof ing sauce 11"] } },
@@ -169,7 +185,6 @@
         { "id": "butter", "kind": "input", "product": "butter-unsalted", "qty": "1 {pat}", "note": "the source says 'butter'", "provenance": { "spans": ["src-jollof ing chicken 3"] } },
         { "id": "thyme", "kind": "input", "product": "thyme", "qty": "1 {sprig}", "provenance": { "spans": ["src-jollof ing chicken 4"] } },
         { "id": "garlic", "kind": "input", "product": "garlic", "qty": "2 {clove}", "provenance": { "spans": ["src-jollof ing chicken 5"] } },
-        { "id": "chicken_spice", "kind": "input", "product": "jollof-spice-mix", "note": "a sprinkle, from the same mix", "provenance": { "spans": ["src-jollof ing chicken 6"] } },
         { "id": "cilantro", "kind": "input", "product": "cilantro", "note": "to garnish", "provenance": { "spans": ["src-jollof ing chicken 7"] } },
         { "id": "pickled_onions", "kind": "input", "product": "pickled-red-onion", "optional": true, "note": "named only in the serving step", "provenance": { "spans": ["src-jollof step 12"] } },
         {
@@ -197,7 +212,7 @@
           "id": "toast_spices",
           "kind": "op",
           "technique": "toast",
-          "in": ["saute_onion", "bay", "spice", "curry", "cayenne"],
+          "in": ["saute_onion", "bay", { "from": "spice", "qty": "15 g" }, "curry", "cayenne"],
           "uses": ["pan", "burner_a"],
           "text": "Add {bay}, {spice}, {curry}, and any {cayenne} to the onion and toast briefly.",
           "time": { "attention": "active", "duration": "30 s" },
@@ -290,7 +305,7 @@
           "kind": "op",
           "technique": "season",
           "in": ["chicken", "chicken_salt"],
-          "control": [{ "type": "start-when", "from": "bake_rice", "state": "in the oven" }],
+          "control": [{ "type": "start-when", "from": "bake_rice", "note": "while this is in the oven" }],
           "text": "While the rice bakes, salt {chicken} on both sides.",
           "time": { "attention": "active" },
           "provenance": { "spans": ["src-jollof step 6", "src-jollof step 8"], "note": "'Prepare the chicken thighs while this is in the oven': the chicken starts when the rice goes in." }
@@ -310,10 +325,10 @@
           "id": "baste_chicken",
           "kind": "op",
           "technique": "baste",
-          "in": ["sear_chicken", "butter", "thyme", "garlic", "chicken_spice"],
+          "in": ["sear_chicken", "butter", "thyme", "garlic", { "from": "spice", "qty": "remainder", "as_needed": true }],
           "uses": ["skillet", "burner_c", "spoon"],
           "settings": { "burner_c": "lower" },
-          "text": "Flip the thighs and lower the heat. Add {butter}, {thyme}, {garlic}, and a sprinkle of {chicken_spice}, and spoon the fat and spices over the chicken.",
+          "text": "Flip the thighs and lower the heat. Add {butter}, {thyme}, {garlic}, and a sprinkle of the spice mix, and spoon the fat and spices over the chicken.",
           "time": { "attention": "active" },
           "provenance": { "spans": ["src-jollof step 10"] }
         },
@@ -341,30 +356,31 @@
           "provenance": { "spans": ["src-jollof step 7", "src-jollof step 12"] }
         }
       ],
-      "outputs": { "out": { "from": "serve", "vessel": "platter", "provenance": { "spans": ["src-jollof step 12"] } } }
+      "outputs": {
+        "out": { "from": "serve", "vessel": "platter", "provenance": { "spans": ["src-jollof step 12"] } },
+        "spice_mix": { "from": "spice", "vessel": "container", "provenance": { "note": "The mix is made in whole batches; what the sauce and the chicken don't use is kept sealed (operator, 2026-10-31, #122)." } }
+      }
     }
   ],
   "expect": {
     "schedule": [
       { "case": "finish-together", "then": "roast_chicken and bake_rice end at the same moment; the scheduler places roast_chicken's start so it does (the source gives no roast time, so it needs an estimate or a reading at 170 °F)" },
-      { "case": "start-when", "then": "salt_chicken starts no earlier than bake_rice starts (when the rice goes in the oven); sear and baste fit inside the rice's 30 minutes" },
+      { "case": "start-when", "then": "salt_chicken starts no earlier than bake_rice starts (when the rice goes in the oven); sear and baste fit inside the rice's 30 minutes. The source's convenience, not needed for correctness (operator)" },
       { "case": "after, not start-when", "then": "toast_rice waits for simmer_sauce to finish; rinse_rice and preheat run during the simmer ('meanwhile') with no constraint" },
       { "case": "shared oven", "then": "bake_rice and roast_chicken share the oven at 350 °F, so their overlap is allowed" }
     ],
     "expand": [
-      { "case": "jollof-chicken-thighs", "then": "an issue for the spice-mix use: the 15 g demand isn't comparable with the mix's batch in {part} units (no fact links a part to grams)" }
+      { "case": "jollof-chicken-thighs", "then": "no issues; the spice mix is made in one whole batch (21 1/2 parts): 15 g to the sauce, the rest as needed to the chicken, and about 146 g left over as the spice_mix output" }
     ],
-    "open": [
-      "Control edges: is finish-together on roast_chicken with bake_rice, and start-when on salt_chicken from bake_rice ('in the oven'), the right reading of the source?",
-      "start-when state: 'in the oven' names the moment bake_rice starts. Is a free-text state enough, or should start-when distinguish 'when A starts' from 'when A reaches a state' (e.g. state: 'start')?",
-      "Spice mix in parts: the expansion can't size it from the jollof's 15 g. That's tracked as a decision (ratio recipes in parts); what should the jollof show meanwhile?",
-      "The chicken's 'sprinkle of the Jollof Spice mix' is an unquantified input of the made mix, so the shopping list lists the mix as if bought. Should it draw on the same batch instead?",
-      "After fluffing, the source says to 'stir in the fresh red onions, if using', but no fresh red onion is listed (the red onion goes into the sauce). Dropped; right?"
-    ],
+    "open": [],
     "resolved": [
       "Operator (2026-10-31, #119): source confirmed: Ethan Chlebowski's Jollof with Garlicky Chicken Thighs (Paprika export).",
       "Operator (2026-10-31, #119): the chicken thighs are required, though the source lists them as optional; the title names them and both control edges run through them.",
-      "Operator (2026-10-31, #119): the spice mix is its own recipe in {part} units, pinned from the jollof; the expansion reports the unit gap, and ratio recipes in parts get a decision issue."
+      "Operator (2026-10-31, #119): both control edges are the right reading. Starting the chicken (a dry brine) when the rice goes in isn't needed for this recipe to come out right, but the source says so and it makes a good test case.",
+      "Operator (2026-10-31, #119): start-when names a moment the scheduler can read: B starts when A starts, or `offset` after; the source's words go in `note`. A trigger at A's end is `after`; one mid-step means A should be split.",
+      "Operator (2026-10-31, #122): a recipe in parts fixes the part size (here 1 part = 1 tbsp; the source lets the cook pick the spoon), a fact on its output links parts to the parent's unit (the source's own '15 g (2 heaping tbsp)': 1 part ≈ 7 1/2 g), and it's made in whole batches; the parent's uses draw from the batch, and the rest is a leftover output.",
+      "Operator (2026-10-31, #119): the chicken's sprinkle comes from the same batch as the sauce's 15 g (an as-needed draw on the rest), not a separate purchase.",
+      "Operator (2026-10-31, #119): 'stir in the fresh red onions, if using' after fluffing is dropped; no fresh red onion is listed."
     ]
   }
 }

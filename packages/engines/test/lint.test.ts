@@ -73,7 +73,7 @@ describe("impossible-control", () => {
   it("allows finish-together after a start-when: starting later doesn't stop the ops finishing together", () => {
     const i = impl([
       op("bake", []),
-      op("sear", [], { control: [{ type: "start-when", from: "bake", state: "in the oven" }] }),
+      op("sear", [], { control: [{ type: "start-when", from: "bake" }] }),
       op("roast", ["sear"], { control: [{ type: "finish-together", with: "bake" }] }),
       op("last", ["bake", "roast"]),
     ]);

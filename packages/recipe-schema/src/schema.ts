@@ -76,7 +76,8 @@ export const InItem = z.union([
 ]);
 
 export const ControlEdge = z.discriminatedUnion("type", [
-  z.strictObject({ type: z.literal("start-when"), from: Id, state: z.string() }),
+  /** B starts when A starts, or `offset` after (operator, 2026-10-31, #119); `note` is the source's wording, for people. */
+  z.strictObject({ type: z.literal("start-when"), from: Id, offset: QtyStr.optional(), note: z.string().optional() }),
   z.strictObject({ type: z.literal("finish-together"), with: Id }),
 ]);
 
