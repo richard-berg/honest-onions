@@ -217,6 +217,7 @@ erDiagram
   - `active`: hands busy;
   - `passive`: walk away;
   - `intermittent`: "stir occasionally", with a polling interval and a per-poll cost.
+  - **Cook load** (*Settled* by the operator 2026-10-31, #24): the scheduler treats the cook as a resource with 100% capacity. Each step takes a share for its whole duration: `active` 100% (even the best prep cook chops one thing at a time), `passive` 0%, `intermittent` the per-poll cost ÷ the poll interval (tossing a pan 10 s every minute ≈ 17%, so an experienced cook can run five). The per-user multipliers (G10) scale poll costs as well as durations. Summing shares assumes polls don't collide; focus mode staggers the prompts. *Open:* where the per-poll cost comes from and an explicit load override ([#123](https://github.com/richard-berg/honest-onions/issues/123)); fixtures write `polls` or `poll_every` only.
 - **Duration:**
   - a range or distribution (min / typical / max, or distribution parameters);
   - **a function of quantity:** constant, linear, or batched (capacity C per batch, time per batch, optional overhead per batch).
@@ -242,6 +243,7 @@ erDiagram
 - **Equipment state:**
   - ops declare equipment with properties (oven @ 425 °F, burner ≥ medium, 12" skillet);
   - the scheduler inserts **preheat** and **cleaning** ops and detects conflicts, such as two oven temperatures at once or not enough clean spatulas.
+  - **Unattended** (*Settled* by the operator 2026-10-31, #24): a passive step may run while the cook is away (outside the Cook's availability windows) only if all its equipment is unattended-safe: the fridge, the freezer, and the counter by default. Heat appliances need an explicit flag (a slow cooker, a bread machine, or an oven if the household allows it). *Open:* where the flag lives ([#123](https://github.com/richard-berg/honest-onions/issues/123)).
 - **Pan-area scaling** (*Settled* by the operator 2026-10-31, #5; G8 v1):
   - round pans record shape, count, and diameter as equipment geometry;
   - the scale helper computes the exact area ratio from diameter squared and pan count. When the batter scale differs from it, the helper warns that depth and bake time change and **suggests** the area-matched scale ("scale the batter down about 15% for 2 9-inch round pans"); the cook confirms;
@@ -269,8 +271,34 @@ erDiagram
   - the **serve-by deadline**;
   - choice bindings, each with who made it (a parent recipe, the cook, a preference, or the default; see *Choices*);
   - an equipment snapshot;
-  - the cook or cooks (one in v1).
+  - the cook or cooks (one in v1);
+  - the cook's **availability windows** (*Settled* by the operator 2026-10-31, #24): a list of `[start, end]` times when the cook can be in the kitchen ("today 5–7 pm", "Sunday 2–6 pm"). The default is one unbounded window ending at the deadline. An earliest start is the one-window case;
+  - the **schedule mode**: `jit` or `relaxed` (see *Schedule*).
 - **Schedule:** computed with list scheduling, constrained by resources and working backward from the deadline. It replans live when a step runs late.
+  - **Objective** (*Settled* by the operator 2026-10-31, #24). Times are integer seconds relative to the deadline T = 0. Every schedule meets the hard constraints:
+    - data edges are finish-to-start, and control edges as in *Edges*;
+    - each edge's wait (the consumer's start − the producer's end) is between 0 and the storage `max` for the chosen condition;
+    - equipment capacities and states hold;
+    - the cook's load (*Time model › Cook load*) never exceeds 100%;
+    - every step with a nonzero load lies inside one availability window. Passive steps may run outside the windows only on unattended-safe equipment (*Equipment state*);
+    - outputs are ready by their serve-by times.
+  - Among valid schedules it minimizes these **goals**:
+    - **Freshness** F = Σ (wait ÷ storage `max`) over edges between ops whose `max` is finite and nonzero: the share of each intermediate's storage life spent waiting. Thirty minutes costs stock (7 d) almost nothing and whipped cream (2 h) a quarter. Food that *improves* with time (a stew, a cold-fermented dough) isn't a freshness case: it is a minimum duration or a required state in the recipe.
+    - **Span** S = T − the start of the first step with a nonzero load.
+    - **Overload** O: on a 5-minute grid, for each 20-minute window, the cook's load-time above 70% of the window (70% × 20 min = 14 min of full attention), summed over windows. It is soft because a no-wait chain (the carbonara's finish) may not fit under it.
+  - **Modes** compare goals in a fixed order (tolerance-lexicographic: a goal decides only when two schedules differ on it by more than the tolerance):
+
+    | Mode | Order | For the cook |
+    |---|---|---|
+    | `jit` (Just in time; the default) | F → S | Each part is made right before it's used; busy at the end |
+    | `relaxed` | O → F → S | Breathing room in every 20 minutes; storable work moves earlier, into an earlier window if needed, with its storage `enter`/`exit` steps |
+
+  - **Tolerance:** the larger of 10 minutes and 5% for the time-valued goals (S; O in minutes of full attention), and 5% for F. These are defaults to tune against the oracle ([#33](https://github.com/richard-berg/honest-onions/issues/33)).
+  - **No penalty for switching dishes.** Tracking several recipes is the app's job, not the cook's. Moving between stations (sink, counter, stove) or washing hands is real time, modeled as a transition between steps ([#27](https://github.com/richard-berg/honest-onions/issues/27)), not as a preference.
+  - **Ties** after the goals: when replanning, the schedule that moves already-planned steps least (a late step shouldn't reshuffle the evening); then stable node ID order, so the result is deterministic.
+  - **Preference:** each user picks Just in time (the default), Relaxed, or Ask; any Cook may override it, and the Cook records the mode it used. *Ask* computes both modes and asks only when they differ by more than the tolerance on any goal or put a step in a different window. Most single dishes give the same schedule in both, so it asks nothing.
+  - **Making ahead and meal prep** are the same engine, not a separate mode: several serve-by times ([#32](https://github.com/richard-berg/honest-onions/issues/32)), several availability windows, and storage limits ([#30](https://github.com/richard-berg/honest-onions/issues/30)). Freshness moves the stock to Sunday only when it doesn't fit tonight; Relaxed moves it to make room. The app may present it as a "meal prep for the week" flow.
+  - **Shortest span is not a mode.** Its one benefit, a later start, is a constraint ("I can start at 5:00"), served by the availability windows. "Least hands-on time" isn't one either: the recipe fixes the sum of active durations, apart from storage steps.
 - **CookEvents:** step start and stop, timer events, notes, photos, a rating, and deviations ("used 2 onions").
 - **Meal planner entries are planned Cooks** (*Settled* 2026-10-11; G12, [roadmap](roadmap.md#decision-log) D3).
 
