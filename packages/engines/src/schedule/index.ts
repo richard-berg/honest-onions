@@ -9,7 +9,13 @@
  *   serve it (count × holds), only while the op runs (vessel occupancy is #27);
  * - data and `after` edges are finish-to-start; an edge's wait stays within the producer's storage
  *   `max` (`0 s` forbids waiting), and ops joined by no-wait edges are placed as one rigid group;
- * - the root's outputs are ready by T, within their own storage.
+ * - the root's outputs are ready by T, within their own storage;
+ * - stateful equipment (#26; a type with a `preheat` default: the oven) is tracked per item. An op's
+ *   state on it is its `effects`, else its `settings`, else the one its recipe's preheats set (else
+ *   "on"); ops sharing an item at once need the same state and fit its `holds` (racks). An op with
+ *   `effects` changes the state itself (a `preheat` op takes the whole item, and comes before its
+ *   recipe's steps at that state). Any other run of one state starts with an inferred preheat of the
+ *   type's duration, with the item empty and no cook load, added after placement.
  *
  * Algorithm: groups are placed in reverse topological order, each as late as its placed consumers,
  * the deadline, and the resources allow. The latest feasible start is always the upper bound or just
@@ -24,9 +30,9 @@
  */
 import { type Implementation, type Quantity, type StorageEntry, parsePer, parseQuantity, termToBase } from "@honestonions/recipe-schema";
 import { type EquipmentRegistry, type Expansion, type Library, type ResolvedEquipment, type XNode, canServe, slotTypes, storageOf } from "../core/index.ts";
-import { fmt } from "./fmt.ts";
+import { fmt, setting } from "./fmt.ts";
 
-export { fmt } from "./fmt.ts";
+export { fmt, setting } from "./fmt.ts";
 export { clock, renderTimeline } from "./text.ts";
 
 export type Mode = "jit" | "relaxed";
@@ -46,10 +52,14 @@ export interface Task {
   readonly end: number;
   /** Share of the cook, 0–100. */
   readonly load: number;
-  /** Lanes: "cook" and the kitchen's equipment types this task occupies. */
+  /** Lanes: "cook" and the kitchen's equipment types this task occupies; stateful items are numbered when the kitchen has several ("oven 2"). */
   readonly resources: readonly string[];
   /** The duration's range in seconds; `max` absent when open-ended ("at least 4 h"). */
   readonly range: { readonly min: number; readonly max?: number };
+  /** The state each stateful resource is in for this task, by resource: `{ oven: "375 [degF]" }`. */
+  readonly settings?: Readonly<Record<string, string>>;
+  /** Added by the scheduler, not a step of the recipe: a preheat or a temperature change. */
+  readonly inferred?: true;
 }
 
 export interface Goals {
@@ -86,12 +96,47 @@ interface Edge {
   readonly max: number | undefined;
 }
 
+/** What an op needs of a stateful lane (an oven), as its slots say: the state (if named), whether it sets it, and how many places (racks). */
+interface RawHeat {
+  readonly lane: string;
+  readonly state: string | undefined;
+  readonly sets: boolean;
+  /** A preheat: nothing else in the item while it heats. */
+  readonly exclusive: boolean;
+  readonly units: number;
+}
+
+interface HeatNeed extends RawHeat {
+  readonly state: string;
+  /** Room to keep empty before the op when it starts a run of its state: the type's preheat, or the recipe's own preheat if longer. */
+  readonly lead: number;
+}
+
+/** A heat need bound to one item of the lane. */
+interface Heat {
+  readonly lane: string;
+  readonly item: number;
+  readonly state: string;
+  readonly sets: boolean;
+  readonly units: number;
+  readonly lead: number;
+}
+
+/** A stateful lane: each item's holds, and the type's preheat duration. */
+interface Stateful {
+  readonly items: readonly number[];
+  readonly preheat: { readonly min: number; readonly typ: number; readonly max: number | undefined };
+}
+
+type StatefulLanes = ReadonlyMap<string, Stateful>;
+
 interface Op {
   readonly x: XNode;
   readonly dur: number;
   readonly range: { readonly min: number; readonly max: number | undefined };
   readonly load: number;
   readonly needs: readonly Need[];
+  heat: readonly HeatNeed[];
   readonly preds: Edge[];
   readonly succs: Edge[];
   /** Set when the op makes a root output: that output's storage limit. */
@@ -104,22 +149,26 @@ interface Placed {
   readonly end: number;
   readonly load: number;
   readonly needs: readonly Need[];
+  readonly heat: readonly Heat[];
+  readonly inferred?: { readonly range: Task["range"] };
 }
 
 export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {}): Timeline {
   const mode = opts.mode ?? "jit";
   const issues: string[] = [];
-  const ops = buildOps(exp, lib, opts, issues);
+  const stateful = statefulLanes(opts);
+  const ops = buildOps(exp, lib, opts, stateful, issues);
   const forced = new Map<string, number>();
   const groups = buildGroups(ops, forced);
   let best: { placed: Placed[]; goals: Goals } | undefined;
   for (const rule of ["perishable", "critical"] as const) {
-    const placed = place(ops, groups, rule, mode, opts.available?.[0]);
+    const placed = place(ops, groups, rule, mode, opts.available?.[0], stateful);
     const goals = measure(ops, placed);
     if (!best || compareGoals(mode, goals, best.goals) < 0) best = { placed, goals };
   }
-  const { placed, goals } = best!;
-  issues.push(...validate(ops, placed, forced));
+  const { goals } = best!;
+  const placed = [...best!.placed, ...preheats(best!.placed, stateful)];
+  issues.push(...validate(ops, placed, forced, stateful));
   const windowStart = opts.available?.[0];
   const loaded = placed.filter((p) => p.load > 0 && p.end > p.start);
   if (windowStart !== undefined && loaded.length) {
@@ -128,12 +177,28 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
   }
   const tasks = placed
     .map((p): Task => {
-      const { range } = ops.get(p.path)!;
-      const lanes = [...(p.load > 0 ? ["cook"] : []), ...new Set(p.needs.map((n) => n.lane))];
-      return { node: p.path, start: p.start, end: p.end, load: p.load, resources: lanes, range: range.max === undefined ? { min: range.min } : { min: range.min, max: range.max } };
+      const range = p.inferred?.range ?? rangeOf(ops.get(p.path)!.range);
+      const heat = p.heat.map((h) => [resourceOf(h, stateful), h.state] as const);
+      const lanes = [...(p.load > 0 ? ["cook"] : []), ...new Set([...p.needs.map((n) => n.lane), ...heat.map(([r]) => r)])];
+      return { node: p.path, start: p.start, end: p.end, load: p.load, resources: lanes, range, ...(heat.length ? { settings: Object.fromEntries(heat) } : {}), ...(p.inferred ? { inferred: true as const } : {}) };
     })
     .sort((a, b) => a.start - b.start || a.end - b.end || cmpStr(a.node, b.node));
   return { mode, tasks, goals, issues: [...new Set(issues)] };
+}
+
+const rangeOf = (r: { readonly min: number; readonly max: number | undefined }): Task["range"] => (r.max === undefined ? { min: r.min } : { min: r.min, max: r.max });
+
+/** A stateful item's lane name: the type, numbered when the kitchen has several ("oven 2"). */
+const resourceOf = (h: { readonly lane: string; readonly item: number }, stateful: StatefulLanes) => ((stateful.get(h.lane)?.items.length ?? 1) > 1 ? `${h.lane} ${h.item + 1}` : h.lane);
+
+/** Which item of `lane` a task's resources name (the first, if none). */
+function itemOf(lane: string, resources: readonly string[]): number {
+  for (const r of resources) {
+    if (r === lane) return 0;
+    const n = r.startsWith(`${lane} `) ? Number(r.slice(lane.length + 1)) : NaN;
+    if (Number.isInteger(n) && n >= 1) return n - 1;
+  }
+  return 0;
 }
 
 /** Tolerance-lexicographic comparison in the mode's order: negative if `a` is better. */
@@ -149,22 +214,29 @@ export function compareGoals(mode: Mode, a: Goals, b: Goals): number {
 
 // ---- building the problem ----
 
-function buildOps(exp: Expansion, lib: Library, opts: ScheduleOptions, issues: string[]): Map<string, Op> {
+function buildOps(exp: Expansion, lib: Library, opts: ScheduleOptions, stateful: StatefulLanes, issues: string[]): Map<string, Op> {
   const byPath = new Map(exp.nodes.map((n) => [n.path, n]));
   const ops = new Map<string, Op>();
   const pools = opts.equipment ? poolsOf(opts.equipment.kitchen) : undefined;
   const intermittent: string[] = [];
   const untimed: string[] = [];
+  const raw = new Map<string, RawHeat[]>();
   for (const x of exp.nodes) {
     if (x.node.kind !== "op") continue;
     const t = x.node.time;
     const cls = !t ? "active" : typeof t.attention === "string" ? t.attention : t.attention.class;
     if (cls === "intermittent") intermittent.push(x.path);
-    const r = t?.duration === undefined ? undefined : durationOf(x, t.duration, byPath, issues);
-    if (!r) untimed.push(x.path);
     if (x.control?.length) issues.push(`${x.path}: control edges aren't scheduled yet (#28)`);
-    const needs = pools && opts.equipment ? needsOf(x, lib, opts.equipment.registry, pools, issues) : [];
-    ops.set(x.path, { x, dur: r?.typ ?? 0, range: { min: r?.min ?? 0, max: r ? r.max : 0 }, load: cls === "active" ? 100 : 0, needs, preds: [], succs: [] });
+    const { needs, heat } = pools && opts.equipment ? needsOf(x, lib, opts.equipment.registry, pools, stateful, issues) : { needs: [], heat: [] };
+    let r = t?.duration === undefined ? undefined : durationOf(x, t.duration, byPath, issues);
+    // A preheat with no time takes its equipment type's.
+    const lane = heat.find((h) => h.exclusive)?.lane;
+    if (!r && lane) r = stateful.get(lane)!.preheat;
+    if (!r) untimed.push(x.path);
+    const dur = r?.typ ?? 0;
+    // A step that takes no time can't hold an oven at a temperature.
+    if (dur > 0 && heat.length) raw.set(x.path, heat);
+    ops.set(x.path, { x, dur, range: { min: r?.min ?? 0, max: r ? r.max : 0 }, load: cls === "active" ? 100 : 0, needs, heat: [], preds: [], succs: [] });
   }
   if (intermittent.length) issues.push(`${intermittent.length} intermittent step(s) are treated as hands-off until #31: ${intermittent.join(", ")}`);
   if (untimed.length) issues.push(`${untimed.length} step(s) have no duration and take no time: ${untimed.join(", ")}`);
@@ -190,10 +262,53 @@ function buildOps(exp: Expansion, lib: Library, opts: ScheduleOptions, issues: s
       ops.get(p)!.succs.push({ op: op.x.path, max });
     }
   }
+  bridgeHeat(ops, raw, stateful, limit);
   for (const out of new Set(Object.values(exp.outputs))) {
     for (const p of opPreds(out.split(".")[0]!)) ops.get(p)!.deadline = { max: limit(p) };
   }
   return ops;
+}
+
+/**
+ * Ties each recipe's own preheats to its steps on the same equipment ("the oven state comes from the
+ * preheat's effects"). Within one sub-recipe instance: a step that names no state takes the one its
+ * preheats set, if they agree (else "on"); a preheat to a state comes before the steps that need it,
+ * unless they come before it; and a run starting with such a step keeps room for that preheat.
+ */
+function bridgeHeat(ops: Map<string, Op>, raw: ReadonlyMap<string, readonly RawHeat[]>, stateful: StatefulLanes, limit: (p: string) => number | undefined) {
+  const instance = (o: Op) => `${o.x.impl} ${o.x.path.slice(0, o.x.path.lastIndexOf("/") + 1)}`;
+  const preheats = [...raw].filter(([, hs]) => hs.some((h) => h.exclusive)).map(([p]) => ops.get(p)!);
+  const setsTo = (o: Op, lane: string) => (raw.get(o.x.path) ?? []).filter((h) => h.exclusive && h.lane === lane).map((h) => h.state!);
+  const reaches = (from: string, to: string) => {
+    const seen = new Set<string>();
+    const stack = [from];
+    while (stack.length) {
+      const p = stack.pop()!;
+      if (p === to) return true;
+      if (!seen.has(p)) seen.add(p), stack.push(...ops.get(p)!.succs.map((s) => s.op));
+    }
+    return false;
+  };
+  for (const [path, hs] of raw) {
+    const op = ops.get(path)!;
+    const mine = preheats.filter((t) => t !== op && instance(t) === instance(op));
+    op.heat = hs.map((h) => {
+      const named = new Set(mine.flatMap((t) => setsTo(t, h.lane)));
+      const state = h.state ?? (named.size === 1 ? [...named][0]! : "on");
+      let lead = stateful.get(h.lane)!.preheat.typ;
+      if (!h.sets) {
+        for (const t of mine.filter((t) => setsTo(t, h.lane).includes(state))) {
+          if (!op.preds.some((e) => e.op === t.x.path) && !reaches(path, t.x.path)) {
+            const max = limit(t.x.path);
+            op.preds.push({ op: t.x.path, max });
+            t.succs.push({ op: path, max });
+          }
+          if (op.preds.some((e) => e.op === t.x.path)) lead = Math.max(lead, t.dur);
+        }
+      }
+      return { ...h, state, lead };
+    });
+  }
 }
 
 const sources = (n: XNode) => [...n.inputs.map((e) => e.from.split(".")[0]!), ...n.after];
@@ -272,12 +387,28 @@ function poolsOf(kitchen: ResolvedEquipment) {
   return pools;
 }
 
-function needsOf(x: XNode, lib: Library, reg: EquipmentRegistry, pools: Map<string, number>, issues: string[]): Need[] {
-  if (x.node.kind !== "op") return [];
+/** The kitchen's stateful lanes: types with a preheat time, one entry per item. */
+function statefulLanes(opts: ScheduleOptions): StatefulLanes {
+  const lanes = new Map<string, Stateful>();
+  if (!opts.equipment) return lanes;
+  for (const item of opts.equipment.kitchen.items) {
+    const preheat = opts.equipment.registry.types.get(item.type)?.preheat;
+    const p = preheat === undefined ? undefined : span(preheat);
+    if (!p) continue;
+    const prev = lanes.get(item.type);
+    const holds = item.holds === "unlimited" ? Infinity : item.holds;
+    lanes.set(item.type, { items: [...(prev?.items ?? []), ...Array.from({ length: item.count }, () => holds)], preheat: prev?.preheat ?? p });
+  }
+  return lanes;
+}
+
+function needsOf(x: XNode, lib: Library, reg: EquipmentRegistry, pools: Map<string, number>, stateful: StatefulLanes, issues: string[]): { needs: Need[]; heat: RawHeat[] } {
+  if (x.node.kind !== "op") return { needs: [], heat: [] };
+  const node = x.node;
   const impl = lib.implementations.get(x.impl);
   const prefix = x.path.slice(0, x.path.lastIndexOf("/") + 1);
   const units = new Map<string, { n: number; slots: string[] }>();
-  for (const slot of x.node.uses ?? []) {
+  for (const slot of node.uses ?? []) {
     const spec = impl?.equipment?.[slot];
     if (!impl || !spec) continue;
     const types = slotTypes(spec).filter((t) => reg.byName.has(t));
@@ -290,11 +421,23 @@ function needsOf(x: XNode, lib: Library, reg: EquipmentRegistry, pools: Map<stri
     const u = units.get(lane) ?? { n: 0, slots: [] };
     units.set(lane, { n: u.n + slotCount(spec["count"], impl, x), slots: [...u.slots, slot] });
   }
-  return [...units].map(([lane, { n, slots }]) => {
+  const needs: Need[] = [];
+  const heat: RawHeat[] = [];
+  for (const [lane, { n, slots }] of units) {
+    const s = stateful.get(lane);
+    if (s) {
+      const holds = Math.max(...s.items);
+      if (n > holds) issues.push(`${slots.map((sl) => prefix + sl).join(", ")}: needs ${n} places in one ${lane}, which holds ${holds}`);
+      const sets = slots.map((sl) => node.effects?.[sl]).find((v) => v !== undefined);
+      const state = sets ?? slots.map((sl) => node.settings?.[sl]).find((v) => v !== undefined);
+      heat.push({ lane, state, sets: sets !== undefined, exclusive: sets !== undefined && node.technique === "preheat", units: Math.min(n, holds) });
+      continue;
+    }
     const capacity = pools.get(lane)!;
     if (n > capacity) issues.push(`${slots.map((s) => prefix + s).join(", ")}: needs ${n} ${lane}, the kitchen has ${capacity}`);
-    return { lane, capacity, units: Math.min(n, capacity) };
-  });
+    needs.push({ lane, capacity, units: Math.min(n, capacity) });
+  }
+  return { needs, heat };
 }
 
 function slotCount(count: unknown, impl: Implementation, x: XNode): number {
@@ -360,7 +503,7 @@ function buildGroups(ops: Map<string, Op>, forced: Map<string, number>): Group[]
       const upper = Math.min(0, ...op.succs.filter((s) => members.has(s.op)).map((s) => local.get(s.op)!.start)) - op.dur;
       const placed = [...local.values()];
       const start = [upper, ...placed.map((x) => x.start - op.dur)].filter((c) => c <= upper).sort((a, b) => b - a).find((c) => free(placed, c, c + op.dur, op))!;
-      local.set(next, { path: next, start, end: start + op.dur, load: op.load, needs: op.needs });
+      local.set(next, { path: next, start, end: start + op.dur, load: op.load, needs: op.needs, heat: [] });
     }
     const top = Math.max(...[...local.values()].map((x) => x.end));
     for (const [p, x] of local) for (const s of ops.get(p)!.succs) if (local.has(s.op)) forced.set(`${p}→${s.op}`, local.get(s.op)!.start - x.end);
@@ -372,7 +515,7 @@ function buildGroups(ops: Map<string, Op>, forced: Map<string, number>): Group[]
 
 // ---- placement ----
 
-function place(ops: Map<string, Op>, groups: readonly Group[], rule: "perishable" | "critical", mode: Mode, windowStart: number | undefined): Placed[] {
+function place(ops: Map<string, Op>, groups: readonly Group[], rule: "perishable" | "critical", mode: Mode, windowStart: number | undefined, stateful: StatefulLanes): Placed[] {
   const groupOf = new Map<string, Group>();
   for (const g of groups) for (const p of g.offsets.keys()) groupOf.set(p, g);
   const head = heads(ops);
@@ -402,19 +545,50 @@ function place(ops: Map<string, Op>, groups: readonly Group[], rule: "perishable
       }
     }
     const all = [...placed.values()];
-    const fits = (anchor: number) => members.every(({ op, off }) => free(all, anchor + off, anchor + off + op.dur, op));
-    const candidates = [...new Set([upper, ...all.flatMap((x) => members.map(({ op, off }) => x.start - op.dur - off))])].filter((c) => c <= upper).sort((a, b) => b - a);
-    let anchor = candidates.find(fits)!;
+    /** The group's members placed at `anchor`, each stateful need bound to the first item that takes it; undefined if anything doesn't fit. */
+    const tryAt = (anchor: number): Placed[] | undefined => {
+      const out: Placed[] = [];
+      for (const { op, off } of members) {
+        const [start, end] = [anchor + off, anchor + off + op.dur];
+        const ctx = [...all, ...out];
+        if (!free(ctx, start, end, op)) return undefined;
+        const heat = bindHeat(ctx, { path: op.x.path, start, end }, op.heat, stateful);
+        if (!heat) return undefined;
+        out.push({ path: op.x.path, start, end, load: op.load, needs: op.needs, heat });
+      }
+      return out;
+    };
+    // Besides the upper bound and just before each placed task, a heated item may need room for a preheat before a placed task.
+    const lead = (op: Op) => Math.max(0, ...op.heat.map((h) => h.lead));
+    const earliest = Math.min(0, ...all.map((x) => x.start));
+    // Before everything, with room for any member's preheat: fits unless the group's own members clash over an item.
+    const first = Math.min(upper, earliest - Math.max(0, ...members.map(({ op, off }) => lead(op) + op.dur + off)));
+    const candidates = [
+      ...new Set([
+        upper,
+        first,
+        ...all.flatMap((x) => members.flatMap(({ op, off }) => [x.start - op.dur - off, ...(op.heat.length && x.heat.length ? [x.start - lead(op) - op.dur - off] : [])])),
+      ]),
+    ]
+      .filter((c) => c <= upper)
+      .sort((a, b) => b - a);
+    let fit: Placed[] | undefined;
+    for (const c of candidates) if ((fit = tryAt(c))) break;
+    if (!fit) {
+      fit = members.map(({ op, off }) => ({ path: op.x.path, start: first + off, end: first + off + op.dur, load: op.load, needs: op.needs, heat: op.heat.map((h) => ({ lane: h.lane, item: 0, state: h.state, sets: h.sets, units: h.exclusive ? stateful.get(h.lane)!.items[0]! : h.units, lead: h.lead })) }));
+    }
     if (mode === "relaxed" && members.some((m) => m.op.load > 0)) {
       const steps = Array.from({ length: RELAXED_REACH / RELAXED_STEP + 1 }, (_, i) => upper - i * RELAXED_STEP);
       const inWindow = (c: number) => windowStart === undefined || members.every(({ op, off }) => op.load === 0 || c + off >= windowStart);
-      const calm = [...new Set([...candidates, ...steps])]
-        .filter((c) => c <= upper && c >= lower && inWindow(c))
-        .sort((a, b) => b - a)
-        .find((c) => fits(c) && headroom(all, members.map(({ op, off }) => ({ start: c + off, end: c + off + op.dur, load: op.load }))));
-      if (calm !== undefined) anchor = calm;
+      for (const c of [...new Set([...candidates, ...steps])].filter((c) => c <= upper && c >= lower && inWindow(c)).sort((a, b) => b - a)) {
+        const calm = headroom(all, members.map(({ op, off }) => ({ start: c + off, end: c + off + op.dur, load: op.load }))) ? tryAt(c) : undefined;
+        if (calm) {
+          fit = calm;
+          break;
+        }
+      }
     }
-    for (const { op, off } of members) placed.set(op.x.path, { path: op.x.path, start: anchor + off, end: anchor + off + op.dur, load: op.load, needs: op.needs });
+    for (const p of fit) placed.set(p.path, p);
     done.add(g);
   }
   return [...placed.values()];
@@ -458,6 +632,86 @@ interface Span {
   readonly load: number;
 }
 
+// ---- stateful items (#26): one state at a time, racks as capacity, a preheat before each run of a state ----
+
+/** One task's use of one item. */
+interface Slice {
+  readonly path: string;
+  readonly start: number;
+  readonly end: number;
+  readonly units: number;
+  readonly state: string;
+  readonly sets: boolean;
+  readonly lead: number;
+}
+
+const slicesOf = (placed: readonly Placed[], lane: string, item: number): Slice[] =>
+  placed.flatMap((p) => (p.end > p.start ? p.heat.filter((h) => h.lane === lane && h.item === item).map((h) => ({ path: p.path, start: p.start, end: p.end, units: h.units, state: h.state, sets: h.sets, lead: h.lead })) : []));
+
+/**
+ * Problems on one item: over capacity, two states at once, and runs of a state that nothing heats it
+ * for. While placing (`reserve`), a run not started by a step that sets the state needs the item empty
+ * for its lead (the preheat) just before it; in a finished timeline (with the inferred preheats), it's a problem.
+ */
+function itemProblems(slices: readonly Slice[], holds: number, name: string, reserve: boolean): string[] {
+  const out: string[] = [];
+  const order = [...slices].sort((a, b) => a.start - b.start || Number(b.sets) - Number(a.sets) || cmpStr(a.path, b.path));
+  let state: string | undefined;
+  order.forEach((t, i) => {
+    const at = order.slice(0, i).filter((x) => x.end > t.start);
+    if (at.reduce((s, x) => s + x.units, 0) + t.units > holds) out.push(`${t.path}: over-books the ${name}`);
+    const clash = at.find((x) => x.state !== t.state);
+    if (clash) out.push(`${t.path}: needs the ${name} at ${setting(t.state)} while ${clash.path} needs ${setting(clash.state)}`);
+    if (t.state === state) return;
+    state = t.state;
+    if (t.sets) return;
+    if (!reserve) out.push(`${t.path}: the ${name} isn't heated to ${setting(t.state)} first`);
+    else {
+      const blocker = order.find((x) => x !== t && x.start < t.start && x.end > t.start - t.lead);
+      if (blocker) out.push(`${t.path}: no room to heat the ${name} to ${setting(t.state)} after ${blocker.path}`);
+    }
+  });
+  return out;
+}
+
+/** Binds each heat need to the first item where the task fits, given what's placed; undefined if one doesn't fit anywhere. */
+function bindHeat(placed: readonly Placed[], at: { readonly path: string; readonly start: number; readonly end: number }, needs: readonly HeatNeed[], stateful: StatefulLanes): Heat[] | undefined {
+  const out: Heat[] = [];
+  for (const need of needs) {
+    const lane = stateful.get(need.lane)!;
+    const item = lane.items.findIndex((holds, i) => {
+      const units = need.exclusive ? holds : need.units;
+      if (units > holds) return false;
+      const me = { ...at, units, state: need.state, sets: need.sets, lead: need.lead };
+      const others = slicesOf(placed, need.lane, i);
+      return !itemProblems([...others, me], holds, need.lane, true).length;
+    });
+    if (item < 0) return undefined;
+    out.push({ lane: need.lane, item, state: need.state, sets: need.sets, units: need.exclusive ? lane.items[item]! : need.units, lead: need.lead });
+  }
+  return out;
+}
+
+/** The inferred preheats: one before each run of a state on an item that no step of the recipe sets. */
+function preheats(placed: readonly Placed[], stateful: StatefulLanes): Placed[] {
+  const out: Placed[] = [];
+  for (const [lane, { items, preheat }] of stateful) {
+    items.forEach((holds, item) => {
+      const name = resourceOf({ lane, item }, stateful);
+      const order = slicesOf(placed, lane, item).sort((a, b) => a.start - b.start || Number(b.sets) - Number(a.sets) || cmpStr(a.path, b.path));
+      let state: string | undefined;
+      let n = 0;
+      for (const t of order) {
+        if (t.state === state) continue;
+        state = t.state;
+        if (t.sets) continue;
+        out.push({ path: `preheat@${name}${++n > 1 ? `#${n}` : ""}`, start: t.start - preheat.typ, end: t.start, load: 0, needs: [], heat: [{ lane, item, state: t.state, sets: true, units: holds, lead: preheat.typ }], inferred: { range: rangeOf(preheat) } });
+      }
+    });
+  }
+  return out;
+}
+
 /** Relaxed: every 20-minute window the new tasks touch stays at or under 70% of the cook. */
 function headroom(placed: readonly Placed[], added: readonly Span[]): boolean {
   const loaded = added.filter((a) => a.load > 0 && a.end > a.start);
@@ -491,8 +745,8 @@ function measure(ops: Map<string, Op>, placed: readonly Placed[]): Goals {
   return { F: Math.round(F * 1000) / 1000, S, O: Math.round(O) };
 }
 
-/** Hard-constraint violations: order, waits beyond storage (or beyond what a no-wait group forces), outputs not ready by T, and over-booked resources. */
-function validate(ops: Map<string, Op>, placed: readonly Placed[], forced: ReadonlyMap<string, number>): string[] {
+/** Hard-constraint violations: order, waits beyond storage (or beyond what a no-wait group forces), outputs not ready by T, over-booked resources, and stateful items at the wrong state. */
+function validate(ops: Map<string, Op>, placed: readonly Placed[], forced: ReadonlyMap<string, number>, stateful: StatefulLanes): string[] {
   const at = new Map(placed.map((p) => [p.path, p]));
   const out: string[] = [];
   for (const op of ops.values()) {
@@ -513,16 +767,36 @@ function validate(ops: Map<string, Op>, placed: readonly Placed[], forced: Reado
   order.forEach((p, i) => {
     if (!free(order.slice(0, i), p.start, p.end, p)) out.push(`${p.path}: over-books the cook or equipment`);
   });
+  for (const [lane, { items }] of stateful) {
+    items.forEach((holds, item) => out.push(...itemProblems(slicesOf(placed, lane, item), holds, resourceOf({ lane, item }, stateful), false)));
+  }
   return out;
 }
 
 /** Checks a timeline (e.g. one shifted or edited by hand) against the hard constraints. */
 export function validateTimeline(exp: Expansion, lib: Library, timeline: Timeline, opts: ScheduleOptions = {}): string[] {
-  const ops = buildOps(exp, lib, opts, []);
+  const stateful = statefulLanes(opts);
+  const ops = buildOps(exp, lib, opts, stateful, []);
   const forced = new Map<string, number>();
   buildGroups(ops, forced);
-  const placed = timeline.tasks.map((t): Placed => ({ path: t.node, start: t.start, end: t.end, load: t.load, needs: ops.get(t.node)?.needs ?? [] }));
-  return validate(ops, placed, forced);
+  const holdsOf = (lane: string, item: number) => stateful.get(lane)?.items[item] ?? 1;
+  const placed = timeline.tasks.map((t): Placed => {
+    const op = ops.get(t.node);
+    // An inferred preheat sets each stateful resource it names, with the item to itself.
+    const heat: Heat[] = t.inferred
+      ? Object.entries(t.settings ?? {}).flatMap(([r, state]) => {
+          const lane = [...stateful.keys()].find((l) => r === l || r.startsWith(`${l} `));
+          if (!lane) return [];
+          const item = itemOf(lane, [r]);
+          return [{ lane, item, state, sets: true, units: holdsOf(lane, item), lead: stateful.get(lane)!.preheat.typ }];
+        })
+      : (op?.heat ?? []).map((h) => {
+          const item = itemOf(h.lane, t.resources);
+          return { lane: h.lane, item, state: h.state, sets: h.sets, units: h.exclusive ? holdsOf(h.lane, item) : h.units, lead: h.lead };
+        });
+    return { path: t.node, start: t.start, end: t.end, load: t.load, needs: op?.needs ?? [], heat };
+  });
+  return validate(ops, placed, forced, stateful);
 }
 
 // ---- helpers ----

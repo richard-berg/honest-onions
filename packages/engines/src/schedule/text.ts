@@ -1,6 +1,6 @@
 import type { Expansion } from "../core/index.ts";
-import { fmt } from "./fmt.ts";
-import type { Timeline } from "./index.ts";
+import { fmt, setting } from "./fmt.ts";
+import type { Task, Timeline } from "./index.ts";
 
 /** Clock text for a time relative to the deadline: "13:05", or "21:30 (1 day before)". */
 export function clock(t: number, serveBy: number): string {
@@ -14,16 +14,18 @@ export function clock(t: number, serveBy: number): string {
 /** A text timeline: each step with its time, the cook's load, and its lanes; then each lane's busy times; then the goals. `serveBy` is minutes after midnight. */
 export function renderTimeline(tl: Timeline, exp: Expansion, serveBy: number): string {
   const nodes = new Map(exp.nodes.map((n) => [n.path, n]));
-  const label = (path: string) => {
-    const n = nodes.get(path)?.node;
-    return n?.kind === "op" ? `${path} (${n.technique})` : path;
+  const label = (t: Task) => {
+    if (t.inferred) return `${t.node} (preheat; inferred)`;
+    const n = nodes.get(t.node)?.node;
+    return n?.kind === "op" ? `${t.node} (${n.technique})` : t.node;
   };
+  const lanesOf = (t: Task) => t.resources.filter((r) => r !== "cook").map((r) => (t.settings?.[r] !== undefined ? `${r} @ ${setting(t.settings[r])}` : r));
   const loaded = tl.tasks.filter((t) => t.load > 0 && t.end > t.start);
   const first = loaded.length ? Math.min(...loaded.map((t) => t.start)) : 0;
   const L = [`schedule (${tl.mode === "jit" ? "just in time" : "relaxed"}): serve by ${clock(0, serveBy)}; start by ${clock(first, serveBy)}, ${fmt(-first)} before`, ""];
   for (const t of tl.tasks) {
     const who = t.load === 100 ? "cook" : t.load > 0 ? `cook ${t.load}%` : "";
-    L.push(`  ${clock(t.start, serveBy).padEnd(5)}–${clock(t.end, serveBy).padEnd(5)}  ${fmt(t.end - t.start).padStart(12)}  ${who.padEnd(8)} ${label(t.node)}  [${t.resources.filter((r) => r !== "cook").join(", ")}]`);
+    L.push(`  ${clock(t.start, serveBy).padEnd(5)}–${clock(t.end, serveBy).padEnd(5)}  ${fmt(t.end - t.start).padStart(12)}  ${who.padEnd(8)} ${label(t)}  [${lanesOf(t).join(", ")}]`);
   }
   const lanes = [...new Set(tl.tasks.flatMap((t) => t.resources))];
   L.push("", "lanes:");

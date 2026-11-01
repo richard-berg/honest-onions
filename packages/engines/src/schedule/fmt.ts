@@ -1,3 +1,14 @@
+import { displayQuantity, parseQuantity } from "@honestonions/recipe-schema";
+
+/** An equipment setting for people: "375 °F"; a word ("broil") as is. */
+export function setting(s: string): string {
+  try {
+    return displayQuantity(parseQuantity(s));
+  } catch {
+    return s;
+  }
+}
+
 /** A duration for people: "4 h 35 min", "45 min", "30 s". */
 export function fmt(sec: number): string {
   const s = Math.round(Math.abs(sec));

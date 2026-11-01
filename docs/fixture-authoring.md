@@ -20,6 +20,9 @@ Copy the shape of `fixtures/recipes/buttermilk.json`.
   - List every value you estimated in `provenance.authored`, including small ones (a 1-minute "serve" step). A span says which step a node paraphrases; it doesn't vouch for numbers the step doesn't give.
 - **Split amounts:** write them as `{node}` placeholders, not literal numbers, so the prose scales.
 - **Maturity:** shared children are at full L2 (edges, times, equipment); parents are at L1 or above.
+- **Equipment for the scheduler:**
+  - Each op that uses a slot takes all of it, `count` included. When ops use pans separately (one sheet each, side by side in the oven), give each pan its own slot.
+  - Give each oven step its temperature in `settings`; a step that changes it (preheat, "lower the oven") also has `effects`. The scheduler adds a preheat only where no step sets the temperature (domain model › *Equipment state › Oven state*).
 - **Conversion facts:** verify every one (density, per-count weight) against USDA FoodData Central. The API works with `api_key=DEMO_KEY`.
 - **New staples:** they go in `staples.json`, with `allergens` for their bought form.
 
