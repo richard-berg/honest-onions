@@ -153,11 +153,17 @@ erDiagram
 - An edge carries a **quantity**: all, a fraction, an absolute amount, or the remainder. This covers splitting, e.g. "reserve ¼ cup of the sauce for serving".
   - **Fraction notation** (*Proposed*, R4c F2 #3): an edge's `qty` has no fraction form yet, so a split by fraction goes on the dividing op's output port: `"out": { "reserved": { "share": "1/2" }, "rest": { "qty": "remainder" } }` ("set half the marinade aside"). Each consumer edges from its port. Review in [#4](https://github.com/richard-berg/honest-onions/issues/4).
 - **Several outputs from one node:** for example, marinate → (meat, used marinade). Each consumer edges from the specific port it uses. That removes the "add the marinade" ambiguity.
+- **Draws** (*Proposed* 2026-10-31, from the #2 review; checked by the `double-use` and `unconsumed-*` lint rules):
+  - A node or port taken whole (no `qty`) can't be drawn by anything else. Split it with measured amounts and `remainder`.
+  - "The rest" (`remainder`, or an Implementation output beside measured draws, like the menu's leftover pie) goes to exactly one place. As-needed draws (0 to the rest) don't count against that.
+  - An unquantified input is an as-needed pool (bench flour) that any step may draw on.
+  - An op's port drawn only by measured amounts leaves a rest with no consumer: discard it, keep it as an output, or draw it.
 - **Control edges** (*Settled* 2026-10-11; the flow-graph `V-tm` label):
-  - **start-when:** op B starts when op A reaches a state ("when the water boils, add the pasta"), without consuming A's output;
-  - **finish-together:** align end times ("time the sauce to finish with the pasta").
+  - **start-when:** op B starts when op A reaches a state ("start the rice when the chicken goes into the oven"), without consuming A's output. If B takes what A makes ("add the pasta to the boiling water"), that's a data edge, not start-when.
+  - **finish-together:** align end times ("time the sauce to finish with the pasta"). Neither op may depend on the other, directly or through other steps (lint `impossible-control`).
   - Data edges imply finish-to-start. Control edges add the other dependencies the scheduler needs.
-  - **Notation (R4c F1):** an op's `control` array uses `{ "type": "start-when", "from": "<op>", "state": "<state>" }` or `{ "type": "finish-together", "with": "<op>" }`. The former is a directed dependency; the latter is a synchronization link, not an ordering dependency.
+  - **Notation (R4c F1):** an op's `control` array uses `{ "type": "start-when", "from": "<op>", "state": "<state>" }` or `{ "type": "finish-together", "with": "<op>" }`. The former is a directed dependency; the latter is a synchronization link, not an ordering dependency. No fixture has a genuine example yet: the carbonara's were wrong and were removed (#2).
+  - **No waiting** ("work quickly; the heat cooks the sauce"): written today as `storage` with `max: "0 s"` on the op whose output can't wait (the carbonara's drain and tempered sauce). Whether it needs a control edge of its own is open in #2.
 - **Interjections** (*Settled* 2026-10-11; from Kumbhakern et al.):
   - A data edge can enter a *running* op at a relative point:
     - at an offset ("add the garlic for the last 1 min");

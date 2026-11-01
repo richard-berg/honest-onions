@@ -454,7 +454,7 @@
           "in": ["cook", "butter_serve", "syrup"],
           "text": "Serve with {syrup} and {butter_serve}.",
           "time": { "attention": "active", "duration": "1 min" },
-          "provenance": { "spans": ["src-pancakes-lf step 3"] }
+          "provenance": { "spans": ["src-pancakes-lf step 3"], "authored": ["time.duration"] }
         }
       ],
       "outputs": {
@@ -1056,7 +1056,7 @@
           "uses": ["skillet"],
           "text": "Serve with {butter_serve} and {honey} at the table.",
           "time": { "attention": "active", "duration": "1 min" },
-          "provenance": { "spans": ["src-cornbread step 3"] }
+          "provenance": { "spans": ["src-cornbread step 3"], "authored": ["time.duration"] }
         }
       ],
       "outputs": { "out": { "from": "serve", "vessel": "skillet", "storage": [{ "condition": "fridge, sealed", "max": "3 d", "note": "leftovers" }] } }

@@ -1206,7 +1206,7 @@
           "settings": { "burner": "medium-high" },
           "text": "Heat {oil} in the pressure cooker over medium-high until shimmering; cook {onion}, stirring, until translucent but not browned.",
           "time": { "attention": "active", "duration": "5-6 min", "endpoint": { "sensory": "translucent, not browned" } },
-          "provenance": { "spans": ["src-risotto-squash step 4"], "note": "about 4 minutes for the onion, after the oil heats" }
+          "provenance": { "spans": ["src-risotto-squash step 4"], "authored": ["time.duration"], "note": "about 4 minutes for the onion, after the oil heats" }
         },
         {
           "id": "toast",

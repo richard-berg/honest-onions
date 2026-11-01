@@ -2,14 +2,14 @@
   "format": "recipe-graph/0-draft",
   "fixture": {
     "id": "pasta",
-    "status": "draft-1: R4c F1; for operator review",
+    "status": "draft-2: R4c F1; rebuilt from the source after the operator review (#2)",
     "exercises": [
-      "Pasta-cooking water is split between sauce and an as-needed adjustment; the rest is discarded",
-      "The egg-and-cheese base is split, with a measured portion reserved and folded in at the end (fixture-authored)",
-      "Start-when: pasta begins when the water reaches a rolling boil, without consuming the boil operation's output",
-      "Finish-together: sauce preparation is timed to end with pasta cooking",
-      "Interjection: garlic enters the bacon operation during its last minute",
-      "Provenance distinguishes paraphrased Cook's Illustrated material from the authored sauce split and control metadata"
+      "Pasta-cooking water is split: a measured cup is kept and the rest discarded; half a cup tempers the sauce and the rest is added as needed",
+      "Straining the bacon splits it into solids and fat; a measured tablespoon of fat starts the sauce and the rest is discarded",
+      "A data edge, not a control edge: the pasta goes into the water the heat_water step brought to a boil",
+      "Interjection: the garlic enters the browning bacon for its last ~30 seconds",
+      "No waiting: the drained pasta, its water, and the tempered sauce keep 0 s, so drain, temper, and toss run back to back",
+      "Provenance separates the paraphrased Cook's Illustrated steps from the fixture's estimated timings"
     ]
   },
   "sources": [
@@ -21,19 +21,19 @@
       "retrieved": "2026-10-11",
       "via": "paprika-export",
       "license_status": "paraphrased",
-      "dropped": ["brand recommendations", "headnote rationale"]
+      "dropped": ["brand recommendations", "the tip to warm the mixing and serving bowls"]
     }
   ],
   "products": [
     {
       "id": "spaghetti-carbonara",
       "name": "spaghetti carbonara",
-      "allergens": ["egg", "milk", "wheat"],
+      "allergens": ["egg", "dairy", "wheat"],
       "conversions": [
         {
           "qty": "4 {serving}",
           "equals": "1 {batch}",
-          "provenance": { "status": "original", "note": "The fixture's default batch serves four." }
+          "provenance": { "spans": ["src-carbonara yield"] }
         }
       ],
       "provenance": { "status": "paraphrased", "spans": ["src-carbonara"] }
@@ -41,13 +41,13 @@
     { "id": "bacon", "name": "bacon", "allergens": ["pork"] },
     { "id": "bacon-fat", "name": "rendered bacon fat" },
     { "id": "bacon-solids", "name": "browned bacon and garlic" },
-    { "id": "pecorino-romano", "name": "Pecorino Romano", "allergens": ["milk"] },
+    { "id": "pecorino-romano", "name": "Pecorino Romano", "allergens": ["dairy"] },
     { "id": "black-pepper", "name": "black pepper" },
     { "id": "spaghetti-dried", "name": "dried spaghetti", "allergens": ["wheat"] },
     { "id": "cooked-spaghetti", "name": "cooked spaghetti", "allergens": ["wheat"] },
     { "id": "pasta-cooking-water", "name": "starchy pasta-cooking water" },
-    { "id": "carbonara-sauce-base", "name": "egg and cheese sauce base", "allergens": ["egg", "milk"] },
-    { "id": "carbonara-sauce", "name": "carbonara sauce", "allergens": ["egg", "milk"] }
+    { "id": "carbonara-sauce-base", "name": "egg and cheese sauce base", "allergens": ["egg", "dairy"] },
+    { "id": "carbonara-sauce", "name": "carbonara sauce", "allergens": ["egg", "dairy"] }
   ],
   "implementations": [
     {
@@ -58,109 +58,52 @@
       "provenance": {
         "status": "paraphrased",
         "hadPrimarySource": [{ "ref": "src-carbonara" }],
-        "authored": ["nodes.reserve_sauce", "nodes.temper_sauce.control", "nodes.cook_pasta.control"]
+        "authored": ["nodes.discard_fat"]
       },
       "equipment": {
         "board": { "type": "cutting-board" },
         "knife": { "type": "chef-knife" },
-        "skillet": { "type": "skillet", "size": "10 [in_i]" },
+        "skillet": { "type": "skillet", "size": "10 [in_i]", "surface": "nonstick" },
         "burner_a": { "type": "burner" },
         "burner_b": { "type": "burner" },
-        "pot": { "type": "stockpot", "min_volume": "4 [qt_us]" },
         "strainer": { "type": "fine-mesh-strainer" },
-        "bowl": { "type": "mixing-bowl", "size": "large" },
+        "fat_bowl": { "type": "mixing-bowl", "size": "small" },
         "sauce_bowl": { "type": "mixing-bowl", "size": "medium" },
         "whisk": { "type": "whisk" },
-        "measuring_cup": { "type": "measuring-cup" },
+        "pot": { "type": "dutch-oven" },
+        "colander": { "type": "colander" },
+        "bowl": { "type": "mixing-bowl", "size": "large" },
+        "measuring_cup": { "type": "liquid-measuring-cup" },
         "tongs": { "type": "tongs" }
       },
       "nodes": [
-        {
-          "id": "bacon",
-          "kind": "input",
-          "product": "bacon",
-          "qty": "8 {slice}",
-          "provenance": { "spans": ["src-carbonara ingredient 1"] }
-        },
-        {
-          "id": "render_water",
-          "kind": "input",
-          "product": "water",
-          "utility": true,
-          "qty": "1/2 [cup_us]",
-          "provenance": { "spans": ["src-carbonara ingredient 2"] }
-        },
-        {
-          "id": "garlic",
-          "kind": "input",
-          "product": "garlic",
-          "qty": "3 {clove}",
-          "prep": "minced",
-          "provenance": { "spans": ["src-carbonara ingredient 3"] }
-        },
+        { "id": "bacon", "kind": "input", "product": "bacon", "qty": "8 {slice}", "provenance": { "spans": ["src-carbonara ingredient 1"] } },
+        { "id": "render_water", "kind": "input", "product": "water", "utility": true, "qty": "1/2 [cup_us]", "provenance": { "spans": ["src-carbonara ingredient 2"] } },
+        { "id": "garlic", "kind": "input", "product": "garlic", "qty": "3 {clove}", "prep": "minced", "provenance": { "spans": ["src-carbonara ingredient 3"] } },
         {
           "id": "pecorino",
           "kind": "input",
           "product": "pecorino-romano",
           "state": { "form": "grated" },
           "qty": "5/2 [oz_av]",
+          "note": "about 1 1/4 cups",
           "provenance": { "spans": ["src-carbonara ingredient 4"] }
         },
-        {
-          "id": "eggs",
-          "kind": "input",
-          "product": "egg",
-          "qty": "3 {egg}",
-          "ratio_group": "emulsion",
-          "provenance": { "spans": ["src-carbonara ingredient 5"] }
-        },
-        {
-          "id": "yolk",
-          "kind": "input",
-          "product": "egg-yolk",
-          "qty": "1 {egg}",
-          "ratio_group": "emulsion",
-          "provenance": { "spans": ["src-carbonara ingredient 5"] }
-        },
-        {
-          "id": "pepper",
-          "kind": "input",
-          "product": "black-pepper",
-          "state": { "form": "ground" },
-          "qty": "1 [tsp_us]",
-          "provenance": { "spans": ["src-carbonara ingredient 6"] }
-        },
-        {
-          "id": "spaghetti",
-          "kind": "input",
-          "product": "spaghetti-dried",
-          "qty": "1 [lb_av]",
-          "provenance": { "spans": ["src-carbonara ingredient 7"] }
-        },
-        {
-          "id": "salt",
-          "kind": "input",
-          "product": "salt-table",
-          "qty": "1 [tsp_us]",
-          "provenance": { "spans": ["src-carbonara ingredient 8"] }
-        },
-        {
-          "id": "boil_water",
-          "kind": "input",
-          "product": "water",
-          "utility": true,
-          "qty": "2 [qt_us]",
-          "provenance": { "spans": ["src-carbonara step 2"] }
-        },
+        { "id": "eggs", "kind": "input", "product": "egg", "state": { "size": "large" }, "qty": "3 {egg}", "ratio_group": "emulsion", "provenance": { "spans": ["src-carbonara ingredient 5"] } },
+        { "id": "yolk", "kind": "input", "product": "egg-yolk", "state": { "size": "large" }, "qty": "1 {egg}", "ratio_group": "emulsion", "provenance": { "spans": ["src-carbonara ingredient 5"] } },
+        { "id": "pepper", "kind": "input", "product": "black-pepper", "state": { "form": "ground" }, "qty": "1 [tsp_us]", "provenance": { "spans": ["src-carbonara ingredient 6"] } },
+        { "id": "spaghetti", "kind": "input", "product": "spaghetti-dried", "qty": "1 [lb_av]", "provenance": { "spans": ["src-carbonara ingredient 7"] } },
+        { "id": "salt", "kind": "input", "product": "salt-table", "qty": "1 [tsp_us]", "provenance": { "spans": ["src-carbonara ingredient 8"] } },
+        { "id": "boil_water", "kind": "input", "product": "water", "utility": true, "qty": "2 [qt_us]", "provenance": { "spans": ["src-carbonara step 2"] } },
         {
           "id": "cut_bacon",
           "kind": "op",
           "technique": "cut",
           "in": ["bacon"],
           "uses": ["board", "knife"],
-          "text": "Cut the bacon into small pieces.",
+          "text": "Cut {bacon} into 1/2-inch pieces.",
           "time": { "attention": "active", "duration": "2-4 min" },
-          "provenance": { "spans": ["src-carbonara ingredient 1"] }
+          "provenance": { "spans": ["src-carbonara ingredient 1"], "authored": ["time.duration"] }
         },
         {
           "id": "render_bacon",
@@ -169,72 +112,56 @@
           "in": ["cut_bacon", "render_water"],
           "uses": ["skillet", "burner_a"],
           "settings": { "burner_a": "medium" },
-          "text": "Cook the bacon with a little water until the water evaporates and the fat begins to render.",
-          "time": {
-            "attention": "intermittent",
-            "duration": "8 min",
-            "endpoint": { "sensory": "water evaporated; bacon sizzling" }
-          },
-          "out": {
-            "solids": { "product": "bacon-solids", "vessel": "skillet" },
-            "fat": { "product": "bacon-fat", "vessel": "skillet" }
-          },
+          "text": "Bring the bacon and {render_water} to a simmer in the skillet and cook until the water is gone and the bacon starts to sizzle.",
+          "time": { "attention": "intermittent", "duration": "~8 min", "endpoint": { "sensory": "water evaporated; bacon sizzling" } },
           "provenance": { "spans": ["src-carbonara step 1"] }
         },
         {
           "id": "brown_bacon",
           "kind": "op",
           "technique": "fry",
-          "in": [
-            "render_bacon.solids",
-            { "from": "garlic", "interject": { "before": "end", "for": "1 min" } }
-          ],
+          "in": ["render_bacon", { "from": "garlic", "interject": { "before": "end", "for": "~30 s" } }],
           "uses": ["skillet", "burner_a"],
           "settings": { "burner_a": "medium-low" },
-          "text": "Continue cooking until the bacon is browned; add the garlic for the final minute.",
-          "time": {
-            "attention": "intermittent",
-            "duration": "5-8 min",
-            "endpoint": { "sensory": "bacon browned; fat rendered" }
-          },
-          "out": { "solids": { "product": "bacon-solids", "vessel": "skillet" } },
+          "text": "Lower the heat and keep cooking until the fat renders and the bacon browns; then stir in {garlic} until fragrant.",
+          "time": { "attention": "intermittent", "duration": "5-8 min", "endpoint": { "sensory": "bacon browned; garlic fragrant" } },
           "provenance": {
             "spans": ["src-carbonara step 1"],
-            "authored": ["in[1].interject"],
-            "note": "The interjection timing makes the late garlic addition explicit."
+            "note": "The source adds the garlic after the bacon browns, for about 30 seconds, stirring constantly; written as an interjection at the end."
           }
+        },
+        {
+          "id": "strain_bacon",
+          "kind": "op",
+          "technique": "strain",
+          "in": ["brown_bacon"],
+          "uses": ["strainer", "fat_bowl"],
+          "text": "Strain the bacon mixture through the fine-mesh strainer set over a bowl; set the bacon aside.",
+          "time": { "attention": "active", "duration": "~1 min" },
+          "out": {
+            "solids": { "product": "bacon-solids", "vessel": "strainer" },
+            "fat": { "product": "bacon-fat", "vessel": "fat_bowl" }
+          },
+          "provenance": { "spans": ["src-carbonara step 1"], "authored": ["time.duration"] }
         },
         {
           "id": "whisk_base",
           "kind": "op",
           "technique": "whisk",
-          "in": [
-            { "from": "render_bacon.fat", "qty": "1 [tbs_us]" },
-            "pecorino",
-            "eggs",
-            "yolk",
-            "pepper"
-          ],
+          "in": [{ "from": "strain_bacon.fat", "qty": "1 [tbs_us]" }, "pecorino", "eggs", "yolk", "pepper"],
           "uses": ["sauce_bowl", "whisk"],
-          "text": "Whisk the measured bacon fat with the grated cheese, eggs, yolk, and pepper until smooth.",
+          "text": "Measure the bacon fat into the medium bowl and whisk in {pecorino}, {eggs}, {yolk}, and {pepper} until combined.",
           "time": { "attention": "active", "duration": "1-2 min" },
           "out": { "sauce": { "product": "carbonara-sauce-base", "vessel": "sauce_bowl" } },
-          "provenance": { "spans": ["src-carbonara step 1"] }
+          "provenance": { "spans": ["src-carbonara step 1"], "authored": ["time.duration"] }
         },
         {
-          "id": "reserve_sauce",
-          "kind": "op",
-          "technique": "measure",
-          "in": [{ "from": "whisk_base.sauce", "qty": "1/4 [cup_us]" }],
-          "uses": ["measuring_cup"],
-          "text": "Set aside a small measured portion of the sauce base to fold in at the end.",
-          "time": { "attention": "active", "duration": "15 s" },
-          "out": { "portion": { "product": "carbonara-sauce-base", "vessel": "measuring_cup" } },
-          "provenance": {
-            "status": "original",
-            "authored": ["in[0].qty", "text"],
-            "note": "Fixture-authored split to exercise reserved sauce edges; not attributed to the source."
-          }
+          "id": "discard_fat",
+          "kind": "discard",
+          "in": [{ "from": "strain_bacon.fat", "qty": "remainder" }],
+          "frees": "fat_bowl",
+          "note": "The source uses only the tablespoon; keep the rest for another use or discard it.",
+          "provenance": { "spans": ["src-carbonara step 1"], "authored": ["note"] }
         },
         {
           "id": "heat_water",
@@ -243,22 +170,17 @@
           "in": ["boil_water"],
           "uses": ["pot", "burner_b"],
           "settings": { "burner_b": "high" },
-          "text": "Heat the pasta water until it reaches a rolling boil.",
-          "time": {
-            "attention": "passive",
-            "duration": "8-12 min",
-            "endpoint": { "sensory": "rolling boil" }
-          },
-          "provenance": { "spans": ["src-carbonara step 2"] }
+          "text": "Meanwhile, bring {boil_water} to a boil in the pot.",
+          "time": { "attention": "passive", "duration": "8-12 min", "endpoint": { "sensory": "boiling" } },
+          "provenance": { "spans": ["src-carbonara step 2"], "authored": ["settings.burner_b", "time.duration"] }
         },
         {
           "id": "cook_pasta",
           "kind": "op",
           "technique": "boil",
-          "in": ["spaghetti", "salt", "boil_water"],
-          "control": [{ "type": "start-when", "from": "heat_water", "state": "rolling boil" }],
+          "in": ["heat_water", "spaghetti", "salt"],
           "uses": ["pot", "burner_b"],
-          "text": "Add the pasta and salt once the water boils, then cook to an al dente texture.",
+          "text": "Add {spaghetti} and {salt} to the boiling water and cook, stirring often, until al dente.",
           "time": {
             "attention": { "class": "intermittent", "poll_every": "1 min" },
             "duration": "9-12 min",
@@ -268,21 +190,22 @@
             "pasta": { "product": "cooked-spaghetti", "vessel": "pot" },
             "water": { "product": "pasta-cooking-water", "vessel": "pot" }
           },
-          "provenance": { "spans": ["src-carbonara step 2"] }
+          "provenance": { "spans": ["src-carbonara step 2"], "authored": ["time.attention.poll_every", "time.duration"] }
         },
         {
           "id": "drain",
           "kind": "op",
           "technique": "drain",
           "in": ["cook_pasta"],
-          "uses": ["strainer", "pot"],
-          "text": "Drain the pasta, catching the cooking water in a bowl.",
+          "uses": ["colander", "bowl"],
+          "text": "Drain the pasta in the colander set in the large bowl, keeping the cooking water.",
           "time": { "attention": "active", "duration": "30 s" },
           "out": {
-            "pasta": { "product": "cooked-spaghetti", "vessel": "strainer" },
+            "pasta": { "product": "cooked-spaghetti", "vessel": "colander" },
             "water": { "product": "pasta-cooking-water", "vessel": "bowl" }
           },
-          "provenance": { "spans": ["src-carbonara step 2"] }
+          "storage": [{ "max": "0 s", "note": "use at once: the heat of the pasta and its water cooks the sauce" }],
+          "provenance": { "spans": ["src-carbonara step 2", "src-carbonara headnote"], "authored": ["time.duration"] }
         },
         {
           "id": "reserve_water",
@@ -290,32 +213,29 @@
           "technique": "measure",
           "in": [{ "from": "drain.water", "qty": "1 [cup_us]" }],
           "uses": ["measuring_cup"],
-          "text": "Measure and keep one cup of the starchy cooking water.",
+          "text": "Pour 1 cup of the cooking water into the measuring cup; then return the pasta to the empty bowl.",
           "time": { "attention": "active", "duration": "15 s" },
           "out": { "out": { "product": "pasta-cooking-water", "vessel": "measuring_cup" } },
-          "provenance": { "spans": ["src-carbonara step 2"] }
+          "storage": [{ "max": "0 s", "note": "use while hot" }],
+          "provenance": { "spans": ["src-carbonara step 2", "src-carbonara headnote"], "authored": ["time.duration"] }
         },
         {
           "id": "discard_water",
           "kind": "discard",
           "in": [{ "from": "drain.water", "qty": "remainder" }],
-          "note": "Discard or save for another use.",
           "provenance": { "spans": ["src-carbonara step 2"] }
         },
         {
           "id": "temper_sauce",
           "kind": "op",
           "technique": "whisk",
-          "in": [
-            { "from": "whisk_base.sauce", "qty": "remainder" },
-            { "from": "reserve_water.out", "qty": "1/2 [cup_us]" }
-          ],
-          "control": [{ "type": "finish-together", "with": "cook_pasta" }],
+          "in": ["whisk_base.sauce", { "from": "reserve_water.out", "qty": "1/2 [cup_us]" }],
           "uses": ["sauce_bowl", "whisk"],
-          "text": "Slowly mix hot pasta water into the larger portion of the egg-and-cheese base.",
+          "text": "Slowly whisk the hot water into the egg-and-cheese mixture.",
           "time": { "attention": "active", "duration": "30 s" },
           "out": { "out": { "product": "carbonara-sauce", "vessel": "sauce_bowl" } },
-          "provenance": { "spans": ["src-carbonara step 3"] }
+          "storage": [{ "max": "0 s", "note": "pour over the pasta at once" }],
+          "provenance": { "spans": ["src-carbonara step 3", "src-carbonara headnote"], "authored": ["time.duration"] }
         },
         {
           "id": "combine",
@@ -324,29 +244,25 @@
           "in": [
             "drain.pasta",
             "temper_sauce",
-            "reserve_sauce.portion",
-            "brown_bacon.solids",
+            "strain_bacon.solids",
             { "from": "reserve_water.out", "qty": "remainder", "as_needed": true }
           ],
           "uses": ["bowl", "tongs"],
-          "text": "Toss the hot pasta with the sauce and bacon mixture; fold in the reserved sauce and add cooking water as needed to loosen it.",
+          "text": "Pour the sauce gradually over the pasta, tossing; add the bacon and toss again. Let it stand, tossing often, until the sauce thickens a little and clings to the pasta, loosening it with the rest of the water if needed.",
           "time": {
             "attention": "intermittent",
             "duration": "2-4 min",
             "endpoint": { "sensory": "sauce lightly thickened and coating the pasta" }
           },
           "out": { "out": { "product": "spaghetti-carbonara", "vessel": "bowl" } },
-          "provenance": {
-            "spans": ["src-carbonara step 3"],
-            "authored": ["in[2]", "in[4]"],
-            "note": "The reserved sauce and as-needed water are fixture-level modeling choices."
-          }
+          "provenance": { "spans": ["src-carbonara step 3"] }
         }
       ],
       "outputs": {
         "out": {
           "from": "combine",
           "vessel": "bowl",
+          "storage": [{ "max": "0 s", "note": "serve immediately" }],
           "provenance": { "spans": ["src-carbonara step 3"] }
         }
       }
@@ -355,24 +271,33 @@
   "expect": {
     "schedule": [
       {
-        "case": "cook pasta",
-        "then": "cook_pasta starts at heat_water's rolling-boil state and has no data edge from heat_water."
+        "case": "pasta water",
+        "then": "cook_pasta takes heat_water's boiling water by a data edge, so it starts when the water boils; no control edge is needed."
       },
       {
-        "case": "sauce and pasta",
-        "then": "temper_sauce is synchronized to finish with cook_pasta; combine waits for both data inputs."
+        "case": "work quickly",
+        "then": "drain, reserve_water, temper_sauce, and combine run back to back: the drained pasta, the reserved water, and the tempered sauce each keep 0 s."
+      },
+      {
+        "case": "meanwhile",
+        "then": "The bacon, the egg-and-cheese base, and the water heating overlap; the base must be ready before the pasta drains, and nothing ties their end times."
       }
     ],
     "edges": [
-      "The cooking-water output is divided between a measured cup and a remainder; only part of the reserved cup tempers the sauce, and the balance is optional during tossing.",
-      "The sauce-base output is divided between a measured reserved portion and the remainder used for tempering."
+      "The cooking water splits twice: a measured cup is kept and the rest discarded; half a cup of that tempers the sauce and the rest is added as needed.",
+      "Straining splits the bacon into solids and fat; one measured tablespoon of fat goes into the sauce base and the rest is discarded."
     ],
     "open": [
-      "Operator review: confirm the fixture-authored 1/4 cup reserved sauce portion is a useful split-edge example for carbonara."
+      "Control edges: the source has neither a start-when nor a finish-together (the draft's were wrong: the lint flags them), so F1 no longer exercises them. Pick a source that does, such as Jollof with Garlicky Chicken Thighs in the Paprika export ('time it right' so the rice and chicken are ready together), or let the scheduler slice (#28) carry its own test cases?",
+      "No waiting: the headnote's 'work quickly' is written as storage max 0 s on the drained pasta, the reserved water, and the tempered sauce. Is that the right notation, or does it need a control edge of its own (start right after)?",
+      "Interjection: the source browns the bacon, then adds the garlic for about 30 seconds. Keep it as an interjection at the end of browning, or make it a separate step?",
+      "Bacon fat: the source measures 1 tablespoon and says nothing about the rest. The fixture discards it (with a note to keep it for another use). Right?"
     ],
     "resolved": [
       "R4c F1 source confirmed by the operator: Foolproof Spaghetti Carbonara (Cook's Illustrated; bacon), matching the existing Paprika-export YAML probe.",
-      "Control-edge notation: start-when names the triggering op and reached state; finish-together names a synchronization peer without creating an ordering dependency."
+      "Control-edge notation: start-when names the triggering op and reached state; finish-together names a synchronization peer without creating an ordering dependency.",
+      "Operator review (2026-10-31): the 1/4 cup of reserved sauce base was fixture-authored and not in the source; removed. The cooking-water split already covers the measured-split case.",
+      "Operator review (2026-10-31): a static review of the JSON and CLI output can't confirm the control notation; the lint rules (double-use, impossible-control, unconsumed-rest) found three bugs in draft-1 that the review didn't."
     ]
   }
 }

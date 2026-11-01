@@ -23,26 +23,53 @@ describe("fixtures", () => {
 
   it("hash identically to the independent Python canonicalizer (cross-implementation check)", () => {
     expect(contentId(lib.implementations.get("chocolate-pots-de-creme"))).toBe(
-      "sha-256:96803713b3af3ef9dc96b7d8fc063ac5f772c9d98bbce7b1baf78a9d79a72cc8",
+      "sha-256:df0c8913a6220990521b5dd7f8e5cb56c064603bc10bc44a0d5632b08cbdd788",
     );
   });
 });
 
-describe("pasta control edges and interjections", () => {
-  it("preserves start-when, finish-together, and the garlic interjection through expansion", () => {
+describe("pasta: data edges, no-wait storage, and interjections", () => {
+  it("cooks the pasta in the water heat_water boiled, with the garlic interjected at the end of browning", () => {
     const impl = lib.implementations.get("spaghetti-carbonara-bacon")!;
     expect(graphIssues(impl)).toEqual([]);
+    expect(impl.nodes.some((n) => n.kind === "op" && n.control?.length)).toBe(false);
 
     const exp = expand(lib, impl.id);
     expect(exp.issues).toEqual([]);
-    expect(exp.nodes.find((n) => n.path === "cook_pasta")?.control).toEqual([
-      { type: "start-when", from: "heat_water", state: "rolling boil" },
-    ]);
-    expect(exp.nodes.find((n) => n.path === "temper_sauce")?.control).toEqual([
-      { type: "finish-together", with: "cook_pasta" },
-    ]);
+    expect(exp.nodes.find((n) => n.path === "cook_pasta")?.inputs.map((e) => e.from)).toContain("heat_water");
     expect(exp.nodes.find((n) => n.path === "brown_bacon")?.inputs.find((e) => e.from === "garlic")?.interject)
-      .toEqual({ before: "end", for: "1 min" });
+      .toEqual({ before: "end", for: "~30 s" });
+    expect(exp.nodes.find((n) => n.path === "whisk_base")?.inputs.find((e) => e.from === "strain_bacon.fat")?.qty)
+      .toEqual(parseQuantity("1 [tbs_us]"));
+  });
+
+  it("drain, temper, and toss can't wait: their outputs keep 0 s", () => {
+    const impl = lib.implementations.get("spaghetti-carbonara-bacon")!;
+    for (const id of ["drain", "reserve_water", "temper_sauce"]) {
+      expect(impl.nodes.find((n) => n.id === id)).toMatchObject({ kind: "op", storage: [{ max: "0 s" }] });
+    }
+  });
+
+  it("control edges survive expansion (no fixture has a genuine one yet; see #2)", () => {
+    const op = (id: string, extra: object = {}) => ({ id, kind: "op" as const, technique: "x", text: id, ...extra });
+    const sync: Implementation = {
+      id: "sync",
+      produces: [{ port: "out", product: "water" }],
+      params: {},
+      nodes: [
+        op("rice"),
+        op("chicken", { control: [{ type: "finish-together", with: "rice" }] }),
+        op("oil"),
+        op("onion", { control: [{ type: "start-when", from: "oil", state: "shimmering" }] }),
+        op("plate", { in: ["rice", "chicken", "onion"] }),
+      ],
+      outputs: { out: { from: "plate" } },
+    };
+    const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [sync] }]);
+    const exp = expand(l, "sync");
+    expect(exp.issues).toEqual([]);
+    expect(exp.nodes.find((n) => n.path === "chicken")?.control).toEqual([{ type: "finish-together", with: "rice" }]);
+    expect(exp.nodes.find((n) => n.path === "onion")?.control).toEqual([{ type: "start-when", from: "oil", state: "shimmering" }]);
   });
 });
 

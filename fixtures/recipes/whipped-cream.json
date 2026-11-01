@@ -276,7 +276,7 @@
           "uses": ["glass"],
           "text": "Stir {coffee}, {whiskey}, and {syrup} together in the glass.",
           "time": { "attention": "active", "duration": "10-20 s" },
-          "provenance": { "spans": ["src-irish step 1", "src-irish step 3"] }
+          "provenance": { "spans": ["src-irish step 1", "src-irish step 3"], "authored": ["time.duration"] }
         },
         {
           "id": "float",
@@ -286,7 +286,7 @@
           "uses": ["glass"],
           "text": "Pour {cream} gently over the back of a spoon so it floats on top.",
           "time": { "attention": "active", "duration": "10-20 s" },
-          "provenance": { "spans": ["src-irish step 3"], "inferred": true, "note": "source says assemble; floating is implied" }
+          "provenance": { "spans": ["src-irish step 3"], "inferred": true, "authored": ["time.duration"], "note": "source says assemble; floating is implied" }
         }
       ],
       "outputs": { "out": { "from": "float", "vessel": "glass", "storage": [{ "max": "0 s", "note": "serve at once" }] } }
@@ -459,7 +459,7 @@
           "id": "stage", "kind": "op", "technique": "arrange", "in": ["chocolate"], "uses": ["choc_bowl", "strainer"],
           "text": "Put {chocolate} in the heatproof bowl and set the strainer over it.",
           "time": { "attention": "active", "duration": "1 min" },
-          "provenance": { "spans": ["src-pots step 1"] }
+          "provenance": { "spans": ["src-pots step 1"], "authored": ["time.duration"] }
         },
         {
           "id": "base", "kind": "op", "technique": "whisk", "in": ["yolks", "sugar", "salt", "heavy", "half"], "uses": ["mix_bowl"],
@@ -488,7 +488,7 @@
           "id": "strain", "kind": "op", "technique": "strain", "in": ["custard", "stage"], "uses": ["strainer", "choc_bowl"],
           "text": "Pour the custard through the strainer onto the chocolate.",
           "time": { "attention": "active", "duration": "1 min" },
-          "provenance": { "spans": ["src-pots step 3"] }
+          "provenance": { "spans": ["src-pots step 3"], "authored": ["time.duration"] }
         },
         {
           "id": "melt", "kind": "op", "technique": "rest", "actor": "food", "in": ["strain"], "uses": ["choc_bowl"],

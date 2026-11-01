@@ -1666,7 +1666,7 @@
           "settings": { "mixer": "medium" },
           "text": "Add the curd and cream cheese mixture and whip on medium until only a few streaks remain. Take the bowl off, scrape it down, and stir by hand until no streaks remain.",
           "time": { "attention": "active", "duration": "~1 min", "endpoint": { "sensory": "no streaks" } },
-          "provenance": { "spans": ["src-lemon-chiffon step 6"] }
+          "provenance": { "spans": ["src-lemon-chiffon step 6"], "authored": ["time.duration"], "note": "the source whips about 30 s; the hand stir is untimed" }
         },
         {
           "id": "assemble",

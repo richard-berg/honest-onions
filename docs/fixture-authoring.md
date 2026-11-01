@@ -6,6 +6,7 @@ How agents and the operator write and change the golden fixtures in `fixtures/re
 - **Paprika export:** `C:\Users\passp\OneDrive\Backup\Cloud\Paprika 2026-10-11.paprikarecipes` is a zip of gzipped JSON, one recipe per entry, with keys `name`, `source`, `source_url`, `servings`, `ingredients`, `directions`, `notes`.
   - Read it in place. Never copy it, or any recipe text, into the repo.
   - Throwaway readers may live in `%TEMP%\gy-paprika\`: `dump.py <title words>` prints whole recipes, and `titles.py <regex> [ingredient-regex]` lists titles. Recreate them if `%TEMP%` was cleaned.
+  - An `audit.py <fixtures dir>` reader there flags durations, oven temperatures, interjections, and input quantities whose numbers don't appear in the cited source text and aren't in `provenance.authored`. Expect false positives (a preheat in an earlier step, "an hour", a sum like 1 + 2 min); each hit needs a look. It can't catch a made-up number that happens to appear elsewhere in the step.
 - **Confirm the sources with the operator** before drafting a new fixture.
 - Book recipes (private library) are paraphrased only, with provenance `private-source`.
 
@@ -16,7 +17,7 @@ Copy the shape of `fixtures/recipes/buttermilk.json`.
   - Units always match the source's own units and locale.
 - **Provenance:**
   - Record `sources` and per-node `provenance.spans`.
-  - List every value you estimated in `provenance.authored`.
+  - List every value you estimated in `provenance.authored`, including small ones (a 1-minute "serve" step). A span says which step a node paraphrases; it doesn't vouch for numbers the step doesn't give.
 - **Split amounts:** write them as `{node}` placeholders, not literal numbers, so the prose scales.
 - **Maturity:** shared children are at full L2 (edges, times, equipment); parents are at L1 or above.
 - **Conversion facts:** verify every one (density, per-count weight) against USDA FoodData Central. The API works with `api_key=DEMO_KEY`.
@@ -34,7 +35,7 @@ These were settled 2026-10-11; see the [domain model](domain-model.md).
 
 ## Workflow
 - **Commands:**
-  - `pnpm hon check` validates every fixture: strict JSON, schema, canonical rules, and graph.
+  - `pnpm hon check` validates every fixture: strict JSON, schema, canonical rules, graph, and the lint rules (`double-use`, `impossible-control`, `unconsumed-port`, `unconsumed-rest`). A lint finding fails the check unless the fixture records it in `expect.lint` as intended (`{ "rule", "at", "suggest" }`).
   - `pnpm hon expand <impl> [--set k=v --select product=impl --choose path=opt --optional]`.
   - `pnpm hon review <impl>`, for menus.
   - `pnpm hon deps <product>`.

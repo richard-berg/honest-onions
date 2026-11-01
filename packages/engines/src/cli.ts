@@ -5,9 +5,10 @@ import { Bundle, canonicalProblems, contentId, parseStrictJson } from "@honeston
 import { type Preferences, allergens, buildLibrary, dependents, expand, graphIssues, productName } from "./core/index.ts";
 import { shoppingList } from "./scale/index.ts";
 import { renderExpansion, renderImplementation, renderReview, renderShopping } from "./render/index.ts";
+import { lintImplementation } from "./lint/index.ts";
 
 const USAGE = `usage: pnpm hon <command> [options]
-  check                        validate every fixture (strict JSON, schema, canonical rules, graph)
+  check                        validate every fixture (strict JSON, schema, canonical rules, graph, lint rules)
   show <impl>                  one recipe as a card
   expand <impl> [opts]         inline sub-recipes, scaled, plus a shopping list
   review <impl> [opts]         expand, plus allergens per course and reverse deps of shared sub-recipes (menus)
@@ -61,6 +62,11 @@ function main(argv: string[]): number {
   const lib = buildLibrary(bundles);
   problems.push(...lib.issues);
   for (const impl of lib.implementations.values()) problems.push(...graphIssues(impl));
+  // Lint findings fail the check unless a fixture records them in expect.lint as intended.
+  const expected = new Set(bundles.flatMap((b) => ((b.expect?.["lint"] ?? []) as Array<{ rule?: string; at?: string }>).map((e) => `${e.rule} ${e.at}`)));
+  for (const impl of lib.implementations.values()) {
+    for (const s of lintImplementation(impl)) if (!expected.has(`${s.rule} ${s.at}`)) problems.push(`${s.at}: [${s.severity} ${s.rule}] ${s.message}`);
+  }
 
   switch (cmd) {
     case "check": {
