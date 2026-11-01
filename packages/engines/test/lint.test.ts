@@ -2,16 +2,18 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Bundle, Implementation, parseStrictJson } from "@honestonions/recipe-schema";
+import { buildLibrary } from "../src/core/index.ts";
 import { RULES, lintImplementation } from "../src/lint/index.ts";
 
 const dir = join(import.meta.dirname, "../../../fixtures/recipes");
 const bundles = readdirSync(dir)
   .filter((f) => f.endsWith(".json"))
   .map((f) => Bundle.parse(parseStrictJson(readFileSync(join(dir, f), "utf8"))));
+const lib = buildLibrary(bundles);
 
 const impl = (nodes: unknown[], outputs: Record<string, unknown> = { out: { from: "last" } }) =>
   Implementation.parse({ id: "t", produces: [{ port: "out", product: "p" }], params: {}, nodes, outputs });
-const rules = (i: Implementation) => lintImplementation(i).map((s) => `${s.rule} ${s.at}`);
+const rules = (i: Implementation) => lintImplementation(i, lib).map((s) => `${s.rule} ${s.at}`);
 const water = { id: "water", kind: "input", product: "water", qty: "2 [qt_us]" };
 const op = (id: string, inputs: unknown[], extra: object = {}) => ({ id, kind: "op", technique: "x", text: id, in: inputs, ...extra });
 
@@ -87,5 +89,20 @@ describe("unconsumed-port and unconsumed-rest", () => {
       op("last", ["render.solids"], { after: ["preheat"] }),
     ]);
     expect(rules(i)).toEqual([]);
+  });
+});
+
+describe("equivalent-mismatch", () => {
+  const onion = (qty: string, equivalent: string) => ({ id: "onion", kind: "input", product: "onion-yellow", qty, prep: "chopped", equivalent: { qty: equivalent, measured: "after" } });
+
+  it("warns when the source's estimate is far from what the Product facts predict", () => {
+    // FDC: 1 medium onion is about 11/16 cup chopped; the source says 1 cup.
+    expect(rules(impl([onion("1 {medium-onion}", "~1 [cup_us]"), op("last", ["onion"])]))).toEqual(["equivalent-mismatch t/onion"]);
+    expect(rules(impl([onion("2 {medium-onion}", "~1/2 [cup_us]"), op("last", ["onion"])]))).toEqual(["equivalent-mismatch t/onion"]);
+  });
+
+  it("stays quiet within 25%, or when no fact links the units", () => {
+    expect(rules(impl([onion("2 {medium-onion}", "~3/2 [cup_us]"), op("last", ["onion"])]))).toEqual([]);
+    expect(rules(impl([onion("1 {medium-onion}", "~100 g"), op("last", ["onion"])]))).toEqual([]);
   });
 });

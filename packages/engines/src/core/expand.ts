@@ -704,9 +704,11 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
 
   function edge(item: InItem, f: Frame): XEdge {
     if (typeof item === "string") return { from: f.prefix + item };
+    // A share ("50 %") is a fraction of whatever the source makes, so it doesn't scale.
+    const share = (q: string) => parseQuantity(q).terms.every((t) => t.unit === "%");
     return {
       from: f.prefix + item.from,
-      ...(item.qty ? { qty: item.qty === "remainder" ? "remainder" : qty(item.qty, f, false) } : {}),
+      ...(item.qty ? { qty: item.qty === "remainder" ? "remainder" : qty(item.qty, f, !item.qty.startsWith("$") && !parseRate(item.qty) && share(item.qty)) } : {}),
       ...(item.as_needed ? { asNeeded: true } : {}),
       ...(item.interject ? { interject: item.interject } : {}),
     };

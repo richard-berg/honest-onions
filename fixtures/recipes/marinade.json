@@ -2,14 +2,15 @@
   "format": "recipe-graph/0-draft",
   "fixture": {
     "id": "marinade",
-    "status": "draft-2: R4c F2; quantities, times, and temperatures checked against the sources (#3); for operator review (#4)",
+    "status": "draft-3: R4c F2; operator-reviewed (#4)",
     "exercises": [
       "A multi-output marinade: half is reserved clean before the oil goes in and dresses the salad; the other half marinates the steak and leaves spent marinade to discard",
-      "Output ports pick the consumer: the divide op's reserved and rest ports, and the marinate op's steak and spent ports",
+      "A fractional split as an edge: 50 % of the marinade is reserved, and the rest (remainder) takes the oil; a % edge doesn't scale",
+      "Output ports pick the consumer: the marinate op's steak and spent ports",
       "A measurable endpoint by a state param: the steak finishes at 125 °F for medium-rare or 135 °F for medium",
-      "Sear in batches: the chili's beef browns in four batches of about 5 minutes, written as a time per batch quantity",
-      "A residue reused: the bacon's rendered fat is split between the batches, the onions, and a remainder kept aside",
-      "An input measured after its transform ('1 medium onion, minced (about 1 cup)') converts to onion counts through a verified USDA FDC fact",
+      "Sear in batches: capacity per batch and time per batch, so a bigger recipe means more batches",
+      "A residue reused: the bacon's rendered fat is split between the batches and the onions, and the rest is a byproduct output",
+      "A source's estimate across a transform ('1 medium onion, minced (about 1 cup)') as an equivalent, checked against USDA FDC facts by the equivalent-mismatch lint",
       "Choice options with their own inputs (masa harina or cornstarch slurry) and a refrigerated make-ahead with enter and exit steps"
     ]
   },
@@ -181,24 +182,21 @@
           "provenance": { "spans": ["src-thai-steak-salad step 1"] }
         },
         {
-          "id": "divide_marinade",
+          "id": "reserve_marinade",
           "kind": "op",
-          "technique": "divide",
-          "in": ["mix_marinade"],
-          "uses": ["bowl", "container"],
+          "technique": "portion",
+          "in": [{ "from": "mix_marinade", "qty": "50 %" }],
+          "uses": ["container"],
           "text": "Pour half the marinade into a small container and set it aside for the salad.",
           "time": { "attention": "active" },
-          "out": {
-            "reserved": { "product": "thai-marinade", "share": "1/2", "vessel": "container" },
-            "rest": { "product": "thai-marinade", "qty": "remainder", "vessel": "bowl" }
-          },
+          "out": { "out": { "product": "thai-marinade", "vessel": "container" } },
           "provenance": { "spans": ["src-thai-steak-salad step 1"] }
         },
         {
           "id": "add_oil",
           "kind": "op",
           "technique": "whisk",
-          "in": ["divide_marinade.rest", "oil"],
+          "in": [{ "from": "mix_marinade", "qty": "remainder" }, "oil"],
           "uses": ["bowl"],
           "text": "Whisk {oil} into the marinade left in the bowl.",
           "time": { "attention": "active" },
@@ -318,7 +316,7 @@
           "id": "toss",
           "kind": "op",
           "technique": "toss",
-          "in": ["slice", "mint", "cilantro", "chives", "basil", "shallots", "sprouts", "divide_marinade.reserved"],
+          "in": ["slice", "mint", "cilantro", "chives", "basil", "shallots", "sprouts", "reserve_marinade"],
           "uses": ["serving_bowl"],
           "text": "Toss the sliced beef in the large bowl with {mint}, {cilantro}, {chives}, {basil}, {shallots}, {sprouts}, and the reserved marinade.",
           "time": { "attention": "active" },
@@ -338,7 +336,10 @@
     {
       "id": "chili-con-carne-batched",
       "name": "Chili con carne with batch-seared beef",
-      "produces": [{ "port": "out", "product": "chili-con-carne", "qty": "6 {serving}" }],
+      "produces": [
+        { "port": "out", "product": "chili-con-carne", "qty": "6 {serving}" },
+        { "port": "fat", "product": "bacon-fat" }
+      ],
       "params": { "servings": { "kind": "scale", "default": "6 {serving}" } },
       "provenance": {
         "status": "paraphrased",
@@ -400,11 +401,11 @@
           "id": "onion",
           "kind": "input",
           "product": "onion-yellow",
-          "qty": "~1 [cup_us]",
-          "measured": "after",
+          "qty": "1 {medium-onion}",
+          "measured": "before",
           "prep": "minced",
-          "note": "1 medium onion",
-          "provenance": { "spans": ["src-chili-con-carne ing 9"] }
+          "equivalent": { "qty": "~1 [cup_us]", "measured": "after" },
+          "provenance": { "spans": ["src-chili-con-carne ing 9"], "note": "the source: 1 medium onion, minced (about 1 cup)" }
         },
         { "id": "garlic", "kind": "input", "product": "garlic", "state": { "size": "medium" }, "qty": "5 {clove}", "prep": "minced", "provenance": { "spans": ["src-chili-con-carne ing 10"] } },
         { "id": "jalapenos", "kind": "input", "product": "jalapeno", "state": { "size": "small" }, "qty": "4-5", "prep": "cored, seeded, and minced", "provenance": { "spans": ["src-chili-con-carne ing 11"] } },
@@ -562,14 +563,6 @@
           "provenance": { "spans": ["src-chili-con-carne step 2"] }
         },
         {
-          "id": "keep_fat",
-          "kind": "discard",
-          "in": [{ "from": "fry_bacon.fat", "qty": "remainder" }],
-          "frees": "fat_bowl",
-          "note": "Any bacon fat left over; keep it for another use.",
-          "provenance": { "spans": ["src-chili-con-carne step 2"], "authored": ["note"] }
-        },
-        {
           "id": "saute_aromatics",
           "kind": "op",
           "technique": "saute",
@@ -650,34 +643,45 @@
             }
           ],
           "provenance": { "spans": ["src-chili-con-carne step 3"] }
+        },
+        "fat": {
+          "from": "fry_bacon.fat",
+          "vessel": "fat_bowl",
+          "provenance": { "spans": ["src-chili-con-carne step 2"], "note": "A byproduct: the bacon fat the recipe doesn't use (operator, 2026-10-31; as in the carbonara, #2)." }
         }
       }
     }
   ],
   "expect": {
     "edges": [
-      "The Thai marinade divides into a reserved half (port reserved, written share 1/2) that dresses the salad and the rest, which takes the oil and marinates the steak.",
+      "Half the Thai marinade (an edge of 50 %) is reserved to dress the salad; the rest (remainder) takes the oil and marinates the steak.",
       "Marinating yields two ports: the steak goes on to the grill and the spent marinade is discarded.",
-      "The bacon fat is split by edges: 2 tsp to sear, 2 tsp more as needed, 3 tbsp for the onion, and the remainder kept aside.",
+      "The bacon fat is split by edges: 2 tsp to sear, 2 tsp more as needed, 3 tbsp for the onion, and the rest is the fat output, a byproduct.",
       "The chili water is split: 1/2 cup into the paste and 7 cups into the simmer."
     ],
     "render": [
       { "case": "chili-con-carne-batched", "then": "the sear step reads 'batch about 5 min per ¾–⅞ lb'" },
       { "case": "thai-flank-steak-herb-salad", "then": "the cool-side step reads 'until 125 °F for medium-rare or 135 °F for medium'" }
     ],
-    "open": [
-      "Thai dressing: the source tosses the reserved half in raw (it never touches the steak); the draft's boiled dressing and its separate output are gone. Is the reserved/rest split, plus marinate → steak and spent marinade, enough of the multi-output example?",
-      "Fractional split: the half is written on the divide op's port as share 1/2 (Proposed), since an edge's qty has no fraction yet. The domain model says an edge may carry a fraction. Keep it on the port, or move it to the edge?",
-      "Doneness: the cool-side endpoint is a measurable table keyed by the doneness state param (Proposed), like the duration tables. Is a state param right for a cook's doneness pick?",
-      "The indoor alternative (skillet with 2 tbsp oil over high heat to 125 or 135 °F, then rest 5-10 min on a rack) is a choice between op sequences (#74) and is left out.",
-      "Chili onion: the source says '1 medium onion, minced (about 1 cup)'. The fixture writes ~1 cup measured after, which the FDC fact turns into about 1½ medium onions; the source equates 1 medium onion with 1 cup. FDC has no minced portion, only chopped. Which should the shopping list follow?",
-      "Chili water: the 7 1/2 cups 'divided' covers the paste (1/2 cup) and the simmer (7 cups); the masa slurry's 2/3 cup (or the cornstarch's 3 tbsp) is on top of that, so it's on the thickener options.",
-      "Sear batches: the source gives a batch count (four), not a capacity. The fixture derives ¾–⅞ lb per batch from the trimmed weight. Should the notation carry a batch count instead?",
-      "Dried-chile pods: the toasting and grinding steps are a note on the choice, not ops (#74)."
+    "lint": [
+      {
+        "rule": "equivalent-mismatch",
+        "at": "chili-con-carne-batched/onion",
+        "suggest": "the source's 'about 1 cup' minced from 1 medium onion is about 45% more than the FDC portions predict (110 g per medium onion, 160 g per cup chopped: 11/16 cup); the shopping list follows the source's 1 onion"
+      }
     ],
+    "open": [],
     "resolved": [
       "Sources confirmed against the operator's Paprika export (2026-10-11): Serious Eats' Thai-Style Marinated Flank Steak and Herb Salad; Cook's Illustrated's Chili Con Carne. Every quantity, time, and temperature is now the source's.",
-      "USDA FDC 170000 (Onions, raw; SR Legacy) portions, verified against the FDC API 2026-10-23: 1 cup chopped = 160 g (portion 85855); 1 medium (2 1/2 in) = 110 g (portion 85860). The derived count-to-volume fact in staples.json is approximate because these are reference portion weights."
+      "USDA FDC 170000 (Onions, raw; SR Legacy) portions, verified against the FDC API 2026-10-23: 1 cup chopped = 160 g (portion 85855); 1 medium (2 1/2 in) = 110 g (portion 85860). The derived count-to-volume fact in staples.json is approximate because these are reference portion weights.",
+      "Operator (2026-10-31, #4): the source has no boiled dressing; the reserved half plus marinate → steak and spent marinade are enough of a multi-output example.",
+      "Operator (2026-10-31, #4): a fractional split is an edge quantity in % of what the source makes ({ from: mix_marinade, qty: 50 % }), not a port share; a % edge doesn't scale with the recipe.",
+      "Operator (2026-10-31, #4): doneness is a state param, and the endpoint is a measurable table keyed by it (125 °F medium-rare, 135 °F medium).",
+      "Operator (2026-10-31, #4): the indoor skillet alternative stays out until a choice between op sequences exists (#74); the same for the dried-chile pods' toasting and grinding (a note on the choice).",
+      "Operator (2026-10-31, #4): the onion is the source's primary measure, 1 medium onion measured before mincing; its 'about 1 cup' is recorded as an equivalent, and the equivalent-mismatch lint warns that FDC predicts 11/16 cup (the source's cup is 45% more).",
+      "Operator (2026-10-31, #4): the chili water is 1/2 cup for the paste plus 7 cups for the simmer; the slurry's water is extra, on the thickener options.",
+      "Operator (2026-10-31, #4): batched durations carry capacity per batch and time per batch ({ per: 3/4-7/8 [lb_av], batch: ~5 min }), so doubling the recipe doubles the batches; the source's 'four batches' stays in provenance.",
+      "Operator (2026-10-31, #4): the bacon fat left after the edges is a byproduct output (fat), as in the carbonara (#2)."
     ]
   }
 }

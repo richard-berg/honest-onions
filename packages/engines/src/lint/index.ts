@@ -1,5 +1,5 @@
-import type { Implementation, Node } from "@honestonions/recipe-schema";
-import { dependencies, nodeOfRef, refOf } from "../core/index.ts";
+import { type Implementation, type Node, convertQuantity, displayQuantity, parseQuantity } from "@honestonions/recipe-schema";
+import { type Library, conversionsOf, dependencies, nodeOfRef, refOf } from "../core/index.ts";
 
 /** A rule's finding. Errors make a recipe wrong; warnings ask the author to decide (fix, or record it in `expect.lint`). */
 export interface Suggestion {
@@ -10,11 +10,13 @@ export interface Suggestion {
   readonly message: string;
 }
 
-/** A deterministic rule over one Implementation (the future plugin interface, #38). */
+type Finding = Omit<Suggestion, "rule" | "severity">;
+
+/** A deterministic rule over one Implementation, with the library for Product facts (the future plugin interface, #38). */
 export interface Rule {
   readonly id: string;
   readonly severity: Suggestion["severity"];
-  readonly check: (impl: Implementation) => Array<Omit<Suggestion, "rule" | "severity">>;
+  readonly check: (impl: Implementation, lib: Library) => Finding[];
 }
 
 /** Every place a node's output is taken: an op's or discard's `in`, a use's `bind`, or an Implementation output. */
@@ -154,10 +156,38 @@ const unconsumedRest: Rule = {
   },
 };
 
-export const RULES: readonly Rule[] = [doubleUse, impossibleControl, unconsumedPort, unconsumedRest];
+/**
+ * A source's own estimate of an amount ("1 medium onion, minced (about 1 cup)") that the library's
+ * Product facts (USDA FDC portions) put more than 25% away. Either the source rounds generously or
+ * the fact doesn't fit this prep; the author decides which.
+ */
+const equivalentMismatch: Rule = {
+  id: "equivalent-mismatch",
+  severity: "warning",
+  check(impl, lib) {
+    const found: Finding[] = [];
+    for (const n of impl.nodes) {
+      if (n.kind !== "input" || !n.equivalent || typeof n.qty !== "string" || n.qty.startsWith("$")) continue;
+      const [stated, said] = [parseQuantity(n.qty), parseQuantity(n.equivalent.qty)];
+      const predicted = convertQuantity(stated, said, conversionsOf(lib, n.product));
+      const [p, s] = [predicted?.terms[0], said.terms[0]];
+      if (!p || !s || predicted!.terms.length !== 1 || said.terms.length !== 1) continue;
+      // Compare midpoints of any ranges.
+      const mid = (t: typeof p) => (t.hi ? (Number(t.lo.n) / Number(t.lo.d) + Number(t.hi.n) / Number(t.hi.d)) / 2 : Number(t.lo.n) / Number(t.lo.d));
+      const ratio = mid(s) / mid(p);
+      if (ratio > 1.25 || ratio < 0.8) {
+        const pct = Math.round((ratio - 1) * 100);
+        found.push({ at: `${impl.id}/${n.id}`, message: `the source says ${displayQuantity(stated)} is ${displayQuantity(said)}; the ${n.product} facts give ${displayQuantity(predicted!)} (the source is ${pct > 0 ? "+" : ""}${pct}%)` });
+      }
+    }
+    return found;
+  },
+};
 
-export function lintImplementation(impl: Implementation, rules: readonly Rule[] = RULES): Suggestion[] {
-  return rules.flatMap((r) => r.check(impl).map((s) => ({ rule: r.id, severity: r.severity, ...s })));
+export const RULES: readonly Rule[] = [doubleUse, impossibleControl, unconsumedPort, unconsumedRest, equivalentMismatch];
+
+export function lintImplementation(impl: Implementation, lib: Library, rules: readonly Rule[] = RULES): Suggestion[] {
+  return rules.flatMap((r) => r.check(impl, lib).map((s) => ({ rule: r.id, severity: r.severity, ...s })));
 }
 
 export interface MaturitySuggestion {

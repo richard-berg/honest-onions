@@ -99,6 +99,8 @@ const InputNode = z.strictObject({
   scaling: z.enum(["linear", "fixed"]).optional(),
   prep: z.string().optional(),
   ratio_group: z.string().optional(),
+  /** The source's own estimate of the same amount, often on the other side of the transform: "1 medium onion, minced (about 1 cup)". */
+  equivalent: z.strictObject({ qty: QtyStr, measured: Measured.optional() }).optional(),
 });
 
 const Bind = z.strictObject({ from: z.string().optional(), product: Id.optional(), qty: EdgeQty.optional() });

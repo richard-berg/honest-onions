@@ -151,7 +151,7 @@ erDiagram
 ## Edges
 - **Data edges** go from an output port to an input port.
 - An edge carries a **quantity**: all, a fraction, an absolute amount, or the remainder. This covers splitting, e.g. "reserve ¼ cup of the sauce for serving".
-  - **Fraction notation** (*Proposed*, R4c F2 #3): an edge's `qty` has no fraction form yet, so a split by fraction goes on the dividing op's output port: `"out": { "reserved": { "share": "1/2" }, "rest": { "qty": "remainder" } }` ("set half the marinade aside"). Each consumer edges from its port. Review in [#4](https://github.com/richard-berg/honest-onions/issues/4).
+  - **Fraction notation** (*Settled* by the operator 2026-10-31, #4): a fraction is an edge quantity in `%` of whatever the source makes: `{ "from": "mix_marinade", "qty": "50 %" }` ("set half the marinade aside"), with `remainder` for the rest. A `%` edge doesn't scale with the recipe. (It replaces the R4c F2 draft's `share` on an output port.)
 - **Several outputs from one node:** for example, marinate → (meat, used marinade). Each consumer edges from the specific port it uses. That removes the "add the marinade" ambiguity.
 - **Draws** (*Proposed* 2026-10-31, from the #2 review; checked by the `double-use` and `unconsumed-*` lint rules):
   - A node or port taken whole (no `qty`) can't be drawn by anything else. Split it with measured amounts and `remainder`.
@@ -178,6 +178,7 @@ erDiagram
   - **piecewise or step** functions;
   - **rounding to a practical unit** (whole eggs, sticks of butter).
 - **Measured before or after a transform** (*Settled* for v1): "1 onion, chopped" measures the whole onion; "1 cup chopped onion" measures the result. The edge records which, and conversion goes through the Product's facts and the Implementation's yield.
+  - **Source equivalents** (*Settled* by the operator 2026-10-31, #4): when a source gives both ("1 medium onion, minced (about 1 cup)"), the input's `qty` is the primary measure and `equivalent` records the other: `"qty": "1 {medium-onion}", "measured": "before", "equivalent": { "qty": "~1 [cup_us]", "measured": "after" }`. The `equivalent-mismatch` lint warns when the Product's facts (USDA FDC) put the equivalent more than 25% away; the fixture records the warning in `expect.lint` if it stands.
 - **Stored vs computed attributes** (*Settled* by the operator 2026-10-13): everything a step outputs has attributes. Some are computed from the expansion (allergens, nutrition); others are stored because they depend on yield and evaporation (density, shelf life). An Implementation's output may carry its own `conversions`, which win over the Product's (then the Product's parents').
 - **Yield:**
   - Belongs to the Implementation: outputs as a function of inputs, including loss.
@@ -217,10 +218,11 @@ erDiagram
 - **Duration:**
   - a range or distribution (min / typical / max, or distribution parameters);
   - **a function of quantity:** constant, linear, or batched (capacity C per batch, time per batch, optional overhead per batch).
+    - **Batched notation** (*Settled* by the operator 2026-10-31, #4): `"duration": { "per": "<capacity>", "batch": "<time>" }`, e.g. `{ "per": "3/4-7/8 [lb_av]", "batch": "~5 min" }`. It carries capacity, not a batch count, so a bigger recipe means more batches; a source's count ("in four batches") stays in provenance.
 - **Endpoint:**
   - sensory ("until golden") or measurable ("internal temp 165 °F");
   - the time estimate is advisory when an endpoint exists.
-  - **By state** (*Proposed*, R4c F2 #3): a measurable endpoint may be a table keyed by a state param, like a duration table: `"measurable": { "by": "doneness", "medium-rare": "125 [degF]", "medium": "135 [degF]" }`. Cards list every row; the cook's state picks the one that applies.
+  - **By state** (*Settled* by the operator 2026-10-31, #4): a measurable endpoint may be a table keyed by a state param, like a duration table: `"measurable": { "by": "doneness", "medium-rare": "125 [degF]", "medium": "135 [degF]" }`. Cards list every row; the cook's state picks the one that applies.
 - **Storage** (*Settled* by the operator 2026-10-13; replaces the single hold window):
   - Storage is an attribute of what a step outputs, not a step. A Product, an Implementation's output, or an op carries `storage`: one entry per condition, e.g. `[{ "condition": "fridge", "max": "7 d" }, { "condition": "freezer", "max": "12 mo" }]`. No condition means as made (`max: "0 s"`: serve at once).
   - An entry may say how to get the food in and out: `enter` ("cool uncovered 1 h, then refrigerate") and `exit` ("thaw a day in the fridge", "warm on the counter to 65-70 °F"). These come from the source or, later, a condition lexicon's defaults; never from engine code.

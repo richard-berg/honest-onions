@@ -35,7 +35,7 @@ These were settled 2026-10-11; see the [domain model](domain-model.md).
 
 ## Workflow
 - **Commands:**
-  - `pnpm hon check` validates every fixture: strict JSON, schema, canonical rules, graph, and the lint rules (`double-use`, `impossible-control`, `unconsumed-port`, `unconsumed-rest`). A lint finding fails the check unless the fixture records it in `expect.lint` as intended (`{ "rule", "at", "suggest" }`).
+  - `pnpm hon check` validates every fixture: strict JSON, schema, canonical rules, graph, and the lint rules (`double-use`, `impossible-control`, `unconsumed-port`, `unconsumed-rest`, `equivalent-mismatch`). A lint finding fails the check unless the fixture records it in `expect.lint` as intended (`{ "rule", "at", "suggest" }`). `show`, `expand`, and `review` print the findings for the recipes they touch, as warnings.
   - `pnpm hon expand <impl> [--set k=v --select product=impl --choose path=opt --optional]`.
   - `pnpm hon review <impl>`, for menus.
   - `pnpm hon deps <product>`.

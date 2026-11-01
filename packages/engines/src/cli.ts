@@ -1,7 +1,7 @@
 // CLI for fixtures; the only engines file that does I/O.
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { Bundle, canonicalProblems, contentId, parseStrictJson } from "@honestonions/recipe-schema";
+import { Bundle, type Implementation, canonicalProblems, contentId, parseStrictJson } from "@honestonions/recipe-schema";
 import { type Preferences, allergens, buildLibrary, dependents, expand, graphIssues, productName } from "./core/index.ts";
 import { shoppingList } from "./scale/index.ts";
 import { renderExpansion, renderImplementation, renderReview, renderShopping } from "./render/index.ts";
@@ -64,9 +64,15 @@ function main(argv: string[]): number {
   for (const impl of lib.implementations.values()) problems.push(...graphIssues(impl));
   // Lint findings fail the check unless a fixture records them in expect.lint as intended.
   const expected = new Set(bundles.flatMap((b) => ((b.expect?.["lint"] ?? []) as Array<{ rule?: string; at?: string }>).map((e) => `${e.rule} ${e.at}`)));
+  const lintOf = (impl: Implementation) => lintImplementation(impl, lib).map((s) => ({ ...s, expected: expected.has(`${s.rule} ${s.at}`) }));
   for (const impl of lib.implementations.values()) {
-    for (const s of lintImplementation(impl)) if (!expected.has(`${s.rule} ${s.at}`)) problems.push(`${s.at}: [${s.severity} ${s.rule}] ${s.message}`);
+    for (const s of lintOf(impl)) if (!s.expected) problems.push(`${s.at}: [${s.severity} ${s.rule}] ${s.message}`);
   }
+  /** show/expand/review print lint findings as warnings; only `check` fails on them. */
+  const lintSection = (ids: Iterable<string>) => {
+    const found = [...new Set(ids)].flatMap((id) => { const impl = lib.implementations.get(id); return impl ? lintOf(impl) : []; });
+    return found.length ? "\n\nlint:\n" + found.map((s) => `  ${s.severity} ${s.rule} ${s.at}: ${s.message}${s.expected ? " (expected: recorded in expect.lint)" : ""}`).join("\n") : "";
+  };
 
   switch (cmd) {
     case "check": {
@@ -81,18 +87,19 @@ function main(argv: string[]): number {
     case "show": {
       const impl = lib.implementations.get(opts.args[0] ?? "");
       if (!impl) return console.error(`unknown implementation ${opts.args[0]}`), 1;
-      console.log(renderImplementation(impl, lib));
+      console.log(renderImplementation(impl, lib) + lintSection([impl.id]));
       return 0;
     }
     case "expand":
     case "review": {
       const exp = expand(lib, opts.args[0] ?? "", { params: opts.set, select: opts.select, choose: opts.choose, includeOptional: opts.optional, ...(opts.prefs ? { prefs: opts.prefs } : {}) });
+      const lints = lintSection([exp.root, ...exp.selections.flatMap((s) => (s.impl ? [s.impl] : []))]);
       if (cmd === "review") {
-        console.log(renderReview(exp, lib));
+        console.log(renderReview(exp, lib) + lints);
         return exp.issues.length ? 1 : 0;
       }
       const contains = [...allergens(exp, lib)].map(([a, ps]) => `${a} (${ps.map((p) => productName(lib, p)).join(", ")})`);
-      console.log(renderExpansion(exp, lib) + "\n\n" + renderShopping(shoppingList(exp, lib), lib) + `\n\ncontains: ${contains.join("; ") || "no listed allergens"}`);
+      console.log(renderExpansion(exp, lib) + "\n\n" + renderShopping(shoppingList(exp, lib), lib) + `\n\ncontains: ${contains.join("; ") || "no listed allergens"}` + lints);
       return exp.issues.length ? 1 : 0;
     }
     case "deps": {
