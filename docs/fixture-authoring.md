@@ -9,6 +9,8 @@ How agents and the operator write and change the golden fixtures in `fixtures/re
   - An `audit.py <fixtures dir>` reader there flags durations, oven temperatures, interjections, and input quantities whose numbers don't appear in the cited source text and aren't in `provenance.authored`. Expect false positives (a preheat in an earlier step, "an hour", a sum like 1 + 2 min); each hit needs a look. It can't catch a made-up number that happens to appear elsewhere in the step.
 - **Confirm the sources with the operator** before drafting a new fixture.
 - Book recipes (private library) are paraphrased only, with provenance `private-source`.
+  - Page extracts live in `C:\Users\passp\honest-onions-private\book-scans\`: one folder per dish with a page-range PDF, per-page PNGs, and a text-layer dump where the PDF has one. `manifest.json` gives the book, ISBN, source PDF, and PDF and printed pages. Never copy them into the repo.
+  - The full books are PDFs in the operator's Calibre library under `\\zecora\Media\media\books\library\`. Extract with PyMuPDF; most pages are image scans, so read the PNGs.
 
 ## Fixture conventions
 Copy the shape of `fixtures/recipes/buttermilk.json`.
