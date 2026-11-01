@@ -263,6 +263,55 @@ export const Bundle = z.strictObject({
   expect: Loose.optional(),
 });
 
+/** How many ops one item serves at once: 1 (a pot), racks (an oven), or no limit (the fridge). */
+const Holds = z.union([z.int().min(1), z.literal("unlimited")]);
+
+/** Reference data (CC0): a kind of equipment that recipes' slots name and households own. */
+export const EquipmentType = z.strictObject({
+  id: Id,
+  name: z.string(),
+  /** Other ids recipes use for the same type ("mixing-bowl" for "bowl"). */
+  aliases: z.array(Id).optional(),
+  /** Types it can stand in for (a Dutch oven for a pot). */
+  satisfies: z.array(Id).optional(),
+  /** Used up (foil, twine): never a scheduling resource. */
+  consumable: z.literal(true).optional(),
+  /** Default 1. */
+  holds: Holds.optional(),
+  /** Safe to leave running while the cook is away (domain model › Equipment state › Unattended). */
+  unattended: z.boolean(),
+  preheat: QtyStr.optional(),
+  /** Time to wash it between uses; absent if it isn't washed between uses. */
+  clean: QtyStr.optional(),
+  note: z.string().optional(),
+});
+
+export const EquipmentTypes = z.strictObject({
+  format: z.string().regex(/^recipe-graph\/\d+(-draft)?$/),
+  provenance: Provenance.optional(),
+  equipment_types: z.array(EquipmentType),
+});
+
+/** What a household owns of one type. Attributes are free-form, as on recipe slots (size, volume, surface). */
+export const EquipmentItem = z.strictObject({
+  type: Id,
+  count: z.int().min(1).optional(),
+  holds: Holds.optional(),
+  /** The household's override of the type's default. */
+  unattended: z.boolean().optional(),
+  attributes: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
+  note: z.string().optional(),
+});
+
+/** A kitchen's equipment: a kitchen-profile template or a household's inventory; a Cook binds it resolved. */
+export const EquipmentSnapshot = z.strictObject({
+  format: z.string().regex(/^recipe-graph\/\d+(-draft)?$/),
+  id: Id,
+  name: z.string(),
+  provenance: Provenance.optional(),
+  items: z.array(EquipmentItem),
+});
+
 export type Node = z.infer<typeof Node>;
 export type InItem = z.infer<typeof InItem>;
 export type ControlEdge = z.infer<typeof ControlEdge>;
@@ -278,3 +327,7 @@ export type ChoiceNode = z.infer<typeof ChoiceNode>;
 export type ChoiceOption = z.infer<typeof ChoiceOption>;
 export type UseOption = z.infer<typeof UseOption>;
 export type StorageEntry = z.infer<typeof StorageEntry>;
+export type EquipmentType = z.infer<typeof EquipmentType>;
+export type EquipmentTypes = z.infer<typeof EquipmentTypes>;
+export type EquipmentItem = z.infer<typeof EquipmentItem>;
+export type EquipmentSnapshot = z.infer<typeof EquipmentSnapshot>;

@@ -92,6 +92,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 - **Packages (one per license tier, ADR-008):**
   - `packages/recipe-schema` (MIT): Zod schemas, JSON Schema, generated types, **canonicalization and hashing** (anyone computing a content address needs it, so it must not sit in the MPL tier);
   - `packages/converters` (MIT): schema.org, Cooklang, Paprika, RecipeSage, r-FG;
+  - `packages/reference-data` (CC0, added 2026-11-01 with #63): shared reference data as JSON with no code: equipment types and sample kitchens now; storage conditions ([#62](https://github.com/richard-berg/honest-onions/issues/62)) and the allergen vocabulary ([#118](https://github.com/richard-berg/honest-onions/issues/118)) may join it. Its schemas live in `recipe-schema`; engines take the data as arguments and never import it (only the CLI and tests read it);
   - `packages/engines` (MPL-2.0), with one folder per engine, each a subpath export (`@…/engines/schedule`):
     - `core`: graph model, validation, invariants, interface diff, **semantic diff and merge**;
     - `units`: dimensions, Product conversion facts, practical rounding;

@@ -258,6 +258,11 @@ erDiagram
 ## Equipment
 - **EquipmentType:** an oven, a burner, a stand mixer, a 12" skillet, a 3 qt bowl, a spatula, and so on. Each type has capacity attributes (volume, burner count, rack count), substitution rules (a 5 qt bowl satisfies a 3 qt requirement), and whether it is safe to leave running unattended (*Time model › Equipment state › Unattended*).
 - **EquipmentItem:** a household's inventory (count, attributes, and an `unattended` override). It is seeded from kitchen-profile templates (G9).
+- **Registry v0** (#63; CC0 reference data in `packages/reference-data/equipment-types.json`, schemas in `recipe-schema`):
+  - a type has an `id` (a slug until opaque ids, [#59](https://github.com/richard-berg/honest-onions/issues/59)), a `name`, `aliases` (the other ids recipes use: `mixing-bowl` for `bowl`), `satisfies` (types it can stand in for: a Dutch oven for a pot; transitive, never the reverse), `unattended` (required), `holds` (how many ops one item serves at once: 1 by default, 2 racks for an oven, `"unlimited"` for the fridge), `preheat`, and `clean` (time to wash it between uses). `consumable` types (foil, twine, plastic wrap) are never scheduling resources;
+  - a recipe's equipment slot names a type by id or alias, or a `choice` of them; `pnpm hon check` fails on an unknown type;
+  - an **equipment snapshot** (a kitchen profile or a household's inventory; sample: `kitchens/typical-us-apartment.json`) lists items with a `count`, free-form `attributes`, and optional `holds` and `unattended` overrides. A Cook binds it **resolved**: canonical type ids, with count, holds, and `unattended` filled from the type unless the household overrides them;
+  - *Settled by use* (the library check and snapshot resolution implement them): ids, aliases, `consumable`, and `unattended`. *Proposed* until the scheduler uses them: `holds` (#25), `preheat` ([#26](https://github.com/richard-berg/honest-onions/issues/26)), `clean` and `satisfies` ([#27](https://github.com/richard-berg/honest-onions/issues/27)). Matching sizes (a 5 qt bowl for a 3 qt slot) is #27's.
 
 ## Household
 - Members and roles.
