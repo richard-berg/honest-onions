@@ -12,7 +12,7 @@
       "Multi-day chains: a 24-36 h thaw filtration, a 24 h marinade and 24 h set, overnight freezes and steeps, a 24 h dehydration, two 8 h stock extractions",
       "Shared Products: chicken bouillon is white chicken stock (is_a stock-chicken); toasted corn stock is a vegetable stock (is_a stock-vegetable), and the polenta's bought-vegetable-stock option reuses stock-vegetable; staples shared across books (grapeseed oil, nonfat milk powder, calcium lactate, citric acid, gelatin sheets, confectioners' sugar)",
       "Splits: half the cream (50 %); 250 g and 550 g taken from a batch and the rest returned or left over; 75 g of Madeira flamed and the remainder added at the end",
-      "Choices: clarified butter or oil, corn stock or bought vegetable stock or water, mascarpone or cream cheese, ricotta salata or Cotija; equipment choices (oven or dehydrator, mincer or food processor)",
+      "Choices: clarified butter or oil, corn stock or bought vegetable or chicken stock or water, mascarpone or cream cheese, ricotta salata or Cotija; equipment choices (oven or dehydrator, mincer or food processor)",
       "Book sources: transcripts cited by component heading ('§') or, for MCaH, by the book's own step numbers"
     ]
   },
@@ -63,6 +63,7 @@
         "the photographs (pp. 121-123)"
       ]
     },
+    { "id": "src-simple-syrup", "title": "Simple syrup, 1:1 by weight", "publisher": "operator, 2026-11-01 (#126)", "license_status": "original" },
     {
       "id": "src-alinea-venison",
       "title": "Venison, encased in savory granola",
@@ -1879,12 +1880,13 @@
     {
       "id": "foie-gras-parfait-fat-duck",
       "name": "Foie gras parfait (The Fat Duck)",
-      "produces": [{ "port": "out", "product": "foie-gras-parfait", "qty": "1 {terrine}" }, { "port": "fat", "product": "foie-gras-fat" }],
+      "produces": [{ "port": "out", "product": "foie-gras-parfait", "qty": "1 {terrine}" }, { "port": "fat", "product": "foie-gras-fat", "qty": "4 [tbs_us]" }],
       "params": { "terrine": { "kind": "scale", "default": "1 {terrine}", "step": "1 {terrine}" } },
       "provenance": {
         "status": "private-source",
         "hadPrimarySource": [{ "ref": "src-fd-quail" }],
-        "note": "The headnote: one 26 x 10 x 9 cm terrine, best made at full quantity rather than scaled down. So it is made in whole terrines (params.terrine.step): a parent's demand, or a cook's --set, rounds up, never below one. An applies.min would add nothing, and expand checks it against the demand before rounding."
+        "authored": ["produces.fat.qty"],
+        "note": "The headnote: one 26 x 10 x 9 cm terrine, best made at full quantity rather than scaled down. So it is made in whole terrines (params.terrine.step): a parent's demand, or a cook's --set, rounds up, never below one. An applies.min would add nothing, and expand checks it against the demand before rounding. The rendered fat (about 4 tbsp a terrine) is a guess at what 400 g of foie gras and livers give up in 20 minutes at 50 °C."
       },
       "equipment": {
         "saucepan": { "type": "saucepan" },
@@ -2532,7 +2534,7 @@
       "id": "jelly-of-quail-fat-duck",
       "name": "Jelly of quail, langoustine cream, parfait of foie gras (The Fat Duck)",
       "produces": [
-        { "port": "out", "product": "jelly-of-quail", "qty": "33 {serving}" },
+        { "port": "out", "product": "jelly-of-quail", "qty": "4 {serving}" },
         { "port": "mousse_left", "product": "pea-mousse" },
         { "port": "jelly_left", "product": "quail-jelly" },
         { "port": "cream_left", "product": "langoustine-cream" },
@@ -2541,7 +2543,7 @@
         { "port": "tuile_left", "product": "fig-tuile" },
         { "port": "film_left", "product": "oak-film" }
       ],
-      "params": { "servings": { "kind": "scale", "default": "33 {serving}" } },
+      "params": { "servings": { "kind": "scale", "default": "4 {serving}" } },
       "provenance": {
         "status": "private-source",
         "hadPrimarySource": [{ "ref": "src-fd-quail" }],
@@ -2555,7 +2557,7 @@
           "outputs.tuile_left",
           "outputs.film_left"
         ],
-        "note": "'To serve' is per portion, so every amount here is a rate; no portion count is printed. The components' batches don't match each other (operator, 2026-11-01): the recipe as printed serves as many cups as its limiting component, the truffle and oak butter, at 33 (167 g at 5 g; expect.batch). Each component is a batch the cups draw from; the parfait is made in whole terrines by its own recipe."
+        "note": "'To serve' is per portion, so every amount here is a rate; no portion count is printed. The components' batches don't match each other (operator, 2026-11-01): the recipe as printed serves as many cups as its limiting component, the foie gras fat at 1 tbsp a cup, so 4 (expect.batch). Each component is a batch the cups draw from; the parfait is made in whole terrines by its own recipe."
       },
       "equipment": {
         "board": { "type": "cutting-board" },
@@ -3128,6 +3130,55 @@
       }
     },
     {
+      "id": "simple-syrup-1-1",
+      "name": "Simple syrup, 1:1",
+      "produces": [{ "port": "out", "product": "simple-syrup", "qty": "200 g" }],
+      "params": { "syrup": { "kind": "scale", "default": "200 g" } },
+      "provenance": {
+        "status": "original",
+        "hadPrimarySource": [{ "ref": "src-simple-syrup" }],
+        "note": "Equal weights of sugar and water; the evaporation while the sugar dissolves is ignored."
+      },
+      "equipment": {
+        "saucepan": { "type": "saucepan", "size": "small" },
+        "burner": { "type": "burner" },
+        "spoon": { "type": "spoon" },
+        "container": { "type": "storage-container" }
+      },
+      "nodes": [
+        {
+          "id": "sugar",
+          "kind": "input",
+          "product": "sugar-granulated",
+          "qty": "100 g",
+          "ratio_group": "syrup",
+          "provenance": { "spans": ["src-simple-syrup"] }
+        },
+        { "id": "water", "kind": "input", "product": "water", "qty": "100 g", "ratio_group": "syrup", "provenance": { "spans": ["src-simple-syrup"] } },
+        {
+          "id": "dissolve",
+          "kind": "op",
+          "technique": "heat",
+          "in": ["sugar", "water"],
+          "uses": ["saucepan", "burner", "spoon"],
+          "text": "Heat {sugar} and {water} in a small saucepan, stirring, until the sugar dissolves.",
+          "time": { "attention": "intermittent", "duration": "~5 min", "endpoint": { "sensory": "clear, no crystals" } },
+          "provenance": { "spans": ["src-simple-syrup"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "cool",
+          "kind": "op",
+          "technique": "cool",
+          "in": ["dissolve"],
+          "uses": ["container"],
+          "text": "Let cool, then keep covered in the fridge.",
+          "time": { "attention": "passive", "duration": "~30 min" },
+          "provenance": { "spans": ["src-simple-syrup"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": { "out": { "from": "cool", "vessel": "container", "storage": [{ "condition": "fridge" }], "provenance": { "spans": ["src-simple-syrup"] } } }
+    },
+    {
       "id": "basil-ice-alinea",
       "name": "Basil ice (Alinea)",
       "produces": [{ "port": "out", "product": "basil-ice", "qty": "500 g" }],
@@ -3156,10 +3207,13 @@
           "id": "blanch_salt",
           "kind": "input",
           "product": "salt-kosher",
-          "qty": "75 g",
+          "qty": "25 g",
           "equivalent": { "qty": "9/10 [oz_av]", "measured": "before" },
-          "note": "printed as 75 g (.9 oz), which disagree (.9 oz is 25 g); the operator kept 75 g (2026-11-01), for strongly salted blanching water",
-          "provenance": { "spans": ["src-alinea-guava § basil ice"] }
+          "provenance": {
+            "spans": ["src-alinea-guava § basil ice"],
+            "authored": ["qty"],
+            "note": "printed 75 g (.9 oz); the operator chose 25 g, which matches the .9 oz (2026-11-01)"
+          }
         },
         { "id": "ice", "kind": "input", "product": "ice", "utility": true, "provenance": { "spans": ["src-alinea-guava § basil ice"] } },
         { "id": "basil", "kind": "input", "product": "basil", "qty": "225 g", "provenance": { "spans": ["src-alinea-guava § basil ice"] } },
@@ -3169,8 +3223,8 @@
           "product": "simple-syrup",
           "qty": "85 g",
           "measured": "after",
-          "select": { "buy": {} },
-          "note": "no recipe in the packet; the source names it only",
+          "select": { "implementation": "simple-syrup-1-1" },
+          "note": "the source names it only; its own recipe isn't in the packet, so a 1:1 syrup (operator, 2026-11-01)",
           "provenance": { "spans": ["src-alinea-guava § basil ice"] }
         },
         {
@@ -3372,13 +3426,13 @@
     {
       "id": "rum-spheres-alinea",
       "name": "Dark rum spheres (Alinea)",
-      "produces": [{ "port": "out", "product": "rum-spheres", "qty": "90 {sphere}" }],
-      "params": { "spheres": { "kind": "scale", "default": "90 {sphere}" } },
+      "produces": [{ "port": "out", "product": "rum-spheres", "qty": "48 {sphere}" }],
+      "params": { "spheres": { "kind": "scale", "default": "48 {sphere}" } },
       "provenance": {
         "status": "private-source",
         "hadPrimarySource": [{ "ref": "src-alinea-guava" }],
         "authored": ["produces.qty"],
-        "note": "As printed, the base comes to 483 g, yet 500 g of it is set aside and the rest molded, so the operator doubled the base (2026-11-01); the 1400 g bath is right as printed (6 g alginate, about 0.4%). No count is printed: the doubled base (966 g) less the 500 g reserve and some boil and filter loss leaves about 430 g for 1-inch hemispheres of about 4.7 g, so about 90."
+        "note": "As printed, the base comes to 483 g, yet 500 g of it is set aside and the rest molded, so the operator doubled the base, not the count of spheres (2026-11-01); the 1400 g bath is right as printed (6 g alginate, about 0.4%). No count is printed; 48 is the operator's call."
       },
       "equipment": {
         "saucepan": { "type": "saucepan", "note": "medium" },
@@ -4271,7 +4325,7 @@
           "kind": "use",
           "product": "rum-spheres",
           "qty": "1 {sphere} per {serving}",
-          "step": "90 {sphere}",
+          "step": "48 {sphere}",
           "measured": "after",
           "select": { "implementation": "rum-spheres-alinea" },
           "provenance": { "spans": ["src-alinea-guava § to assemble and serve"] }
@@ -7172,9 +7226,10 @@
           "options": {
             "corn": { "product": "stock-corn-toasted", "qty": "300 g", "measured": "after", "select": { "implementation": "stock-corn-toasted-mcah" } },
             "vegetable": { "product": "stock-vegetable", "qty": "300 g", "measured": "after", "select": { "buy": {} } },
+            "chicken": { "product": "stock-chicken", "qty": "300 g", "measured": "after", "select": { "buy": {} } },
             "water": { "product": "water", "qty": "300 g" }
           },
-          "note": "Toasted Corn Stock (see p. 90), vegetable stock, meat stock, or water; 300 g is 300 mL (1¼ cups)",
+          "note": "Toasted Corn Stock (see p. 90), vegetable stock, meat stock (chicken, operator 2026-11-01), or water; 300 g is 300 mL (1¼ cups)",
           "provenance": { "spans": ["src-mcah-polenta step 3", "src-mcah-polenta step 4"] }
         },
         {
@@ -7340,7 +7395,7 @@
     "select": [
       {
         "case": "polenta-pressure-cooked-mcah",
-        "then": "fat = clarified butter (homemade, MCaH p. 119), liquid = toasted corn stock (homemade), mascarpone, ricotta salata: all defaults; --choose liquid=vegetable buys stock-vegetable"
+        "then": "fat = clarified butter (homemade, MCaH p. 119), liquid = toasted corn stock (homemade), mascarpone, ricotta salata: all defaults; --choose liquid=vegetable or liquid=chicken buys that stock (the source's 'meat stock', as chicken)"
       },
       {
         "case": "jelly-of-quail-fat-duck",
@@ -7353,16 +7408,16 @@
         "then": "80 g gazpacho of one 645 g batch (565 g left), 8 g cucumber of one 200 g batch (192 g left), 60 g of one 720 g ice cream batch (660 g left); inside the gazpacho, 40 g of a 276 g mayonnaise batch (236 g left)"
       },
       {
-        "case": "jelly-of-quail-fat-duck --set servings=\"4 {serving}\"",
-        "then": "28 g parfait from one whole terrine (about 982 g left); 80 g of 1250 g jelly; 40 g of 611 g pea mousse; 20 g of 167 g truffle butter; 4 of 280 fig tuiles; 4 of 500 oak films"
+        "case": "jelly-of-quail-fat-duck",
+        "then": "4 cups, limited by the foie gras fat (4 tbsp a terrine): 28 g parfait from one whole terrine (about 982 g left); 80 g of 1250 g jelly; 40 g of 611 g pea mousse; 20 g of 167 g truffle butter; 4 of 280 fig tuiles; 4 of 500 oak films"
       },
       {
         "case": "jelly-of-quail-fat-duck --set servings=\"200 {serving}\"",
-        "then": "1400 g parfait: two whole terrines (2020 g, about 620 g left), never a fraction of one; the truffle butter takes 6 batches"
+        "then": "1400 g parfait: two whole terrines (2020 g, about 620 g left), never a fraction of one; the truffle butter takes 6 batches. The cups ask 200 tbsp of fat, far more than two terrines render (expect.batch)"
       },
       {
         "case": "guava-alinea --set servings=\"4 {serving}\"",
-        "then": "one batch of each component: 44 of 48 plaque squares, 86 of 90 rum spheres, 36 of 40 sponges, 96 of 100 caramelized Brie pieces, and about 156 tbsp of soda left"
+        "then": "one batch of each component: 44 of 48 plaque squares and rum spheres, 36 of 40 sponges, 96 of 100 caramelized Brie pieces, and about 156 tbsp of soda left; the basil ice's simple syrup is made at 85 g"
       },
       {
         "case": "venison-granola-alinea --set servings=\"2 {serving}\"",
@@ -7384,11 +7439,11 @@
       },
       {
         "case": "jelly-of-quail-fat-duck",
-        "then": "portions per batch: truffle and oak butter 33 (limiting), pea mousse 61, quail jelly 62, langoustine cream 85, foie gras parfait 144, fig tuile 280, oak film 500; no count is printed, so the default is the limiting 33"
+        "then": "portions per batch: rendered foie gras fat 4 (limiting), truffle and oak butter 33, pea mousse 61, quail jelly 62, langoustine cream 85, foie gras parfait 144, fig tuile 280, oak film 500; no count is printed, so the default is the limiting 4"
       },
       {
         "case": "guava-alinea",
-        "then": "portions per batch: guava soda 35 (limiting), guava sponge 40, pine nut powder 40, whole-wheat and pine-nut cereal 41, Brie and avocado plaque 48, dark rum spheres 90, basil ice 100, caramelized Brie 100; no count is printed, so the default is the limiting 35"
+        "then": "portions per batch: guava soda 35 (limiting), guava sponge 40, pine nut powder 40, whole-wheat and pine-nut cereal 41, Brie and avocado plaque 48, dark rum spheres 48, basil ice 100, caramelized Brie 100; no count is printed, so the default is the limiting 35"
       },
       {
         "case": "venison-granola-alinea",
@@ -7444,9 +7499,9 @@
     ],
     "lint": [
       {
-        "rule": "equivalent-mismatch",
+        "rule": "source-quantity-error",
         "at": "basil-ice-alinea/blanch_salt",
-        "suggest": "the source prints 75 g (.9 oz); .9 oz is 25 g. The operator kept 75 g (2026-11-01), so the warning stands"
+        "suggest": "the source prints 75 g (.9 oz); .9 oz is 25 g. The operator chose 25 g (2026-11-01), so the equivalent now agrees"
       },
       {
         "rule": "source-quantity-error",
@@ -7455,16 +7510,11 @@
       }
     ],
     "open": [
-      "Estimated yields and counts, each now from its own recipe, for review (all in provenance.authored): gazpacho 645 g, mayonnaise 276 g, ice cream 720 g, cucumber brunoise 200 g; bouillon 3 kg, langoustine cream 850 g, pea mousse 611 g, terrine 1010 g, fig tuiles 280, truffle butter 167 g, oak films 500; plaque 48 (6 x 8 squares), basil ice 500 g, pine nut powder 400 g, rum spheres 90, cereal 330 g, guava sponges 40, tuile 335 g, caramelized Brie 100, guava soda 2855 g (and 260 g per cup); granola 647 g, celery root purée 1000 g, cherry sauce 250 g, oat liquid 2000 g; graham crackers 24, ganache squares 20, beer sticks 40, crispy chocolate 255 g",
-      "Per-portion amounts for components the sources plate 'a little' at a time, for review (provenance.authored): guava pine nut powder 10 g (4 + 3 + 3), basil ice 5 g, cereal 8 g; gazpacho ice cream 15 g (a small rocher); venison purée 60 g, cherry sauce 20 g, oat liquid 50 g; wd~50 meringue 15 g, chocolate sauce 15 g, black currant sauce 10 g, crispy chocolate 5 g. These set each dish's limiting component (expect.batch)",
-      "Jelly of quail: at the limiting 33 cups, the 1 tbsp of foie gras fat per cup is about 33 tbsp (some 430 g), far more than 300 g of foie gras renders in 20 minutes at 50 °C. Top it up with bought rendered fat, or should the toast's fat come from elsewhere?",
       "Jelly of quail: 10 g of langoustine cream is listed per portion, but the method pours about 5 g; the cups draw the listed 10 g",
       "Jelly of quail: serving order (the oak film first, then the cup with the toast) is prose in one 'serve' op; per-output serve times belong to the Cook (#32). The 'Scented Moss' presentation (moss, dry-ice mist) has no text and is dropped",
       "Not expressible in the model, kept as prose: clock-position placement in the guava bowl (10, 7, and 4 o'clock), the tableside pour from a siphon (no 'at the table' marker on an op), and carbonation (the CO2 cartridge is an input and the siphon a slot, but there's no carbonated state). One siphon holds a liter or so, not the 2.9 kg batch",
       "Negative temperatures: the gazpacho's ice cream churns to −5 °C, but the quantity grammar has no negative numbers, so the endpoint is sensory text",
-      "Simple syrup (Alinea basil ice) is bought: Alinea's own recipe is elsewhere in the book, not in the packet, and staples' demerara-syrup-2-1 is a different sugar and ratio. Add a simple syrup recipe, or keep buying?",
-      "MCaH polenta: the source's 'meat stock' option is dropped (no generic meat-stock Product; chicken or beef would be the cook's pick), and its marinara page reference includes the regular marinara (p. 112), not in the packet. The strawberry marinara is a fixed garnish, the pairing from #9",
-      "EU allergens (operator, 2026-11-01): mustard, celery, and sulfites are tagged where they're near-universal (mustards; celery and celery root; wines, fortified wines, wine vinegars), and oats count as gluten. Left untagged because it varies by brand: sulfites in dried fruit (cherries, semi-dried figs) and molasses, and celery in bought stocks and curry powder. The id list and its enforcement stay #118",
+      "MCaH polenta: its marinara page reference includes the regular marinara (p. 112), not in the packet. The strawberry marinara is a fixed garnish, the pairing from #9",
       "The parfait's 'don't scale it down' is params.terrine.step alone: an applies.min would add nothing, and expand checks applies against the demand before step rounding (28 g < 1 terrine would warn though one terrine is made). Should applies be checked after rounding?",
       "Unattended passive steps on the stove (two 8 h veal stock extractions, a 6-8 h fig simmer, 2 h bouillon) and an oven or dehydrator for 24 h: the schedule assumes the cook stays (#24)"
     ],
@@ -7483,19 +7533,25 @@
       },
       {
         "q": "Rum spheres: the base (483 g) can't give 500 g set aside plus spheres",
-        "a": "operator 2026-11-01: scale the base up 2x or more (doubled here); the 1400 g bath is right (6 g alginate, about 0.4%, typical for reverse spherification)"
+        "a": "operator 2026-11-01: double the base, not the count of spheres (kept at 48: after the 500 g is set aside there isn't enough for more); the 1400 g bath is right (6 g alginate, about 0.4%, typical for reverse spherification)"
       },
+      { "q": "Basil ice: 75 g or .9 oz (25 g) of salt", "a": "operator 2026-11-01: 25 g" },
       {
-        "q": "Basil ice: 75 g or .9 oz (25 g) of salt",
-        "a": "operator 2026-11-01: per Harold McGee a 4% salt solution is ideal for blanching; take the higher figure, 75 g"
+        "q": "Jelly of quail: 1 tbsp of foie gras fat set aside, but 1 tbsp used per portion",
+        "a": "operator 2026-11-01: set aside 1 tbsp per portion; since one terrine renders only a few tablespoons, serve fewer portions: the fat (about 4 tbsp, authored) is the limiting component, so 4 cups"
       },
-      { "q": "Jelly of quail: 1 tbsp of foie gras fat set aside, but 1 tbsp used per portion", "a": "operator 2026-11-01: set aside 1 tbsp per portion" },
       { "q": "Venison: the first veal stock extraction is 'reserved' for 8 hours", "a": "operator 2026-11-01: in the fridge" },
       {
         "q": "Veal stock vs beef stock",
         "a": "operator 2026-11-01: not substitutes, so no is_a. A 'faux veal stock' (1 part beef stock to 1-2 parts chicken stock, lighter for lighter dishes) would be another recipe for stock-veal, not a subtype relation"
       },
-      { "q": "EU allergens", "a": "operator 2026-11-01: tag them" }
+      {
+        "q": "EU allergens",
+        "a": "operator 2026-11-01: tag them: mustard, celery, sulfites (wines, fortified wines, wine vinegars), oats as gluten. Brand-dependent cases (sulfites in dried fruit, celery in bought stock) stay untagged: these are test fixtures, not products"
+      },
+      { "q": "The estimated yields, counts, and per-portion amounts in provenance.authored", "a": "operator 2026-11-01: OK" },
+      { "q": "Simple syrup for the basil ice: buy or make", "a": "operator 2026-11-01: add a 1:1 recipe (simple-syrup-1-1, by weight)" },
+      { "q": "MCaH polenta's 'meat stock' option", "a": "operator 2026-11-01: offer chicken (bought stock-chicken)" }
     ]
   }
 }
