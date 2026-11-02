@@ -1882,7 +1882,7 @@
         "status": "private-source",
         "hadPrimarySource": [{ "ref": "src-fd-quail" }],
         "authored": ["produces.fat.qty"],
-        "note": "The headnote: one 26 x 10 x 9 cm terrine, best made at full quantity rather than scaled down. So it is made in whole terrines (params.terrine.step): a parent's demand, or a cook's --set, rounds up, never below one. An applies.min would add nothing, and expand checks it against the demand before rounding. The rendered fat (about 4 tbsp a terrine) is a guess at what 400 g of foie gras and livers give up in 20 minutes at 50 °C."
+        "note": "The headnote: one 26 x 10 x 9 cm terrine, best made at full quantity rather than scaled down. So it is made in whole terrines (params.terrine.step): a parent's demand, or a cook's --set, rounds up, never below one, so an applies.min would add nothing. The rendered fat (about 4 tbsp a terrine) is a guess at what 400 g of foie gras and livers give up in 20 minutes at 50 °C."
       },
       "equipment": {
         "saucepan": { "type": "saucepan" },
@@ -7506,12 +7506,8 @@
       }
     ],
     "open": [
-      "Jelly of quail: 10 g of langoustine cream is listed per portion, but the method pours about 5 g; the cups draw the listed 10 g",
       "Jelly of quail: serving order (the oak film first, then the cup with the toast) is prose in one 'serve' op; per-output serve times belong to the Cook (#32). The 'Scented Moss' presentation (moss, dry-ice mist) has no text and is dropped",
-      "Not expressible in the model, kept as prose: clock-position placement in the guava bowl (10, 7, and 4 o'clock), the tableside pour from a siphon (no 'at the table' marker on an op), and carbonation (the CO2 cartridge is an input and the siphon a slot, but there's no carbonated state). One siphon holds a liter or so, not the 2.9 kg batch",
-      "MCaH polenta: its marinara page reference includes the regular marinara (p. 112), not in the packet. The strawberry marinara is a fixed garnish, the pairing from #9",
-      "The parfait's 'don't scale it down' is params.terrine.step alone: an applies.min would add nothing, and expand checks applies against the demand before step rounding (28 g < 1 terrine would warn though one terrine is made). Should applies be checked after rounding?",
-      "Unattended passive steps on the stove (two 8 h veal stock extractions, a 6-8 h fig simmer, 2 h bouillon) and an oven or dehydrator for 24 h: the schedule assumes the cook stays (#24)"
+      "Not expressible in the model, kept as prose: clock-position placement in the guava bowl (10, 7, and 4 o'clock), the tableside pour from a siphon (no 'at the table' marker on an op), and carbonation (the CO2 cartridge is an input and the siphon a slot, but there's no carbonated state). One siphon holds a liter or so, not the 2.9 kg batch (#132)"
     ],
     "resolved": [
       {
@@ -7550,6 +7546,19 @@
       {
         "q": "Negative temperatures (the ice cream churns to −5 °C)",
         "a": "operator 2026-11-01: allow them natively, for temperatures only ('-5 Cel'); amounts stay non-negative. The churn endpoint is measurable again"
+      },
+      { "q": "Jelly of quail: 10 g of langoustine cream listed per portion, about 5 g poured", "a": "operator 2026-11-01 (#13): draw the listed 10 g" },
+      {
+        "q": "MCaH polenta: the page also cites the regular marinara (p. 112), not in the packet",
+        "a": "operator 2026-11-01 (#9): the strawberry marinara is the pairing; the fixed garnish stands"
+      },
+      {
+        "q": "applies was checked against the demand before step rounding (28 g < 1 terrine warned though a whole terrine is made)",
+        "a": "operator 2026-11-01 (#13): check it against what is made; fixed in expand, with a test. The parfait still needs only its step"
+      },
+      {
+        "q": "Passive steps on the stove for hours (veal stock, fig paste, bouillon) and an oven or dehydrator for 24 h",
+        "a": "as designed (#24, Settled): with one unbounded availability window the cook is present; a Cook with real windows keeps steps on unattended-unsafe equipment inside them"
       }
     ]
   }

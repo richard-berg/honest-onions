@@ -735,9 +735,12 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       if (values && !values.includes(v)) return fatal(`unknown state ${k}=${v}`);
     }
     const bounds = impl.applies?.[pname];
+    // Bounds apply to what is made: a demand below the min that the child's whole-batch step rounds up to it is fine (operator, 2026-11-01, #126).
+    const made = param.step ? roundUp(measure, parseQuantity(param.step)) : measure;
+    const makes = made === measure ? "" : ` (makes ${formatQuantity(made)})`;
     return [
-      bounds?.min && compareQuantities(measure, parseQuantity(bounds.min))! < 0 ? `${formatQuantity(demand)} is below its min ${bounds.min}` : "",
-      bounds?.max && compareQuantities(measure, parseQuantity(bounds.max))! > 0 ? `${formatQuantity(demand)} is above its max ${bounds.max}` : "",
+      bounds?.min && compareQuantities(made, parseQuantity(bounds.min))! < 0 ? `${formatQuantity(demand)}${makes} is below its min ${bounds.min}` : "",
+      bounds?.max && compareQuantities(made, parseQuantity(bounds.max))! > 0 ? `${formatQuantity(demand)}${makes} is above its max ${bounds.max}` : "",
     ].filter(Boolean).map((text) => ({ text, fatal: false }));
   }
 

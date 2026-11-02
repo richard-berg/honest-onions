@@ -339,6 +339,29 @@ describe("whipped-cream composition", () => {
     expect(exp.issues).toEqual(["cream: whipped-cream-electric-mixer: 1/16 [cup_us] is below its min 1/2 [cup_us]"]);
   });
 
+  it("a range applies to what is made, after the child's whole-batch step rounds the demand up (#126)", () => {
+    const terrine: Implementation = {
+      id: "terrine-x",
+      produces: [{ port: "out", product: "terrine-x", qty: "1 {terrine}" }],
+      params: { terrines: { kind: "scale", default: "1 {terrine}", step: "1 {terrine}" } },
+      applies: { terrines: { min: "1 {terrine}", max: "2 {terrine}" } },
+      nodes: [{ id: "fat", kind: "input", product: "butter-unsalted", qty: "300 g" }],
+      outputs: { out: { from: "fat" } },
+    };
+    const plate = (id: string, qty: string): Implementation => ({
+      id,
+      produces: [{ port: "out", product: "terrine-x" }],
+      params: { n: { kind: "scale", default: "1" } },
+      nodes: [{ id: "t", kind: "use", product: "terrine-x", qty, measured: "after", select: { implementation: "terrine-x" } }],
+      outputs: { out: { from: "t" } },
+    });
+    const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", products: [{ id: "terrine-x", name: "terrine" }],
+      implementations: [terrine, plate("small", "1/4 {terrine}"), plate("big", "5/2 {terrine}")] }]);
+    // A quarter terrine makes one whole terrine, which is within the range.
+    expect(expand(l, "small").issues).toEqual([]);
+    expect(expand(l, "big").issues).toEqual(["t: terrine-x: 5/2 {terrine} (makes 3 {terrine}) is above its max 2 {terrine}"]);
+  });
+
   it("what-if: the mixer for pourable cream skips the high-speed step, and flags the minimum", () => {
     const exp = expand(lib, "irish-coffee", { select: { "whipped-cream": "whipped-cream-electric-mixer" } });
     expect(exp.selections[0]).toMatchObject({ override: true, problems: ["1 [foz_us] is below its min 1/2 [cup_us]"] });
