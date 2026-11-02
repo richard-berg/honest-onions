@@ -1855,10 +1855,10 @@
       { "rule": "unquantified-input", "at": "apple-pie-pecan-bourbon-caramel/demerara" }
     ],
     "open": [
-      "Two single-crust pies from one batch of dough (two parents, one batch) needs batching across parents. H3 (menu.json) proposes shared batches: two uses pinned to pie-dough-easy with the same choices become one batch of 2 crusts. Awaiting operator review.",
-      "Gooey apple pie's sous-vide alternative: a choice between op sequences, not modeled. Worth a notation?"
+      "Gooey apple pie's sous-vide alternative: a choice between op sequences, not modeled. Worth a notation? (#74)"
     ],
     "resolved": [
+      "Two single-crust pies from one batch of dough (operator, 2026-10-14; H3, menu.json): uses anywhere in one expansion that pin the same recipe, port, state, and choices are one shared batch at the summed demand (domain model › Shared batches), so two parents' crusts from pie-dough-easy are one batch of 2 crusts.",
       "Whole pies only (operator, 2026-10-14): every pie declares 'step: 1 {pie}', so a parent's demand or a cook's --set rounds up. Apple pie carries a serving fact (8 servings = 1 pie, from the Apple-Pecan source); see menu.json.",
       "Product identity (operator, 2026-10-11): pie-dough and pie-shell-baked as drafted; a crumb crust is unlikely to be reused, so it isn't a Product. That is the author's decision, not the engine's.",
       "Apple-Pecan demands 1 crust, not the source's '1 recipe' (operator). Again the author's correction, which a lint may suggest.",

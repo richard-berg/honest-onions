@@ -1827,8 +1827,8 @@
       { "rule": "unquantified-input", "at": "risotto-butternut-pressure-cooker/parmesan" }
     ],
     "open": [
-      "A lexicon of storage conditions (fridge, freezer, counter) with default enter and exit steps, so an entry needs to spell them out only when the source does something specific.",
-      "Bought Products' storage (an opened carton keeps days, not months): add when a fixture needs it."
+      "A lexicon of storage conditions (fridge, freezer, counter) with default enter and exit steps, so an entry needs to spell them out only when the source does something specific. (#62)",
+      "Bought Products' storage (an opened carton keeps days, not months): add when a fixture needs it. (#131)"
     ],
     "resolved": [
       "Low-sodium stock is a subtype Product, like crunchy vs creamy peanut butter (operator, 2026-10-13). Whether a subtype or a homemade stock will do is the parent author's question.",

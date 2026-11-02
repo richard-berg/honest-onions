@@ -1782,15 +1782,15 @@
       { "case": "duck", "then": "sulfites only (the pickled beets' Champagne vinegar); dark chocolate's bought form is untagged" }
     ],
     "open": [
-      "Scallion ash: '1 recipe' (100 g) for 4 servings, of which the dusting takes an unknown share; modeled as linear, with the rest as ash_left. Should it be made in whole batches like poutine's sub-recipes?",
-      "Baby roots asked parcooked: the roots recipe's seasoning inputs (salt, pepper) carry no state guard, so they stay on the shopping list even though only the skipped steps use them",
-      "Duck: the tender is removed and not used, and the rendered skin fat is discarded; the source says nothing about either",
-      "Pickled beets: no yield in the source; 'about 12 slices' comes from the duck plate's ingredient line",
-      "Menu: half a plate of poutine per guest is the operator's composition, not a source amount",
-      "Schedule: with one circulator, the beef can't hold its bath until dinner unless the fries' bath, dry, first fry, and freeze move to the day before; the one-pass placer doesn't find that, so the beef's wait past its imputed 2 h is reported. Better placement (a search over such moves) is future scheduler work",
-      "Storage: the beef out of its bath, the cheese sauce held in warm water, and the melted chocolate have no written limit in their sources (checked 2026-11-01); they keep the imputed 2 h until an author sets one"
+      "Baby roots asked parcooked: the roots recipe's seasoning inputs (salt, pepper) carry no state guard, so they stay on the shopping list even though only the skipped steps use them (#130)",
+      "Schedule: with one circulator, the beef can't hold its bath until dinner unless the fries' bath, dry, first fry, and freeze move to the day before; the one-pass placer doesn't find that, so the beef's wait past its imputed 2 h is reported. Better placement (a search over such moves) is future scheduler work (#33)",
+      "Storage: the beef out of its bath, the cheese sauce held in warm water, and the melted chocolate have no written limit in their sources (checked 2026-11-01); they keep the imputed 2 h until an author sets one (#128)"
     ],
     "resolved": [
+      { "q": "Scallion ash: whole batches like poutine's, or linear?", "a": "operator 2026-11-01 (#13): keep it linear, with the rest as ash_left" },
+      { "q": "Duck: the unused tender and the discarded skin fat", "a": "operator 2026-11-01 (#13): keep as modeled" },
+      { "q": "Pickled beets: 'about 12 slices' as the yield, from the duck plate's line", "a": "operator 2026-11-01 (#13): accepted" },
+      { "q": "Menu: half a plate of poutine per guest", "a": "operator 2026-11-01 (#13): it stands (the operator's composition)" },
       {
         "q": "How to model a partly consumed sub-recipe (#10)",
         "a": "operator 2026-11-01: whole batches, a ceiling: the use's step makes ceil(demand / step) batches, so the demi-glace doubles only when the summed demand exceeds one batch; the rest is reported as left over"

@@ -177,12 +177,12 @@
       { "case": "dessert cream", "then": "whipped cream keeps 2 hours in the fridge: whip it shortly before plating" }
     ],
     "open": [
-      "Serving times (not now, operator 2026-10-14): with outputs instead of courses, a Cook would carry a serve-by time per output (soup 7:00, risotto and biscuits 7:25, dessert 8:00), and the scheduler works backward from each (R5). Plating and coursing get demonstrated with Alinea-style imports (H4).",
-      "Purchase units (not now, operator 2026-10-14): only butter declares them so far (pounds, sticks). Other staples later (cream in pints, flour in 5 lb bags).",
-      "Split batches: the op that continues to the higher state keeps its full duration (45-90 s to stiff from medium), though it starts from soft. The scheduler (R5) may want the difference.",
-      "Serving sizes for risotto (1 1/4 cups), French onion soup (1 1/2 cups), pancakes (3), tortillas (2), and biscuits (1) are the author's estimates; the sources give only counts or 'serves N'."
+      "Serving times (not now, operator 2026-10-14): with outputs instead of courses, a Cook would carry a serve-by time per output (soup 7:00, risotto and biscuits 7:25, dessert 8:00), and the scheduler works backward from each (R5). Plating and coursing get demonstrated with Alinea-style imports (H4). (#32)",
+      "Purchase units (not now, operator 2026-10-14): only butter declares them so far (pounds, sticks). Other staples later (cream in pints, flour in 5 lb bags). (#42)",
+      "Split batches: the op that continues to the higher state keeps its full duration (45-90 s to stiff from medium), though it starts from soft. The scheduler (R5) may want the difference. (#31)"
     ],
     "resolved": [
+      "Serving sizes (operator, 2026-11-01, #13): risotto 1 1/4 cups, French onion soup 1 1/2 cups, pancakes 3, tortillas 2, and biscuits 1 are confirmed; the sources give only counts or 'serves N'.",
       "Serving facts (operator, 2026-10-14): every dish Product carries one, and a recipe's {serving} param counts the Product's servings. The library flags anything counted in {serving} without one.",
       "Split batches (operator, 2026-10-14; revises 2026-10-13): a Product state may be progressive (soft peaks on the way to stiff). Uses differing only in it share one batch made to the highest value; each lower value's share comes out where the recipe's one state-dependent op reaches it, and the rest goes on. The pie's cream is now unsweetened so it can share the risotto's batch (a bound sweetener would keep them apart).",
       "Per-guest amounts (operator, 2026-10-14): real data over notes. A menu writes each amount as a rate on its param's unit ('1 [cup_us] per {guest}'); the engine multiplies by the param's value.",
