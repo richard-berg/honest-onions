@@ -1,11 +1,11 @@
-import { type Rational, ONE, add, cmp, displayRational, div, formatRational, isKitchen, mul, parseRational, roundKitchen } from "./rational.ts";
+import { type Rational, ONE, add, cmp, displayRational, div, formatRational, isKitchen, mul, neg, parseRational, roundKitchen } from "./rational.ts";
 import { type Dimension, isNamedUnit, unitDef } from "./units.ts";
 
 /**
  * Canonical quantity grammar (domain model, "Units"):
  *   quantity := term (" + " term)*
  *   term     := ["~"] [">=" | "<="] num ["-" num] [" " unit]
- *   num      := reduced rational, "3" or "3/2"
+ *   num      := reduced rational, "3" or "3/2"; a temperature may be negative, "-18" (operator, 2026-11-01, #126)
  *   unit     := UCUM code ("[cup_us]", "g", "min") | named unit ("{clove}")
  */
 export interface Term {
@@ -22,7 +22,16 @@ export interface Quantity {
 
 export class QuantityError extends SyntaxError {}
 
-const TERM = /^(~)?(>=|<=)?(\d+(?:\/\d+)?)(?:-(\d+(?:\/\d+)?))?(?: (\S+))?$/;
+// The range separator is the first "-" after a number, so "-18--15 Cel" reads as -18 to -15.
+const TERM = /^(~)?(>=|<=)?(-?\d+(?:\/\d+)?)(?:-(-?\d+(?:\/\d+)?))?(?: (\S+))?$/;
+
+/** A canonical rational with an optional minus sign; "-0" isn't canonical. */
+function parseSigned(s: string): Rational {
+  if (!s.startsWith("-")) return parseRational(s);
+  const r = parseRational(s.slice(1));
+  if (r.n === 0n) throw new SyntaxError(`not a canonical number: ${JSON.stringify(s)}`);
+  return neg(r);
+}
 
 export function parseQuantity(s: string): Quantity {
   const terms = s.split(" + ").map((part) => {
@@ -34,10 +43,14 @@ export function parseQuantity(s: string): Quantity {
     }
     let loR: Rational, hiR: Rational | undefined;
     try {
-      loR = parseRational(lo!);
-      hiR = hi === undefined ? undefined : parseRational(hi);
+      loR = parseSigned(lo!);
+      hiR = hi === undefined ? undefined : parseSigned(hi);
     } catch (e) {
       throw new QuantityError(`${(e as Error).message} in ${JSON.stringify(s)}`);
+    }
+    // Amounts are never negative (taking food away is an edge or a discard); only a temperature scale goes below zero.
+    if ((loR.n < 0n || (hiR && hiR.n < 0n)) && (unit === undefined || unitDef(unit)?.dimension !== "temperature")) {
+      throw new QuantityError(`only a temperature may be negative: ${JSON.stringify(s)}`);
     }
     if (hiR && cmp(hiR, loR) <= 0) throw new QuantityError(`empty range in ${JSON.stringify(s)}`);
     if (bound && hiR) throw new QuantityError(`bound with range in ${JSON.stringify(s)}`);
@@ -187,7 +200,8 @@ export function displayQuantity(q: Quantity): string {
       const t = rough ? { ...raw, approx: true, lo: roundKitchen(raw.lo), ...(raw.hi ? { hi: roundKitchen(raw.hi) } : {}) } : raw;
       const big = t.hi ?? t.lo;
       const many = cmp(big, { n: 1n, d: 1n }) > 0;
-      let n = displayRational(t.lo) + (t.hi ? `–${displayRational(t.hi)}` : "");
+      // "−18 to −15 °C": a dash beside a negative number would read as a minus.
+      let n = displayRational(t.lo) + (t.hi ? (t.lo.n < 0n || t.hi.n < 0n ? " to " : "–") + displayRational(t.hi) : "");
       if (t.unit) {
         const def = unitDef(t.unit);
         const named = t.unit.slice(1, -1);

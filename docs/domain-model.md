@@ -203,7 +203,7 @@ erDiagram
   - **Quantity grammar** (*Settled* 2026-10-11, R4a): compact strings everywhere, including the canonical form: `[~]<n>[/<d>][-<n>[/<d>]] <unit>`.
     - Numbers are exact, reduced rationals; no decimals or mixed numbers in the canonical form.
     - So `½ cup`, `1/2 cup`, and `0.5 cup` all become `1/2 [cup_us]`. Renderers display "½ cup".
-    - *Open* (#126): there are no negative numbers, so the Fat Duck's churn to −5 °C is a sensory endpoint.
+    - **Negative temperatures** (*Settled* by the operator 2026-11-01, #126): a temperature may be negative (`-5 Cel`, `-18--15 Cel`: the range separator is the first `-` after a number). Nothing else may be: an amount below zero is an authoring error, since taking food away is an edge, a split, or a discard. Renderers use a true minus sign, and a range beside a negative number reads "to" ("−18 to −15 °C").
     - **Kitchen fractions only** (*Settled* by the operator 2026-10-31, #5; the whole user-facing app): stored values stay exact, but anything a cook sees uses only halves, thirds, quarters, and eighths. Other values round to the nearest of those and read "about" (27/32 cup → "about ⅞ cup"; never below ⅛). Scale factors that aren't kitchen fractions read as a percentage to the nearest 5% ("down about 15%", "up about 20%").
   - **Unit identity** (*Settled* 2026-10-11, R4a):
     - **Measurement units are UCUM codes**, referenced unmodified: `[cup_us]`, `[tbs_us]`, `[lb_av]`, `g`, `mL`, `[degF]`.

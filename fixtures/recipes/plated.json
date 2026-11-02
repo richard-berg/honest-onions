@@ -770,11 +770,7 @@
           "in": ["mature"],
           "uses": ["churn"],
           "text": "Churn in an ice-cream machine until it reaches −5 °C (23 °F), then keep in the freezer.",
-          "time": {
-            "attention": "intermittent",
-            "duration": "~25 min",
-            "endpoint": { "sensory": "−5 °C / 23 °F (the quantity grammar has no negative numbers)" }
-          },
+          "time": { "attention": "intermittent", "duration": "~25 min", "endpoint": { "measurable": "-5 Cel" } },
           "provenance": { "spans": ["src-fd-gazpacho § grain mustard ice cream"], "authored": ["time.duration"] }
         }
       ],
@@ -7513,7 +7509,6 @@
       "Jelly of quail: 10 g of langoustine cream is listed per portion, but the method pours about 5 g; the cups draw the listed 10 g",
       "Jelly of quail: serving order (the oak film first, then the cup with the toast) is prose in one 'serve' op; per-output serve times belong to the Cook (#32). The 'Scented Moss' presentation (moss, dry-ice mist) has no text and is dropped",
       "Not expressible in the model, kept as prose: clock-position placement in the guava bowl (10, 7, and 4 o'clock), the tableside pour from a siphon (no 'at the table' marker on an op), and carbonation (the CO2 cartridge is an input and the siphon a slot, but there's no carbonated state). One siphon holds a liter or so, not the 2.9 kg batch",
-      "Negative temperatures: the gazpacho's ice cream churns to −5 °C, but the quantity grammar has no negative numbers, so the endpoint is sensory text",
       "MCaH polenta: its marinara page reference includes the regular marinara (p. 112), not in the packet. The strawberry marinara is a fixed garnish, the pairing from #9",
       "The parfait's 'don't scale it down' is params.terrine.step alone: an applies.min would add nothing, and expand checks applies against the demand before step rounding (28 g < 1 terrine would warn though one terrine is made). Should applies be checked after rounding?",
       "Unattended passive steps on the stove (two 8 h veal stock extractions, a 6-8 h fig simmer, 2 h bouillon) and an oven or dehydrator for 24 h: the schedule assumes the cook stays (#24)"
@@ -7551,7 +7546,11 @@
       },
       { "q": "The estimated yields, counts, and per-portion amounts in provenance.authored", "a": "operator 2026-11-01: OK" },
       { "q": "Simple syrup for the basil ice: buy or make", "a": "operator 2026-11-01: add a 1:1 recipe (simple-syrup-1-1, by weight)" },
-      { "q": "MCaH polenta's 'meat stock' option", "a": "operator 2026-11-01: offer chicken (bought stock-chicken)" }
+      { "q": "MCaH polenta's 'meat stock' option", "a": "operator 2026-11-01: offer chicken (bought stock-chicken)" },
+      {
+        "q": "Negative temperatures (the ice cream churns to −5 °C)",
+        "a": "operator 2026-11-01: allow them natively, for temperatures only ('-5 Cel'); amounts stay non-negative. The churn endpoint is measurable again"
+      }
     ]
   }
 }

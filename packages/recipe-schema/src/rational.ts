@@ -26,6 +26,7 @@ export const add = (a: Rational, b: Rational) => rat(a.n * b.d + b.n * a.d, a.d 
 export const sub = (a: Rational, b: Rational) => rat(a.n * b.d - b.n * a.d, a.d * b.d);
 export const mul = (a: Rational, b: Rational) => rat(a.n * b.n, a.d * b.d);
 export const div = (a: Rational, b: Rational) => rat(a.n * b.d, a.d * b.n);
+export const neg = (a: Rational) => rat(-a.n, a.d);
 export const cmp = (a: Rational, b: Rational) => {
   const x = a.n * b.d - b.n * a.d;
   return x < 0n ? -1 : x > 0n ? 1 : 0;
@@ -71,8 +72,12 @@ const NICE: Record<string, string> = Object.fromEntries(
   Object.entries(VULGAR).map(([glyph, [n, d]]) => [`${n}/${d}`, glyph]),
 );
 
-/** Display form: 9/4 -> "2¼". User-facing text only shows denominators 2, 3, 4, and 8; anything else is rounded and marked "about". */
+/** Display form: 9/4 -> "2¼", -5 -> "−5" (a true minus sign). User-facing text only shows denominators 2, 3, 4, and 8; anything else is rounded and marked "about". */
 export function displayRational(r: Rational): string {
+  if (r.n < 0n) {
+    const s = displayRational(neg(r));
+    return s.startsWith("about ") ? `about −${s.slice(6)}` : `−${s}`;
+  }
   if (!isKitchen(r)) return `about ${displayRational(roundKitchen(r))}`;
   const whole = r.n / r.d;
   const rest = rat(r.n - whole * r.d, r.d);
@@ -91,6 +96,7 @@ export const isKitchen = (r: Rational) => [1n, 2n, 3n, 4n, 8n].includes(r.d);
 /** Nearest eighth or third, for showing approximate amounts; never rounds a positive amount to 0 (⅛ at least). */
 export function roundKitchen(r: Rational): Rational {
   if (isKitchen(r)) return r;
+  if (r.n < 0n) return neg(roundKitchen(neg(r)));
   const near = (steps: bigint) => rat((2n * r.n * steps + r.d) / (2n * r.d), steps);
   const [e, t] = [near(8n), near(3n)];
   const dist = (x: Rational) => { const d = sub(x, r); return d.n < 0n ? rat(-d.n, d.d) : d; };

@@ -24,12 +24,21 @@ describe("quantity grammar", () => {
     "5",
     "175-180 [degF]",
     "60 %",
+    "-5 Cel",
+    "-18--15 Cel",
+    "-5-0 Cel",
+    ">=-196 Cel",
   ])("round-trips canonical %s", (s) => {
     expect(formatQuantity(parseQuantity(s))).toBe(s);
     expect(isCanonicalQuantity(s)).toBe(true);
   });
 
   it.each(["0.5 [cup_us]", "2/4 [cup_us]", "1  cup", "1 [cup]", "3-2 min", ">=1-2 h", "1 1/2 [cup_us]", "4/1 g"])("rejects %s", (s) => {
+    expect(isCanonicalQuantity(s)).toBe(false);
+  });
+
+  // Only a temperature may be negative (operator, 2026-11-01, #126); an amount below zero is an authoring error.
+  it.each(["-5 g", "-1", "-1/2 [cup_us]", "-5 min", "-0 Cel", "-15--18 Cel", "--5 Cel"])("rejects negative %s", (s) => {
     expect(isCanonicalQuantity(s)).toBe(false);
   });
 
@@ -64,6 +73,12 @@ describe("quantity grammar", () => {
     expect(displayQuantity(parseQuantity("1/16 [tsp_us]"))).toBe("about ⅛ tsp");
     expect(displayQuantity(parseQuantity("2/3-5/6 [cup_us]"))).toBe("about ⅔–⅞ cup");
     expect(displayQuantity(parseQuantity("3 mo"))).toBe("3 months");
+    // Negative temperatures use a true minus sign, and a range beside one reads "to", not a dash.
+    expect(displayQuantity(parseQuantity("-5 Cel"))).toBe("−5 °C");
+    expect(displayQuantity(parseQuantity("-18--15 Cel"))).toBe("−18 to −15 °C");
+    expect(displayQuantity(parseQuantity("-5-0 Cel"))).toBe("−5 to 0 °C");
+    expect(displayQuantity(parseQuantity("-1/2 [degF]"))).toBe("−½ °F");
+    expect(displayQuantity(parseQuantity("-27/32 Cel"))).toBe("about −⅞ °C");
   });
 
   it("converts across dimensions only through Product facts", () => {
