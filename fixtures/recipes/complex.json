@@ -1776,10 +1776,10 @@
       { "case": "beef + duck alone (schedule.test.ts)", "then": "the duck (135 °F, 1 h) goes into the beef's 135 °F bath while it runs: one run, one preheat" }
     ],
     "allergens": [
-      { "case": "canape", "then": "dairy, egg, fish, gluten, wheat (crème fraîche, egg, ikura, pastry flour)" },
-      { "case": "beef", "then": "beef (the chuck, and the demi-glace's stock)" },
-      { "case": "poutine", "then": "beef (the demi-glace's stock), dairy (the cheese sauce)" },
-      { "case": "duck", "then": "no listed allergens (dark chocolate's bought form is untagged)" }
+      { "case": "canape", "then": "dairy, egg, fish, gluten, sulfites, wheat (crème fraîche, egg, ikura, the balsamic in the beet gel, pastry flour)" },
+      { "case": "beef", "then": "beef (the chuck, and the demi-glace's stock), sulfites (the demi-glace's red wine)" },
+      { "case": "poutine", "then": "beef (the demi-glace's stock), dairy (the cheese sauce), sulfites (the demi-glace's red wine)" },
+      { "case": "duck", "then": "sulfites only (the pickled beets' Champagne vinegar); dark chocolate's bought form is untagged" }
     ],
     "open": [
       "Scallion ash: '1 recipe' (100 g) for 4 servings, of which the dusting takes an unknown share; modeled as linear, with the rest as ash_left. Should it be made in whole batches like poutine's sub-recipes?",

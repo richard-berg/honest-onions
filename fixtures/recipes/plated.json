@@ -2,11 +2,12 @@
   "format": "recipe-graph/0-draft",
   "fixture": {
     "id": "plated",
-    "status": "draft-1: #126, restaurant plates from four books (Alinea, The Fat Duck, wd~50, Modernist Cuisine at Home); awaiting operator review",
+    "status": "draft-2: #126, restaurant plates from four books (Alinea, The Fat Duck, wd~50, Modernist Cuisine at Home); operator review applied 2026-11-01",
     "exercises": [
       "Many components per plate: the Alinea guava bowl draws 9 sub-recipes; the Fat Duck jelly of quail 7, plus the parfait's fat byproduct as 'parfait.fat'",
       "Plating as steps (Outputs, not courses): every dish ends in plating ops in the source's order, including clock positions, a tableside soda pour, and torch-charring",
       "Per-portion amounts as rates ('20 g per {serving}') against components made in whole source batches (use.step); what the plates don't draw is a leftover output",
+      "Batches sized for restaurant prep, not for each other: each dish serves as many portions as its limiting sub-recipe (expect.batch), which sets the default where no count is printed",
       "A component the source says not to scale: the foie gras parfait is made only in whole terrines (params.terrine.step), and parents draw it in grams through the recipe's terrine conversion",
       "Multi-day chains: a 24-36 h thaw filtration, a 24 h marinade and 24 h set, overnight freezes and steeps, a 24 h dehydration, two 8 h stock extractions",
       "Shared Products: chicken bouillon is white chicken stock (is_a stock-chicken); toasted corn stock is a vegetable stock (is_a stock-vegetable), and the polenta's bought-vegetable-stock option reuses stock-vegetable; staples shared across books (grapeseed oil, nonfat milk powder, calcium lactate, citric acid, gelatin sheets, confectioners' sugar)",
@@ -385,7 +386,7 @@
     {
       "id": "crispy-chocolate",
       "name": "crispy chocolate",
-      "provenance": { "status": "original", "note": "A dried chocolate meringue sheet, broken to garnish; counted in {sheet}." }
+      "provenance": { "status": "original", "note": "A dried chocolate meringue sheet, broken to garnish; counted in grams." }
     },
     {
       "id": "smores-wd50",
@@ -864,7 +865,7 @@
         "status": "private-source",
         "hadPrimarySource": [{ "ref": "src-fd-gazpacho" }],
         "authored": ["params.servings.default", "outputs.gazpacho_left", "outputs.cucumber_left", "outputs.ice_cream_left"],
-        "note": "No portion count is printed. 32 is what one gazpacho batch (about 645 g) gives at 20 g a bowl. Each component is a batch the plate draws from (use.step); what it doesn't draw is left over."
+        "note": "No portion count is printed, and the components' batches don't match each other (operator, 2026-11-01). The recipe as printed serves as many bowls as its limiting component: the gazpacho, at 32 (about 645 g at 20 g a bowl; expect.batch). Each component is a batch the plate draws from (use.step); what it doesn't draw is left over."
       },
       "equipment": { "bowls": { "type": "soup-bowl", "count": "1 per {serving}", "note": "chilled" }, "spoon": { "type": "spoon" } },
       "nodes": [
@@ -892,18 +893,18 @@
           "id": "ice_cream",
           "kind": "use",
           "product": "ice-cream-grain-mustard",
-          "qty": "720 g",
+          "qty": "15 g per {serving}",
           "step": "720 g",
           "measured": "after",
           "select": { "implementation": "ice-cream-grain-mustard-fat-duck" },
-          "note": "a small rocher per bowl, with no weight given: one batch is counted for the gazpacho's 32 bowls",
+          "note": "a small rocher per bowl; the source gives no weight",
           "provenance": { "spans": ["src-fd-gazpacho § to serve"], "authored": ["qty"] }
         },
         {
           "id": "plate",
           "kind": "op",
           "technique": "plate",
-          "in": [{ "from": "cucumber", "qty": "2 g per {serving}" }, { "from": "ice_cream", "as_needed": true }],
+          "in": [{ "from": "cucumber", "qty": "2 g per {serving}" }, { "from": "ice_cream", "qty": "15 g per {serving}" }],
           "uses": ["bowls", "spoon"],
           "text": "For each portion, put {cucumber} in the bottom of a chilled bowl and set a small rocher of {ice_cream} on top.",
           "time": { "attention": "active", "duration": "~10 min" },
@@ -1878,7 +1879,7 @@
     {
       "id": "foie-gras-parfait-fat-duck",
       "name": "Foie gras parfait (The Fat Duck)",
-      "produces": [{ "port": "out", "product": "foie-gras-parfait", "qty": "1 {terrine}" }, { "port": "fat", "product": "foie-gras-fat", "qty": "1 [tbs_us]" }],
+      "produces": [{ "port": "out", "product": "foie-gras-parfait", "qty": "1 {terrine}" }, { "port": "fat", "product": "foie-gras-fat" }],
       "params": { "terrine": { "kind": "scale", "default": "1 {terrine}", "step": "1 {terrine}" } },
       "provenance": {
         "status": "private-source",
@@ -2047,10 +2048,14 @@
           "technique": "blend",
           "in": ["warm"],
           "uses": ["bowl", "blender", "ramekin"],
-          "text": "Take the bags out and spoon off 1 tablespoon of the fat the meat has rendered, for serving. Mix the eggs, reduction, and meats in a bowl with a hand blender, then slowly blitz in the butter.",
+          "text": "Take the bags out and spoon off 1 tablespoon of the fat the meat has rendered for each portion you'll serve. Mix the eggs, reduction, and meats in a bowl with a hand blender, then slowly blitz in the butter.",
           "time": { "attention": "active", "duration": "~5 min" },
           "out": { "mix": {}, "fat": {} },
-          "provenance": { "spans": ["src-fd-quail § foie gras parfait"], "authored": ["time.duration"] }
+          "provenance": {
+            "spans": ["src-fd-quail § foie gras parfait"],
+            "authored": ["time.duration"],
+            "note": "The source sets aside 1 tablespoon; the operator made it 1 per portion, as 'To serve' uses (2026-11-01)."
+          }
         },
         {
           "id": "emulsify",
@@ -2527,7 +2532,7 @@
       "id": "jelly-of-quail-fat-duck",
       "name": "Jelly of quail, langoustine cream, parfait of foie gras (The Fat Duck)",
       "produces": [
-        { "port": "out", "product": "jelly-of-quail", "qty": "4 {serving}" },
+        { "port": "out", "product": "jelly-of-quail", "qty": "33 {serving}" },
         { "port": "mousse_left", "product": "pea-mousse" },
         { "port": "jelly_left", "product": "quail-jelly" },
         { "port": "cream_left", "product": "langoustine-cream" },
@@ -2536,7 +2541,7 @@
         { "port": "tuile_left", "product": "fig-tuile" },
         { "port": "film_left", "product": "oak-film" }
       ],
-      "params": { "servings": { "kind": "scale", "default": "4 {serving}" } },
+      "params": { "servings": { "kind": "scale", "default": "33 {serving}" } },
       "provenance": {
         "status": "private-source",
         "hadPrimarySource": [{ "ref": "src-fd-quail" }],
@@ -2550,7 +2555,7 @@
           "outputs.tuile_left",
           "outputs.film_left"
         ],
-        "note": "'To serve' is per portion, so every amount here is a rate; no portion count is printed. Each component is a batch the cups draw from; the parfait is made in whole terrines by its own recipe."
+        "note": "'To serve' is per portion, so every amount here is a rate; no portion count is printed. The components' batches don't match each other (operator, 2026-11-01): the recipe as printed serves as many cups as its limiting component, the truffle and oak butter, at 33 (167 g at 5 g; expect.batch). Each component is a batch the cups draw from; the parfait is made in whole terrines by its own recipe."
       },
       "equipment": {
         "board": { "type": "cutting-board" },
@@ -3153,7 +3158,7 @@
           "product": "salt-kosher",
           "qty": "75 g",
           "equivalent": { "qty": "9/10 [oz_av]", "measured": "before" },
-          "note": "printed as 75 g (.9 oz); the two disagree (75 g is 2.6 oz, .9 oz is 25 g)",
+          "note": "printed as 75 g (.9 oz), which disagree (.9 oz is 25 g); the operator kept 75 g (2026-11-01), for strongly salted blanching water",
           "provenance": { "spans": ["src-alinea-guava § basil ice"] }
         },
         { "id": "ice", "kind": "input", "product": "ice", "utility": true, "provenance": { "spans": ["src-alinea-guava § basil ice"] } },
@@ -3367,13 +3372,13 @@
     {
       "id": "rum-spheres-alinea",
       "name": "Dark rum spheres (Alinea)",
-      "produces": [{ "port": "out", "product": "rum-spheres", "qty": "48 {sphere}" }],
-      "params": { "spheres": { "kind": "scale", "default": "48 {sphere}" } },
+      "produces": [{ "port": "out", "product": "rum-spheres", "qty": "90 {sphere}" }],
+      "params": { "spheres": { "kind": "scale", "default": "90 {sphere}" } },
       "provenance": {
         "status": "private-source",
         "hadPrimarySource": [{ "ref": "src-alinea-guava" }],
         "authored": ["produces.qty"],
-        "note": "No count is printed; 48 matches the plaque's squares. As printed, the base comes to 483 g before boiling, yet 500 g of it is set aside and the rest molded (see expect.open)."
+        "note": "As printed, the base comes to 483 g, yet 500 g of it is set aside and the rest molded, so the operator doubled the base (2026-11-01); the 1400 g bath is right as printed (6 g alginate, about 0.4%). No count is printed: the doubled base (966 g) less the 500 g reserve and some boil and filter loss leaves about 430 g for 1-inch hemispheres of about 4.7 g, so about 90."
       },
       "equipment": {
         "saucepan": { "type": "saucepan", "note": "medium" },
@@ -3390,30 +3395,61 @@
         "rinse": { "type": "bowl", "size": "large", "count": "2", "note": "stainless steel, hot tap water" }
       },
       "nodes": [
-        { "id": "rum", "kind": "input", "product": "rum-dark", "qty": "10 g", "provenance": { "spans": ["src-alinea-guava § dark rum spheres"] } },
+        {
+          "id": "rum",
+          "kind": "input",
+          "product": "rum-dark",
+          "qty": "20 g",
+          "provenance": {
+            "spans": ["src-alinea-guava § dark rum spheres"],
+            "authored": ["qty"],
+            "note": "printed 10 g; the base is doubled (operator, 2026-11-01)"
+          }
+        },
         {
           "id": "brown_sugar",
           "kind": "input",
           "product": "sugar-brown-light",
-          "qty": "100 g",
-          "provenance": { "spans": ["src-alinea-guava § dark rum spheres"] }
+          "qty": "200 g",
+          "provenance": {
+            "spans": ["src-alinea-guava § dark rum spheres"],
+            "authored": ["qty"],
+            "note": "printed 100 g; the base is doubled (operator, 2026-11-01)"
+          }
         },
         {
           "id": "base_water",
           "kind": "input",
           "product": "water",
-          "qty": "355 g",
-          "note": "which water goes where is inferred from the order (see expect.open)",
-          "provenance": { "spans": ["src-alinea-guava § dark rum spheres"] }
+          "qty": "710 g",
+          "provenance": {
+            "spans": ["src-alinea-guava § dark rum spheres"],
+            "authored": ["qty"],
+            "note": "printed 355 g; the base is doubled (operator, 2026-11-01)"
+          }
         },
-        { "id": "lactate", "kind": "input", "product": "calcium-lactate", "qty": "8 g", "provenance": { "spans": ["src-alinea-guava § dark rum spheres"] } },
+        {
+          "id": "lactate",
+          "kind": "input",
+          "product": "calcium-lactate",
+          "qty": "16 g",
+          "provenance": {
+            "spans": ["src-alinea-guava § dark rum spheres"],
+            "authored": ["qty"],
+            "note": "printed 8 g; the base is doubled (operator, 2026-11-01)"
+          }
+        },
         {
           "id": "molasses",
           "kind": "input",
           "product": "molasses-unsulfured",
-          "qty": "10 g",
+          "qty": "20 g",
           "note": "dark",
-          "provenance": { "spans": ["src-alinea-guava § dark rum spheres"] }
+          "provenance": {
+            "spans": ["src-alinea-guava § dark rum spheres"],
+            "authored": ["qty"],
+            "note": "printed 10 g; the base is doubled (operator, 2026-11-01)"
+          }
         },
         { "id": "bath_water", "kind": "input", "product": "water", "qty": "1400 g", "provenance": { "spans": ["src-alinea-guava § dark rum spheres"] } },
         {
@@ -3752,13 +3788,13 @@
     {
       "id": "guava-sponge-alinea",
       "name": "Guava sponge (Alinea)",
-      "produces": [{ "port": "out", "product": "guava-sponge", "qty": "48 {sponge}" }],
-      "params": { "sponges": { "kind": "scale", "default": "48 {sponge}" } },
+      "produces": [{ "port": "out", "product": "guava-sponge", "qty": "40 {sponge}" }],
+      "params": { "sponges": { "kind": "scale", "default": "40 {sponge}" } },
       "provenance": {
         "status": "private-source",
         "hadPrimarySource": [{ "ref": "src-alinea-guava" }],
         "authored": ["produces.qty"],
-        "note": "No count is printed; 48 matches the plaque's squares (about 20 mL of foam each)."
+        "note": "No count is printed. 40 guesses the 322 g base whipped to about 1 L, spooned in eggs of about 25 mL."
       },
       "equipment": {
         "gel_bowl": { "type": "bowl", "size": "small", "note": "ice water" },
@@ -4162,7 +4198,7 @@
       "id": "guava-alinea",
       "name": "Guava: avocado, Brie, Key lime juice (Alinea)",
       "produces": [
-        { "port": "out", "product": "guava-alinea", "qty": "48 {serving}" },
+        { "port": "out", "product": "guava-alinea", "qty": "35 {serving}" },
         { "port": "plaque_left", "product": "brie-avocado-plaque" },
         { "port": "ice_left", "product": "basil-ice" },
         { "port": "powder_left", "product": "pine-nut-powder" },
@@ -4172,7 +4208,7 @@
         { "port": "brie_left", "product": "brie-caramelized" },
         { "port": "soda_left", "product": "guava-soda" }
       ],
-      "params": { "servings": { "kind": "scale", "default": "48 {serving}" } },
+      "params": { "servings": { "kind": "scale", "default": "35 {serving}" } },
       "provenance": {
         "status": "private-source",
         "hadPrimarySource": [{ "ref": "src-alinea-guava" }],
@@ -4187,7 +4223,7 @@
           "outputs.brie_left",
           "outputs.soda_left"
         ],
-        "note": "No portion count is printed. The plaque's 48 squares, one per bowl, are the best evidence, so the source's amounts are for 48 bowls: its garnish quantities are 'for the whole batch', and the components drawn 'a little' at a time count one batch per 48. Each component is a batch the bowls draw from (use.step); what they don't draw is left over."
+        "note": "No portion count is printed, and the components' batches are sized for restaurant prep, not to match each other (operator, 2026-11-01). The recipe as printed serves as many bowls as its limiting component: the soda, at about 35 (expect.batch). Its garnish amounts are for the whole batch, so they stand for 35 bowls. Components plated 'a little' at a time draw an authored amount per bowl. Each component is a batch the bowls draw from (use.step); what they don't draw is left over."
       },
       "equipment": {
         "juicer": { "type": "juicer" },
@@ -4212,7 +4248,7 @@
           "id": "ice",
           "kind": "use",
           "product": "basil-ice",
-          "qty": "500 g",
+          "qty": "5 g per {serving}",
           "step": "500 g",
           "measured": "after",
           "select": { "implementation": "basil-ice-alinea" },
@@ -4223,7 +4259,7 @@
           "id": "powder",
           "kind": "use",
           "product": "pine-nut-powder",
-          "qty": "400 g",
+          "qty": "10 g per {serving}",
           "step": "400 g",
           "measured": "after",
           "select": { "implementation": "pine-nut-powder-alinea" },
@@ -4235,7 +4271,7 @@
           "kind": "use",
           "product": "rum-spheres",
           "qty": "1 {sphere} per {serving}",
-          "step": "48 {sphere}",
+          "step": "90 {sphere}",
           "measured": "after",
           "select": { "implementation": "rum-spheres-alinea" },
           "provenance": { "spans": ["src-alinea-guava § to assemble and serve"] }
@@ -4244,7 +4280,7 @@
           "id": "cereal",
           "kind": "use",
           "product": "whole-wheat-pine-nut-cereal",
-          "qty": "330 g",
+          "qty": "8 g per {serving}",
           "step": "330 g",
           "measured": "after",
           "select": { "implementation": "whole-wheat-pine-nut-cereal-alinea" },
@@ -4256,7 +4292,7 @@
           "kind": "use",
           "product": "guava-sponge",
           "qty": "1 {sponge} per {serving}",
-          "step": "48 {sponge}",
+          "step": "40 {sponge}",
           "measured": "after",
           "select": { "implementation": "guava-sponge-alinea" },
           "provenance": { "spans": ["src-alinea-guava § to assemble and serve"] }
@@ -4334,7 +4370,7 @@
           "id": "sphere",
           "kind": "op",
           "technique": "plate",
-          "in": [{ "from": "powder", "as_needed": true }, { "from": "spheres", "qty": "1 {sphere} per {serving}" }],
+          "in": [{ "from": "powder", "qty": "4 g per {serving}" }, { "from": "spheres", "qty": "1 {sphere} per {serving}" }],
           "uses": ["bowls"],
           "text": "Toward the edge of each bowl, make a small mound of {powder}, press a hollow into it, and lay a rum sphere in it.",
           "time": { "attention": "active", "duration": "~10 min" },
@@ -4346,7 +4382,7 @@
           "technique": "plate",
           "in": [
             "sphere",
-            { "from": "powder", "as_needed": true },
+            { "from": "powder", "qty": "3 g per {serving}" },
             { "from": "plaque", "qty": "1 {square} per {serving}" },
             "ginger",
             { "from": "green_basil", "as_needed": true },
@@ -4366,7 +4402,7 @@
             { "from": "sponge", "qty": "1 {sponge} per {serving}" },
             "zest",
             { "from": "flowers", "as_needed": true },
-            { "from": "ice", "as_needed": true },
+            { "from": "ice", "qty": "5 g per {serving}" },
             { "from": "green_basil", "as_needed": true },
             { "from": "opal_basil", "as_needed": true },
             "lime_juice"
@@ -4382,8 +4418,8 @@
           "technique": "plate",
           "in": [
             "sponge_on",
-            { "from": "powder", "as_needed": true },
-            { "from": "cereal", "as_needed": true },
+            { "from": "powder", "qty": "3 g per {serving}" },
+            { "from": "cereal", "qty": "8 g per {serving}" },
             { "from": "brie", "qty": "1 {piece} per {serving}" },
             { "from": "opal_basil", "as_needed": true },
             { "from": "flowers", "as_needed": true }
@@ -4522,10 +4558,15 @@
           "technique": "strain",
           "in": ["first"],
           "uses": ["chinois", "container"],
-          "text": "Lift out the bones and feet and keep them; strain the liquid through a chinois and keep it too.",
+          "text": "Lift out the bones and feet and keep them; strain the liquid through a chinois and refrigerate it.",
           "time": { "attention": "active", "duration": "~10 min" },
+          "storage": [{ "condition": "fridge", "note": "while the second extraction simmers" }],
           "out": { "stock": {}, "bones": {} },
-          "provenance": { "spans": ["src-alinea-venison § veal stock"], "authored": ["time.duration"] }
+          "provenance": {
+            "spans": ["src-alinea-venison § veal stock"],
+            "authored": ["time.duration"],
+            "note": "the source: reserve; the operator: in the fridge (2026-11-01)"
+          }
         },
         {
           "id": "second",
@@ -5191,7 +5232,7 @@
         "status": "private-source",
         "hadPrimarySource": [{ "ref": "src-alinea-venison" }],
         "authored": ["outputs.venison_left", "outputs.granola_left", "outputs.puree_left", "outputs.sauce_left", "outputs.oat_left"],
-        "note": "Eight plates: the loin is cut into eight medallions, and there are eight chives. Each component is one batch for the eight (use.step); what the plates don't take is left over, as is the loin beyond the medallions."
+        "note": "Eight plates: the loin is cut into eight medallions, and there are eight chives; the granola, which encases all eight, is the limiting component (expect.batch). The other components' batches are sized for restaurant prep (operator, 2026-11-01) and drawn by authored amounts per plate. Each is a batch the plates draw from (use.step); what they don't take is left over, as is the loin beyond the medallions."
       },
       "equipment": {
         "board": { "type": "cutting-board" },
@@ -5216,18 +5257,18 @@
           "id": "granola",
           "kind": "use",
           "product": "savory-granola",
-          "qty": "647 g",
+          "qty": "647/8 g per {serving}",
           "step": "647 g",
           "measured": "after",
           "select": { "implementation": "savory-granola-alinea" },
-          "note": "all of it, to encase eight medallions",
-          "provenance": { "spans": ["src-alinea-venison § to assemble and serve"], "authored": ["qty"] }
+          "note": "all of it encases eight medallions",
+          "provenance": { "spans": ["src-alinea-venison § to assemble and serve"] }
         },
         {
           "id": "puree",
           "kind": "use",
           "product": "celery-root-puree",
-          "qty": "1000 g",
+          "qty": "60 g per {serving}",
           "step": "1000 g",
           "measured": "after",
           "select": { "implementation": "celery-root-puree-alinea" },
@@ -5237,7 +5278,7 @@
           "id": "sauce",
           "kind": "use",
           "product": "cherry-sauce",
-          "qty": "250 g",
+          "qty": "20 g per {serving}",
           "step": "250 g",
           "measured": "after",
           "select": { "implementation": "cherry-sauce-alinea" },
@@ -5247,11 +5288,11 @@
           "id": "oat",
           "kind": "use",
           "product": "oat-liquid-toasted",
-          "qty": "2000 g",
+          "qty": "50 g per {serving}",
           "step": "2000 g",
           "measured": "after",
           "select": { "implementation": "oat-liquid-toasted-alinea" },
-          "note": "some liquid will remain",
+          "note": "frothed; some liquid will remain",
           "provenance": { "spans": ["src-alinea-venison § to assemble and serve"], "authored": ["qty"] }
         },
         {
@@ -5320,7 +5361,7 @@
           "id": "encase",
           "kind": "op",
           "technique": "shape",
-          "in": [{ "from": "granola", "as_needed": true }, { "from": "portion", "qty": "45 g per {serving}" }, "salt", "pepper"],
+          "in": [{ "from": "granola", "qty": "647/8 g per {serving}" }, { "from": "portion", "qty": "45 g per {serving}" }, "salt", "pepper"],
           "uses": ["rings", "spatula"],
           "text": "For each medallion, spoon granola into a 2-inch ring mold and spread it evenly with an offset spatula, packing lightly. Season the medallion on both sides with {salt} and {pepper} and set it on the granola, then cover it with more granola, pressing down firmly so no meat shows.",
           "time": { "attention": "active", "duration": "~20 min" },
@@ -5363,7 +5404,7 @@
           "id": "warm_puree",
           "kind": "op",
           "technique": "heat",
-          "in": [{ "from": "puree", "as_needed": true }],
+          "in": [{ "from": "puree", "qty": "60 g per {serving}" }],
           "uses": ["pan_puree", "burner"],
           "text": "Meanwhile, gently heat {puree} in a small saucepan.",
           "time": { "attention": "intermittent", "duration": "~5 min", "endpoint": { "sensory": "hot" } },
@@ -5373,7 +5414,7 @@
           "id": "warm_sauce",
           "kind": "op",
           "technique": "heat",
-          "in": [{ "from": "sauce", "as_needed": true }],
+          "in": [{ "from": "sauce", "qty": "20 g per {serving}" }],
           "uses": ["pan_sauce", "burner2"],
           "text": "Gently heat {sauce} in another small saucepan.",
           "time": { "attention": "intermittent", "duration": "~5 min", "endpoint": { "sensory": "hot" } },
@@ -6436,12 +6477,13 @@
     {
       "id": "crispy-chocolate-wd50",
       "name": "Crispy chocolate (wd~50)",
-      "produces": [{ "port": "out", "product": "crispy-chocolate", "qty": "1 {sheet}" }],
-      "params": { "sheets": { "kind": "scale", "default": "1 {sheet}" } },
+      "produces": [{ "port": "out", "product": "crispy-chocolate", "qty": "255 g" }],
+      "params": { "crispy": { "kind": "scale", "default": "255 g" } },
       "provenance": {
         "status": "private-source",
         "hadPrimarySource": [{ "ref": "src-wd50-smores" }],
-        "note": "Spread on one acetate sheet the size of a dehydrator tray."
+        "authored": ["produces.qty"],
+        "note": "Spread on one acetate sheet the size of a dehydrator tray. Dried completely, it loses the whites' and yolks' water (87.6% and 52.3%, FDC 172183 and 172184): 462 g less 207 g is about 255 g."
       },
       "equipment": {
         "melter": { "choice": [{ "type": "double-boiler" }, { "type": "microwave" }] },
@@ -6589,7 +6631,7 @@
           "outputs.sticks_left",
           "outputs.crispy_left"
         ],
-        "note": "Serves 6. The meringue, sauces, and crispy chocolate have no plate amounts, so one batch is counted for the 6. Each component is a batch the plates draw from (use.step)."
+        "note": "Serves 6, though the components' batches are sized for restaurant prep and serve more (operator, 2026-11-01): the limiting one is the marshmallows, at 15 (expect.batch). The meringue, sauces, and crispy chocolate have no plate amounts, so each plate draws an authored amount. Each component is a batch the plates draw from (use.step)."
       },
       "equipment": {
         "plates": { "type": "plate", "count": "1 per {serving}" },
@@ -6602,30 +6644,33 @@
           "id": "meringue",
           "kind": "use",
           "product": "meringue-swiss",
-          "qty": "1207/4 g",
+          "qty": "15 g per {serving}",
           "step": "1207/4 g",
           "measured": "after",
           "select": { "implementation": "meringue-swiss-wd50" },
+          "note": "two schmears",
           "provenance": { "spans": ["src-wd50-smores § s’mores"], "authored": ["qty"] }
         },
         {
           "id": "choc",
           "kind": "use",
           "product": "chocolate-sauce-bitter",
-          "qty": "503 g",
+          "qty": "15 g per {serving}",
           "step": "503 g",
           "measured": "after",
           "select": { "implementation": "chocolate-sauce-bitter-wd50" },
+          "note": "orbits of sauce",
           "provenance": { "spans": ["src-wd50-smores § s’mores"], "authored": ["qty"] }
         },
         {
           "id": "currant",
           "kind": "use",
           "product": "black-currant-mezcal-sauce",
-          "qty": "851 g",
+          "qty": "10 g per {serving}",
           "step": "851 g",
           "measured": "after",
           "select": { "implementation": "black-currant-mezcal-sauce-wd50" },
+          "note": "a few dollops",
           "provenance": { "spans": ["src-wd50-smores § s’mores"], "authored": ["qty"] }
         },
         {
@@ -6672,17 +6717,18 @@
           "id": "crispy",
           "kind": "use",
           "product": "crispy-chocolate",
-          "qty": "1 {sheet}",
-          "step": "1 {sheet}",
+          "qty": "5 g per {serving}",
+          "step": "255 g",
           "measured": "after",
           "select": { "implementation": "crispy-chocolate-wd50" },
+          "note": "a few shards",
           "provenance": { "spans": ["src-wd50-smores § s’mores"], "authored": ["qty"] }
         },
         {
           "id": "schmear",
           "kind": "op",
           "technique": "spread",
-          "in": [{ "from": "meringue", "as_needed": true }],
+          "in": [{ "from": "meringue", "qty": "15 g per {serving}" }],
           "uses": ["plates", "spatula", "torch"],
           "text": "With a small offset spatula, spread 2 comet-like schmears of {meringue} on each plate, in opposite directions around the rim, and char them with a blowtorch.",
           "time": { "attention": "active", "duration": "~10 min" },
@@ -6692,7 +6738,7 @@
           "id": "sauce",
           "kind": "op",
           "technique": "sauce",
-          "in": ["schmear", { "from": "choc", "as_needed": true }, { "from": "currant", "as_needed": true }],
+          "in": ["schmear", { "from": "choc", "qty": "15 g per {serving}" }, { "from": "currant", "qty": "10 g per {serving}" }],
           "uses": ["plates", "spoon"],
           "text": "Sauce the plates with orbits of {choc} and a few dollops of {currant}.",
           "time": { "attention": "active", "duration": "~5 min" },
@@ -6716,7 +6762,7 @@
             "stack",
             { "from": "marshmallows", "qty": "1 {marshmallow} per {serving}" },
             { "from": "sticks", "qty": "1 {stick} per {serving}" },
-            { "from": "crispy", "as_needed": true }
+            { "from": "crispy", "qty": "5 g per {serving}" }
           ],
           "uses": ["plates", "torch"],
           "text": "Unmold a marshmallow onto each ganache square, char it with the blowtorch, and pierce it with a beer stick. Garnish with {crispy}.",
@@ -7298,33 +7344,29 @@
       },
       {
         "case": "jelly-of-quail-fat-duck",
-        "then": "the quail jelly pins the Fat Duck bouillon (white chicken stock); the toast fries in 'parfait.fat', the byproduct of the same terrine the cups draw from"
+        "then": "the quail jelly pins the Fat Duck bouillon (white chicken stock); the toast fries in 'parfait.fat', 1 tbsp per cup, the byproduct of the same terrine the cups draw from"
       }
     ],
     "scale": [
       {
         "case": "red-cabbage-gazpacho-mustard-ice-cream-fat-duck --set servings=\"4 {serving}\"",
-        "then": "80 g gazpacho of one 645 g batch (565 g left), 8 g cucumber of one 200 g batch (192 g left), and one 720 g batch of ice cream; inside the gazpacho, 40 g of a 276 g mayonnaise batch (236 g left)"
+        "then": "80 g gazpacho of one 645 g batch (565 g left), 8 g cucumber of one 200 g batch (192 g left), 60 g of one 720 g ice cream batch (660 g left); inside the gazpacho, 40 g of a 276 g mayonnaise batch (236 g left)"
       },
       {
-        "case": "jelly-of-quail-fat-duck",
-        "then": "4 cups: 28 g parfait from one whole terrine (about 982 g left); 80 g of 1250 g jelly; 40 g of 611 g pea mousse; 4 of 280 fig tuiles; 4 of 500 oak films"
+        "case": "jelly-of-quail-fat-duck --set servings=\"4 {serving}\"",
+        "then": "28 g parfait from one whole terrine (about 982 g left); 80 g of 1250 g jelly; 40 g of 611 g pea mousse; 20 g of 167 g truffle butter; 4 of 280 fig tuiles; 4 of 500 oak films"
       },
       {
         "case": "jelly-of-quail-fat-duck --set servings=\"200 {serving}\"",
-        "then": "1400 g parfait: two whole terrines (2020 g, about 620 g left), never a fraction of one"
+        "then": "1400 g parfait: two whole terrines (2020 g, about 620 g left), never a fraction of one; the truffle butter takes 6 batches"
       },
       {
         "case": "guava-alinea --set servings=\"4 {serving}\"",
-        "then": "one batch of everything: 44 of 48 plaque squares, spheres, and sponges left, 96 of 100 caramelized Brie pieces, and about 156 tbsp of soda"
-      },
-      {
-        "case": "guava-alinea",
-        "then": "48 bowls at about 5 tbsp of soda each need two soda batches: the source's soda doesn't stretch to the plaque's 48 squares"
+        "then": "one batch of each component: 44 of 48 plaque squares, 86 of 90 rum spheres, 36 of 40 sponges, 96 of 100 caramelized Brie pieces, and about 156 tbsp of soda left"
       },
       {
         "case": "venison-granola-alinea --set servings=\"2 {serving}\"",
-        "then": "one batch of each component, three quarters left over; the veal stock scales exactly to the cherry sauce's 475 g"
+        "then": "one batch of each component, the granola three quarters left over; the veal stock scales exactly to the cherry sauce's 475 g"
       },
       {
         "case": "smores-wd50",
@@ -7333,6 +7375,28 @@
       {
         "case": "polenta-pressure-cooked-mcah --set servings=\"2 {serving}\"",
         "then": "everything halves: 50 g polenta, 150 g corn stock, 7½ g clarified butter (from about 9¼ g butter), 200 g marinara"
+      }
+    ],
+    "batch": [
+      {
+        "case": "red-cabbage-gazpacho-mustard-ice-cream-fat-duck",
+        "then": "portions per batch: red cabbage gazpacho 32 (limiting), grain mustard ice cream 48, compressed cucumber brunoise 100; no count is printed, so the default is the limiting 32"
+      },
+      {
+        "case": "jelly-of-quail-fat-duck",
+        "then": "portions per batch: truffle and oak butter 33 (limiting), pea mousse 61, quail jelly 62, langoustine cream 85, foie gras parfait 144, fig tuile 280, oak film 500; no count is printed, so the default is the limiting 33"
+      },
+      {
+        "case": "guava-alinea",
+        "then": "portions per batch: guava soda 35 (limiting), guava sponge 40, pine nut powder 40, whole-wheat and pine-nut cereal 41, Brie and avocado plaque 48, dark rum spheres 90, basil ice 100, caramelized Brie 100; no count is printed, so the default is the limiting 35"
+      },
+      {
+        "case": "venison-granola-alinea",
+        "then": "portions per batch: savory granola 8 (limiting), cherry sauce 12, celery root purée 16, toasted oat liquid 40; the source's count is 8 (eight medallions)"
+      },
+      {
+        "case": "smores-wd50",
+        "then": "portions per batch: meringue ice cream \"marshmallow\" 15 (limiting), ganache squares 20, meringue (cooked) 20, graham cracker squares 24, bitter chocolate sauce 33, beer sticks 40, crispy chocolate 51, black currant–mezcal sauce 85; the source's count is 6 (printed)"
       }
     ],
     "schedule": [
@@ -7346,7 +7410,7 @@
       },
       {
         "case": "venison-granola-alinea, serve by 19:00 (schedule.test.ts)",
-        "then": "about 22 h: two 8-hour veal stock extractions start the evening before. The first batch waits about 8 h while the second runs, which the scheduler reports against the imputed 2 h: the source says only 'reserve'"
+        "then": "about 22 h: two 8-hour veal stock extractions start the evening before; the first batch waits in the fridge while the second runs (operator, 2026-11-01), so no storage overruns"
       },
       {
         "case": "guava-alinea, serve by 19:00",
@@ -7362,35 +7426,45 @@
       }
     ],
     "allergens": [
-      { "case": "red-cabbage-gazpacho-mustard-ice-cream-fat-duck", "then": "dairy, egg, gluten, wheat" },
-      { "case": "jelly-of-quail-fat-duck", "then": "crustacean (langoustine), dairy, egg, gluten, wheat (the rye toast)" },
+      {
+        "case": "red-cabbage-gazpacho-mustard-ice-cream-fat-duck",
+        "then": "dairy, egg, gluten, mustard (Dijon, Pommery), sulfites (wine, wine vinegars), wheat"
+      },
+      {
+        "case": "jelly-of-quail-fat-duck",
+        "then": "celery, crustacean (langoustine), dairy, egg, gluten, sulfites (Madeira, ports, wine, sherry vinegar), wheat (the rye toast)"
+      },
       { "case": "guava-alinea", "then": "dairy, gluten, tree-nut (pine nuts), wheat" },
-      { "case": "venison-granola-alinea", "then": "beef (the veal bones and calf's feet), dairy, soy (lecithin), tree-nut (pistachios)" },
+      {
+        "case": "venison-granola-alinea",
+        "then": "beef (the veal bones and calf's feet), celery (celery root), dairy, gluten (oats), soy (lecithin), sulfites (wine, port), tree-nut (pistachios)"
+      },
       { "case": "smores-wd50", "then": "dairy, egg, gluten (flours and dark beer), soy (Versawhip), wheat" },
-      { "case": "polenta-pressure-cooked-mcah", "then": "dairy" }
+      { "case": "polenta-pressure-cooked-mcah", "then": "dairy, sulfites (the marinara's wine)" }
     ],
     "lint": [
       {
         "rule": "equivalent-mismatch",
         "at": "basil-ice-alinea/blanch_salt",
-        "suggest": "the source prints 75 g (.9 oz); .9 oz is 25 g, so one figure is a misprint. Kept as printed (75 g) until the operator checks (expect.open)"
+        "suggest": "the source prints 75 g (.9 oz); .9 oz is 25 g. The operator kept 75 g (2026-11-01), so the warning stands"
+      },
+      {
+        "rule": "source-quantity-error",
+        "at": "rum-spheres-alinea",
+        "suggest": "as printed, the base (483 g) can't give the 500 g set aside plus the molded spheres; the operator doubled the base (2026-11-01)"
       }
     ],
     "open": [
-      "Batch yields and counts the sources don't print, all in provenance.authored, for review: gazpacho 645 g, mayonnaise 276 g, ice cream 720 g, cucumber brunoise 200 g; bouillon 3 kg, langoustine cream 850 g, pea mousse 611 g, terrine 1010 g, fig tuiles 280, truffle butter 167 g, oak films 500; plaque 48 (6 x 8 squares), basil ice 500 g, pine nut powder 400 g, rum spheres 48, cereal 330 g, guava sponges 48, tuile 335 g, caramelized Brie 100, guava soda 2855 g (and 260 g per cup); granola 647 g, celery root purée 1000 g, cherry sauce 250 g, oat liquid 2000 g; graham crackers 24, ganache squares 20, beer sticks 40",
-      "Portions per batch where no count is printed: the guava bowl is set at 48 (the plaque's squares) and the gazpacho at 32 (645 g at 20 g a bowl). Components drawn 'a little' at a time (pine nut powder, basil ice, cereal, the wd~50 sauces and meringue, the venison's purée, sauce, and bubbles) count one batch per the dish's portions",
-      "Rum spheres (Alinea): as printed, the base is 483 g before boiling (10 + 100 + 355 + 8 + 10), yet 500 g is set aside and the rest molded. Are the two waters swapped (1400 g base and 355 g bath, giving the usual 0.4% alginate rather than 1.7%), or is the 500 g a misprint? Modeled as printed",
-      "Basil ice (Alinea): '75 g (.9 oz) kosher salt' for the blanching water; which figure is right? (expect.lint)",
-      "Venison: the first veal stock extraction is 'reserved' for 8 hours while the second simmers, with no condition; the scheduler reports it against the imputed 2 h. Should it be refrigerated?",
-      "Jelly of quail: 'To serve (per portion)' lists 1 tbsp of foie gras fat per portion, but the parfait sets aside only 1 tbsp in all; at 4 cups the toast needs 4 tbsp of 'parfait.fat'",
-      "Jelly of quail: 10 g of langoustine cream is listed per portion, but the method pours about 5 g; the plate draws the listed 10 g",
+      "Estimated yields and counts, each now from its own recipe, for review (all in provenance.authored): gazpacho 645 g, mayonnaise 276 g, ice cream 720 g, cucumber brunoise 200 g; bouillon 3 kg, langoustine cream 850 g, pea mousse 611 g, terrine 1010 g, fig tuiles 280, truffle butter 167 g, oak films 500; plaque 48 (6 x 8 squares), basil ice 500 g, pine nut powder 400 g, rum spheres 90, cereal 330 g, guava sponges 40, tuile 335 g, caramelized Brie 100, guava soda 2855 g (and 260 g per cup); granola 647 g, celery root purée 1000 g, cherry sauce 250 g, oat liquid 2000 g; graham crackers 24, ganache squares 20, beer sticks 40, crispy chocolate 255 g",
+      "Per-portion amounts for components the sources plate 'a little' at a time, for review (provenance.authored): guava pine nut powder 10 g (4 + 3 + 3), basil ice 5 g, cereal 8 g; gazpacho ice cream 15 g (a small rocher); venison purée 60 g, cherry sauce 20 g, oat liquid 50 g; wd~50 meringue 15 g, chocolate sauce 15 g, black currant sauce 10 g, crispy chocolate 5 g. These set each dish's limiting component (expect.batch)",
+      "Jelly of quail: at the limiting 33 cups, the 1 tbsp of foie gras fat per cup is about 33 tbsp (some 430 g), far more than 300 g of foie gras renders in 20 minutes at 50 °C. Top it up with bought rendered fat, or should the toast's fat come from elsewhere?",
+      "Jelly of quail: 10 g of langoustine cream is listed per portion, but the method pours about 5 g; the cups draw the listed 10 g",
       "Jelly of quail: serving order (the oak film first, then the cup with the toast) is prose in one 'serve' op; per-output serve times belong to the Cook (#32). The 'Scented Moss' presentation (moss, dry-ice mist) has no text and is dropped",
       "Not expressible in the model, kept as prose: clock-position placement in the guava bowl (10, 7, and 4 o'clock), the tableside pour from a siphon (no 'at the table' marker on an op), and carbonation (the CO2 cartridge is an input and the siphon a slot, but there's no carbonated state). One siphon holds a liter or so, not the 2.9 kg batch",
       "Negative temperatures: the gazpacho's ice cream churns to −5 °C, but the quantity grammar has no negative numbers, so the endpoint is sensory text",
-      "Veal stock is its own Product, not is_a stock-beef: may a beef stock stand in where Alinea asks for veal (or the reverse)?",
       "Simple syrup (Alinea basil ice) is bought: Alinea's own recipe is elsewhere in the book, not in the packet, and staples' demerara-syrup-2-1 is a different sugar and ratio. Add a simple syrup recipe, or keep buying?",
       "MCaH polenta: the source's 'meat stock' option is dropped (no generic meat-stock Product; chicken or beef would be the cook's pick), and its marinara page reference includes the regular marinara (p. 112), not in the packet. The strawberry marinara is a fixed garnish, the pairing from #9",
-      "Allergens follow the existing ids, so the EU's mustard (Dijon, Pommery), celery (bouillon, langoustine cream, celery root), and sulphites (wine, port) aren't tagged; nor are oats (gluten cross-contact)",
+      "EU allergens (operator, 2026-11-01): mustard, celery, and sulfites are tagged where they're near-universal (mustards; celery and celery root; wines, fortified wines, wine vinegars), and oats count as gluten. Left untagged because it varies by brand: sulfites in dried fruit (cherries, semi-dried figs) and molasses, and celery in bought stocks and curry powder. The id list and its enforcement stay #118",
       "The parfait's 'don't scale it down' is params.terrine.step alone: an applies.min would add nothing, and expand checks applies against the demand before step rounding (28 g < 1 terrine would warn though one terrine is made). Should applies be checked after rounding?",
       "Unattended passive steps on the stove (two 8 h veal stock extractions, a 6-8 h fig simmer, 2 h bouillon) and an oven or dehydrator for 24 h: the schedule assumes the cook stays (#24)"
     ],
@@ -7402,7 +7476,26 @@
       {
         "q": "Which dishes",
         "a": "operator 2026-11-01 (#9, #10): Alinea Guava and Venison, Fat Duck Red Cabbage Gazpacho and Jelly of Quail, wd~50 S'mores, MCaH polenta with strawberry marinara"
-      }
+      },
+      {
+        "q": "How many portions a restaurant recipe makes, and how components plated 'a little' are drawn",
+        "a": "operator 2026-11-01: the sub-recipes' batches don't match each other; they're sized for restaurant prep. So each yield is estimated from its own recipe, and the dish serves as many portions as its limiting sub-recipe (expect.batch). Re-scaling sub-recipes to minimize waste is a future feature (#129)"
+      },
+      {
+        "q": "Rum spheres: the base (483 g) can't give 500 g set aside plus spheres",
+        "a": "operator 2026-11-01: scale the base up 2x or more (doubled here); the 1400 g bath is right (6 g alginate, about 0.4%, typical for reverse spherification)"
+      },
+      {
+        "q": "Basil ice: 75 g or .9 oz (25 g) of salt",
+        "a": "operator 2026-11-01: per Harold McGee a 4% salt solution is ideal for blanching; take the higher figure, 75 g"
+      },
+      { "q": "Jelly of quail: 1 tbsp of foie gras fat set aside, but 1 tbsp used per portion", "a": "operator 2026-11-01: set aside 1 tbsp per portion" },
+      { "q": "Venison: the first veal stock extraction is 'reserved' for 8 hours", "a": "operator 2026-11-01: in the fridge" },
+      {
+        "q": "Veal stock vs beef stock",
+        "a": "operator 2026-11-01: not substitutes, so no is_a. A 'faux veal stock' (1 part beef stock to 1-2 parts chicken stock, lighter for lighter dishes) would be another recipe for stock-veal, not a subtype relation"
+      },
+      { "q": "EU allergens", "a": "operator 2026-11-01: tag them" }
     ]
   }
 }

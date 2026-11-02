@@ -165,8 +165,8 @@
       { "case": "heavy cream", "then": "the risotto's whipped cream, the pie's egg wash and caramel, and the pie cream on one line" }
     ],
     "allergens": [
-      { "case": "soup", "then": "dairy (buttermilk); the homemade stock adds none" },
-      { "case": "main", "then": "dairy" },
+      { "case": "soup", "then": "dairy (buttermilk), mustard (ground mustard; EU allergens, operator 2026-11-01, #126); the homemade stock adds none" },
+      { "case": "main", "then": "dairy, sulfites (white wine; EU allergens, operator 2026-11-01, #126)" },
       { "case": "biscuits", "then": "dairy, gluten, wheat" },
       { "case": "dessert", "then": "dairy, egg, gluten, tree nut, wheat (the pie and the cream it is plated with)" }
     ],

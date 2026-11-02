@@ -1794,11 +1794,11 @@
       { "case": "risotto-perfect --choose wine=broth", "then": "the wine becomes more low-sodium chicken stock: 1 qt + 1 cup on one shopping line" }
     ],
     "allergens": [
-      { "case": "stock-vegetable-hearty", "then": "no listed allergens" },
-      { "case": "risotto-perfect", "then": "dairy (butter, heavy cream through the whipped cream, Parmesan)" },
-      { "case": "risotto-butternut-pressure-cooker", "then": "dairy and soy (miso)" },
-      { "case": "chicken-breasts-bourbon-mustard", "then": "dairy, and gluten, soy, and wheat from the soy sauce" },
-      { "case": "french-onion-soup", "then": "beef (the bought beef broth; tagged 2026-11-01, #10), dairy (butter, Gruyère), gluten and wheat (baguette)" }
+      { "case": "stock-vegetable-hearty", "then": "celery (EU allergens, operator 2026-11-01, #126)" },
+      { "case": "risotto-perfect", "then": "dairy (butter, heavy cream through the whipped cream, Parmesan), sulfites (white wine; EU allergens, operator 2026-11-01, #126)" },
+      { "case": "risotto-butternut-pressure-cooker", "then": "dairy, soy (miso), and sulfites (white wine; EU allergens, operator 2026-11-01, #126)" },
+      { "case": "chicken-breasts-bourbon-mustard", "then": "dairy; gluten, soy, and wheat from the soy sauce; mustard (whole-grain; EU allergens, operator 2026-11-01, #126)" },
+      { "case": "french-onion-soup", "then": "beef (the bought beef broth; tagged 2026-11-01, #10), dairy (butter, Gruyère), gluten and wheat (baguette), sulfites (dry sherry; EU allergens, operator 2026-11-01, #126)" }
     ],
     "scale": [
       { "case": "demi-glace-beef", "then": "1300 g of the 3000 g beef stock batch (13/30, same dimension, exact): 0.78 kg beef feet, 390 g ground beef" },

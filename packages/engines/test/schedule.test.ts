@@ -443,13 +443,12 @@ describe("schedule: multi-day plated dishes (plated.json, #126)", () => {
     expect(task(tl, "pour").end).toBe(0);
   });
 
-  it("venison: two 8-hour veal stock extractions; the first waits in the pot through the second, which the source doesn't say how to hold", () => {
+  it("venison: two 8-hour veal stock extractions; the first waits in the fridge through the second", () => {
     const tl = schedule(expand(lib, "venison-granola-alinea"), lib, { equipment });
     expect(hard(tl.issues)).toEqual([]);
     expect(task(tl, "sauce/stock/first").end - task(tl, "sauce/stock/first").start).toBe(8 * H);
     expect(task(tl, "sauce/stock/second").start).toBeGreaterThanOrEqual(task(tl, "sauce/stock/first_strain").end);
-    expect(keeps(tl)).toEqual([
-      "sauce/stock/first_strain: waits 8 h 10 min for sauce/stock/reduce, but keeps 2 h (imputed: no storage limit is written; set one on the recipe)",
-    ]);
+    // The source says only "reserve"; the operator put it in the fridge (2026-11-01), so the 8-hour wait is within its imputed 3 days.
+    expect(keeps(tl)).toEqual([]);
   });
 });

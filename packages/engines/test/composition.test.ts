@@ -742,9 +742,10 @@ describe("stock composition", () => {
 
   it("allergens come from bought leaves, and a subtype carries its parents' allergens", () => {
     const of = (l: typeof lib, id: string) => Object.keys(Object.fromEntries(allergens(expand(l, id), l)));
-    expect(of(lib, "stock-vegetable-hearty")).toEqual([]);
-    expect(of(lib, "chicken-breasts-bourbon-mustard")).toEqual(["dairy", "gluten", "soy", "wheat"]);
-    expect(of(lib, "risotto-perfect")).toEqual(["dairy"]);
+    // EU allergens (operator, 2026-11-01, #126): celery, mustard, and sulfites (wine) are tagged too.
+    expect(of(lib, "stock-vegetable-hearty")).toEqual(["celery"]);
+    expect(of(lib, "chicken-breasts-bourbon-mustard")).toEqual(["dairy", "gluten", "mustard", "soy", "wheat"]);
+    expect(of(lib, "risotto-perfect")).toEqual(["dairy", "sulfites"]);
     const crunchy: Implementation = {
       id: "pb-toast",
       produces: [{ port: "out", product: "pb-toast" }],
@@ -940,7 +941,8 @@ describe("menu composition", () => {
       return Object.keys(Object.fromEntries(allergens(exp, lib, (p) => paths.has(p))));
     };
     expect(["soup", "main"].map((port) => upstream(exp, port).has(`${STOCK}/bones`))).toEqual([true, true]);
-    expect(of("soup")).toEqual(["dairy"]);
+    // The soup's ground mustard carries the EU's mustard tag (operator, 2026-11-01, #126).
+    expect(of("soup")).toEqual(["dairy", "mustard"]);
     expect(of("biscuits")).toEqual(["dairy", "gluten", "wheat"]);
     expect(of("dessert")).toEqual(["dairy", "egg", "gluten", "tree-nut", "wheat"]);
     expect(upstream(exp, "dessert").has(`${CREAM}/cream`)).toBe(true);
@@ -1089,6 +1091,7 @@ describe("complex composition (#10): depth, fan-in, and partly used sub-recipes"
 
   it("beef is tagged on the bought stock and on the homemade stock's meat (operator, 2026-11-01)", () => {
     expect(allergens(expand(lib, "french-onion-soup"), lib).get("beef")).toEqual(["stock-beef"]);
-    expect([...allergens(expand(lib, "poutine-modern"), lib).keys()].sort()).toEqual(["beef", "dairy"]);
+    // The demi-glace's red wine adds sulfites, an EU allergen (operator, 2026-11-01, #126).
+    expect([...allergens(expand(lib, "poutine-modern"), lib).keys()].sort()).toEqual(["beef", "dairy", "sulfites"]);
   });
 });
