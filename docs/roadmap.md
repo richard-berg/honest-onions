@@ -26,14 +26,15 @@ The Project is a copy of the Tactus project layout.
 - **Labels:**
   - **Type:** `type:epic` (parent; its tasks are sub-issues), `type:task` (PR-sized, self-contained spec), `type:operator`, `type:decision`.
   - **Area:** `area:*` (mirrored in the *Workstream* field).
-  - **Flags:** `format-change` (changes the schema, canonical form, or content hashes).
+  - **Flags:** `format-change` (changes the schema, canonical form, or content hashes); `agent-brief` (a strong model hardened it, so a cheap builder may take it; [ADR-017](technical-design.md)).
 - **Fields:**
   - **Status:** Backlog → Needs spec → Ready → In progress → In review → Done, plus Blocked.
   - **Executor:** Agent, Operator, or Pair.
   - **Also:** Priority, Size, and ADRs.
 - **Dependencies:** native "blocked by" relationships, also listed in each issue body.
 - **Agents:**
-  - Take the top item in the *Agent queue* view (Ready, Executor Agent, sorted by priority).
+  - Cheap-model builders (Pi) take only what `pwsh scripts/agent-queue.ps1 -Briefed` lists, through `/issue <n>` ([ADR-017](technical-design.md)); strong-model sessions harden the next briefs with `harden-spec`.
+  - Otherwise, take the top item in the *Agent queue* view (Ready, Executor Agent, sorted by priority).
   - Fixture work follows [fixture-authoring.md](fixture-authoring.md).
   - When done, comment a short outcome, and update the docs the issue names.
 - **Decision issues:** record their outcome in the design doc they reference (marked *Settled*) before closing.

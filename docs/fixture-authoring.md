@@ -52,7 +52,7 @@ These were settled 2026-10-11; see the [domain model](domain-model.md).
   - `pnpm hon expand <impl> [--set k=v --select product=impl --choose path=opt --optional]`.
   - `pnpm hon review <impl>`, for menus.
   - `pnpm hon deps <product>`.
-  - `pnpm test` and `pnpm typecheck`.
+  - `pnpm verify`: typecheck, lint, tests, `hon check`, and formatting in one run, listing changed golden files first.
 - **Where changes go:**
   - Engine changes go in `packages/engines`, with tests.
   - Schema changes go in `packages/recipe-schema`.

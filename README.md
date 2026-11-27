@@ -11,7 +11,14 @@ The goal is a "Lichess model": one free, donation-funded hosted instance, with s
 
 ## Status
 
-Design and research, plus pure-engine prototypes: the recipe-graph schema with content hashing (`packages/recipe-schema`), engines for expansion, scaling and shopping lists (`packages/engines`), and golden fixtures (`fixtures/recipes`). The backlog is in the [Honest Onions Project](https://github.com/users/richard-berg/projects/2); phases and decisions are in [docs/roadmap.md](docs/roadmap.md).
+- **Tactus has priority until Sept 2027.** Until then, work here is limited to design, research, and pure-engine prototypes ([roadmap](docs/roadmap.md); decisions D1–D5 are settled). Households come first (replacing the operator's family's Paprika); a public commons grows later.
+- **Built so far:** the recipe-graph schema with content hashing (`packages/recipe-schema`), engines for expansion, scaling, shopping lists, lint, rendering, and scheduling (`packages/engines`), reference data (`packages/reference-data`), and golden fixtures (`fixtures/recipes`).
+- **Done:** the concept interview, domain model v0, technical design v0, competitor landscape, and academic prior-art review (2026-10-11); the agent harness for cheap-model builders (2026-11-27, [ADR-017](docs/technical-design.md)).
+- **Backlog:** every task, operator action, and open decision is an issue in the [Honest Onions Project](https://github.com/users/richard-berg/projects/2).
+
+**Names:** Honest Onions is the product; honestonions.org the canonical domain; `hon` the code and CLI short form; `@honestonions/*` the npm scope. Fixtures use the vendor-neutral format id `recipe-graph/<version>`. The former codename `grapheaty` still appears in git history and older notes.
+
+**Developing:** a pnpm workspace on Node 24. `pnpm verify` runs every check; agent instructions are in [AGENTS.md](AGENTS.md). After a package rename, run `pnpm install` to refresh the workspace links.
 
 Not accepting code contributions yet. When we do, contributors will sign a CLA.
 

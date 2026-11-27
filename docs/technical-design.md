@@ -30,7 +30,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - Better Auth;
   - Expo for native;
   - OpenTofu.
-- **Known divergences:** listed in ADR-004, ADR-005, ADR-006 (possibly Python in the import path), ADR-010, ADR-011, and ADR-013 (public packages under non-AGPL licenses).
+- **Known divergences:** listed in ADR-004, ADR-005, ADR-006 (possibly Python in the import path), ADR-010, ADR-011, ADR-013 (public packages under non-AGPL licenses), and ADR-017 (the agent harness).
   - Tactus is an org-tenant SaaS (`org_id` leads every key). Honest Onions instead has **namespaces** (user, household, org, canonical) plus a **public commons**.
   - Treat a household namespace like a Tactus tenant: RLS plus app checks. Commons reads are public.
 
@@ -101,6 +101,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
     - `lint`: maturity levels and refactor suggestions;
     - `render`: graph → flat printable recipe, focus-mode steps, mise-en-place grouping.
 - **Folder boundaries are lint-enforced** (e.g. dependency-cruiser): allowed edges are `core ← units ← scale`, and `core ← schedule|lint|render`. This keeps a later split into separate packages cheap.
+  - **Built (2026-11-27, ADR-017):** a Vitest import scan, `scripts/boundaries.test.ts`, rather than dependency-cruiser. It also checks the license tiers (no MIT package imports MPL or AGPL code), that only the CLI and tests read `reference-data`, and engine purity (no Node built-ins, `Date`, `Math.random`, `process`, `console`, `fetch`, or timers outside `cli.ts`). Today's code also has `render ← scale` (`renderExpansion()` prints the shopping list), which this list doesn't name; the test allows it until [#23](https://github.com/richard-berg/honest-onions/issues/23) decides. *Proposed* until the operator ratifies the edge.
 - **Why not one package per engine:** they share a license, a release cadence, and consumers. Separate packages would add config and coordinated releases with no benefit before v1.0.
 - **Rules:**
   - no I/O in engines;
@@ -367,6 +368,19 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   | Scheduler oracle (R5) | Google OR-tools CP-SAT | Apache-2.0 | dev and test only |
 
 ---
+
+## ADR-017 Cheap-model builders and the agent harness (Settled 2026-11-27)
+Adopts Tactus ADR-020's "Cheap-model builders" (2026-11-27), adapted. Routine engine and schema coding moves to inexpensive models (DeepSeek through OpenRouter, driven from Pi), paired with the operator, who commits directly to `main`. Strong models (Claude) harden specs and review builds, and do the judgment work.
+- **Scope** (operator, 2026-11-27): cheap builders take `type:task` and `type:bug` issues in the engines and the schema, and only with an Agent brief. Fixture authoring, decisions, and research stay with strong models and the operator; a brief carries any fixture it needs as exact text.
+- **The Agent brief.** `.claude/skills/harden-spec` verifies every contract against `main`, makes every decision, writes the acceptance tests to `specs/<n>/` (outside every test glob and `hon check`), proves them against a throwaway reference implementation, and appends the brief to the issue with the `agent-brief` label. Builders take only what `scripts/agent-queue.ps1 -Briefed` lists, through `/issue <n>` (`.pi/prompts/issue.md`): plan → operator OK → build → self-review → operator OK → push.
+- **Golden files** (operator, 2026-11-27): fixtures, `packages/reference-data/`, and existing tests change only where the brief names each one and says why. The Pi guard asks the operator before every such edit, and `pnpm verify` lists every changed golden file first.
+- **Harness.** `AGENTS.md` is short and dateless, so the cached prompt prefix stays identical; status lives in `README.md`. Recipes and the domain vocabulary live in `.agents/skills/`. `pnpm verify` is the single check; the repo is small, so it always runs every check (only formatting is scoped to the changed files). Sessions run in `.devcontainer/`, in the container's own clone.
+- **Mechanical gates replace prose where they can:** CI (`.github/workflows/ci.yml`, actions pinned to commit SHAs); ESLint `strictTypeChecked`, with inline disables ignored; Prettier; `scripts/boundaries.test.ts` (ADR-004's folders, license tiers, purity, no switched-off tests); and `scripts/harness.test.ts`. A rule a cheap model keeps getting wrong should become one of these, not more prose.
+- **Divergences from Tactus ADR-020:**
+  - No CODEOWNERS or PR template: nothing goes through PRs. The guard's path list is checked against `AGENTS.md` instead (`scripts/harness.test.ts`).
+  - ESLint runs from `tooling/eslint` with its own TypeScript 6, because typescript-eslint doesn't support TypeScript 7 yet; `tsc` stays on TypeScript 7. Older code's non-null assertions are grandfathered in `eslint-suppressions.json` (new ones fail); only the operator changes that file.
+  - No Docker in the devcontainer; Node 24.
+  - **Review cadence** (operator, 2026-11-27): the operator pairs on every build, and a strong-model session reviews each build's Pi session log and commit, as Tactus did for #58. No separate weekly review.
 
 ## Hard rules (draft)
 - Recipe content is only mutated by creating new Versions; refs move by CAS.

@@ -15,6 +15,7 @@
     "format:check": "prettier --check .",
     "verify": "node scripts/verify.ts",
     "check:action-pins": "node scripts/check-action-pins.ts",
+    "pi:usage": "node scripts/pi-usage.ts",
     "hon": "tsx packages/engines/src/cli.ts"
   },
   "devDependencies": {
