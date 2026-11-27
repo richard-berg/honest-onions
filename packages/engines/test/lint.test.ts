@@ -15,11 +15,22 @@ const impl = (nodes: unknown[], outputs: Record<string, unknown> = { out: { from
   Implementation.parse({ id: "t", produces: [{ port: "out", product: "p" }], params: {}, nodes, outputs });
 const rules = (i: Implementation) => lintImplementation(i, lib).map((s) => `${s.rule} ${s.at}`);
 const water = { id: "water", kind: "input", product: "water", qty: "2 [qt_us]" };
-const op = (id: string, inputs: unknown[], extra: object = {}) => ({ id, kind: "op", technique: "x", text: id, in: inputs, ...extra });
+const op = (id: string, inputs: unknown[], extra: object = {}) => ({
+  id,
+  kind: "op",
+  technique: "x",
+  text: id,
+  in: inputs,
+  ...extra,
+});
 
 describe("lint rules on the fixtures", () => {
   const ids = new Set(RULES.map((r) => r.id));
-  const expected = bundles.flatMap((b) => ((b.expect?.["lint"] ?? []) as Array<{ rule: string; at: string }>).filter((e) => ids.has(e.rule)).map((e) => `${e.rule} ${e.at}`));
+  const expected = bundles.flatMap((b) =>
+    ((b.expect?.["lint"] ?? []) as Array<{ rule: string; at: string }>)
+      .filter((e) => ids.has(e.rule))
+      .map((e) => `${e.rule} ${e.at}`),
+  );
   const found = bundles.flatMap((b) => b.implementations.flatMap((i) => rules(i)));
 
   it("find nothing a fixture doesn't expect", () => {
@@ -37,18 +48,34 @@ describe("double-use", () => {
   });
 
   it("flags a whole draw beside a measured one, and two places for the rest", () => {
-    expect(rules(impl([water, op("a", [{ from: "water", qty: "1 [cup_us]" }]), op("last", ["a", "water"])]))).toContain("double-use t/water");
-    expect(rules(impl([water, op("a", [{ from: "water", qty: "remainder" }]), op("last", ["a", { from: "water", qty: "remainder" }])]))).toContain("double-use t/water");
+    expect(rules(impl([water, op("a", [{ from: "water", qty: "1 [cup_us]" }]), op("last", ["a", "water"])]))).toContain(
+      "double-use t/water",
+    );
+    expect(
+      rules(
+        impl([
+          water,
+          op("a", [{ from: "water", qty: "remainder" }]),
+          op("last", ["a", { from: "water", qty: "remainder" }]),
+        ]),
+      ),
+    ).toContain("double-use t/water");
   });
 
   it("allows measured splits, as-needed draws, and an output that is the rest", () => {
     const ok = impl([
       water,
-      op("a", [{ from: "water", qty: "1 [cup_us]" }, { from: "water", qty: "remainder", as_needed: true }]),
+      op("a", [
+        { from: "water", qty: "1 [cup_us]" },
+        { from: "water", qty: "remainder", as_needed: true },
+      ]),
       op("last", ["a", { from: "water", qty: "remainder", as_needed: true }]),
     ]);
     expect(rules(ok).filter((r) => r.startsWith("double-use"))).toEqual([]);
-    const leftover = impl([op("make", []), op("last", [{ from: "make", qty: "1 [cup_us]" }])], { out: { from: "last" }, left: { from: "make" } });
+    const leftover = impl([op("make", []), op("last", [{ from: "make", qty: "1 [cup_us]" }])], {
+      out: { from: "last" },
+      left: { from: "make" },
+    });
     expect(rules(leftover)).toEqual([]);
   });
 
@@ -62,11 +89,17 @@ describe("impossible-control", () => {
   it("flags finish-together with a step it waits for, either way round", () => {
     const control = { control: [{ type: "finish-together", with: "a" }] };
     expect(rules(impl([op("a", []), op("last", ["a"], control)]))).toContain("impossible-control t/last");
-    expect(rules(impl([op("b", [], { control: [{ type: "finish-together", with: "last" }] }), op("last", ["b"])]))).toContain("impossible-control t/b");
+    expect(
+      rules(impl([op("b", [], { control: [{ type: "finish-together", with: "last" }] }), op("last", ["b"])])),
+    ).toContain("impossible-control t/b");
   });
 
   it("allows two independent steps that feed a third", () => {
-    const i = impl([op("a", []), op("b", [], { control: [{ type: "finish-together", with: "a" }] }), op("last", ["a", "b"])]);
+    const i = impl([
+      op("a", []),
+      op("b", [], { control: [{ type: "finish-together", with: "a" }] }),
+      op("last", ["a", "b"]),
+    ]);
     expect(rules(i)).toEqual([]);
   });
 
@@ -88,7 +121,9 @@ describe("unconsumed-port and unconsumed-rest", () => {
       op("last", ["render.solids", { from: "render.fat", qty: "1 [tbs_us]" }]),
     ]);
     expect(rules(i)).toEqual(["unconsumed-rest t/render.fat"]);
-    expect(rules(impl([op("render", [], { out: { solids: {}, fat: {} } }), op("last", ["render.solids"])]))).toEqual(["unconsumed-port t/render.fat"]);
+    expect(rules(impl([op("render", [], { out: { solids: {}, fat: {} } }), op("last", ["render.solids"])]))).toEqual([
+      "unconsumed-port t/render.fat",
+    ]);
   });
 
   it("counts discards, outputs, and ordering-only steps as consumers", () => {
@@ -103,12 +138,23 @@ describe("unconsumed-port and unconsumed-rest", () => {
 });
 
 describe("equivalent-mismatch", () => {
-  const onion = (qty: string, equivalent: string) => ({ id: "onion", kind: "input", product: "onion-yellow", qty, prep: "chopped", equivalent: { qty: equivalent, measured: "after" } });
+  const onion = (qty: string, equivalent: string) => ({
+    id: "onion",
+    kind: "input",
+    product: "onion-yellow",
+    qty,
+    prep: "chopped",
+    equivalent: { qty: equivalent, measured: "after" },
+  });
 
   it("warns when the source's estimate is far from what the Product facts predict", () => {
     // FDC: 1 medium onion is about 11/16 cup chopped; the source says 1 cup.
-    expect(rules(impl([onion("1 {medium-onion}", "~1 [cup_us]"), op("last", ["onion"])]))).toEqual(["equivalent-mismatch t/onion"]);
-    expect(rules(impl([onion("2 {medium-onion}", "~1/2 [cup_us]"), op("last", ["onion"])]))).toEqual(["equivalent-mismatch t/onion"]);
+    expect(rules(impl([onion("1 {medium-onion}", "~1 [cup_us]"), op("last", ["onion"])]))).toEqual([
+      "equivalent-mismatch t/onion",
+    ]);
+    expect(rules(impl([onion("2 {medium-onion}", "~1/2 [cup_us]"), op("last", ["onion"])]))).toEqual([
+      "equivalent-mismatch t/onion",
+    ]);
   });
 
   it("stays quiet within 25%, or when no fact links the units", () => {

@@ -1,4 +1,14 @@
-import { type Implementation, type InItem, type MeasureKey, type Node, type OpNode, type StorageEntry, measureKey, parseQuantity, parseRate } from "@honestonions/recipe-schema";
+import {
+  type Implementation,
+  type InItem,
+  type MeasureKey,
+  type Node,
+  type OpNode,
+  type StorageEntry,
+  measureKey,
+  parseQuantity,
+  parseRate,
+} from "@honestonions/recipe-schema";
 
 type Time = NonNullable<OpNode["time"]>;
 
@@ -8,7 +18,8 @@ export function attentionIssues(time: Time | undefined): string[] {
   if (!a || typeof a === "string") return [];
   const issues: string[] = [];
   const set = (["polls", "poll_every", "poll_cost"] as const).filter((k) => a[k] !== undefined);
-  if (a.class !== "intermittent" && set.length) issues.push(`${set.join(", ")}: only intermittent steps poll (this one is ${a.class})`);
+  if (a.class !== "intermittent" && set.length)
+    issues.push(`${set.join(", ")}: only intermittent steps poll (this one is ${a.class})`);
   if (a.polls !== undefined && a.poll_every !== undefined) issues.push("polls and poll_every are exclusive");
   const is = (q: string, key: MeasureKey) => parseQuantity(q).terms.every((t) => measureKey(t) === key);
   if (a.polls !== undefined && !is(a.polls, "count")) issues.push(`polls ${a.polls} is not a count`);
@@ -22,7 +33,9 @@ export function attentionIssues(time: Time | undefined): string[] {
 /** attentionIssues for the enter/exit steps of storage entries, labelled by condition. */
 export function storageAttentionIssues(storage: readonly StorageEntry[] | undefined): string[] {
   return (storage ?? []).flatMap((s) =>
-    (["enter", "exit"] as const).flatMap((k) => attentionIssues(s[k]?.time).map((m) => `storage ${s.condition ?? "as made"} ${k}: ${m}`)),
+    (["enter", "exit"] as const).flatMap((k) =>
+      attentionIssues(s[k]?.time).map((m) => `storage ${s.condition ?? "as made"} ${k}: ${m}`),
+    ),
   );
 }
 
@@ -37,7 +50,8 @@ export function dependencies(node: Node): string[] {
   const deps: string[] = [];
   if ("in" in node && node.in) deps.push(...node.in.map((i) => nodeOfRef(refOf(i))));
   if (node.kind === "op" && node.after) deps.push(...node.after);
-  if (node.kind === "op") deps.push(...(node.control ?? []).flatMap((edge) => edge.type === "start-when" ? [edge.from] : []));
+  if (node.kind === "op")
+    deps.push(...(node.control ?? []).flatMap((edge) => (edge.type === "start-when" ? [edge.from] : [])));
   return deps;
 }
 
@@ -46,7 +60,8 @@ export function graphIssues(impl: Implementation): string[] {
   const { nodes, id: scope } = impl;
   const outputs = Object.entries(impl.outputs).map(([port, out]) => [`output ${port}`, out.from] as const);
   const issues: string[] = [];
-  for (const p of impl.produces) if (!impl.outputs[p.port]) issues.push(`${impl.id}: produces port ${p.port} has no output`);
+  for (const p of impl.produces)
+    if (!impl.outputs[p.port]) issues.push(`${impl.id}: produces port ${p.port} has no output`);
   const at = (n: Node, msg: string) => issues.push(`${scope}/${n.id}: ${msg}`);
   const ids = new Map<string, Node>();
   for (const n of nodes) {
@@ -55,7 +70,9 @@ export function graphIssues(impl: Implementation): string[] {
   }
   const slots = new Set(Object.keys(impl.equipment ?? {}));
   const params = impl.params;
-  const paramUnits = new Set(Object.values(params).flatMap((p) => (p.kind === "state" ? [] : parseQuantity(p.default).terms.map((t) => t.unit))));
+  const paramUnits = new Set(
+    Object.values(params).flatMap((p) => (p.kind === "state" ? [] : parseQuantity(p.default).terms.map((t) => t.unit))),
+  );
   const rateOk = (n: Node, q: string | undefined) => {
     const r = q === undefined ? undefined : parseRate(q);
     if (r && !paramUnits.has(r.per)) at(n, `${q}: no param counted in ${r.per}`);
@@ -65,7 +82,8 @@ export function graphIssues(impl: Implementation): string[] {
     if (n.kind === "choice") for (const o of Object.values(n.options)) rateOk(n, o.qty);
     if ("in" in n) for (const i of n.in ?? []) if (typeof i !== "string") rateOk(n, i.qty);
     if (n.kind === "use" || n.kind === "choice") {
-      const binds = n.kind === "use" ? [n.bind] : Object.values(n.options).map((o) => ("bind" in o ? o.bind : undefined));
+      const binds =
+        n.kind === "use" ? [n.bind] : Object.values(n.options).map((o) => ("bind" in o ? o.bind : undefined));
       for (const b of binds.flatMap((x) => Object.values(x ?? {}))) rateOk(n, b.qty);
     }
   }
@@ -74,7 +92,8 @@ export function graphIssues(impl: Implementation): string[] {
     if (n.kind === "op") {
       for (const m of [...attentionIssues(n.time), ...storageAttentionIssues(n.storage)]) at(n, m);
       for (const s of n.uses ?? []) if (!slots.has(s)) at(n, `unknown equipment slot ${JSON.stringify(s)}`);
-      for (const k of Object.keys(n.when ?? {})) if (params[k]?.kind !== "state") at(n, `'when' on non-state param ${k}`);
+      for (const k of Object.keys(n.when ?? {}))
+        if (params[k]?.kind !== "state") at(n, `'when' on non-state param ${k}`);
       for (const edge of n.control ?? []) {
         const ref = edge.type === "start-when" ? edge.from : edge.with;
         const target = ids.get(ref);
@@ -83,7 +102,8 @@ export function graphIssues(impl: Implementation): string[] {
       }
     }
     if (n.kind === "use" || n.kind === "choice") {
-      const binds = n.kind === "use" ? [n.bind] : Object.values(n.options).map((o) => ("bind" in o ? o.bind : undefined));
+      const binds =
+        n.kind === "use" ? [n.bind] : Object.values(n.options).map((o) => ("bind" in o ? o.bind : undefined));
       for (const [k, b] of binds.flatMap((x) => Object.entries(x ?? {}))) {
         if (b.from && !ids.has(nodeOfRef(b.from))) at(n, `bind ${k} from unknown node ${b.from}`);
         if (!b.from && !b.product) at(n, `bind ${k} needs 'from' or 'product'`);
@@ -109,13 +129,22 @@ export function graphIssues(impl: Implementation): string[] {
 }
 
 /** Stable topological order (source order among ready nodes). Throws on cycles. */
-export function topoOrder<T extends { id: string }>(nodes: readonly T[], deps: (n: T) => string[] = (n) => dependencies(n as unknown as Node)): T[] {
+export function topoOrder<T extends { id: string }>(
+  nodes: readonly T[],
+  deps: (n: T) => string[] = (n) => dependencies(n as unknown as Node),
+): T[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const done = new Set<string>();
   const order: T[] = [];
   while (order.length < nodes.length) {
     const next = nodes.find((n) => !done.has(n.id) && deps(n).every((d) => done.has(d) || !byId.has(d)));
-    if (!next) throw new Error(`cycle among ${nodes.filter((n) => !done.has(n.id)).map((n) => n.id).join(", ")}`);
+    if (!next)
+      throw new Error(
+        `cycle among ${nodes
+          .filter((n) => !done.has(n.id))
+          .map((n) => n.id)
+          .join(", ")}`,
+      );
     done.add(next.id);
     order.push(next);
   }

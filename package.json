@@ -9,11 +9,15 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p packages/recipe-schema && tsc -p packages/engines",
+    "typecheck": "tsc -p packages/recipe-schema && tsc -p packages/engines && tsc -p .",
+    "lint": "node tooling/eslint/node_modules/eslint/bin/eslint.js --config tooling/eslint/eslint.config.js --max-warnings 0 .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "hon": "tsx packages/engines/src/cli.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
+    "prettier": "3.10.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.0.3"

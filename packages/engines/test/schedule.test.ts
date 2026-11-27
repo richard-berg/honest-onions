@@ -1,24 +1,46 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { Bundle, EquipmentSnapshot, EquipmentTypes, Implementation, parseStrictJson } from "@honestonions/recipe-schema";
+import {
+  Bundle,
+  EquipmentSnapshot,
+  EquipmentTypes,
+  Implementation,
+  parseStrictJson,
+} from "@honestonions/recipe-schema";
 import { buildEquipmentRegistry, buildLibrary, expand, resolveEquipment } from "../src/core/index.ts";
-import { type Goals, type Timeline, clock, compareGoals, renderTimeline, schedule, setting, validateTimeline } from "../src/schedule/index.ts";
+import {
+  type Goals,
+  type Timeline,
+  clock,
+  compareGoals,
+  renderTimeline,
+  schedule,
+  setting,
+  validateTimeline,
+} from "../src/schedule/index.ts";
 
 const read = (path: string) => parseStrictJson(readFileSync(path, "utf8"));
 const fixtures = join(import.meta.dirname, "../../../fixtures/recipes");
-const bundles = readdirSync(fixtures).filter((f) => f.endsWith(".json")).map((f) => Bundle.parse(read(join(fixtures, f))));
+const bundles = readdirSync(fixtures)
+  .filter((f) => f.endsWith(".json"))
+  .map((f) => Bundle.parse(read(join(fixtures, f))));
 const lib = buildLibrary(bundles);
 const ref = join(import.meta.dirname, "../../reference-data");
 const registry = buildEquipmentRegistry(EquipmentTypes.parse(read(join(ref, "equipment-types.json"))).equipment_types);
-const kitchen = resolveEquipment(EquipmentSnapshot.parse(read(join(ref, "kitchens/typical-us-apartment.json"))), registry);
+const kitchen = resolveEquipment(
+  EquipmentSnapshot.parse(read(join(ref, "kitchens/typical-us-apartment.json"))),
+  registry,
+);
 const equipment = { kitchen, registry };
 
 const H = 3600;
 const M = 60;
 const task = (tl: Timeline, node: string) => tl.tasks.find((t) => t.node === node)!;
-const hard = (issues: readonly string[]) => issues.filter((i) => /starts before|over-books|ends after|needs the .* while|isn't heated/.test(i));
-const overlap = (a: { start: number; end: number }, b: { start: number; end: number }) => a.start < b.end && b.start < a.end;
+const hard = (issues: readonly string[]) =>
+  issues.filter((i) => /starts before|over-books|ends after|needs the .* while|isn't heated/.test(i));
+const overlap = (a: { start: number; end: number }, b: { start: number; end: number }) =>
+  a.start < b.end && b.start < a.end;
 
 describe("schedule v0 (#25): golden cases from whipped-cream.json", () => {
   const exp = expand(lib, "chocolate-pots-de-creme");
@@ -39,9 +61,14 @@ describe("schedule v0 (#25): golden cases from whipped-cream.json", () => {
     const fool = expand(lib, "rhubarb-fool");
     const jit = schedule(fool, lib, { equipment });
     expect(task(jit, "assemble").end).toBe(0);
-    const shift = (by: number): Timeline => ({ ...jit, tasks: jit.tasks.map((t) => ({ ...t, start: t.start - by, end: t.end - by })) });
+    const shift = (by: number): Timeline => ({
+      ...jit,
+      tasks: jit.tasks.map((t) => ({ ...t, start: t.start - by, end: t.end - by })),
+    });
     expect(validateTimeline(fool, lib, shift(6 * H), { equipment })).toEqual([]);
-    expect(validateTimeline(fool, lib, shift(6 * H + M), { equipment })).toEqual(["assemble: ready 6 h 1 min before serving, but keeps 6 h"]);
+    expect(validateTimeline(fool, lib, shift(6 * H + M), { equipment })).toEqual([
+      "assemble: ready 6 h 1 min before serving, but keeps 6 h",
+    ]);
   });
 });
 
@@ -55,7 +82,9 @@ describe("schedule v0 (#25): constraints", () => {
         expect(hard(tl.issues), `${impl.id} ${mode}`).toEqual([]);
         expect(tl.tasks.every((t) => t.end <= 0 && Number.isInteger(t.start) && Number.isInteger(t.end))).toBe(true);
         const cook = tl.tasks.filter((t) => t.load === 100 && t.end > t.start);
-        for (const a of cook) for (const b of cook) if (a !== b) expect(a.end <= b.start || b.end <= a.start, `${impl.id}: ${a.node} / ${b.node}`).toBe(true);
+        for (const a of cook)
+          for (const b of cook)
+            if (a !== b) expect(a.end <= b.start || b.end <= a.start, `${impl.id}: ${a.node} / ${b.node}`).toBe(true);
         expect(schedule(exp, lib, { equipment, mode })).toEqual(tl);
       }
     }
@@ -72,13 +101,28 @@ describe("schedule v0 (#25): constraints", () => {
 
   it("shares the oven's two racks and reports equipment the kitchen lacks or has too few of", () => {
     const op = (id: string, extra: object) => ({ id, kind: "op", technique: "bake", text: id, ...extra });
-    const bake = (id: string) => op(id, { uses: ["oven", "sheet"], time: { attention: "passive", duration: "30 min" } });
+    const bake = (id: string) =>
+      op(id, { uses: ["oven", "sheet"], time: { attention: "passive", duration: "30 min" } });
     const impl = Implementation.parse({
       id: "three-trays",
       produces: [{ port: "out", product: "water" }],
       params: {},
-      equipment: { oven: { type: "oven" }, sheet: { type: "rimmed-baking-sheet" }, grill: { type: "charcoal-grill" }, plates: { type: "plate", count: "10" } },
-      nodes: [bake("a"), bake("b"), bake("c"), op("serve", { in: ["a", "b", "c"], uses: ["grill", "plates"], time: { attention: "active", duration: "1 min" } })],
+      equipment: {
+        oven: { type: "oven" },
+        sheet: { type: "rimmed-baking-sheet" },
+        grill: { type: "charcoal-grill" },
+        plates: { type: "plate", count: "10" },
+      },
+      nodes: [
+        bake("a"),
+        bake("b"),
+        bake("c"),
+        op("serve", {
+          in: ["a", "b", "c"],
+          uses: ["grill", "plates"],
+          time: { attention: "active", duration: "1 min" },
+        }),
+      ],
       outputs: { out: { from: "serve" } },
     });
     const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [impl] }]);
@@ -87,13 +131,20 @@ describe("schedule v0 (#25): constraints", () => {
     const overlapping = bakes.filter((x) => bakes.some((y) => y !== x && x.start < y.end && y.start < x.end));
     expect(overlapping).toHaveLength(2);
     expect(Math.min(...bakes.map((b) => b.start))).toBe(-(M + 60 * M));
-    expect(tl.issues).toEqual(["grill: the kitchen has no charcoal-grill", "plates: needs 10 plate, the kitchen has 8"]);
+    expect(tl.issues).toEqual([
+      "grill: the kitchen has no charcoal-grill",
+      "plates: needs 10 plate, the kitchen has 8",
+    ]);
   });
 
   it("reports when the recipe doesn't fit the cook's window", () => {
     const exp = expand(lib, "chocolate-pots-de-creme");
-    expect(schedule(exp, lib, { equipment, available: [-5 * H, 0] }).issues).toContain("doesn't fit the window: the first hands-on step starts 5 h 57 min before serving; the window opens 5 h before");
-    expect(schedule(exp, lib, { equipment, available: [-7 * H, 0] }).issues.some((i) => i.startsWith("doesn't fit"))).toBe(false);
+    expect(schedule(exp, lib, { equipment, available: [-5 * H, 0] }).issues).toContain(
+      "doesn't fit the window: the first hands-on step starts 5 h 57 min before serving; the window opens 5 h before",
+    );
+    expect(
+      schedule(exp, lib, { equipment, available: [-7 * H, 0] }).issues.some((i) => i.startsWith("doesn't fit")),
+    ).toBe(false);
   });
 });
 
@@ -144,14 +195,23 @@ describe("schedule v0 (#25): text", () => {
 describe("schedule (#26): oven temperature, preheats, and racks", () => {
   const op = (id: string, extra: object) => ({ id, kind: "op", technique: "bake", text: id, ...extra });
   const bake = (id: string, temp: string, minutes: number) =>
-    op(id, { in: ["prep"], uses: ["oven", `sheet_${id}`], settings: { oven: temp }, time: { attention: "passive", duration: `${minutes} min` } });
+    op(id, {
+      in: ["prep"],
+      uses: ["oven", `sheet_${id}`],
+      settings: { oven: temp },
+      time: { attention: "passive", duration: `${minutes} min` },
+    });
   /** Two bakes after one 10-minute prep, with no preheat step: the scheduler adds them. */
   const twoBakes = (a: string, b: string) => {
     const impl = Implementation.parse({
       id: "two-bakes",
       produces: [{ port: "out", product: "water" }],
       params: {},
-      equipment: { oven: { type: "oven" }, sheet_a: { type: "rimmed-baking-sheet" }, sheet_b: { type: "rimmed-baking-sheet" } },
+      equipment: {
+        oven: { type: "oven" },
+        sheet_a: { type: "rimmed-baking-sheet" },
+        sheet_b: { type: "rimmed-baking-sheet" },
+      },
       nodes: [
         op("prep", { technique: "mix", time: { attention: "active", duration: "10 min" } }),
         bake("a", a, 30),
@@ -164,7 +224,15 @@ describe("schedule (#26): oven temperature, preheats, and racks", () => {
     return { l, exp: expand(l, "two-bakes") };
   };
   const twoOvens = resolveEquipment(
-    EquipmentSnapshot.parse({ format: "recipe-graph/0-draft", id: "two-ovens", name: "Two ovens", items: [{ type: "oven", count: 2 }, { type: "rimmed-baking-sheet", count: 2 }] }),
+    EquipmentSnapshot.parse({
+      format: "recipe-graph/0-draft",
+      id: "two-ovens",
+      name: "Two ovens",
+      items: [
+        { type: "oven", count: 2 },
+        { type: "rimmed-baking-sheet", count: 2 },
+      ],
+    }),
     registry,
   );
 
@@ -173,7 +241,12 @@ describe("schedule (#26): oven temperature, preheats, and racks", () => {
     const tl = schedule(exp, l, { equipment });
     const pre = tl.tasks.filter((t) => t.inferred);
     expect(pre.map((t) => t.node)).toEqual(["preheat@oven"]);
-    expect(pre[0]).toMatchObject({ load: 0, resources: ["oven"], settings: { oven: "350 [degF]" }, range: { min: 15 * M, max: 15 * M } });
+    expect(pre[0]).toMatchObject({
+      load: 0,
+      resources: ["oven"],
+      settings: { oven: "350 [degF]" },
+      range: { min: 15 * M, max: 15 * M },
+    });
     expect(pre[0]!.end - pre[0]!.start).toBe(15 * M);
     expect(pre[0]!.end).toBe(Math.min(task(tl, "a").start, task(tl, "b").start));
     expect(overlap(pre[0]!, task(tl, "prep"))).toBe(true);
@@ -211,10 +284,19 @@ describe("schedule (#26): oven temperature, preheats, and racks", () => {
     const [early, late] = a.start < b.start ? [a, b] : [b, a];
     // Slide the later bake back over the earlier one, its preheat with it.
     const by = late.start - early.start;
-    const slid: Timeline = { ...tl, tasks: tl.tasks.map((t) => (t.node === late.node || t.node === "preheat@oven#2" ? { ...t, start: t.start - by, end: t.end - by } : t)) };
-    expect(validateTimeline(exp, l, slid, { equipment })).toContain(`${late.node}: needs the oven at ${setting(late.settings!["oven"]!)} while ${early.node} needs ${setting(early.settings!["oven"]!)}`);
+    const slid: Timeline = {
+      ...tl,
+      tasks: tl.tasks.map((t) =>
+        t.node === late.node || t.node === "preheat@oven#2" ? { ...t, start: t.start - by, end: t.end - by } : t,
+      ),
+    };
+    expect(validateTimeline(exp, l, slid, { equipment })).toContain(
+      `${late.node}: needs the oven at ${setting(late.settings!["oven"]!)} while ${early.node} needs ${setting(early.settings!["oven"]!)}`,
+    );
     const unheated: Timeline = { ...tl, tasks: tl.tasks.filter((t) => t.node !== "preheat@oven#2") };
-    expect(validateTimeline(exp, l, unheated, { equipment })).toEqual([`${late.node}: the oven isn't heated to ${setting(late.settings!["oven"]!)} first`]);
+    expect(validateTimeline(exp, l, unheated, { equipment })).toEqual([
+      `${late.node}: the oven isn't heated to ${setting(late.settings!["oven"]!)} first`,
+    ]);
   });
 
   it("a kitchen with two ovens runs both temperatures at once, one per oven", () => {
@@ -222,8 +304,15 @@ describe("schedule (#26): oven temperature, preheats, and racks", () => {
     const opts = { equipment: { kitchen: twoOvens, registry } };
     const tl = schedule(exp, l, opts);
     expect(overlap(task(tl, "a"), task(tl, "b"))).toBe(true);
-    expect(new Set([...task(tl, "a").resources, ...task(tl, "b").resources].filter((r) => r.startsWith("oven")))).toEqual(new Set(["oven 1", "oven 2"]));
-    expect(tl.tasks.filter((t) => t.inferred).map((t) => t.node).sort()).toEqual(["preheat@oven 1", "preheat@oven 2"]);
+    expect(
+      new Set([...task(tl, "a").resources, ...task(tl, "b").resources].filter((r) => r.startsWith("oven"))),
+    ).toEqual(new Set(["oven 1", "oven 2"]));
+    expect(
+      tl.tasks
+        .filter((t) => t.inferred)
+        .map((t) => t.node)
+        .sort(),
+    ).toEqual(["preheat@oven 1", "preheat@oven 2"]);
     expect(validateTimeline(exp, l, tl, opts)).toEqual([]);
   });
 
@@ -286,7 +375,9 @@ describe("schedule (#26): oven temperature, preheats, and racks", () => {
     const { l, exp } = twoBakes("350 [degF]", "350 [degF]");
     const text = renderTimeline(schedule(exp, l, { equipment }), exp, 19 * 60);
     expect(text).toMatch(/15 min {11}preheat@oven \(preheat; inferred\) {2}\[oven @ 350 °F\]/);
-    expect(text).toMatch(/a \(bake\) {2}\[oven @ 350 °F, rimmed-baking-sheet\]|a \(bake\) {2}\[rimmed-baking-sheet, oven @ 350 °F\]/);
+    expect(text).toMatch(
+      /a \(bake\) {2}\[oven @ 350 °F, rimmed-baking-sheet\]|a \(bake\) {2}\[rimmed-baking-sheet, oven @ 350 °F\]/,
+    );
   });
 });
 
@@ -303,7 +394,10 @@ describe("schedule: sous vide baths in the ChefSteps fixtures (#10)", () => {
       ["preheat@sous-vide-circulator#2", "75 Cel"],
       ["sauce/cook", "75 Cel"],
     ]);
-    expect(task(tl, "preheat@sous-vide-circulator#2")).toMatchObject({ inferred: true, range: { min: 20 * M, max: 20 * M } });
+    expect(task(tl, "preheat@sous-vide-circulator#2")).toMatchObject({
+      inferred: true,
+      range: { min: 20 * M, max: 20 * M },
+    });
     expect(task(tl, "plate_up").end).toBe(0);
     expect(tl.issues.filter((i) => /the kitchen has no/.test(i))).toEqual([
       "fries/sealer: the kitchen has no vacuum-sealer",
@@ -328,8 +422,13 @@ describe("schedule: sous vide baths in the ChefSteps fixtures (#10)", () => {
     const tl = schedule(expand(lib, "menu-chefsteps-tasting"), lib, { equipment });
     expect(hard(tl.issues)).toEqual([]);
     const runs = onBath(tl);
-    expect(new Set(runs.map((t) => t.settings?.[BATH]))).toEqual(new Set(["135 [degF]", "90 Cel", "75 Cel", "95 [degF]"]));
-    for (const a of runs) for (const b of runs) if (a !== b && a.settings?.[BATH] !== b.settings?.[BATH]) expect(overlap(a, b), `${a.node} / ${b.node}`).toBe(false);
+    expect(new Set(runs.map((t) => t.settings?.[BATH]))).toEqual(
+      new Set(["135 [degF]", "90 Cel", "75 Cel", "95 [degF]"]),
+    );
+    for (const a of runs)
+      for (const b of runs)
+        if (a !== b && a.settings?.[BATH] !== b.settings?.[BATH])
+          expect(overlap(a, b), `${a.node} / ${b.node}`).toBe(false);
     expect(task(tl, "beef/cook").start).toBeLessThan(-24 * H);
     // The fries' bath (their late steps are placed first) takes the circulator on the day, so the beef ends early
     // and waits past the 2 h imputed for it: reported, not hidden. A search-based placer could find better (#10).
@@ -351,17 +450,37 @@ describe("schedule: sous vide baths in the ChefSteps fixtures (#10)", () => {
       "poutine/sauce/sealer: the kitchen has no vacuum-sealer",
     ]);
     // One serve-by time for the whole menu (#32): the two plates that can't wait are made early, and say so.
-    expect(tl.issues.filter((i) => /keeps 0 s/.test(i)).map((i) => i.split(":")[0])).toEqual(["canape/assemble", "poutine/plate_up"]);
+    expect(tl.issues.filter((i) => /keeps 0 s/.test(i)).map((i) => i.split(":")[0])).toEqual([
+      "canape/assemble",
+      "poutine/plate_up",
+    ]);
   });
 
   it("two steps at the same temperature share a bath run when nothing else needs the circulator", () => {
     const pair: Implementation = {
       id: "beef-and-duck",
-      produces: [{ port: "beef", product: "boeuf-bourguignon" }, { port: "duck", product: "duck-breast-cooked" }],
+      produces: [
+        { port: "beef", product: "boeuf-bourguignon" },
+        { port: "duck", product: "duck-breast-cooked" },
+      ],
       params: { guests: { kind: "scale", default: "4 {guest}" } },
       nodes: [
-        { id: "beef", kind: "use", product: "boeuf-bourguignon", qty: "1 {serving} per {guest}", measured: "after", select: { implementation: "boeuf-bourguignon-chefsteps" } },
-        { id: "duck", kind: "use", product: "duck-breast-cooked", qty: "1 {serving} per {guest}", measured: "after", select: { implementation: "duck-breast-sous-vide-crumble" } },
+        {
+          id: "beef",
+          kind: "use",
+          product: "boeuf-bourguignon",
+          qty: "1 {serving} per {guest}",
+          measured: "after",
+          select: { implementation: "boeuf-bourguignon-chefsteps" },
+        },
+        {
+          id: "duck",
+          kind: "use",
+          product: "duck-breast-cooked",
+          qty: "1 {serving} per {guest}",
+          measured: "after",
+          select: { implementation: "duck-breast-sous-vide-crumble" },
+        },
       ],
       outputs: { beef: { from: "beef" }, duck: { from: "duck" } },
     };
@@ -371,7 +490,11 @@ describe("schedule: sous vide baths in the ChefSteps fixtures (#10)", () => {
     const [beef, duck] = [task(tl, "beef/cook"), task(tl, "duck/cook")];
     // The duck goes in while the beef's bath runs, and the bath stays at 135 °F after the beef comes out: one run, one preheat.
     expect(overlap(beef, duck)).toBe(true);
-    expect(onBath(tl).filter((t) => t.inferred).map((t) => t.settings?.[BATH])).toEqual(["135 [degF]"]);
+    expect(
+      onBath(tl)
+        .filter((t) => t.inferred)
+        .map((t) => t.settings?.[BATH]),
+    ).toEqual(["135 [degF]"]);
     expect(tl.issues.filter((i) => /but keeps/.test(i))).toEqual([]);
   });
 });
@@ -379,11 +502,16 @@ describe("schedule: sous vide baths in the ChefSteps fixtures (#10)", () => {
 describe("schedule: imputed storage limits where none is written (#10)", () => {
   const poutine = expand(lib, "poutine-modern");
   const tl = schedule(poutine, lib, { equipment });
-  const shift = (paths: readonly string[], by: number): Timeline => ({ ...tl, tasks: tl.tasks.map((t) => (paths.includes(t.node) ? { ...t, start: t.start - by, end: t.end - by } : t)) });
+  const shift = (paths: readonly string[], by: number): Timeline => ({
+    ...tl,
+    tasks: tl.tasks.map((t) => (paths.includes(t.node) ? { ...t, start: t.start - by, end: t.end - by } : t)),
+  });
 
   it("as made, a step's output keeps 2 hours (USDA's Danger Zone rule), enforced and labelled imputed", () => {
     const sauce = ["sauce/slice", "sauce/bag", "sauce/cook"];
-    expect(validateTimeline(poutine, lib, shift(sauce, H), { equipment }).filter((i) => /keeps 2 h/.test(i))).toEqual([]);
+    expect(validateTimeline(poutine, lib, shift(sauce, H), { equipment }).filter((i) => /keeps 2 h/.test(i))).toEqual(
+      [],
+    );
     expect(validateTimeline(poutine, lib, shift(sauce, 3 * H), { equipment })).toContain(
       "sauce/cook: waits 3 h for sauce/blend, but keeps 2 h (imputed: no storage limit is written; set one on the recipe)",
     );
@@ -393,13 +521,38 @@ describe("schedule: imputed storage limits where none is written (#10)", () => {
     const duck = expand(lib, "duck-beet-chocolate-chefsteps");
     const dtl = schedule(duck, lib, { equipment });
     const pickle = ["pickled/peel", "pickled/slice", "pickled/brine", "pickled/pickle"];
-    const early = (by: number): Timeline => ({ ...dtl, tasks: dtl.tasks.map((t) => (pickle.includes(t.node) ? { ...t, start: t.start - by, end: t.end - by } : t)) });
-    expect(validateTimeline(duck, lib, early(2 * 86400), { equipment }).filter((i) => /pickled\/pickle: waits/.test(i))).toEqual([]);
-    expect(validateTimeline(duck, lib, early(4 * 86400), { equipment }).find((i) => /pickled\/pickle: waits/.test(i))).toMatch(/but keeps 72 h \(imputed/);
-    const fries = ["fries/peel", "fries/cut", "fries/brine", "fries/bag", "fries/cook", "fries/dry", "fries/heat_oil", "fries/blanch_fry", "fries/freeze"];
-    expect(validateTimeline(poutine, lib, shift(fries, 30 * 86400), { equipment }).filter((i) => /fries\/freeze: waits/.test(i))).toEqual([]);
+    const early = (by: number): Timeline => ({
+      ...dtl,
+      tasks: dtl.tasks.map((t) => (pickle.includes(t.node) ? { ...t, start: t.start - by, end: t.end - by } : t)),
+    });
+    expect(
+      validateTimeline(duck, lib, early(2 * 86400), { equipment }).filter((i) => /pickled\/pickle: waits/.test(i)),
+    ).toEqual([]);
+    expect(
+      validateTimeline(duck, lib, early(4 * 86400), { equipment }).find((i) => /pickled\/pickle: waits/.test(i)),
+    ).toMatch(/but keeps 72 h \(imputed/);
+    const fries = [
+      "fries/peel",
+      "fries/cut",
+      "fries/brine",
+      "fries/bag",
+      "fries/cook",
+      "fries/dry",
+      "fries/heat_oil",
+      "fries/blanch_fry",
+      "fries/freeze",
+    ];
+    expect(
+      validateTimeline(poutine, lib, shift(fries, 30 * 86400), { equipment }).filter((i) =>
+        /fries\/freeze: waits/.test(i),
+      ),
+    ).toEqual([]);
     // The cheese sauce's "warm water bath" names no max and isn't the fridge or freezer: 2 h.
-    expect(validateTimeline(poutine, lib, shift(["sauce/slice", "sauce/bag", "sauce/cook", "sauce/blend"], 3 * H), { equipment }).find((i) => /sauce\/blend: waits/.test(i))).toMatch(/keeps 2 h \(imputed/);
+    expect(
+      validateTimeline(poutine, lib, shift(["sauce/slice", "sauce/bag", "sauce/cook", "sauce/blend"], 3 * H), {
+        equipment,
+      }).find((i) => /sauce\/blend: waits/.test(i)),
+    ).toMatch(/keeps 2 h \(imputed/);
   });
 
   it("the text timeline marks an imputed limit only where the wait uses at least half of it", () => {

@@ -14,9 +14,10 @@ export function canonicalProblems(value: unknown, path = ""): string[] {
     } else if (typeof v === "string") {
       if (!v.isWellFormed()) out.push(`lone surrogate at ${p}`);
       else if (v.normalize("NFC") !== v) out.push(`string not NFC at ${p}`);
-    } else if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${p}[${i}]`));
-    else if (typeof v === "object") {
-      for (const [k, x] of Object.entries(v as object)) {
+    } else if (Array.isArray(v)) {
+      for (const [i, x] of v.entries()) walk(x, `${p}[${i}]`);
+    } else if (typeof v === "object") {
+      for (const [k, x] of Object.entries(v)) {
         if (k.normalize("NFC") !== k) out.push(`key not NFC at ${p}/${k}`);
         walk(x, `${p}/${k}`);
       }

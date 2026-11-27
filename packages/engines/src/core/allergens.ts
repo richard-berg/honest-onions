@@ -5,7 +5,11 @@ import { type Library, lineage } from "./library.ts";
  * Allergens of an expanded recipe, each with the leaf Products that carry it. Only bought
  * leaves count: a Product's allergens describe its bought form, not whatever makes it.
  */
-export function allergens(exp: Expansion, lib: Library, include: (path: string) => boolean = () => true): Map<string, string[]> {
+export function allergens(
+  exp: Expansion,
+  lib: Library,
+  include: (path: string) => boolean = () => true,
+): Map<string, string[]> {
   const out = new Map<string, string[]>();
   const add = (product: string) => {
     for (const a of lineage(lib, product).flatMap((p) => lib.products.get(p)?.allergens ?? [])) {

@@ -20,7 +20,9 @@ export function pinLabel(pin: Pin): string {
 }
 
 /** Every pinned dependency in a recipe: `use` nodes, and choice options that are uses (at "choice:option"). */
-export function usesIn(impl: Implementation): { at: string; use: Pick<UseNode, "product" | "measured" | "select" | "hold" | "qty"> }[] {
+export function usesIn(
+  impl: Implementation,
+): { at: string; use: Pick<UseNode, "product" | "measured" | "select" | "hold" | "qty"> }[] {
   return impl.nodes.flatMap((n) => {
     if (n.kind === "use") return [{ at: n.id, use: n }];
     if (n.kind !== "choice") return [];
@@ -54,7 +56,8 @@ export function lineage(lib: Products, id: string): string[] {
 export const isA = (lib: Products, sub: string, sup: string) => lineage(lib, sub).includes(sup);
 
 /** Conversion facts for a Product: its own first, then inherited. */
-export const conversionsOf = (lib: Products, id: string) => lineage(lib, id).flatMap((p) => lib.products.get(p)?.conversions ?? []);
+export const conversionsOf = (lib: Products, id: string) =>
+  lineage(lib, id).flatMap((p) => lib.products.get(p)?.conversions ?? []);
 
 /** Storage for a Product: its own, or the nearest ancestor's. */
 export function storageOf(lib: Products, id: string): readonly StorageEntry[] | undefined {
@@ -99,11 +102,17 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
     for (const m of storageAttentionIssues(p.storage)) issues.push(`product ${p.id}: ${m}`);
   }
   // Storage limits: the Product carries defaults per condition; a use or an output may only tighten them.
-  const loosens = (where: string, label: string, entry: { condition?: string | undefined; max?: string | undefined } | undefined, productId: string) => {
+  const loosens = (
+    where: string,
+    label: string,
+    entry: { condition?: string | undefined; max?: string | undefined } | undefined,
+    productId: string,
+  ) => {
     if (!entry?.max) return;
     for (const limit of storageOf(lib, productId) ?? []) {
       if (!limit.max || (entry.condition && limit.condition && entry.condition !== limit.condition)) continue;
-      if ((compareQuantities(parseQuantity(entry.max), parseQuantity(limit.max)) ?? 0) > 0) issues.push(`${where}: ${label} ${entry.max} loosens ${productId}'s ${limit.max}`);
+      if ((compareQuantities(parseQuantity(entry.max), parseQuantity(limit.max)) ?? 0) > 0)
+        issues.push(`${where}: ${label} ${entry.max} loosens ${productId}'s ${limit.max}`);
     }
   };
   // Invariant 2: every use resolves: a recipe of its Product or a subtype (at the locked version, if any), or a purchase.
@@ -114,7 +123,8 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
         const child = implementations.get(n.select.implementation);
         if (!child) issues.push(`${at}: unknown implementation ${n.select.implementation}`);
         else if (!portFor(lib, child, n.product)) issues.push(`${at}: ${child.id} does not produce ${n.product}`);
-        else if (n.select.version && n.select.version !== contentId(child)) issues.push(`${at}: locked to ${n.select.version} but ${child.id} is ${contentId(child)}`);
+        else if (n.select.version && n.select.version !== contentId(child))
+          issues.push(`${at}: locked to ${n.select.version} but ${child.id} is ${contentId(child)}`);
       } else if ("buy" in n.select && n.measured !== "after") {
         issues.push(`${at}: a bought Product is measured as bought (measured: after)`);
       }
@@ -131,21 +141,28 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
           : target?.kind === "choice"
             ? option in target.options
             : target?.optional === true && (option === "include" || option === "omit");
-        if (child && !ok) issues.push(`${impl.id}/${n.id}: choose ${path}=${option} doesn't match a choice in ${child.id}`);
+        if (child && !ok)
+          issues.push(`${impl.id}/${n.id}: choose ${path}=${option} doesn't match a choice in ${child.id}`);
       }
     }
     for (const p of impl.produces) {
-      for (const entry of impl.outputs[p.port]?.storage ?? []) loosens(`${impl.id} output ${p.port}`, "storage", entry, p.product);
+      for (const entry of impl.outputs[p.port]?.storage ?? [])
+        loosens(`${impl.id} output ${p.port}`, "storage", entry, p.product);
     }
     for (const [k, p] of Object.entries(impl.params)) {
-      if (p.step && !quantityRatio(parseQuantity(p.step), parseQuantity(p.default))) issues.push(`${impl.id}: param ${k} step ${p.step} not comparable with ${p.default}`);
+      if (p.step && !quantityRatio(parseQuantity(p.step), parseQuantity(p.default)))
+        issues.push(`${impl.id}: param ${k} step ${p.step} not comparable with ${p.default}`);
     }
   }
   // A serving is the Product's, so anything counted in {serving} needs the Product's serving fact.
-  const servings = (q: string | undefined) => q !== undefined && !q.startsWith("$") && (parseRate(q)?.qty ?? parseQuantity(q)).terms.some((t) => t.unit === "{serving}");
+  const servings = (q: string | undefined) =>
+    q !== undefined &&
+    !q.startsWith("$") &&
+    (parseRate(q)?.qty ?? parseQuantity(q)).terms.some((t) => t.unit === "{serving}");
   const counted = new Set<string>();
   for (const impl of implementations.values()) {
-    if (Object.values(impl.params).some((p) => p.kind !== "state" && servings(p.default))) counted.add(impl.produces[0]!.product);
+    if (Object.values(impl.params).some((p) => p.kind !== "state" && servings(p.default)))
+      counted.add(impl.produces[0]!.product);
     for (const { use } of usesIn(impl)) if (servings(use.qty)) counted.add(use.product);
   }
   for (const id of counted) {

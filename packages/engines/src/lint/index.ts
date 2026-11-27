@@ -1,4 +1,10 @@
-import { type Implementation, type Node, convertQuantity, displayQuantity, parseQuantity } from "@honestonions/recipe-schema";
+import {
+  type Implementation,
+  type Node,
+  convertQuantity,
+  displayQuantity,
+  parseQuantity,
+} from "@honestonions/recipe-schema";
 import { type Library, conversionsOf, nodeOfRef, refOf } from "../core/index.ts";
 
 /** A rule's finding. Errors make a recipe wrong; warnings ask the author to decide (fix, or record it in `expect.lint`). */
@@ -33,12 +39,21 @@ interface Draw {
 function draws(impl: Implementation): Draw[] {
   const out: Draw[] = [];
   const binds = (n: Node) =>
-    n.kind === "use" ? [n.bind] : n.kind === "choice" ? Object.values(n.options).map((o) => ("bind" in o ? o.bind : undefined)) : [];
+    n.kind === "use"
+      ? [n.bind]
+      : n.kind === "choice"
+        ? Object.values(n.options).map((o) => ("bind" in o ? o.bind : undefined))
+        : [];
   for (const n of impl.nodes) {
     if ("in" in n) {
       for (const i of n.in ?? []) {
         const obj = typeof i === "string" ? undefined : i;
-        out.push({ ref: refOf(i), ...(obj?.qty !== undefined ? { qty: obj.qty } : {}), ...(obj?.as_needed ? { asNeeded: true } : {}), by: n.id });
+        out.push({
+          ref: refOf(i),
+          ...(obj?.qty !== undefined ? { qty: obj.qty } : {}),
+          ...(obj?.as_needed ? { asNeeded: true } : {}),
+          by: n.id,
+        });
       }
     }
     for (const b of binds(n).flatMap((x) => Object.values(x ?? {}))) {
@@ -46,7 +61,8 @@ function draws(impl: Implementation): Draw[] {
     }
   }
   // An output alongside measured draws is what's left (the menu's leftover pie).
-  for (const [port, o] of Object.entries(impl.outputs)) out.push({ ref: o.from, qty: "remainder", by: `output ${port}` });
+  for (const [port, o] of Object.entries(impl.outputs))
+    out.push({ ref: o.from, qty: "remainder", by: `output ${port}` });
   return out;
 }
 
@@ -74,13 +90,21 @@ const doubleUse: Rule = {
         continue;
       }
       if (whole.length && mine.length > 1) {
-        found.push({ at: `${impl.id}/${id}`, message: `taken whole by ${list(whole)}, but also drawn by ${list(mine.filter((d) => !whole.includes(d)))}; split it with quantities and "remainder"` });
+        found.push({
+          at: `${impl.id}/${id}`,
+          message: `taken whole by ${list(whole)}, but also drawn by ${list(mine.filter((d) => !whole.includes(d)))}; split it with quantities and "remainder"`,
+        });
         continue;
       }
       for (const [ref, same] of Map.groupBy(ds, (d) => d.ref)) {
         const rest = same.filter((d) => takesRest(d) && !d.asNeeded);
-        if (rest.length > 1) found.push({ at: `${impl.id}/${ref}`, message: `the rest goes to more than one place: ${list(rest)}` });
-        else if (same.some(takesAll) && same.length > 1) found.push({ at: `${impl.id}/${ref}`, message: `taken whole by ${list(same.filter(takesAll))} and partly by ${list(same.filter((d) => !takesAll(d)))}; the whole draw should be "remainder"` });
+        if (rest.length > 1)
+          found.push({ at: `${impl.id}/${ref}`, message: `the rest goes to more than one place: ${list(rest)}` });
+        else if (same.some(takesAll) && same.length > 1)
+          found.push({
+            at: `${impl.id}/${ref}`,
+            message: `taken whole by ${list(same.filter(takesAll))} and partly by ${list(same.filter((d) => !takesAll(d)))}; the whole draw should be "remainder"`,
+          });
       }
     }
     return found;
@@ -94,7 +118,10 @@ const impossibleControl: Rule = {
   check(impl) {
     const byId = new Map(impl.nodes.map((n) => [n.id, n]));
     // Only finish-to-start edges (data and `after`); a start-when only orders starts, so its ops can still finish together.
-    const finishDeps = (n: Node) => [...("in" in n ? (n.in ?? []).map((i) => nodeOfRef(refOf(i))) : []), ...(n.kind === "op" ? (n.after ?? []) : [])];
+    const finishDeps = (n: Node) => [
+      ...("in" in n ? (n.in ?? []).map((i) => nodeOfRef(refOf(i))) : []),
+      ...(n.kind === "op" ? (n.after ?? []) : []),
+    ];
     const ancestors = (id: string): Set<string> => {
       const seen = new Set<string>();
       const stack = [...finishDeps(byId.get(id)!)];
@@ -111,8 +138,16 @@ const impossibleControl: Rule = {
       if (n.kind !== "op") continue;
       for (const edge of n.control ?? []) {
         if (edge.type !== "finish-together" || !byId.has(edge.with)) continue;
-        if (ancestors(n.id).has(edge.with)) found.push({ at: `${impl.id}/${n.id}`, message: `can't finish together with ${edge.with}: it waits for ${edge.with} to finish` });
-        else if (ancestors(edge.with).has(n.id)) found.push({ at: `${impl.id}/${n.id}`, message: `can't finish together with ${edge.with}: ${edge.with} waits for it to finish` });
+        if (ancestors(n.id).has(edge.with))
+          found.push({
+            at: `${impl.id}/${n.id}`,
+            message: `can't finish together with ${edge.with}: it waits for ${edge.with} to finish`,
+          });
+        else if (ancestors(edge.with).has(n.id))
+          found.push({
+            at: `${impl.id}/${n.id}`,
+            message: `can't finish together with ${edge.with}: ${edge.with} waits for it to finish`,
+          });
       }
     }
     return found;
@@ -120,7 +155,8 @@ const impossibleControl: Rule = {
 };
 
 /** The ports an op's output is split into, or the node itself. */
-const portsOf = (n: Node): string[] => (n.kind === "op" && n.out && Object.keys(n.out).length ? Object.keys(n.out).map((p) => `${n.id}.${p}`) : [n.id]);
+const portsOf = (n: Node): string[] =>
+  n.kind === "op" && n.out && Object.keys(n.out).length ? Object.keys(n.out).map((p) => `${n.id}.${p}`) : [n.id];
 
 /** Something made or bought that nothing takes: discard it, keep it as a byproduct output, or use it. */
 const unconsumedPort: Rule = {
@@ -128,13 +164,20 @@ const unconsumedPort: Rule = {
   severity: "warning",
   check(impl) {
     const ds = draws(impl);
-    const ordered = new Set(impl.nodes.flatMap((n) => (n.kind === "op" ? [...(n.after ?? []), ...(n.control ?? []).map((e) => (e.type === "start-when" ? e.from : e.with))] : [])));
+    const ordered = new Set(
+      impl.nodes.flatMap((n) =>
+        n.kind === "op"
+          ? [...(n.after ?? []), ...(n.control ?? []).map((e) => (e.type === "start-when" ? e.from : e.with))]
+          : [],
+      ),
+    );
     const found: Array<Omit<Suggestion, "rule" | "severity">> = [];
     for (const n of impl.nodes) {
       if (n.kind === "discard" || ds.some((d) => d.ref === n.id)) continue;
       const ports = portsOf(n);
       if (ports.length === 1 && ports[0] === n.id && ordered.has(n.id)) continue;
-      for (const p of ports) if (!ds.some((d) => d.ref === p)) found.push({ at: `${impl.id}/${p}`, message: "nothing takes it" });
+      for (const p of ports)
+        if (!ds.some((d) => d.ref === p)) found.push({ at: `${impl.id}/${p}`, message: "nothing takes it" });
     }
     return found;
   },
@@ -153,7 +196,11 @@ const unconsumedRest: Rule = {
       if (whole.some(takesRest)) continue;
       for (const p of portsOf(n)) {
         const mine = p === n.id ? whole : ds.filter((d) => d.ref === p).concat(whole);
-        if (mine.length && !mine.some(takesRest)) found.push({ at: `${impl.id}/${p}`, message: `only measured amounts are taken (${list(mine)}); the rest has no consumer` });
+        if (mine.length && !mine.some(takesRest))
+          found.push({
+            at: `${impl.id}/${p}`,
+            message: `only measured amounts are taken (${list(mine)}); the rest has no consumer`,
+          });
       }
     }
     return found;
@@ -177,18 +224,30 @@ const equivalentMismatch: Rule = {
       const [p, s] = [predicted?.terms[0], said.terms[0]];
       if (!p || !s || predicted!.terms.length !== 1 || said.terms.length !== 1) continue;
       // Compare midpoints of any ranges.
-      const mid = (t: typeof p) => (t.hi ? (Number(t.lo.n) / Number(t.lo.d) + Number(t.hi.n) / Number(t.hi.d)) / 2 : Number(t.lo.n) / Number(t.lo.d));
+      const mid = (t: typeof p) =>
+        t.hi
+          ? (Number(t.lo.n) / Number(t.lo.d) + Number(t.hi.n) / Number(t.hi.d)) / 2
+          : Number(t.lo.n) / Number(t.lo.d);
       const ratio = mid(s) / mid(p);
       if (ratio > 1.25 || ratio < 0.8) {
         const pct = Math.round((ratio - 1) * 100);
-        found.push({ at: `${impl.id}/${n.id}`, message: `the source says ${displayQuantity(stated)} is ${displayQuantity(said)}; the ${n.product} facts give ${displayQuantity(predicted!)} (the source is ${pct > 0 ? "+" : ""}${pct}%)` });
+        found.push({
+          at: `${impl.id}/${n.id}`,
+          message: `the source says ${displayQuantity(stated)} is ${displayQuantity(said)}; the ${n.product} facts give ${displayQuantity(predicted!)} (the source is ${pct > 0 ? "+" : ""}${pct}%)`,
+        });
       }
     }
     return found;
   },
 };
 
-export const RULES: readonly Rule[] = [doubleUse, impossibleControl, unconsumedPort, unconsumedRest, equivalentMismatch];
+export const RULES: readonly Rule[] = [
+  doubleUse,
+  impossibleControl,
+  unconsumedPort,
+  unconsumedRest,
+  equivalentMismatch,
+];
 
 export function lintImplementation(impl: Implementation, lib: Library, rules: readonly Rule[] = RULES): Suggestion[] {
   return rules.flatMap((r) => r.check(impl, lib).map((s) => ({ rule: r.id, severity: r.severity, ...s })));

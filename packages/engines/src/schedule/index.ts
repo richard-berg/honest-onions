@@ -31,8 +31,24 @@
  * rules run; the timeline that breaks the fewest hard constraints wins, then the better by the mode's
  * goals in order, with the settled tolerance.
  */
-import { type Implementation, type Quantity, type StorageEntry, parsePer, parseQuantity, termToBase } from "@honestonions/recipe-schema";
-import { type EquipmentRegistry, type Expansion, type Library, type ResolvedEquipment, type XNode, canServe, slotTypes, storageOf } from "../core/index.ts";
+import {
+  type Implementation,
+  type Quantity,
+  type StorageEntry,
+  parsePer,
+  parseQuantity,
+  termToBase,
+} from "@honestonions/recipe-schema";
+import {
+  type EquipmentRegistry,
+  type Expansion,
+  type Library,
+  type ResolvedEquipment,
+  type XNode,
+  canServe,
+  slotTypes,
+  storageOf,
+} from "../core/index.ts";
 import { fmt, setting } from "./fmt.ts";
 
 export { fmt, setting } from "./fmt.ts";
@@ -179,7 +195,8 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
     const placed = place(ops, groups, rule, mode, opts.available?.[0], stateful);
     const goals = measure(ops, placed);
     const broken = validate(ops, [...placed, ...preheats(placed, stateful)], forced, stateful).length;
-    if (!best || broken < best.broken || (broken === best.broken && compareGoals(mode, goals, best.goals) < 0)) best = { placed, goals, broken };
+    if (!best || broken < best.broken || (broken === best.broken && compareGoals(mode, goals, best.goals) < 0))
+      best = { placed, goals, broken };
   }
   const { goals } = best!;
   const placed = [...best!.placed, ...preheats(best!.placed, stateful)];
@@ -188,15 +205,31 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
   const loaded = placed.filter((p) => p.load > 0 && p.end > p.start);
   if (windowStart !== undefined && loaded.length) {
     const first = Math.min(...loaded.map((p) => p.start));
-    if (first < windowStart) issues.push(`doesn't fit the window: the first hands-on step starts ${fmt(-first)} before serving; the window opens ${fmt(-windowStart)} before`);
+    if (first < windowStart)
+      issues.push(
+        `doesn't fit the window: the first hands-on step starts ${fmt(-first)} before serving; the window opens ${fmt(-windowStart)} before`,
+      );
   }
   const tasks = placed
     .map((p): Task => {
       const range = p.inferred?.range ?? rangeOf(ops.get(p.path)!.range);
       const heat = p.heat.map((h) => [resourceOf(h, stateful), h.state] as const);
-      const lanes = [...(p.load > 0 ? ["cook"] : []), ...new Set([...p.needs.map((n) => n.lane), ...heat.map(([r]) => r)])];
+      const lanes = [
+        ...(p.load > 0 ? ["cook"] : []),
+        ...new Set([...p.needs.map((n) => n.lane), ...heat.map(([r]) => r)]),
+      ];
       const keep = p.inferred ? undefined : imputedKeep(ops.get(p.path)!, placed);
-      return { node: p.path, start: p.start, end: p.end, load: p.load, resources: lanes, range, ...(heat.length ? { settings: Object.fromEntries(heat) } : {}), ...(p.inferred ? { inferred: true as const } : {}), ...(keep !== undefined ? { imputedKeep: keep } : {}) };
+      return {
+        node: p.path,
+        start: p.start,
+        end: p.end,
+        load: p.load,
+        resources: lanes,
+        range,
+        ...(heat.length ? { settings: Object.fromEntries(heat) } : {}),
+        ...(p.inferred ? { inferred: true as const } : {}),
+        ...(keep !== undefined ? { imputedKeep: keep } : {}),
+      };
     })
     .sort((a, b) => a.start - b.start || a.end - b.end || cmpStr(a.node, b.node));
   return { mode, tasks, goals, issues: [...new Set(issues)] };
@@ -214,10 +247,12 @@ function imputedKeep(op: Op, placed: readonly Placed[]): number | undefined {
   return keeps.length ? Math.min(...keeps) : undefined;
 }
 
-const rangeOf = (r: { readonly min: number; readonly max: number | undefined }): Task["range"] => (r.max === undefined ? { min: r.min } : { min: r.min, max: r.max });
+const rangeOf = (r: { readonly min: number; readonly max: number | undefined }): Task["range"] =>
+  r.max === undefined ? { min: r.min } : { min: r.min, max: r.max };
 
 /** A stateful item's lane name: the type, numbered when the kitchen has several ("oven 2"). */
-const resourceOf = (h: { readonly lane: string; readonly item: number }, stateful: StatefulLanes) => ((stateful.get(h.lane)?.items.length ?? 1) > 1 ? `${h.lane} ${h.item + 1}` : h.lane);
+const resourceOf = (h: { readonly lane: string; readonly item: number }, stateful: StatefulLanes) =>
+  (stateful.get(h.lane)?.items.length ?? 1) > 1 ? `${h.lane} ${h.item + 1}` : h.lane;
 
 /** Which item of `lane` a task's resources name (the first, if none). */
 function itemOf(lane: string, resources: readonly string[]): number {
@@ -242,7 +277,13 @@ export function compareGoals(mode: Mode, a: Goals, b: Goals): number {
 
 // ---- building the problem ----
 
-function buildOps(exp: Expansion, lib: Library, opts: ScheduleOptions, stateful: StatefulLanes, issues: string[]): Map<string, Op> {
+function buildOps(
+  exp: Expansion,
+  lib: Library,
+  opts: ScheduleOptions,
+  stateful: StatefulLanes,
+  issues: string[],
+): Map<string, Op> {
   const byPath = new Map(exp.nodes.map((n) => [n.path, n]));
   const ops = new Map<string, Op>();
   const pools = opts.equipment ? poolsOf(opts.equipment.kitchen) : undefined;
@@ -255,7 +296,10 @@ function buildOps(exp: Expansion, lib: Library, opts: ScheduleOptions, stateful:
     const cls = !t ? "active" : typeof t.attention === "string" ? t.attention : t.attention.class;
     if (cls === "intermittent") intermittent.push(x.path);
     if (x.control?.length) issues.push(`${x.path}: control edges aren't scheduled yet (#28)`);
-    const { needs, heat } = pools && opts.equipment ? needsOf(x, lib, opts.equipment.registry, pools, stateful, issues) : { needs: [], heat: [] };
+    const { needs, heat } =
+      pools && opts.equipment
+        ? needsOf(x, lib, opts.equipment.registry, pools, stateful, issues)
+        : { needs: [], heat: [] };
     let r = t?.duration === undefined ? undefined : durationOf(x, t.duration, byPath, issues);
     // A preheat with no time takes its equipment type's.
     const lane = heat.find((h) => h.exclusive)?.lane;
@@ -264,9 +308,21 @@ function buildOps(exp: Expansion, lib: Library, opts: ScheduleOptions, stateful:
     const dur = r?.typ ?? 0;
     // A step that takes no time can't hold an oven at a temperature.
     if (dur > 0 && heat.length) raw.set(x.path, heat);
-    ops.set(x.path, { x, dur, range: { min: r?.min ?? 0, max: r ? r.max : 0 }, load: cls === "active" ? 100 : 0, needs, heat: [], preds: [], succs: [] });
+    ops.set(x.path, {
+      x,
+      dur,
+      range: { min: r?.min ?? 0, max: r ? r.max : 0 },
+      load: cls === "active" ? 100 : 0,
+      needs,
+      heat: [],
+      preds: [],
+      succs: [],
+    });
   }
-  if (intermittent.length) issues.push(`${intermittent.length} intermittent step(s) are treated as hands-off until #31: ${intermittent.join(", ")}`);
+  if (intermittent.length)
+    issues.push(
+      `${intermittent.length} intermittent step(s) are treated as hands-off until #31: ${intermittent.join(", ")}`,
+    );
   if (untimed.length) issues.push(`${untimed.length} step(s) have no duration and take no time: ${untimed.join(", ")}`);
 
   // Op predecessors through non-op nodes (shared-batch portions, pass-throughs).
@@ -284,7 +340,9 @@ function buildOps(exp: Expansion, lib: Library, opts: ScheduleOptions, stateful:
   // A preheat makes no food, so nothing limits how long its heat waits.
   const limit = (p: string): Limit => {
     const op = ops.get(p)!;
-    return op.x.node.kind === "op" && op.x.node.technique === "preheat" ? { max: undefined, imputed: false } : limitOf(storageFor(op.x, lib));
+    return op.x.node.kind === "op" && op.x.node.technique === "preheat"
+      ? { max: undefined, imputed: false }
+      : limitOf(storageFor(op.x, lib));
   };
   for (const op of ops.values()) {
     for (const p of new Set(sources(op.x).flatMap((f) => opPreds(f)))) {
@@ -308,17 +366,26 @@ function buildOps(exp: Expansion, lib: Library, opts: ScheduleOptions, stateful:
  * preheats set, if they agree (else "on"); a preheat to a state comes before the steps that need it,
  * unless they come before it; and a run starting with such a step keeps room for that preheat.
  */
-function bridgeHeat(ops: Map<string, Op>, raw: ReadonlyMap<string, readonly RawHeat[]>, stateful: StatefulLanes, limit: (p: string) => Limit) {
+function bridgeHeat(
+  ops: Map<string, Op>,
+  raw: ReadonlyMap<string, readonly RawHeat[]>,
+  stateful: StatefulLanes,
+  limit: (p: string) => Limit,
+) {
   const instance = (o: Op) => `${o.x.impl} ${o.x.path.slice(0, o.x.path.lastIndexOf("/") + 1)}`;
   const preheats = [...raw].filter(([, hs]) => hs.some((h) => h.exclusive)).map(([p]) => ops.get(p)!);
-  const setsTo = (o: Op, lane: string) => (raw.get(o.x.path) ?? []).filter((h) => h.exclusive && h.lane === lane).map((h) => h.state!);
+  const setsTo = (o: Op, lane: string) =>
+    (raw.get(o.x.path) ?? []).filter((h) => h.exclusive && h.lane === lane).map((h) => h.state!);
   const reaches = (from: string, to: string) => {
     const seen = new Set<string>();
     const stack = [from];
     while (stack.length) {
       const p = stack.pop()!;
       if (p === to) return true;
-      if (!seen.has(p)) seen.add(p), stack.push(...ops.get(p)!.succs.map((s) => s.op));
+      if (!seen.has(p)) {
+        seen.add(p);
+        stack.push(...ops.get(p)!.succs.map((s) => s.op));
+      }
     }
     return false;
   };
@@ -370,7 +437,11 @@ function durationOf(x: XNode, d: string | Record<string, string>, byPath: Map<st
   }
   // Batched ("per" capacity with a "batch" time): whole batches. Linear ("per" amount): proportional. Pipelining is #31.
   const k = d["batch"] !== undefined ? Math.max(1, Math.ceil(amount - 1e-9)) : amount;
-  return { min: Math.round(base.min * k), typ: Math.round(base.typ * k), max: base.max === undefined ? undefined : Math.round(base.max * k) };
+  return {
+    min: Math.round(base.min * k),
+    typ: Math.round(base.typ * k),
+    max: base.max === undefined ? undefined : Math.round(base.max * k),
+  };
 }
 
 function span(text: string): { min: number; typ: number; max: number | undefined } | undefined {
@@ -416,7 +487,11 @@ function amountIn(x: XNode, per: Quantity, byPath: Map<string, XNode>): number |
 
 function poolsOf(kitchen: ResolvedEquipment) {
   const pools = new Map<string, number>();
-  for (const item of kitchen.items) pools.set(item.type, (pools.get(item.type) ?? 0) + (item.holds === "unlimited" ? Infinity : item.count * item.holds));
+  for (const item of kitchen.items)
+    pools.set(
+      item.type,
+      (pools.get(item.type) ?? 0) + (item.holds === "unlimited" ? Infinity : item.count * item.holds),
+    );
   return pools;
 }
 
@@ -430,12 +505,22 @@ function statefulLanes(opts: ScheduleOptions): StatefulLanes {
     if (!p) continue;
     const prev = lanes.get(item.type);
     const holds = item.holds === "unlimited" ? Infinity : item.holds;
-    lanes.set(item.type, { items: [...(prev?.items ?? []), ...Array.from({ length: item.count }, () => holds)], preheat: prev?.preheat ?? p });
+    lanes.set(item.type, {
+      items: [...(prev?.items ?? []), ...Array.from({ length: item.count }, () => holds)],
+      preheat: prev?.preheat ?? p,
+    });
   }
   return lanes;
 }
 
-function needsOf(x: XNode, lib: Library, reg: EquipmentRegistry, pools: Map<string, number>, stateful: StatefulLanes, issues: string[]): { needs: Need[]; heat: RawHeat[] } {
+function needsOf(
+  x: XNode,
+  lib: Library,
+  reg: EquipmentRegistry,
+  pools: Map<string, number>,
+  stateful: StatefulLanes,
+  issues: string[],
+): { needs: Need[]; heat: RawHeat[] } {
   if (x.node.kind !== "op") return { needs: [], heat: [] };
   const node = x.node;
   const impl = lib.implementations.get(x.impl);
@@ -460,14 +545,24 @@ function needsOf(x: XNode, lib: Library, reg: EquipmentRegistry, pools: Map<stri
     const s = stateful.get(lane);
     if (s) {
       const holds = Math.max(...s.items);
-      if (n > holds) issues.push(`${slots.map((sl) => prefix + sl).join(", ")}: needs ${n} places in one ${lane}, which holds ${holds}`);
+      if (n > holds)
+        issues.push(
+          `${slots.map((sl) => prefix + sl).join(", ")}: needs ${n} places in one ${lane}, which holds ${holds}`,
+        );
       const sets = slots.map((sl) => node.effects?.[sl]).find((v) => v !== undefined);
       const state = sets ?? slots.map((sl) => node.settings?.[sl]).find((v) => v !== undefined);
-      heat.push({ lane, state, sets: sets !== undefined, exclusive: sets !== undefined && node.technique === "preheat", units: Math.min(n, holds) });
+      heat.push({
+        lane,
+        state,
+        sets: sets !== undefined,
+        exclusive: sets !== undefined && node.technique === "preheat",
+        units: Math.min(n, holds),
+      });
       continue;
     }
     const capacity = pools.get(lane)!;
-    if (n > capacity) issues.push(`${slots.map((s) => prefix + s).join(", ")}: needs ${n} ${lane}, the kitchen has ${capacity}`);
+    if (n > capacity)
+      issues.push(`${slots.map((s) => prefix + s).join(", ")}: needs ${n} ${lane}, the kitchen has ${capacity}`);
     needs.push({ lane, capacity, units: Math.min(n, capacity) });
   }
   return { needs, heat };
@@ -477,7 +572,9 @@ function slotCount(count: unknown, impl: Implementation, x: XNode): number {
   if (typeof count !== "string") return 1;
   const per = parsePer(count);
   if (!per) return Math.max(1, Math.ceil(num(parseQuantity(count).terms[0]!.lo)));
-  const param = Object.values(impl.params).find((p) => p.kind !== "state" && parseQuantity(p.default).terms[0]?.unit === per.per);
+  const param = Object.values(impl.params).find(
+    (p) => p.kind !== "state" && parseQuantity(p.default).terms[0]?.unit === per.per,
+  );
   const value = param ? num(parseQuantity(param.default).terms[0]!.lo) * num(x.factor) : 1;
   return Math.max(1, Math.ceil(num(per.count) * value - 1e-9));
 }
@@ -509,7 +606,11 @@ function limitOf(storage: readonly StorageEntry[] | undefined): Limit {
 }
 
 const IMPUTED = (condition: string | undefined): number =>
-  condition && /fridge|refrigerat/i.test(condition) ? 3 * 86400 : condition && /freez/i.test(condition) ? 3 * 2629800 : 2 * 3600;
+  condition && /fridge|refrigerat/i.test(condition)
+    ? 3 * 86400
+    : condition && /freez/i.test(condition)
+      ? 3 * 2629800
+      : 2 * 3600;
 
 const seconds = (q: string) => span(q)?.typ ?? 0;
 
@@ -536,44 +637,86 @@ function buildGroups(ops: Map<string, Op>, forced: Map<string, number>): Group[]
     const queue = [path];
     while (queue.length) {
       const op = ops.get(queue.shift()!)!;
-      for (const e of [...op.succs, ...op.preds]) if (e.max === 0 && !members.has(e.op)) members.add(e.op), queue.push(e.op);
+      for (const e of [...op.succs, ...op.preds])
+        if (e.max === 0 && !members.has(e.op)) {
+          members.add(e.op);
+          queue.push(e.op);
+        }
     }
     const local = new Map<string, Placed>();
     while (local.size < members.size) {
-      const next = [...members].filter((p) => !local.has(p) && ops.get(p)!.succs.every((s) => !members.has(s.op) || local.has(s.op))).sort(cmpStr)[0]!;
+      const next = [...members]
+        .filter((p) => !local.has(p) && ops.get(p)!.succs.every((s) => !members.has(s.op) || local.has(s.op)))
+        .sort(cmpStr)[0]!;
       const op = ops.get(next)!;
-      const upper = Math.min(0, ...op.succs.filter((s) => members.has(s.op)).map((s) => local.get(s.op)!.start)) - op.dur;
+      const upper =
+        Math.min(0, ...op.succs.filter((s) => members.has(s.op)).map((s) => local.get(s.op)!.start)) - op.dur;
       const placed = [...local.values()];
-      const start = [upper, ...placed.map((x) => x.start - op.dur)].filter((c) => c <= upper).sort((a, b) => b - a).find((c) => free(placed, c, c + op.dur, op))!;
+      const start = [upper, ...placed.map((x) => x.start - op.dur)]
+        .filter((c) => c <= upper)
+        .sort((a, b) => b - a)
+        .find((c) => free(placed, c, c + op.dur, op))!;
       local.set(next, { path: next, start, end: start + op.dur, load: op.load, needs: op.needs, heat: [] });
     }
     const top = Math.max(...[...local.values()].map((x) => x.end));
-    for (const [p, x] of local) for (const s of ops.get(p)!.succs) if (local.has(s.op)) forced.set(`${p}→${s.op}`, local.get(s.op)!.start - x.end);
+    for (const [p, x] of local)
+      for (const s of ops.get(p)!.succs)
+        if (local.has(s.op)) forced.set(`${p}→${s.op}`, local.get(s.op)!.start - x.end);
     for (const p of members) seen.add(p);
-    groups.push({ offsets: new Map([...local].map(([p, x]) => [p, x.start - top])), key: [...members].sort(cmpStr)[0]! });
+    groups.push({
+      offsets: new Map([...local].map(([p, x]) => [p, x.start - top])),
+      key: [...members].sort(cmpStr)[0]!,
+    });
   }
   return groups;
 }
 
 // ---- placement ----
 
-function place(ops: Map<string, Op>, groups: readonly Group[], rule: "perishable" | "critical" | "heat", mode: Mode, windowStart: number | undefined, stateful: StatefulLanes): Placed[] {
+function place(
+  ops: Map<string, Op>,
+  groups: readonly Group[],
+  rule: "perishable" | "critical" | "heat",
+  mode: Mode,
+  windowStart: number | undefined,
+  stateful: StatefulLanes,
+): Placed[] {
   const groupOf = new Map<string, Group>();
   for (const g of groups) for (const p of g.offsets.keys()) groupOf.set(p, g);
   const head = heads(ops);
   const groupHead = (g: Group) => Math.max(...[...g.offsets].map(([p, off]) => head.get(p)! + off));
   const perish = (g: Group) =>
-    Math.min(Infinity, ...[...g.offsets.keys()].flatMap((p) => [...ops.get(p)!.succs.filter((s) => groupOf.get(s.op) !== g).map((s) => s.max ?? Infinity), ops.get(p)!.deadline?.max ?? Infinity]).filter((m) => m > 0));
+    Math.min(
+      Infinity,
+      ...[...g.offsets.keys()]
+        .flatMap((p) => [
+          ...ops
+            .get(p)!
+            .succs.filter((s) => groupOf.get(s.op) !== g)
+            .map((s) => s.max ?? Infinity),
+          ops.get(p)!.deadline?.max ?? Infinity,
+        ])
+        .filter((m) => m > 0),
+    );
   // How long the group holds stateful items (an oven, a water bath): the longest goes first, so short runs at
   // other states fit around it and runs at its state can share it.
-  const heatHeld = (g: Group) => [...g.offsets.keys()].reduce((s, p) => s + (ops.get(p)!.heat.length ? ops.get(p)!.dur : 0), 0);
+  const heatHeld = (g: Group) =>
+    [...g.offsets.keys()].reduce((s, p) => s + (ops.get(p)!.heat.length ? ops.get(p)!.dur : 0), 0);
   const priority = (g: Group): number[] =>
-    rule === "perishable" ? [perish(g), -groupHead(g)] : rule === "heat" ? [-heatHeld(g), perish(g), -groupHead(g)] : [-groupHead(g)];
+    rule === "perishable"
+      ? [perish(g), -groupHead(g)]
+      : rule === "heat"
+        ? [-heatHeld(g), perish(g), -groupHead(g)]
+        : [-groupHead(g)];
 
   const placed = new Map<string, Placed>();
   const done = new Set<Group>();
   while (done.size < groups.length) {
-    const ready = groups.filter((g) => !done.has(g) && [...g.offsets.keys()].every((p) => ops.get(p)!.succs.every((s) => groupOf.get(s.op) === g || placed.has(s.op))));
+    const ready = groups.filter(
+      (g) =>
+        !done.has(g) &&
+        [...g.offsets.keys()].every((p) => ops.get(p)!.succs.every((s) => groupOf.get(s.op) === g || placed.has(s.op))),
+    );
     if (!ready.length) throw new Error("schedule: cycle among groups");
     ready.sort((a, b) => cmpNums(priority(a), priority(b)) || cmpStr(a.key, b.key));
     const g = ready[0]!;
@@ -613,7 +756,12 @@ function place(ops: Map<string, Op>, groups: readonly Group[], rule: "perishable
       ...new Set([
         upper,
         first,
-        ...all.flatMap((x) => members.flatMap(({ op, off }) => [x.start - op.dur - off, ...(op.heat.length && x.heat.length ? [x.start - lead(op) - op.dur - off] : [])])),
+        ...all.flatMap((x) =>
+          members.flatMap(({ op, off }) => [
+            x.start - op.dur - off,
+            ...(op.heat.length && x.heat.length ? [x.start - lead(op) - op.dur - off] : []),
+          ]),
+        ),
       ]),
     ]
       .filter((c) => c <= upper)
@@ -621,13 +769,35 @@ function place(ops: Map<string, Op>, groups: readonly Group[], rule: "perishable
     let fit: Placed[] | undefined;
     for (const c of candidates) if ((fit = tryAt(c))) break;
     if (!fit) {
-      fit = members.map(({ op, off }) => ({ path: op.x.path, start: first + off, end: first + off + op.dur, load: op.load, needs: op.needs, heat: op.heat.map((h) => ({ lane: h.lane, item: 0, state: h.state, sets: h.sets, units: h.exclusive ? stateful.get(h.lane)!.items[0]! : h.units, lead: h.lead })) }));
+      fit = members.map(({ op, off }) => ({
+        path: op.x.path,
+        start: first + off,
+        end: first + off + op.dur,
+        load: op.load,
+        needs: op.needs,
+        heat: op.heat.map((h) => ({
+          lane: h.lane,
+          item: 0,
+          state: h.state,
+          sets: h.sets,
+          units: h.exclusive ? stateful.get(h.lane)!.items[0]! : h.units,
+          lead: h.lead,
+        })),
+      }));
     }
     if (mode === "relaxed" && members.some((m) => m.op.load > 0)) {
       const steps = Array.from({ length: RELAXED_REACH / RELAXED_STEP + 1 }, (_, i) => upper - i * RELAXED_STEP);
-      const inWindow = (c: number) => windowStart === undefined || members.every(({ op, off }) => op.load === 0 || c + off >= windowStart);
-      for (const c of [...new Set([...candidates, ...steps])].filter((c) => c <= upper && c >= lower && inWindow(c)).sort((a, b) => b - a)) {
-        const calm = headroom(all, members.map(({ op, off }) => ({ start: c + off, end: c + off + op.dur, load: op.load }))) ? tryAt(c) : undefined;
+      const inWindow = (c: number) =>
+        windowStart === undefined || members.every(({ op, off }) => op.load === 0 || c + off >= windowStart);
+      for (const c of [...new Set([...candidates, ...steps])]
+        .filter((c) => c <= upper && c >= lower && inWindow(c))
+        .sort((a, b) => b - a)) {
+        const calm = headroom(
+          all,
+          members.map(({ op, off }) => ({ start: c + off, end: c + off + op.dur, load: op.load })),
+        )
+          ? tryAt(c)
+          : undefined;
         if (calm) {
           fit = calm;
           break;
@@ -656,7 +826,12 @@ function heads(ops: Map<string, Op>): Map<string, number> {
 }
 
 /** Whether [start, end) fits the cook and every pool the op needs, given what's placed. */
-function free(placed: readonly Placed[], start: number, end: number, op: { readonly load: number; readonly needs: readonly Need[] }): boolean {
+function free(
+  placed: readonly Placed[],
+  start: number,
+  end: number,
+  op: { readonly load: number; readonly needs: readonly Need[] },
+): boolean {
   if (end <= start) return true;
   const over = placed.filter((x) => x.start < end && x.end > start && x.end > x.start);
   if (!over.length) return true;
@@ -665,7 +840,10 @@ function free(placed: readonly Placed[], start: number, end: number, op: { reado
     const at = over.filter((x) => x.start <= t && x.end > t);
     if (op.load > 0 && at.reduce((s, x) => s + x.load, 0) + op.load > 100) return false;
     for (const need of op.needs) {
-      const used = at.reduce((s, x) => s + x.needs.filter((n) => n.lane === need.lane).reduce((a, n) => a + n.units, 0), 0);
+      const used = at.reduce(
+        (s, x) => s + x.needs.filter((n) => n.lane === need.lane).reduce((a, n) => a + n.units, 0),
+        0,
+      );
       if (used + need.units > need.capacity) return false;
     }
   }
@@ -692,7 +870,21 @@ interface Slice {
 }
 
 const slicesOf = (placed: readonly Placed[], lane: string, item: number): Slice[] =>
-  placed.flatMap((p) => (p.end > p.start ? p.heat.filter((h) => h.lane === lane && h.item === item).map((h) => ({ path: p.path, start: p.start, end: p.end, units: h.units, state: h.state, sets: h.sets, lead: h.lead })) : []));
+  placed.flatMap((p) =>
+    p.end > p.start
+      ? p.heat
+          .filter((h) => h.lane === lane && h.item === item)
+          .map((h) => ({
+            path: p.path,
+            start: p.start,
+            end: p.end,
+            units: h.units,
+            state: h.state,
+            sets: h.sets,
+            lead: h.lead,
+          }))
+      : [],
+  );
 
 /**
  * Problems on one item: over capacity, two states at once, and runs of a state that nothing heats it
@@ -701,13 +893,16 @@ const slicesOf = (placed: readonly Placed[], lane: string, item: number): Slice[
  */
 function itemProblems(slices: readonly Slice[], holds: number, name: string, reserve: boolean): string[] {
   const out: string[] = [];
-  const order = [...slices].sort((a, b) => a.start - b.start || Number(b.sets) - Number(a.sets) || cmpStr(a.path, b.path));
+  const order = [...slices].sort(
+    (a, b) => a.start - b.start || Number(b.sets) - Number(a.sets) || cmpStr(a.path, b.path),
+  );
   let state: string | undefined;
   order.forEach((t, i) => {
     const at = order.slice(0, i).filter((x) => x.end > t.start);
     if (at.reduce((s, x) => s + x.units, 0) + t.units > holds) out.push(`${t.path}: over-books the ${name}`);
     const clash = at.find((x) => x.state !== t.state);
-    if (clash) out.push(`${t.path}: needs the ${name} at ${setting(t.state)} while ${clash.path} needs ${setting(clash.state)}`);
+    if (clash)
+      out.push(`${t.path}: needs the ${name} at ${setting(t.state)} while ${clash.path} needs ${setting(clash.state)}`);
     if (t.state === state) return;
     state = t.state;
     if (t.sets) return;
@@ -721,7 +916,12 @@ function itemProblems(slices: readonly Slice[], holds: number, name: string, res
 }
 
 /** Binds each heat need to the first item where the task fits, given what's placed; undefined if one doesn't fit anywhere. */
-function bindHeat(placed: readonly Placed[], at: { readonly path: string; readonly start: number; readonly end: number }, needs: readonly HeatNeed[], stateful: StatefulLanes): Heat[] | undefined {
+function bindHeat(
+  placed: readonly Placed[],
+  at: { readonly path: string; readonly start: number; readonly end: number },
+  needs: readonly HeatNeed[],
+  stateful: StatefulLanes,
+): Heat[] | undefined {
   const out: Heat[] = [];
   for (const need of needs) {
     const lane = stateful.get(need.lane)!;
@@ -733,7 +933,14 @@ function bindHeat(placed: readonly Placed[], at: { readonly path: string; readon
       return !itemProblems([...others, me], holds, need.lane, true).length;
     });
     if (item < 0) return undefined;
-    out.push({ lane: need.lane, item, state: need.state, sets: need.sets, units: need.exclusive ? lane.items[item]! : need.units, lead: need.lead });
+    out.push({
+      lane: need.lane,
+      item,
+      state: need.state,
+      sets: need.sets,
+      units: need.exclusive ? lane.items[item]! : need.units,
+      lead: need.lead,
+    });
   }
   return out;
 }
@@ -744,14 +951,24 @@ function preheats(placed: readonly Placed[], stateful: StatefulLanes): Placed[] 
   for (const [lane, { items, preheat }] of stateful) {
     items.forEach((holds, item) => {
       const name = resourceOf({ lane, item }, stateful);
-      const order = slicesOf(placed, lane, item).sort((a, b) => a.start - b.start || Number(b.sets) - Number(a.sets) || cmpStr(a.path, b.path));
+      const order = slicesOf(placed, lane, item).sort(
+        (a, b) => a.start - b.start || Number(b.sets) - Number(a.sets) || cmpStr(a.path, b.path),
+      );
       let state: string | undefined;
       let n = 0;
       for (const t of order) {
         if (t.state === state) continue;
         state = t.state;
         if (t.sets) continue;
-        out.push({ path: `preheat@${name}${++n > 1 ? `#${n}` : ""}`, start: t.start - preheat.typ, end: t.start, load: 0, needs: [], heat: [{ lane, item, state: t.state, sets: true, units: holds, lead: preheat.typ }], inferred: { range: rangeOf(preheat) } });
+        out.push({
+          path: `preheat@${name}${++n > 1 ? `#${n}` : ""}`,
+          start: t.start - preheat.typ,
+          end: t.start,
+          load: 0,
+          needs: [],
+          heat: [{ lane, item, state: t.state, sets: true, units: holds, lead: preheat.typ }],
+          inferred: { range: rangeOf(preheat) },
+        });
       }
     });
   }
@@ -769,7 +986,8 @@ function headroom(placed: readonly Placed[], added: readonly Span[]): boolean {
   return true;
 }
 
-const loadIn = (tasks: readonly Span[], a: number, b: number) => tasks.reduce((s, t) => s + t.load * Math.max(0, Math.min(b, t.end) - Math.max(a, t.start)), 0);
+const loadIn = (tasks: readonly Span[], a: number, b: number) =>
+  tasks.reduce((s, t) => s + t.load * Math.max(0, Math.min(b, t.end) - Math.max(a, t.start)), 0);
 
 // ---- goals and validation ----
 
@@ -794,7 +1012,12 @@ function measure(ops: Map<string, Op>, placed: readonly Placed[]): Goals {
 /** Hard-constraint violations: order, waits beyond storage (or beyond what a no-wait group forces), outputs not ready by T, over-booked resources, and stateful items at the wrong state. */
 const IMPUTED_NOTE = " (imputed: no storage limit is written; set one on the recipe)";
 
-function validate(ops: Map<string, Op>, placed: readonly Placed[], forced: ReadonlyMap<string, number>, stateful: StatefulLanes): string[] {
+function validate(
+  ops: Map<string, Op>,
+  placed: readonly Placed[],
+  forced: ReadonlyMap<string, number>,
+  stateful: StatefulLanes,
+): string[] {
   const at = new Map(placed.map((p) => [p.path, p]));
   const out: string[] = [];
   for (const op of ops.values()) {
@@ -803,11 +1026,17 @@ function validate(ops: Map<string, Op>, placed: readonly Placed[], forced: Reado
       const wait = at.get(s.op)!.start - me.end;
       const allowed = s.max === undefined ? undefined : Math.max(s.max, forced.get(`${op.x.path}→${s.op}`) ?? 0);
       if (wait < 0) out.push(`${s.op} starts before ${op.x.path} ends`);
-      else if (allowed !== undefined && wait > allowed) out.push(`${op.x.path}: waits ${fmt(wait)} for ${s.op}, but keeps ${fmt(s.max!)}${s.imputed ? IMPUTED_NOTE : ""}`);
+      else if (allowed !== undefined && wait > allowed)
+        out.push(
+          `${op.x.path}: waits ${fmt(wait)} for ${s.op}, but keeps ${fmt(s.max!)}${s.imputed ? IMPUTED_NOTE : ""}`,
+        );
     }
     if (op.deadline) {
       if (me.end > 0) out.push(`${op.x.path}: ends after serving`);
-      else if (op.deadline.max !== undefined && -me.end > op.deadline.max) out.push(`${op.x.path}: ready ${fmt(-me.end)} before serving, but keeps ${fmt(op.deadline.max)}${op.deadline.imputed ? IMPUTED_NOTE : ""}`);
+      else if (op.deadline.max !== undefined && -me.end > op.deadline.max)
+        out.push(
+          `${op.x.path}: ready ${fmt(-me.end)} before serving, but keeps ${fmt(op.deadline.max)}${op.deadline.imputed ? IMPUTED_NOTE : ""}`,
+        );
     }
   }
   // Loads only rise when a task starts, so checking each task against those that started before it covers every instant.
@@ -816,13 +1045,20 @@ function validate(ops: Map<string, Op>, placed: readonly Placed[], forced: Reado
     if (!free(order.slice(0, i), p.start, p.end, p)) out.push(`${p.path}: over-books the cook or equipment`);
   });
   for (const [lane, { items }] of stateful) {
-    items.forEach((holds, item) => out.push(...itemProblems(slicesOf(placed, lane, item), holds, resourceOf({ lane, item }, stateful), false)));
+    items.forEach((holds, item) =>
+      out.push(...itemProblems(slicesOf(placed, lane, item), holds, resourceOf({ lane, item }, stateful), false)),
+    );
   }
   return out;
 }
 
 /** Checks a timeline (e.g. one shifted or edited by hand) against the hard constraints. */
-export function validateTimeline(exp: Expansion, lib: Library, timeline: Timeline, opts: ScheduleOptions = {}): string[] {
+export function validateTimeline(
+  exp: Expansion,
+  lib: Library,
+  timeline: Timeline,
+  opts: ScheduleOptions = {},
+): string[] {
   const stateful = statefulLanes(opts);
   const ops = buildOps(exp, lib, opts, stateful, []);
   const forced = new Map<string, number>();
@@ -840,7 +1076,14 @@ export function validateTimeline(exp: Expansion, lib: Library, timeline: Timelin
         })
       : (op?.heat ?? []).map((h) => {
           const item = itemOf(h.lane, t.resources);
-          return { lane: h.lane, item, state: h.state, sets: h.sets, units: h.exclusive ? holdsOf(h.lane, item) : h.units, lead: h.lead };
+          return {
+            lane: h.lane,
+            item,
+            state: h.state,
+            sets: h.sets,
+            units: h.exclusive ? holdsOf(h.lane, item) : h.units,
+            lead: h.lead,
+          };
         });
     return { path: t.node, start: t.start, end: t.end, load: t.load, needs: op?.needs ?? [], heat };
   });

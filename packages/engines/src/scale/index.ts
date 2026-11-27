@@ -65,12 +65,10 @@ export function panAreaScale(source: RoundPanSet, target: RoundPanSet, requested
   const diameterRatio = quantityRatio(parseQuantity(target.diameter), parseQuantity(source.diameter));
   if (!diameterRatio || cmp(diameterRatio, ZERO) <= 0) throw new Error("pan diameters must be positive and comparable");
   const requested = quantityRatio(parseQuantity(requestedScale), parseQuantity("1"));
-  if (!requested || cmp(requested, ZERO) <= 0) throw new Error(`requested scale must be a positive dimensionless quantity: ${requestedScale}`);
+  if (!requested || cmp(requested, ZERO) <= 0)
+    throw new Error(`requested scale must be a positive dimensionless quantity: ${requestedScale}`);
 
-  const factor = mul(
-    rat(panCount(target.count), panCount(source.count)),
-    mul(diameterRatio, diameterRatio),
-  );
+  const factor = mul(rat(panCount(target.count), panCount(source.count)), mul(diameterRatio, diameterRatio));
   const size = (d: string) => {
     const t = parseQuantity(d).terms[0]!;
     return t.unit === "[in_i]" && !t.hi ? `${displayRational(t.lo)}-inch` : displayQuantity(parseQuantity(d));
@@ -99,9 +97,16 @@ interface Acc {
  * With a library, one Product's amounts in different dimensions merge through its conversion facts.
  */
 export function shoppingList(exp: Expansion, lib?: Library): ShoppingList {
-  const groups = new Map<string, { terms: Term[]; parts: { path: string; qty: string }[]; unq: { path: string; text: string }[] }>();
+  const groups = new Map<
+    string,
+    { terms: Term[]; parts: { path: string; qty: string }[]; unq: { path: string; text: string }[] }
+  >();
   const add1 = (product: string, path: string, q: Quantity | undefined, text?: string) => {
-    const g = groups.get(product) ?? { terms: [] as Term[], parts: [] as { path: string; qty: string }[], unq: [] as { path: string; text: string }[] };
+    const g = groups.get(product) ?? {
+      terms: [] as Term[],
+      parts: [] as { path: string; qty: string }[],
+      unq: [] as { path: string; text: string }[],
+    };
     groups.set(product, g);
     if (!q) {
       g.unq.push({ path, text: text ?? "to taste" });
@@ -116,8 +121,13 @@ export function shoppingList(exp: Expansion, lib?: Library): ShoppingList {
     if (d.reason !== "optional") continue;
     if (d.node.kind === "choice") {
       const opt = d.node.options[d.node.default];
-      optional.push({ path: d.path, ...(opt?.product ? { product: opt.product } : {}), ...(opt && "qty_text" in opt && opt.qty_text ? { text: opt.qty_text } : {}) });
-    } else if (d.node.kind === "input" || d.node.kind === "use") optional.push({ path: d.path, product: d.node.product });
+      optional.push({
+        path: d.path,
+        ...(opt?.product ? { product: opt.product } : {}),
+        ...(opt && "qty_text" in opt && opt.qty_text ? { text: opt.qty_text } : {}),
+      });
+    } else if (d.node.kind === "input" || d.node.kind === "use")
+      optional.push({ path: d.path, product: d.node.product });
   }
   const lines = [...groups.entries()]
     .map(([product, g]) => {
@@ -136,7 +146,9 @@ type Facts = Parameters<typeof convertQuantity>[2];
 /** The total in the biggest purchase unit that wastes at most one of the smallest (6 sticks, not 2 lb, for 5½ sticks). */
 function inPurchaseUnits(terms: readonly Term[], units: readonly string[], facts: Facts): string | undefined {
   const totals = units.flatMap((unit) => {
-    let lo = ZERO, hi = ZERO, approx = false;
+    let lo = ZERO,
+      hi = ZERO,
+      approx = false;
     for (const t of terms) {
       const c = convertQuantity({ terms: [t] }, { terms: [{ approx: false, lo: rat(1), unit }] }, facts)?.terms[0];
       if (!c) return [];
@@ -178,12 +190,15 @@ function merged(terms: readonly Term[], facts: Facts): readonly Term[] {
   for (const key of [...keys].sort((a, b) => count(b) - count(a))) {
     const like = { terms: [terms.find((t) => measureKey(t) === key)!] };
     const out = terms.map((t) => (measureKey(t) === key ? t : convertQuantity({ terms: [t] }, like, facts)?.terms[0]));
-    if (out.every((t) => t !== undefined)) return out as Term[];
+    if (out.every((t) => t !== undefined)) return out;
   }
   return terms;
 }
 
-function visitNode(n: XNode, add1: (product: string, path: string, q: Quantity | undefined, text?: string) => void): void {
+function visitNode(
+  n: XNode,
+  add1: (product: string, path: string, q: Quantity | undefined, text?: string) => void,
+): void {
   const node = n.node;
   if (node.kind === "input") {
     if (node.utility || n.boundFrom) return;
@@ -213,8 +228,14 @@ function formatBuy(unit: string | undefined, lo: Rational, exact: Rational, appr
   const def = unit && !isNamedUnit(unit) ? unitDef(unit) : undefined;
   const buy = ceil(exact);
   const name = def
-    ? cmp(buy, rat(1)) > 0 ? def.plural : def.singular
-    : unit ? (cmp(buy, rat(1)) > 0 ? pluralizeNamed(unit.slice(1, -1)) : unit.slice(1, -1)) : "";
+    ? cmp(buy, rat(1)) > 0
+      ? def.plural
+      : def.singular
+    : unit
+      ? cmp(buy, rat(1)) > 0
+        ? pluralizeNamed(unit.slice(1, -1))
+        : unit.slice(1, -1)
+      : "";
   const show = (r: Rational) => displayRational(approx ? roundKitchen(r) : r);
   const need = cmp(lo, exact) === 0 ? show(exact) : `${show(lo)}–${show(exact)}`;
   const note = cmp(buy, exact) === 0 && cmp(lo, exact) === 0 ? "" : ` (need ${approx ? "about " : ""}${need})`;

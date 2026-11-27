@@ -1,5 +1,25 @@
-import { type Implementation, type Node, type Quantity, type StorageEntry, contentId, displayQuantity, displayScale, parseQuantity, parseRate } from "@honestonions/recipe-schema";
-import { type Expansion, type Library, type XNode, allergens, dependents, pinLabel, productName, topoOrder, upstream } from "../core/index.ts";
+import {
+  type Implementation,
+  type Node,
+  type Quantity,
+  type StorageEntry,
+  contentId,
+  displayQuantity,
+  displayScale,
+  parseQuantity,
+  parseRate,
+} from "@honestonions/recipe-schema";
+import {
+  type Expansion,
+  type Library,
+  type XNode,
+  allergens,
+  dependents,
+  pinLabel,
+  productName,
+  topoOrder,
+  upstream,
+} from "../core/index.ts";
 import { type ShoppingList, shoppingList } from "../scale/index.ts";
 
 const rateText = (q: string) => {
@@ -8,7 +28,13 @@ const rateText = (q: string) => {
 };
 
 const qtyText = (q: string | Quantity | undefined) =>
-  q === undefined ? "" : typeof q === "string" ? (q.startsWith("$") || q === "remainder" ? q : (rateText(q) ?? displayQuantity(parseQuantity(q)))) : displayQuantity(q);
+  q === undefined
+    ? ""
+    : typeof q === "string"
+      ? q.startsWith("$") || q === "remainder"
+        ? q
+        : (rateText(q) ?? displayQuantity(parseQuantity(q)))
+      : displayQuantity(q);
 
 /** Fills "{id}" placeholders with Product names (inputs, uses, choices) or state values. */
 export function fillText(
@@ -21,7 +47,7 @@ export function fillText(
 ): string {
   const byId = new Map(impl.nodes.map((n) => [n.id, n]));
   return text.replace(/\{([a-z0-9_-]+)\}/g, (whole, id: string) => {
-    if (state[id] !== undefined) return state[id]!;
+    if (state[id] !== undefined) return state[id];
     const n = byId.get(id);
     if (!n) return whole;
     const amount = amountOf(id);
@@ -39,9 +65,17 @@ export function fillText(
 function attentionText(a: NonNullable<Extract<Node, { kind: "op" }>["time"]>["attention"]): string {
   if (typeof a === "string") return a;
   const how = [
-    a.poll_every ? `check every ${qtyText(a.poll_every)}` : a.polls === "1" ? "check once" : a.polls ? `check ${qtyText(a.polls)} times` : "",
+    a.poll_every
+      ? `check every ${qtyText(a.poll_every)}`
+      : a.polls === "1"
+        ? "check once"
+        : a.polls
+          ? `check ${qtyText(a.polls)} times`
+          : "",
     a.poll_cost ? `${qtyText(a.poll_cost)} ${a.poll_every || a.polls ? "each" : "per check"}` : "",
-  ].filter(Boolean).join(", ");
+  ]
+    .filter(Boolean)
+    .join(", ");
   return how ? `${a.class}: ${how}` : a.class;
 }
 
@@ -53,8 +87,14 @@ function timeText(node: Node, state: Readonly<Record<string, string>> = {}): str
   if (typeof t.duration === "string") d = qtyText(t.duration);
   else if (t.duration) {
     const by = t.duration["by"];
-    const picked = by !== undefined && state[by] !== undefined ? t.duration[state[by]!] : undefined;
-    d = picked !== undefined ? qtyText(picked) : Object.entries(t.duration).filter(([k]) => k !== "by" && k !== "per").map(([k, v]) => `${k} ${qtyText(v)}`).join(", ");
+    const picked = by !== undefined && state[by] !== undefined ? t.duration[state[by]] : undefined;
+    d =
+      picked !== undefined
+        ? qtyText(picked)
+        : Object.entries(t.duration)
+            .filter(([k]) => k !== "by" && k !== "per")
+            .map(([k, v]) => `${k} ${qtyText(v)}`)
+            .join(", ");
     if (t.duration["per"] !== undefined) d += ` per ${qtyText(t.duration["per"])}`;
   }
   return ` [${[d, att].filter(Boolean).join("; ")}]`;
@@ -66,11 +106,15 @@ function endpointText(node: Node): string | undefined {
   if (!ep) return undefined;
   // A measurable may be a table by a state param ({ by: "doneness", "medium-rare": "125 [degF]", ... }).
   const m = ep.measurable;
-  const measurable = typeof m === "string"
-    ? qtyText(m)
-    : m
-      ? Object.entries(m).filter(([k]) => k !== "by").map(([k, v]) => `${qtyText(v)} for ${k}`).join(" or ")
-      : "";
+  const measurable =
+    typeof m === "string"
+      ? qtyText(m)
+      : m
+        ? Object.entries(m)
+            .filter(([k]) => k !== "by")
+            .map(([k, v]) => `${qtyText(v)} for ${k}`)
+            .join(" or ")
+        : "";
   return "until " + [measurable, ep.sensory ?? ""].filter(Boolean).join("; ");
 }
 
@@ -78,11 +122,23 @@ function endpointText(node: Node): string | undefined {
 export function renderImplementation(impl: Implementation, lib: Library): string {
   const L: string[] = [`## ${impl.name ?? impl.id}  (${impl.id})`, `   ${contentId(impl)}`];
   if (impl.maturity) L.push(`   maturity: ${impl.maturity}`);
-  for (const p of impl.produces) L.push(`   makes: ${productName(lib, p.product)}${p.qty ? " — " + qtyText(p.qty) : ""}`);
+  for (const p of impl.produces)
+    L.push(`   makes: ${productName(lib, p.product)}${p.qty ? " — " + qtyText(p.qty) : ""}`);
   if (impl.tags?.length) L.push(`   tags: ${impl.tags.join(", ")}`);
-  if (Object.keys(impl.params).length) L.push("   params: " + Object.entries(impl.params).map(([k, p]) => `${k}=${p.kind === "state" ? p.default : qtyText(p.default)}`).join(", "));
+  if (Object.keys(impl.params).length)
+    L.push(
+      "   params: " +
+        Object.entries(impl.params)
+          .map(([k, p]) => `${k}=${p.kind === "state" ? p.default : qtyText(p.default)}`)
+          .join(", "),
+    );
   if (impl.applies) {
-    L.push("   applies: " + Object.entries(impl.applies).map(([k, b]) => `${k}${b.min ? " ≥ " + qtyText(b.min) : ""}${b.max ? " ≤ " + qtyText(b.max) : ""}`).join("; "));
+    L.push(
+      "   applies: " +
+        Object.entries(impl.applies)
+          .map(([k, b]) => `${k}${b.min ? " ≥ " + qtyText(b.min) : ""}${b.max ? " ≤ " + qtyText(b.max) : ""}`)
+          .join("; "),
+    );
   }
   if (impl.maturity === "L0") {
     L.push("   raw ingredient lines:");
@@ -92,13 +148,22 @@ export function renderImplementation(impl: Implementation, lib: Library): string
     for (const n of impl.nodes) {
       const opt = n.optional ? " (optional)" : "";
       if (n.kind === "input") {
-        L.push(n.open ? `     - (open) ${productName(lib, n.product)}${opt}` : `     - ${qtyText(n.qty)} ${productName(lib, n.product)}${n.utility ? " (utility)" : ""}${opt}`);
+        L.push(
+          n.open
+            ? `     - (open) ${productName(lib, n.product)}${opt}`
+            : `     - ${qtyText(n.qty)} ${productName(lib, n.product)}${n.utility ? " (utility)" : ""}${opt}`,
+        );
       } else if (n.kind === "use") {
         const st = n.state ? ` [${Object.values(n.state).join(", ")}]` : "";
-        L.push(`     - ${qtyText(n.qty)} ${productName(lib, n.product)}${st}${n.step ? ` (in whole batches of ${qtyText(n.step)})` : ""} → ${pinLabel(n.select)} (${n.measured} transform)${opt}`);
+        L.push(
+          `     - ${qtyText(n.qty)} ${productName(lib, n.product)}${st}${n.step ? ` (in whole batches of ${qtyText(n.step)})` : ""} → ${pinLabel(n.select)} (${n.measured} transform)${opt}`,
+        );
       } else if (n.kind === "choice") {
         const opts = Object.entries(n.options)
-          .map(([k, o]) => `${k}${o.qty ? " " + qtyText(o.qty) : "qty_text" in o && o.qty_text ? " " + o.qty_text : ""}${"select" in o ? ` → ${pinLabel(o.select)}` : ""}`)
+          .map(
+            ([k, o]) =>
+              `${k}${o.qty ? " " + qtyText(o.qty) : "qty_text" in o && o.qty_text ? " " + o.qty_text : ""}${"select" in o ? ` → ${pinLabel(o.select)}` : ""}`,
+          )
           .join(" | ");
         L.push(`     - choose ${n.id}${opt}: ${opts} (default ${n.default})`);
       }
@@ -108,8 +173,19 @@ export function renderImplementation(impl: Implementation, lib: Library): string
   let i = 0;
   for (const n of topoOrder(impl.nodes)) {
     if (n.kind !== "op") continue;
-    const extra = [n.when ? `only if ${Object.entries(n.when).map(([k, v]) => `${k} ∈ ${[v].flat().join("/")}`).join(", ")}` : "", ...controlText(n.kind === "op" ? n.control : undefined), endpointText(n), storageText(n.storage)].filter(Boolean);
-    L.push(`     ${String(++i).padStart(2)}. ${fillText(n.text, impl, lib)}${timeText(n)}${n.optional ? " (optional)" : ""}`);
+    const extra = [
+      n.when
+        ? `only if ${Object.entries(n.when)
+            .map(([k, v]) => `${k} ∈ ${[v].flat().join("/")}`)
+            .join(", ")}`
+        : "",
+      ...controlText(n.control),
+      endpointText(n),
+      storageText(n.storage),
+    ].filter(Boolean);
+    L.push(
+      `     ${String(++i).padStart(2)}. ${fillText(n.text, impl, lib)}${timeText(n)}${n.optional ? " (optional)" : ""}`,
+    );
     for (const e of extra) L.push(`         ${e}`);
   }
   for (const [port, out] of Object.entries(impl.outputs)) {
@@ -120,17 +196,27 @@ export function renderImplementation(impl: Implementation, lib: Library): string
 }
 
 /** Control edges, for a reader: list order alone hides them (a step listed late may start early). */
-function controlText(control: readonly ({ type: "start-when"; from: string; offset?: string | undefined; note?: string | undefined } | { type: "finish-together"; with: string })[] | undefined): string[] {
+function controlText(
+  control:
+    | readonly (
+        | { type: "start-when"; from: string; offset?: string | undefined; note?: string | undefined }
+        | { type: "finish-together"; with: string }
+      )[]
+    | undefined,
+): string[] {
   return (control ?? []).map((c) =>
     c.type === "start-when"
       ? `⇢ starts ${c.offset ? `${displayQuantity(parseQuantity(c.offset))} after` : "when"} ${c.from} starts${c.note ? ` ("${c.note}")` : ""}`
-      : `⇉ finishes together with ${c.with}`);
+      : `⇉ finishes together with ${c.with}`,
+  );
 }
 
 function storageText(storage: readonly StorageEntry[] | undefined): string {
   return (storage ?? [])
     .map((s) => {
-      const steps = [s.enter ? `in: ${s.enter.technique}` : "", s.exit ? `out: ${s.exit.technique}` : ""].filter(Boolean).join(", ");
+      const steps = [s.enter ? `in: ${s.enter.technique}` : "", s.exit ? `out: ${s.exit.technique}` : ""]
+        .filter(Boolean)
+        .join(", ");
       return `keeps ${s.max ? "≤ " + qtyText(s.max) : "(no limit given)"}${s.condition ? " " + s.condition : ""}${steps ? ` [${steps}]` : ""}`;
     })
     .join("; ");
@@ -138,26 +224,38 @@ function storageText(storage: readonly StorageEntry[] | undefined): string {
 
 /** The whole expanded recipe graph as one flat sequence, labelled by sub-recipe. */
 export function renderExpansion(exp: Expansion, lib: Library): string {
-  const L: string[] = [`# ${lib.implementations.get(exp.root)?.name ?? exp.root} — expanded (scale ${displayScale(exp.factor)})`];
-  if (exp.rounded) L.push(`  ${exp.rounded.param}: asked ${displayQuantity(exp.rounded.asked)}, makes ${displayQuantity(exp.rounded.made)} (whole batches only)`);
+  const L: string[] = [
+    `# ${lib.implementations.get(exp.root)?.name ?? exp.root} — expanded (scale ${displayScale(exp.factor)})`,
+  ];
+  if (exp.rounded)
+    L.push(
+      `  ${exp.rounded.param}: asked ${displayQuantity(exp.rounded.asked)}, makes ${displayQuantity(exp.rounded.made)} (whole batches only)`,
+    );
   if (exp.selections.length) {
     L.push("", "sub-recipe choices:");
     for (const s of exp.selections) {
       const tag = s.override ? " (what-if override)" : "";
-      const made = s.made ? ` (makes ${displayQuantity(s.made)}${s.surplus ? `; ${displayQuantity(s.surplus)} over` : ""})` : "";
+      const made = s.made
+        ? ` (makes ${displayQuantity(s.made)}${s.surplus ? `; ${displayQuantity(s.surplus)} over` : ""})`
+        : "";
       const batch = s.batch ? ` (from ${s.batch})` : "";
-      L.push(`  ${s.at}${s.option ? `:${s.option}` : ""}: ${productName(lib, s.product)}${Object.keys(s.state).length ? ` [${Object.values(s.state).join(", ")}]` : ""}, ${displayQuantity(s.demand)} (${s.measured}) → ${s.impl}${made}${batch}${tag}${s.problems.length ? `\n      problems: ${s.problems.join("; ")}` : ""}`);
+      L.push(
+        `  ${s.at}${s.option ? `:${s.option}` : ""}: ${productName(lib, s.product)}${Object.keys(s.state).length ? ` [${Object.values(s.state).join(", ")}]` : ""}, ${displayQuantity(s.demand)} (${s.measured}) → ${s.impl}${made}${batch}${tag}${s.problems.length ? `\n      problems: ${s.problems.join("; ")}` : ""}`,
+      );
     }
   }
   if (exp.batches.length) {
     L.push("", "shared batches:");
     for (const b of exp.batches) {
-      L.push(`  ${b.path}: ${productName(lib, b.product)}, ${displayQuantity(b.made)}, for ${b.members.map((m) => `${m.path}${Object.keys(m.state).length ? ` [${Object.values(m.state).join(", ")}]` : ""} (${displayQuantity(m.demand)})`).join(", ")}`);
+      L.push(
+        `  ${b.path}: ${productName(lib, b.product)}, ${displayQuantity(b.made)}, for ${b.members.map((m) => `${m.path}${Object.keys(m.state).length ? ` [${Object.values(m.state).join(", ")}]` : ""} (${displayQuantity(m.demand)})`).join(", ")}`,
+      );
     }
   }
   if (exp.decisions.length) {
     L.push("", "decisions:");
-    for (const d of exp.decisions) L.push(`  ${d.path} = ${d.option} (${d.by}${d.ambiguous ? ", ambiguous: ask" : ""}) of ${d.options.join(" | ")}`);
+    for (const d of exp.decisions)
+      L.push(`  ${d.path} = ${d.option} (${d.by}${d.ambiguous ? ", ambiguous: ask" : ""}) of ${d.options.join(" | ")}`);
   }
   const root = lib.implementations.get(exp.root);
   if (root && root.produces.length > 1) {
@@ -165,7 +263,10 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
     for (const p of root.produces) {
       const from = root.outputs[p.port]!.from;
       // An output from a node the recipe also draws a set amount from is what's left of it.
-      const rest = root.nodes.some((n) => "in" in n && n.in?.some((i) => typeof i !== "string" && i.from === from && i.qty && i.qty !== "remainder"));
+      const rest = root.nodes.some(
+        (n) =>
+          "in" in n && n.in?.some((i) => typeof i !== "string" && i.from === from && i.qty && i.qty !== "remainder"),
+      );
       const sel = exp.selections.find((s) => s.at === from);
       // A use's surplus is known; an op port's amount isn't recorded, so it's just "the rest".
       const left = sel ? `left over: ${sel.surplus ? displayQuantity(sel.surplus) : "none"}` : "the rest";
@@ -188,10 +289,15 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
       const e = n.inputs.find((x) => x.from === prefix + id || x.from.startsWith(`${prefix}${id}/`));
       if (e?.qty) return e.qty === "remainder" ? "the rest of the" : `${displayQuantity(e.qty)} of the`;
       const src = exp.nodes.find((x) => x.path === prefix + id);
-      return src?.qty && (src.node.kind === "input" || src.node.kind === "choice") ? displayQuantity(src.qty) : undefined;
+      return src?.qty && (src.node.kind === "input" || src.node.kind === "choice")
+        ? displayQuantity(src.qty)
+        : undefined;
     };
     const optionOf = (id: string) => exp.decisions.find((d) => d.path === prefix + id)?.option;
-    const text = n.node.kind === "op" ? fillText(n.node.text, impl, lib, n.state, amountOf, optionOf) : `discard ${n.inputs.map((e) => e.from).join(", ")}`;
+    const text =
+      n.node.kind === "op"
+        ? fillText(n.node.text, impl, lib, n.state, amountOf, optionOf)
+        : `discard ${n.inputs.map((e) => e.from).join(", ")}`;
     L.push(`  ${String(++i).padStart(2)}. ${where}${text}${timeText(n.node, n.state)}`);
     const ins = n.inputs.map((e) => edgeText(e, exp)).join(", ");
     if (ins) L.push(`      ← ${ins}`);
@@ -215,8 +321,10 @@ function splitShare(n: XNode, exp: Expansion): string | undefined {
 function edgeText(e: { from: string; qty?: Quantity | "remainder"; asNeeded?: boolean }, exp: Expansion): string {
   const src = exp.nodes.find((n) => n.path === e.from || e.from.startsWith(n.path + "."));
   let label = e.from;
-  if (src && (src.node.kind === "input" || src.node.kind === "choice" || src.batch) && src.qty) label = `${displayQuantity(src.qty)} ${e.from}`;
-  if (e.qty) label += ` (${e.qty === "remainder" ? "the rest" : displayQuantity(e.qty)}${e.asNeeded ? ", as needed" : ""})`;
+  if (src && (src.node.kind === "input" || src.node.kind === "choice" || src.batch) && src.qty)
+    label = `${displayQuantity(src.qty)} ${e.from}`;
+  if (e.qty)
+    label += ` (${e.qty === "remainder" ? "the rest" : displayQuantity(e.qty)}${e.asNeeded ? ", as needed" : ""})`;
   return label;
 }
 
@@ -231,26 +339,36 @@ export function renderShopping(list: ShoppingList, lib: Library): string {
   }
   if (list.optional.length) {
     L.push("optional (not included):");
-    for (const o of list.optional) L.push(`  - ${o.product ? productName(lib, o.product) : o.path}${o.text ? ` (${o.text})` : ""}  ← ${o.path}`);
+    for (const o of list.optional)
+      L.push(`  - ${o.product ? productName(lib, o.product) : o.path}${o.text ? ` (${o.text})` : ""}  ← ${o.path}`);
   }
   return L.join("\n");
 }
 
 export type { XNode };
 
-const containsText = (m: Map<string, string[]>, lib: Library) => [...m].map(([a, ps]) => `${a} (${ps.map((p) => productName(lib, p)).join(", ")})`).join("; ") || "no listed allergens";
+const containsText = (m: Map<string, string[]>, lib: Library) =>
+  [...m].map(([a, ps]) => `${a} (${ps.map((p) => productName(lib, p)).join(", ")})`).join("; ") ||
+  "no listed allergens";
 
 /** One pass for review: the expansion, the merged shopping list, allergens per output, and reverse deps of sub-recipe Products that outputs share. */
 export function renderReview(exp: Expansion, lib: Library): string {
   const L = [renderExpansion(exp, lib), "", renderShopping(shoppingList(exp, lib), lib), "", "allergens by output:"];
   const feeds = new Map(Object.keys(exp.outputs).map((port) => [port, upstream(exp, port)]));
-  for (const [port, paths] of feeds) L.push(`  ${port}: ${containsText(allergens(exp, lib, (p) => paths.has(p)), lib)}`);
+  for (const [port, paths] of feeds)
+    L.push(
+      `  ${port}: ${containsText(
+        allergens(exp, lib, (p) => paths.has(p)),
+        lib,
+      )}`,
+    );
   L.push(`  all: ${containsText(allergens(exp, lib), lib)}`);
   const owners = new Map<string, Set<string>>();
   for (const s of exp.selections) {
     if (s.at.startsWith("batch:")) continue;
     const set = owners.get(s.product) ?? new Set<string>();
-    for (const [port, paths] of feeds) if ([...paths].some((p) => p === s.at || p.startsWith(`${s.at}/`))) set.add(port);
+    for (const [port, paths] of feeds)
+      if ([...paths].some((p) => p === s.at || p.startsWith(`${s.at}/`))) set.add(port);
     owners.set(s.product, set);
   }
   const shared = [...owners].filter(([, o]) => o.size > 1);
@@ -258,7 +376,8 @@ export function renderReview(exp: Expansion, lib: Library): string {
     L.push("", "shared sub-recipe Products:");
     for (const [product, o] of shared) {
       L.push(`  ${productName(lib, product)} (${[...o].join(", ")}); depends on it:`);
-      for (const d of dependents(lib, product)) L.push(`    ${d.impl}  [${d.pin}]${d.via.length > 1 ? `  (via ${d.via.slice(1).join(" → ")})` : ""}`);
+      for (const d of dependents(lib, product))
+        L.push(`    ${d.impl}  [${d.pin}]${d.via.length > 1 ? `  (via ${d.via.slice(1).join(" → ")})` : ""}`);
     }
   }
   return L.join("\n");

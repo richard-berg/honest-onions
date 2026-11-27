@@ -1,8 +1,21 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { Bundle, EquipmentSnapshot, EquipmentType, EquipmentTypes, Implementation, parseStrictJson } from "@honestonions/recipe-schema";
-import { buildEquipmentRegistry, buildLibrary, canServe, equipmentIssues, resolveEquipment } from "../src/core/index.ts";
+import {
+  Bundle,
+  EquipmentSnapshot,
+  EquipmentType,
+  EquipmentTypes,
+  Implementation,
+  parseStrictJson,
+} from "@honestonions/recipe-schema";
+import {
+  buildEquipmentRegistry,
+  buildLibrary,
+  canServe,
+  equipmentIssues,
+  resolveEquipment,
+} from "../src/core/index.ts";
 
 const refDir = join(import.meta.dirname, "../../reference-data");
 const read = (path: string) => parseStrictJson(readFileSync(path, "utf8"));
@@ -11,7 +24,11 @@ const reg = buildEquipmentRegistry(types);
 const kitchen = EquipmentSnapshot.parse(read(join(refDir, "kitchens/typical-us-apartment.json")));
 
 const fixtures = join(import.meta.dirname, "../../../fixtures/recipes");
-const lib = buildLibrary(readdirSync(fixtures).filter((f) => f.endsWith(".json")).map((f) => Bundle.parse(read(join(fixtures, f)))));
+const lib = buildLibrary(
+  readdirSync(fixtures)
+    .filter((f) => f.endsWith(".json"))
+    .map((f) => Bundle.parse(read(join(fixtures, f)))),
+);
 
 describe("equipment types (#63)", () => {
   it("are consistent, and name every type the fixtures' slots use", () => {
@@ -34,8 +51,10 @@ describe("equipment types (#63)", () => {
   });
 
   it("are safe to leave by type: heat and motors aren't; the fridge, freezer, and vessels are (domain model › Unattended)", () => {
-    for (const id of ["oven", "burner", "charcoal-grill", "microwave", "waffle-iron", "stand-mixer"]) expect(reg.types.get(id)?.unattended).toBe(false);
-    for (const id of ["refrigerator", "freezer", "bowl", "wire-rack", "pressure-cooker"]) expect(reg.types.get(id)?.unattended).toBe(true);
+    for (const id of ["oven", "burner", "charcoal-grill", "microwave", "waffle-iron", "stand-mixer"])
+      expect(reg.types.get(id)?.unattended).toBe(false);
+    for (const id of ["refrigerator", "freezer", "bowl", "wire-rack", "pressure-cooker"])
+      expect(reg.types.get(id)?.unattended).toBe(true);
   });
 
   it("report inconsistencies", () => {
@@ -62,11 +81,20 @@ describe("equipment types (#63)", () => {
       id: "slots",
       produces: [{ port: "out", product: "water" }],
       params: {},
-      equipment: { a: { type: "bowl" }, b: { type: "hovercraft" }, c: { size: "large" }, d: { choice: [{ type: "hand-mixer" }, { type: "jetpack" }] } },
+      equipment: {
+        a: { type: "bowl" },
+        b: { type: "hovercraft" },
+        c: { size: "large" },
+        d: { choice: [{ type: "hand-mixer" }, { type: "jetpack" }] },
+      },
       nodes: [{ id: "op", kind: "op", technique: "x", text: "x" }],
       outputs: { out: { from: "op" } },
     });
-    expect(equipmentIssues(impl, reg)).toEqual(["slots: equipment b: unknown type hovercraft", "slots: equipment c names no type", "slots: equipment d: unknown type jetpack"]);
+    expect(equipmentIssues(impl, reg)).toEqual([
+      "slots: equipment b: unknown type hovercraft",
+      "slots: equipment c names no type",
+      "slots: equipment d: unknown type jetpack",
+    ]);
   });
 });
 
@@ -74,7 +102,13 @@ describe("equipment snapshots (#63)", () => {
   it("resolve the sample kitchen: canonical types, counts, holds, and unattended from the type", () => {
     const r = resolveEquipment(kitchen, reg);
     expect(r.issues).toEqual([]);
-    expect(r.items.find((i) => i.type === "oven")).toEqual({ type: "oven", count: 1, holds: 2, unattended: false, attributes: {} });
+    expect(r.items.find((i) => i.type === "oven")).toEqual({
+      type: "oven",
+      count: 1,
+      holds: 2,
+      unattended: false,
+      attributes: {},
+    });
     expect(r.items.find((i) => i.type === "burner")?.count).toBe(4);
     expect(r.items.find((i) => i.type === "refrigerator")).toMatchObject({ holds: "unlimited", unattended: true });
     expect(r.items.some((i) => i.type === "stand-mixer")).toBe(false);
@@ -85,13 +119,21 @@ describe("equipment snapshots (#63)", () => {
       format: "recipe-graph/0-draft",
       id: "ours",
       name: "Ours",
-      items: [{ type: "oven", unattended: true, holds: 3 }, { type: "mixing-bowl", count: 3 }, { type: "hovercraft" }, { type: "plastic-wrap" }],
+      items: [
+        { type: "oven", unattended: true, holds: 3 },
+        { type: "mixing-bowl", count: 3 },
+        { type: "hovercraft" },
+        { type: "plastic-wrap" },
+      ],
     });
     const r = resolveEquipment(snap, reg);
     expect(r.items).toEqual([
       { type: "oven", count: 1, holds: 3, unattended: true, attributes: {} },
       { type: "bowl", count: 3, holds: 1, unattended: true, attributes: {} },
     ]);
-    expect(r.issues).toEqual(["ours: unknown equipment type hovercraft", "ours: plastic-wrap is a consumable, not equipment"]);
+    expect(r.issues).toEqual([
+      "ours: unknown equipment type hovercraft",
+      "ours: plastic-wrap is a consumable, not equipment",
+    ]);
   });
 });

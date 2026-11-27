@@ -33,9 +33,12 @@ describe("quantity grammar", () => {
     expect(isCanonicalQuantity(s)).toBe(true);
   });
 
-  it.each(["0.5 [cup_us]", "2/4 [cup_us]", "1  cup", "1 [cup]", "3-2 min", ">=1-2 h", "1 1/2 [cup_us]", "4/1 g"])("rejects %s", (s) => {
-    expect(isCanonicalQuantity(s)).toBe(false);
-  });
+  it.each(["0.5 [cup_us]", "2/4 [cup_us]", "1  cup", "1 [cup]", "3-2 min", ">=1-2 h", "1 1/2 [cup_us]", "4/1 g"])(
+    "rejects %s",
+    (s) => {
+      expect(isCanonicalQuantity(s)).toBe(false);
+    },
+  );
 
   // Only a temperature may be negative (operator, 2026-11-01, #126); an amount below zero is an authoring error.
   it.each(["-5 g", "-1", "-1/2 [cup_us]", "-5 min", "-0 Cel", "-15--18 Cel", "--5 Cel"])("rejects negative %s", (s) => {
@@ -55,7 +58,10 @@ describe("quantity grammar", () => {
     expect(quantityRatio(parseQuantity("1 [lb_av]"), parseQuantity("16 [oz_av]"))).toEqual({ n: 1n, d: 1n });
     expect(quantityRatio(parseQuantity("1 [cup_us]"), parseQuantity("1 g"))).toBeUndefined();
     const sum = quantityToBase(parseQuantity("1 [cup_us] + 2 [tbs_us]")).get("volume")!;
-    expect(quantityRatio({ terms: [{ approx: false, lo: sum, unit: "mL" }] }, parseQuantity("9/8 [cup_us]"))).toEqual({ n: 1n, d: 1n });
+    expect(quantityRatio({ terms: [{ approx: false, lo: sum, unit: "mL" }] }, parseQuantity("9/8 [cup_us]"))).toEqual({
+      n: 1n,
+      d: 1n,
+    });
   });
 
   it("displays for people", () => {

@@ -1,0 +1,67 @@
+{
+  "packages/engines/src/cli.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    }
+  },
+  "packages/engines/src/core/allergens.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "packages/engines/src/core/equipment.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "packages/engines/src/core/expand.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 43
+    }
+  },
+  "packages/engines/src/core/graph.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "packages/engines/src/core/library.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "packages/engines/src/lint/index.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "packages/engines/src/render/index.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    }
+  },
+  "packages/engines/src/scale/index.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 5
+    }
+  },
+  "packages/engines/src/schedule/index.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 67
+    }
+  },
+  "packages/recipe-schema/src/json.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "packages/recipe-schema/src/quantity.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 25
+    }
+  },
+  "packages/recipe-schema/src/rational.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
+    }
+  }
+}

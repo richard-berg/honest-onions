@@ -1,0 +1,10 @@
+pnpm-lock.yaml
+# Hand-maintained prose keeps its own layout.
+*.md
+# Golden fixtures and CC0 reference data: content, hand-laid-out, and checked by `pnpm hon check`.
+fixtures/
+packages/reference-data/
+# Written by ESLint (`--suppress-rule`, `--prune-suppressions`); the operator owns it.
+eslint-suppressions.json
+# Fixtures a brief carries for the builder to move into fixtures/ (hand-laid-out, like fixtures/).
+specs/**/*.json

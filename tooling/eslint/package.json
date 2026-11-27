@@ -1,0 +1,14 @@
+{
+  "name": "@honestonions/eslint-config",
+  "version": "0.0.0",
+  "private": true,
+  "description": "ESLint for the workspace. It has its own TypeScript 6 because typescript-eslint doesn't support TypeScript 7 yet; tsc (typecheck) stays on the root's TypeScript 7.",
+  "license": "MIT",
+  "type": "module",
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.15.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.2"
+  }
+}

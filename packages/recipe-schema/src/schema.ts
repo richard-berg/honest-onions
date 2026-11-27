@@ -5,7 +5,9 @@ import { isNamedUnit, unitDef } from "./units.ts";
 const Id = z.string().regex(/^[a-z0-9][a-z0-9_-]*$/, "ids are lowercase [a-z0-9_-]");
 const QtyStr = z.string().refine(isCanonicalQuantity, { message: "not a canonical quantity" });
 /** A quantity, or an amount per unit of a param ("1 [cup_us] per {guest}"). */
-const Amount = z.string().refine((s) => isCanonicalQuantity(s) || isCanonicalRate(s), { message: "not a canonical quantity or rate" });
+const Amount = z
+  .string()
+  .refine((s) => isCanonicalQuantity(s) || isCanonicalRate(s), { message: "not a canonical quantity or rate" });
 const ParamRef = z.string().regex(/^\$[a-z_][a-z0-9_]*$/);
 const QtyField = z.union([Amount, ParamRef]);
 const EdgeQty = z.union([Amount, z.literal("remainder")]);
@@ -31,16 +33,22 @@ const Hold = z.strictObject({
 
 const Duration = z.union([
   QtyStr,
-  z.record(z.string(), z.string()).refine(
-    (d) => Object.entries(d).every(([k, v]) => k === "by" || isCanonicalQuantity(v)),
-    { message: "duration table values must be canonical quantities" },
-  ),
+  z
+    .record(z.string(), z.string())
+    .refine((d) => Object.entries(d).every(([k, v]) => k === "by" || isCanonicalQuantity(v)), {
+      message: "duration table values must be canonical quantities",
+    }),
 ]);
 
 const Attention = z.enum(["active", "passive", "intermittent"]);
 export const MaturityLevel = z.enum(["L0", "L1", "L2", "L3"]);
 /** Polling ("stir occasionally"): a check interval or a count over the step, and the time per check. Intermittent only (graph check). */
-const Polling = z.strictObject({ class: Attention, polls: QtyStr.optional(), poll_every: QtyStr.optional(), poll_cost: QtyStr.optional() });
+const Polling = z.strictObject({
+  class: Attention,
+  polls: QtyStr.optional(),
+  poll_every: QtyStr.optional(),
+  poll_cost: QtyStr.optional(),
+});
 const Time = z.strictObject({
   attention: z.union([Attention, Polling]),
   duration: Duration.optional(),
@@ -48,7 +56,12 @@ const Time = z.strictObject({
 });
 
 /** How to move a food into or out of a storage condition (cool, then refrigerate; thaw). */
-const StorageStep = z.strictObject({ technique: Id, text: z.string(), time: Time.optional(), provenance: Provenance.optional() });
+const StorageStep = z.strictObject({
+  technique: Id,
+  text: z.string(),
+  time: Time.optional(),
+  provenance: Provenance.optional(),
+});
 
 /** Shelf life under one condition; no condition means as made, where it is. */
 const StorageEntry = z.strictObject({
@@ -107,11 +120,22 @@ const Bind = z.strictObject({ from: z.string().optional(), product: Id.optional(
 
 /** What a use resolves to: a recipe (optionally locked to a version) or something bought. */
 export const Pin = z.union([
-  z.strictObject({ implementation: Id, version: z.string().regex(/^sha-256:[0-9a-f]{64}$/).optional() }),
+  z.strictObject({
+    implementation: Id,
+    version: z
+      .string()
+      .regex(/^sha-256:[0-9a-f]{64}$/)
+      .optional(),
+  }),
   z.strictObject({ buy: z.strictObject({ sku: z.string().optional(), note: z.string().optional() }) }),
 ]);
 
-const OptionInput = z.strictObject({ product: Id, qty: QtyStr, state: State.optional(), utility: z.boolean().optional() });
+const OptionInput = z.strictObject({
+  product: Id,
+  qty: QtyStr,
+  state: State.optional(),
+  utility: z.boolean().optional(),
+});
 const PlainOption = z.strictObject({
   product: Id.optional(),
   state: State.optional(),
@@ -120,7 +144,14 @@ const PlainOption = z.strictObject({
   inputs: z.array(OptionInput).optional(),
 });
 /** An option that is a `use`: pinned like one, with its own quantity. */
-const UseOption = z.strictObject({ product: Id, state: State.optional(), qty: Amount, measured: Measured, select: Pin, bind: z.record(z.string(), Bind).optional() });
+const UseOption = z.strictObject({
+  product: Id,
+  state: State.optional(),
+  qty: Amount,
+  measured: Measured,
+  select: Pin,
+  bind: z.record(z.string(), Bind).optional(),
+});
 const ChoiceOption = z.union([UseOption, PlainOption]);
 
 const ChoiceNode = z.strictObject({
@@ -198,36 +229,47 @@ const EquipmentCount = z.string().refine((s) => parsePer(s) !== undefined || isC
   message: "equipment count must be a quantity or 'n per {unit}'",
 });
 
-export const Implementation = z.strictObject({
-  id: Id,
-  name: z.string().optional(),
-  maturity: MaturityLevel.optional(),
-  raw_ingredients: z.array(z.string().min(1)).optional(),
-  produces: z.array(z.strictObject({ port: z.string(), product: Id, state: State.optional(), qty: Amount.optional() })).min(1),
-  params: z.record(z.string(), Param),
-  applies: z.record(z.string(), z.strictObject({ min: QtyStr.optional(), max: QtyStr.optional() })).optional(),
-  tags: z.array(z.string()).optional(),
-  provenance: Provenance.optional(),
-  notes: z.array(z.string()).optional(),
-  equipment: z.record(z.string(), z.looseObject({ count: EquipmentCount.optional() })).optional(),
-  nodes: z.array(Node),
-  outputs: z.record(z.string(), Output),
-}).superRefine((impl, ctx) => {
-  if (impl.maturity !== "L0") return;
-  if (!impl.raw_ingredients?.length || impl.raw_ingredients.some((line) => !line.trim())) {
-    ctx.addIssue({ code: "custom", path: ["raw_ingredients"], message: "L0 requires non-empty unparsed ingredient lines" });
-  }
-  const orderedRawSteps = impl.nodes.every((node, index) =>
-    node.kind === "op" &&
-    !node.in?.length &&
-    (index === 0
-      ? !node.after?.length
-      : node.after?.length === 1 && node.after[0] === impl.nodes[index - 1]?.id),
-  );
-  if (!impl.nodes.length || !orderedRawSteps) {
-    ctx.addIssue({ code: "custom", path: ["nodes"], message: "L0 requires an ordered chain of op nodes without structured inputs" });
-  }
-});
+export const Implementation = z
+  .strictObject({
+    id: Id,
+    name: z.string().optional(),
+    maturity: MaturityLevel.optional(),
+    raw_ingredients: z.array(z.string().min(1)).optional(),
+    produces: z
+      .array(z.strictObject({ port: z.string(), product: Id, state: State.optional(), qty: Amount.optional() }))
+      .min(1),
+    params: z.record(z.string(), Param),
+    applies: z.record(z.string(), z.strictObject({ min: QtyStr.optional(), max: QtyStr.optional() })).optional(),
+    tags: z.array(z.string()).optional(),
+    provenance: Provenance.optional(),
+    notes: z.array(z.string()).optional(),
+    equipment: z.record(z.string(), z.looseObject({ count: EquipmentCount.optional() })).optional(),
+    nodes: z.array(Node),
+    outputs: z.record(z.string(), Output),
+  })
+  .superRefine((impl, ctx) => {
+    if (impl.maturity !== "L0") return;
+    if (!impl.raw_ingredients?.length || impl.raw_ingredients.some((line) => !line.trim())) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["raw_ingredients"],
+        message: "L0 requires non-empty unparsed ingredient lines",
+      });
+    }
+    const orderedRawSteps = impl.nodes.every(
+      (node, index) =>
+        node.kind === "op" &&
+        !node.in?.length &&
+        (index === 0 ? !node.after?.length : node.after?.length === 1 && node.after[0] === impl.nodes[index - 1]?.id),
+    );
+    if (!impl.nodes.length || !orderedRawSteps) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["nodes"],
+        message: "L0 requires an ordered chain of op nodes without structured inputs",
+      });
+    }
+  });
 
 export const Product = z.strictObject({
   id: Id,
@@ -251,7 +293,9 @@ export const Product = z.strictObject({
   /** Allergens of the bought form; a made Product's allergens come from its expanded leaves. */
   allergens: z.array(Id).optional(),
   /** Units a shopper buys it in (sticks, pounds); the shopping list picks the biggest that wastes at most one of the smallest. */
-  purchase_units: z.array(z.string().refine((u) => unitDef(u) !== undefined || isNamedUnit(u), { message: "unknown unit" })).optional(),
+  purchase_units: z
+    .array(z.string().refine((u) => unitDef(u) !== undefined || isNamedUnit(u), { message: "unknown unit" }))
+    .optional(),
   storage: Storage.optional(),
   provenance: Provenance.optional(),
 });

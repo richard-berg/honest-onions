@@ -1,4 +1,10 @@
-import { type EquipmentSnapshot, type EquipmentType, type Implementation, measureKey, parseQuantity } from "@honestonions/recipe-schema";
+import {
+  type EquipmentSnapshot,
+  type EquipmentType,
+  type Implementation,
+  measureKey,
+  parseQuantity,
+} from "@honestonions/recipe-schema";
 
 export interface EquipmentRegistry {
   /** By canonical id. */
@@ -24,12 +30,15 @@ export function buildEquipmentRegistry(types: readonly EquipmentType[]): Equipme
     }
   }
   for (const t of byId.values()) {
-    for (const s of t.satisfies ?? []) if (!byId.has(s)) issues.push(`equipment type ${t.id}: satisfies unknown type ${s}`);
+    for (const s of t.satisfies ?? [])
+      if (!byId.has(s)) issues.push(`equipment type ${t.id}: satisfies unknown type ${s}`);
     for (const k of ["preheat", "clean"] as const) {
       const q = t[k];
-      if (q !== undefined && !parseQuantity(q).terms.every((x) => measureKey(x) === "time")) issues.push(`equipment type ${t.id}: ${k} ${q} is not a duration`);
+      if (q !== undefined && !parseQuantity(q).terms.every((x) => measureKey(x) === "time"))
+        issues.push(`equipment type ${t.id}: ${k} ${q} is not a duration`);
     }
-    if (t.consumable && (t.holds !== undefined || t.preheat || t.clean)) issues.push(`equipment type ${t.id}: a consumable takes no holds, preheat, or clean`);
+    if (t.consumable && (t.holds !== undefined || t.preheat || t.clean))
+      issues.push(`equipment type ${t.id}: a consumable takes no holds, preheat, or clean`);
   }
   return { types: byId, byName, issues };
 }
@@ -55,7 +64,11 @@ export function canServe(reg: EquipmentRegistry, have: string, need: string): bo
 export function slotTypes(slot: Record<string, unknown>): string[] {
   if (typeof slot["type"] === "string") return [slot["type"]];
   const choice = slot["choice"];
-  return Array.isArray(choice) ? choice.flatMap((c) => (typeof c?.type === "string" ? [c.type as string] : [])) : [];
+  if (!Array.isArray(choice)) return [];
+  return choice.flatMap((c: unknown) => {
+    const type = typeof c === "object" && c !== null && "type" in c ? c.type : undefined;
+    return typeof type === "string" ? [type] : [];
+  });
 }
 
 /** Equipment slots whose types the registry doesn't know. */
@@ -97,7 +110,13 @@ export function resolveEquipment(snapshot: EquipmentSnapshot, reg: EquipmentRegi
       issues.push(`${snapshot.id}: ${item.type} is a consumable, not equipment`);
       continue;
     }
-    items.push({ type: t.id, count: item.count ?? 1, holds: item.holds ?? t.holds ?? 1, unattended: item.unattended ?? t.unattended, attributes: item.attributes ?? {} });
+    items.push({
+      type: t.id,
+      count: item.count ?? 1,
+      holds: item.holds ?? t.holds ?? 1,
+      unattended: item.unattended ?? t.unattended,
+      attributes: item.attributes ?? {},
+    });
   }
   return { id: snapshot.id, name: snapshot.name, items, issues };
 }

@@ -1,7 +1,22 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { Bundle, Implementation, MaturityLevel, type Implementation as RecipeImplementation, type Node, type Pin, cmp, contentId, convertQuantity, displayQuantity, displayRational, parseQuantity, parseStrictJson, quantityRatio, rat } from "@honestonions/recipe-schema";
+import {
+  Bundle,
+  Implementation,
+  MaturityLevel,
+  type Implementation as RecipeImplementation,
+  type Node,
+  type Pin,
+  cmp,
+  contentId,
+  convertQuantity,
+  displayQuantity,
+  parseQuantity,
+  parseStrictJson,
+  quantityRatio,
+  rat,
+} from "@honestonions/recipe-schema";
 import { allergens, buildLibrary, dependents, expand, graphIssues, upstream } from "../src/core/index.ts";
 import { maturitySuggestions } from "../src/lint/index.ts";
 import { lintImplementation } from "../src/lint/index.ts";
@@ -14,7 +29,10 @@ const bundles = readdirSync(dir)
   .map((f) => Bundle.parse(parseStrictJson(readFileSync(join(dir, f), "utf8"))));
 const lib = buildLibrary(bundles);
 
-const line = (exp: ReturnType<typeof expand>, product: string) => shoppingList(exp).lines.find((l) => l.product === product)?.totals.join(" + ");
+const line = (exp: ReturnType<typeof expand>, product: string) =>
+  shoppingList(exp)
+    .lines.find((l) => l.product === product)
+    ?.totals.join(" + ");
 
 describe("fixtures", () => {
   it("are structurally sound", () => {
@@ -38,10 +56,12 @@ describe("pasta: data edges, no-wait storage, and interjections", () => {
     const exp = expand(lib, impl.id);
     expect(exp.issues).toEqual([]);
     expect(exp.nodes.find((n) => n.path === "cook_pasta")?.inputs.map((e) => e.from)).toContain("heat_water");
-    expect(exp.nodes.find((n) => n.path === "brown_bacon")?.inputs.find((e) => e.from === "garlic")?.interject)
-      .toEqual({ before: "end", for: "~30 s" });
-    expect(exp.nodes.find((n) => n.path === "whisk_base")?.inputs.find((e) => e.from === "strain_bacon.fat")?.qty)
-      .toEqual(parseQuantity("1 [tbs_us]"));
+    expect(exp.nodes.find((n) => n.path === "brown_bacon")?.inputs.find((e) => e.from === "garlic")?.interject).toEqual(
+      { before: "end", for: "~30 s" },
+    );
+    expect(
+      exp.nodes.find((n) => n.path === "whisk_base")?.inputs.find((e) => e.from === "strain_bacon.fat")?.qty,
+    ).toEqual(parseQuantity("1 [tbs_us]"));
     // The fat the sauce doesn't take is a byproduct output; its amount isn't recorded, so it's "the rest".
     expect(renderExpansion(exp, lib)).toContain("fat: rendered bacon fat ← strain_bacon (the rest)");
     expect(renderExpansion(expand(lib, "menu-fall-dinner"), lib)).toMatch(/leftover_pie: .* \(left over: /);
@@ -73,7 +93,9 @@ describe("pasta: data edges, no-wait storage, and interjections", () => {
     const exp = expand(l, "sync");
     expect(exp.issues).toEqual([]);
     expect(exp.nodes.find((n) => n.path === "chicken")?.control).toEqual([{ type: "finish-together", with: "rice" }]);
-    expect(exp.nodes.find((n) => n.path === "onion")?.control).toEqual([{ type: "start-when", from: "oil", offset: "2 min" }]);
+    expect(exp.nodes.find((n) => n.path === "onion")?.control).toEqual([
+      { type: "start-when", from: "oil", offset: "2 min" },
+    ]);
     expect(renderExpansion(exp, l)).toContain("⇢ starts 2 min after oil starts");
   });
 });
@@ -84,7 +106,9 @@ describe("jollof: genuine control edges from a real source (#119)", () => {
 
   it("finishes the chicken with the rice, and starts the chicken when the rice goes in the oven", () => {
     expect(op("roast_chicken")).toMatchObject({ control: [{ type: "finish-together", with: "bake_rice" }] });
-    expect(op("salt_chicken")).toMatchObject({ control: [{ type: "start-when", from: "bake_rice", note: "while this is in the oven" }] });
+    expect(op("salt_chicken")).toMatchObject({
+      control: [{ type: "start-when", from: "bake_rice", note: "while this is in the oven" }],
+    });
     // "Once the sauce is done reducing" is the end of the simmer: a plain after, not a start-when.
     expect(op("toast_rice")).toMatchObject({ after: ["simmer_sauce"] });
     expect(op("toast_rice")).not.toHaveProperty("control");
@@ -92,8 +116,12 @@ describe("jollof: genuine control edges from a real source (#119)", () => {
     expect(lintImplementation(jollof, lib)).toEqual([]);
 
     const exp = expand(lib, jollof.id);
-    expect(exp.nodes.find((n) => n.path === "roast_chicken")?.control).toEqual([{ type: "finish-together", with: "bake_rice" }]);
-    expect(exp.nodes.find((n) => n.path === "salt_chicken")?.control).toEqual([{ type: "start-when", from: "bake_rice", note: "while this is in the oven" }]);
+    expect(exp.nodes.find((n) => n.path === "roast_chicken")?.control).toEqual([
+      { type: "finish-together", with: "bake_rice" },
+    ]);
+    expect(exp.nodes.find((n) => n.path === "salt_chicken")?.control).toEqual([
+      { type: "start-when", from: "bake_rice", note: "while this is in the oven" },
+    ]);
     const text = renderExpansion(exp, lib);
     expect(text).toContain('⇢ starts when bake_rice starts ("while this is in the oven")');
     expect(text).toContain("⇉ finishes together with bake_rice");
@@ -117,7 +145,14 @@ describe("jollof: genuine control edges from a real source (#119)", () => {
 });
 
 describe("intermittent polling (#123, #124)", () => {
-  const op = (id: string, attention: unknown, extra: object = {}) => ({ id, kind: "op", technique: "x", text: id, time: { attention }, ...extra });
+  const op = (id: string, attention: unknown, extra: object = {}) => ({
+    id,
+    kind: "op",
+    technique: "x",
+    text: id,
+    time: { attention },
+    ...extra,
+  });
   const impl = (nodes: object[], outputs: object = { out: { from: (nodes.at(-1) as { id: string }).id } }) =>
     Implementation.parse({ id: "polling", produces: [{ port: "out", product: "water" }], params: {}, nodes, outputs });
 
@@ -129,7 +164,10 @@ describe("intermittent polling (#123, #124)", () => {
   });
 
   it("accepts poll_cost and renders it; there is no load field", () => {
-    const ok = impl([op("stir", { class: "intermittent", poll_every: "2 min", poll_cost: "15 s" }), op("taste", { class: "intermittent", poll_cost: "~10 s" }, { in: ["stir"] })]);
+    const ok = impl([
+      op("stir", { class: "intermittent", poll_every: "2 min", poll_cost: "15 s" }),
+      op("taste", { class: "intermittent", poll_cost: "~10 s" }, { in: ["stir"] }),
+    ]);
     expect(graphIssues(ok)).toEqual([]);
     const card = renderImplementation(ok, lib);
     expect(card).toContain("[intermittent: check every 2 min, 15 sec each]");
@@ -145,10 +183,30 @@ describe("intermittent polling (#123, #124)", () => {
         op("count", { class: "intermittent", polls: "2 min", poll_cost: "3" }),
         op("every", { class: "intermittent", poll_every: "1 [cup_us]" }),
         op("cool", "passive", {
-          storage: [{ condition: "fridge", max: "2 d", exit: { technique: "warm", text: "warm", time: { attention: { class: "passive", polls: "1" } } } }],
+          storage: [
+            {
+              condition: "fridge",
+              max: "2 d",
+              exit: { technique: "warm", text: "warm", time: { attention: { class: "passive", polls: "1" } } },
+            },
+          ],
         }),
       ],
-      { out: { from: "cool", storage: [{ condition: "fridge", enter: { technique: "chill", text: "chill", time: { attention: { class: "active", poll_every: "5 min" } } } }] } },
+      {
+        out: {
+          from: "cool",
+          storage: [
+            {
+              condition: "fridge",
+              enter: {
+                technique: "chill",
+                text: "chill",
+                time: { attention: { class: "active", poll_every: "5 min" } },
+              },
+            },
+          ],
+        },
+      },
     );
     expect(graphIssues(bad)).toEqual([
       "polling/chop: poll_cost: only intermittent steps poll (this one is active)",
@@ -180,13 +238,16 @@ describe("marinade and batch-searing fixture", () => {
 
     // A share is a fraction of whatever the source makes: it doesn't scale with the recipe.
     const twice = expand(lib, salad.id, { params: { servings: "12 {serving}" } });
-    expect(twice.nodes.find((n) => n.path === "reserve_marinade")?.inputs).toEqual([{ from: "mix_marinade", qty: parseQuantity("50 %") }]);
+    expect(twice.nodes.find((n) => n.path === "reserve_marinade")?.inputs).toEqual([
+      { from: "mix_marinade", qty: parseQuantity("50 %") },
+    ]);
   });
 
   it("renders the batch duration rate and splits the bacon fat by edges, keeping the rest as an output", () => {
     const chili = lib.implementations.get("chili-con-carne-batched")!;
     expect(renderImplementation(chili, lib)).toContain("batch about 5 min per ¾–⅞ lb");
-    const fat = chili.nodes.flatMap((n) => ("in" in n ? (n.in ?? []) : []))
+    const fat = chili.nodes
+      .flatMap((n) => ("in" in n ? (n.in ?? []) : []))
       .filter((i) => typeof i !== "string" && i.from === "fry_bacon.fat");
     expect(fat.map((i) => typeof i !== "string" && i.qty)).toEqual(["2 [tsp_us]", "2 [tsp_us]", "3 [tbs_us]"]);
     expect(chili.outputs["fat"]).toMatchObject({ from: "fry_bacon.fat" });
@@ -207,10 +268,19 @@ describe("marinade and batch-searing fixture", () => {
       prep: "minced",
       equivalent: { qty: "~1 [cup_us]", measured: "after" },
     });
-    const converted = convertQuantity(parseQuantity("1 {medium-onion}"), parseQuantity("1 [cup_us]"), lib.products.get("onion-yellow")!.conversions!)!;
+    const converted = convertQuantity(
+      parseQuantity("1 {medium-onion}"),
+      parseQuantity("1 [cup_us]"),
+      lib.products.get("onion-yellow")!.conversions!,
+    )!;
     expect(displayQuantity(converted)).toBe("about ⅔ cup");
     expect(lintImplementation(chili, lib).filter((s) => s.rule === "equivalent-mismatch")).toEqual([
-      { rule: "equivalent-mismatch", severity: "warning", at: "chili-con-carne-batched/onion", message: expect.stringContaining("(the source is +45%)") },
+      {
+        rule: "equivalent-mismatch",
+        severity: "warning",
+        at: "chili-con-carne-batched/onion",
+        message: expect.stringContaining("(the source is +45%)"),
+      },
     ]);
   });
 });
@@ -254,10 +324,12 @@ describe("baking pan-area scaling", () => {
     it("validates explicit maturity levels and requires raw ingredients plus an ordered op chain at L0", () => {
       expect(MaturityLevel.options).toEqual(["L0", "L1", "L2", "L3"]);
       expect(Implementation.safeParse({ ...raw, raw_ingredients: [] }).success).toBe(false);
-      expect(Implementation.safeParse({
-        ...raw,
-        nodes: raw.nodes.map((node, index) => index === 1 && node.kind === "op" ? { ...node, after: [] } : node),
-      }).success).toBe(false);
+      expect(
+        Implementation.safeParse({
+          ...raw,
+          nodes: raw.nodes.map((node, index) => (index === 1 && node.kind === "op" ? { ...node, after: [] } : node)),
+        }).success,
+      ).toBe(false);
     });
 
     it("renders the paraphrased raw lines and offers L1 and L2 maturity suggestions", () => {
@@ -300,16 +372,20 @@ describe("baking pan-area scaling", () => {
   });
 
   it("rejects malformed or dimensionally incomparable pan geometry", () => {
-    expect(() => panAreaScale(
-      { shape: "round", count: "0", diameter: "8 [in_i]" },
-      { shape: "round", count: "1", diameter: "9 [in_i]" },
-      "1",
-    )).toThrow("pan count must be a positive integer");
-    expect(() => panAreaScale(
-      { shape: "round", count: "1", diameter: "8 [in_i]" },
-      { shape: "round", count: "1", diameter: "1 [cup_us]" },
-      "1",
-    )).toThrow("pan diameters must be positive and comparable");
+    expect(() =>
+      panAreaScale(
+        { shape: "round", count: "0", diameter: "8 [in_i]" },
+        { shape: "round", count: "1", diameter: "9 [in_i]" },
+        "1",
+      ),
+    ).toThrow("pan count must be a positive integer");
+    expect(() =>
+      panAreaScale(
+        { shape: "round", count: "1", diameter: "8 [in_i]" },
+        { shape: "round", count: "1", diameter: "1 [cup_us]" },
+        "1",
+      ),
+    ).toThrow("pan diameters must be positive and comparable");
   });
 });
 
@@ -352,14 +428,24 @@ describe("whipped-cream composition", () => {
       id,
       produces: [{ port: "out", product: "terrine-x" }],
       params: { n: { kind: "scale", default: "1" } },
-      nodes: [{ id: "t", kind: "use", product: "terrine-x", qty, measured: "after", select: { implementation: "terrine-x" } }],
+      nodes: [
+        { id: "t", kind: "use", product: "terrine-x", qty, measured: "after", select: { implementation: "terrine-x" } },
+      ],
       outputs: { out: { from: "t" } },
     });
-    const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", products: [{ id: "terrine-x", name: "terrine" }],
-      implementations: [terrine, plate("small", "1/4 {terrine}"), plate("big", "5/2 {terrine}")] }]);
+    const l = buildLibrary([
+      ...bundles,
+      {
+        format: "recipe-graph/0-draft",
+        products: [{ id: "terrine-x", name: "terrine" }],
+        implementations: [terrine, plate("small", "1/4 {terrine}"), plate("big", "5/2 {terrine}")],
+      },
+    ]);
     // A quarter terrine makes one whole terrine, which is within the range.
     expect(expand(l, "small").issues).toEqual([]);
-    expect(expand(l, "big").issues).toEqual(["t: terrine-x: 5/2 {terrine} (makes 3 {terrine}) is above its max 2 {terrine}"]);
+    expect(expand(l, "big").issues).toEqual([
+      "t: terrine-x: 5/2 {terrine} (makes 3 {terrine}) is above its max 2 {terrine}",
+    ]);
   });
 
   it("what-if: the mixer for pourable cream skips the high-speed step, and flags the minimum", () => {
@@ -382,7 +468,11 @@ describe("whipped-cream composition", () => {
   });
 
   it("reverse dependencies", () => {
-    expect(dependents(lib, "whipped-cream").map((d) => d.impl).sort()).toEqual([
+    expect(
+      dependents(lib, "whipped-cream")
+        .map((d) => d.impl)
+        .sort(),
+    ).toEqual([
       "chocolate-pots-de-creme",
       "irish-coffee",
       "menu-fall-dinner",
@@ -394,10 +484,14 @@ describe("whipped-cream composition", () => {
 });
 
 describe("buttermilk composition", () => {
-  const qtyAt = (exp: ReturnType<typeof expand>, path: string) => displayQuantity(exp.nodes.find((n) => n.path === path)!.qty!);
+  const qtyAt = (exp: ReturnType<typeof expand>, path: string) =>
+    displayQuantity(exp.nodes.find((n) => n.path === path)!.qty!);
 
   it("every use is pinned to what its source implies, and measured after the transform", () => {
-    const parents = dependents(lib, "buttermilk").filter((d) => d.via.length === 1).map((d) => d.impl).sort();
+    const parents = dependents(lib, "buttermilk")
+      .filter((d) => d.via.length === 1)
+      .map((d) => d.impl)
+      .sort();
     expect(parents).toEqual([
       "biscuits-flaky-buttermilk",
       "cornbread-brown-butter",
@@ -423,11 +517,18 @@ describe("buttermilk composition", () => {
       nodes: pots.nodes.map((n) => (n.kind === "use" ? { ...n, select } : n)),
     });
     const issuesFor = (select: Pin) =>
-      buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [{ ...repin(select), id: "pots-repinned" }] }]).issues;
+      buildLibrary([
+        ...bundles,
+        { format: "recipe-graph/0-draft", implementations: [{ ...repin(select), id: "pots-repinned" }] },
+      ]).issues;
     expect(issuesFor({ implementation: "any" })).toEqual(["pots-repinned/cream: unknown implementation any"]);
-    expect(issuesFor({ implementation: "buttermilk-from-powder" })).toEqual(["pots-repinned/cream: buttermilk-from-powder does not produce whipped-cream"]);
+    expect(issuesFor({ implementation: "buttermilk-from-powder" })).toEqual([
+      "pots-repinned/cream: buttermilk-from-powder does not produce whipped-cream",
+    ]);
     // The pots measure raw cream; a bought Product can only be measured as bought.
-    expect(issuesFor({ buy: {} })).toEqual(["pots-repinned/cream: a bought Product is measured as bought (measured: after)"]);
+    expect(issuesFor({ buy: {} })).toEqual([
+      "pots-repinned/cream: a bought Product is measured as bought (measured: after)",
+    ]);
   });
 
   it("a version lock must match the pinned recipe's content hash", () => {
@@ -436,12 +537,17 @@ describe("buttermilk composition", () => {
     const lock = (version: string) => ({
       ...pots,
       id: "pots-locked",
-      nodes: pots.nodes.map((n) => (n.kind === "use" ? { ...n, select: { implementation: "whipped-cream-electric-mixer", version } } : n)),
+      nodes: pots.nodes.map((n) =>
+        n.kind === "use" ? { ...n, select: { implementation: "whipped-cream-electric-mixer", version } } : n,
+      ),
     });
-    const issuesFor = (version: string) => buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [lock(version)] }]).issues;
+    const issuesFor = (version: string) =>
+      buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [lock(version)] }]).issues;
     expect(issuesFor(mixer)).toEqual([]);
     const stale = "sha-256:" + "0".repeat(64);
-    expect(issuesFor(stale)).toEqual([`pots-locked/cream: locked to ${stale} but whipped-cream-electric-mixer is ${mixer}`]);
+    expect(issuesFor(stale)).toEqual([
+      `pots-locked/cream: locked to ${stale} but whipped-cream-electric-mixer is ${mixer}`,
+    ]);
   });
 
   it("same dimension: the soup's 1½ cups scale the powder exactly", () => {
@@ -510,7 +616,9 @@ describe("pie-dough composition", () => {
     const sel = exp.selections[0]!;
     expect(sel).toMatchObject({ product: "pie-dough", impl: "pie-dough-easy", override: false });
     expect(displayQuantity(sel.demand)).toBe("2 crusts");
-    expect(edgeInto(exp, "roll_bottom")).toEqual([{ from: "dough/chill", qty: { terms: [{ approx: false, lo: { n: 1n, d: 1n }, unit: "{crust}" }] } }]);
+    expect(edgeInto(exp, "roll_bottom")).toEqual([
+      { from: "dough/chill", qty: { terms: [{ approx: false, lo: { n: 1n, d: 1n }, unit: "{crust}" }] } },
+    ]);
     expect(edgeInto(exp, "roll_top")).toEqual([{ from: "dough/chill", qty: "remainder" }]);
     expect(line(exp, "butter-unsalted")).toBe("3 sticks (need 2½)");
     // Apple-Pecan's single crust is half a batch: 1¼ cups flour, plus 2 tbsp in the filling.
@@ -523,7 +631,12 @@ describe("pie-dough composition", () => {
     expect(displayQuantity(exp.selections[0]!.demand)).toBe("2 crusts");
     expect(line(exp, "white-rice-flour")).toBe("4 oz");
     expect(Object.keys(Object.fromEntries(allergens(exp, lib)))).toEqual(["dairy", "egg"]);
-    expect(Object.keys(Object.fromEntries(allergens(expand(lib, "apple-pie-gooey"), lib)))).toEqual(["dairy", "egg", "gluten", "wheat"]);
+    expect(Object.keys(Object.fromEntries(allergens(expand(lib, "apple-pie-gooey"), lib)))).toEqual([
+      "dairy",
+      "egg",
+      "gluten",
+      "wheat",
+    ]);
   });
 
   it("scaling in whole pies scales the dough in crusts", () => {
@@ -557,12 +670,18 @@ describe("pie-dough composition", () => {
 
   it("an optional use drops out, and is listed as optional", () => {
     const pots = lib.implementations.get("chocolate-pots-de-creme")!;
-    const optionalCream = { ...pots, id: "pots-optional", nodes: pots.nodes.map((n) => (n.kind === "use" ? { ...n, optional: true } : n)) };
+    const optionalCream = {
+      ...pots,
+      id: "pots-optional",
+      nodes: pots.nodes.map((n) => (n.kind === "use" ? { ...n, optional: true } : n)),
+    };
     const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [optionalCream] }]);
     const exp = expand(l, "pots-optional");
     expect(exp.selections).toEqual([]);
     expect(shoppingList(exp).optional.map((o) => o.product)).toContain("whipped-cream");
-    expect(expand(l, "pots-optional", { includeOptional: true }).selections[0]).toMatchObject({ impl: "whipped-cream-electric-mixer" });
+    expect(expand(l, "pots-optional", { includeOptional: true }).selections[0]).toMatchObject({
+      impl: "whipped-cream-electric-mixer",
+    });
   });
 
   it("optional ops drop out with their optional inputs; the output passes through", () => {
@@ -603,18 +722,31 @@ describe("pie-dough composition", () => {
 });
 
 describe("stock composition", () => {
-  const leaf = (exp: ReturnType<typeof expand>, path: string) => displayQuantity(exp.nodes.find((n) => n.path === path)!.qty!);
+  const leaf = (exp: ReturnType<typeof expand>, path: string) =>
+    displayQuantity(exp.nodes.find((n) => n.path === path)!.qty!);
   const decided = (exp: ReturnType<typeof expand>, path: string) => exp.decisions.find((d) => d.path === path);
-  const withImpls = (...implementations: Implementation[]) => buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations }]);
+  const withImpls = (...implementations: Implementation[]) =>
+    buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations }]);
 
   it("a choice option can be a pinned use: the demi-glace makes 1300 g of brown beef stock by default", () => {
     const exp = expand(lib, "demi-glace-beef");
     expect(exp.issues).toEqual([]);
-    expect(exp.selections.map((s) => [s.at, s.option, s.impl, displayQuantity(s.demand)])).toEqual([["stock", "homemade", "stock-beef-brown-pressure-cooked", "1300 g"]]);
-    expect(decided(exp, "stock")).toEqual({ path: "stock", impl: "demi-glace-beef", options: ["homemade", "bought"], option: "homemade", by: "default" });
+    expect(exp.selections.map((s) => [s.at, s.option, s.impl, displayQuantity(s.demand)])).toEqual([
+      ["stock", "homemade", "stock-beef-brown-pressure-cooked", "1300 g"],
+    ]);
+    expect(decided(exp, "stock")).toEqual({
+      path: "stock",
+      impl: "demi-glace-beef",
+      options: ["homemade", "bought"],
+      option: "homemade",
+      by: "default",
+    });
     expect(line(exp, "beef-ground")).toBe("390 g");
     expect(line(exp, "stock-beef")).toBeUndefined();
-    expect(exp.nodes.find((n) => n.path === "reduce")!.inputs.map((e) => e.from)).toEqual(["reduce_wine", "stock/strain.stock"]);
+    expect(exp.nodes.find((n) => n.path === "reduce")!.inputs.map((e) => e.from)).toEqual([
+      "reduce_wine",
+      "stock/strain.stock",
+    ]);
   });
 
   it("the cook can pick the other option: buy the stock in its own units", () => {
@@ -622,12 +754,18 @@ describe("stock composition", () => {
     expect(exp.issues).toEqual([]);
     expect(exp.selections[0]).toMatchObject({ option: "bought", impl: "buy" });
     expect(decided(exp, "stock")).toMatchObject({ option: "bought", by: "cook" });
-    expect(shoppingList(exp).lines.find((l) => l.product === "stock-beef")!.parts).toEqual([{ path: "stock", qty: displayQuantity(parseQuantity("13/10 L")) }]);
+    expect(shoppingList(exp).lines.find((l) => l.product === "stock-beef")!.parts).toEqual([
+      { path: "stock", qty: displayQuantity(parseQuantity("13/10 L")) },
+    ]);
     expect(line(exp, "beef-ground")).toBeUndefined();
   });
 
   it("the corrected options agree through stock's density, within 2 percent", () => {
-    const bought = convertQuantity(parseQuantity("13/10 L"), parseQuantity("1 g"), lib.products.get("stock-beef")!.conversions!)!;
+    const bought = convertQuantity(
+      parseQuantity("13/10 L"),
+      parseQuantity("1 g"),
+      lib.products.get("stock-beef")!.conversions!,
+    )!;
     expect(displayQuantity(bought)).toBe("about 1318¾ g");
     expect(cmp(quantityRatio(bought, parseQuantity("1300 g"))!, rat(102, 100))).toBe(-1);
   });
@@ -635,7 +773,11 @@ describe("stock composition", () => {
   it("a homemade pick converts the parent's quarts into ChefSteps grams through the parent Product's density", () => {
     const exp = expand(lib, "soup-roasted-broccoli-buttermilk", { choose: { stock: "chicken-homemade" } });
     expect(exp.issues).toEqual([]);
-    expect(exp.selections.find((s) => s.at === "stock")).toMatchObject({ option: "chicken-homemade", impl: "stock-chicken-brown-pressure-cooked", override: false });
+    expect(exp.selections.find((s) => s.at === "stock")).toMatchObject({
+      option: "chicken-homemade",
+      impl: "stock-chicken-brown-pressure-cooked",
+      override: false,
+    });
     expect(leaf(exp, "stock/bones")).toBe("about 1 kg");
     expect(leaf(exp, "stock/onion")).toBe("about 336 g");
     expect(line(exp, "stock-chicken-low-sodium")).toBeUndefined();
@@ -647,10 +789,25 @@ describe("stock composition", () => {
       ...bourbon,
       id: "bourbon-strict",
       nodes: bourbon.nodes.map((n) =>
-        n.kind === "choice" ? { ...n, options: { ...n.options, homemade: { product: "stock-chicken-low-sodium", qty: "3/4 [cup_us]", measured: "after" as const, select: { implementation: "stock-chicken-brown-pressure-cooked" } } } } : n,
+        n.kind === "choice"
+          ? {
+              ...n,
+              options: {
+                ...n.options,
+                homemade: {
+                  product: "stock-chicken-low-sodium",
+                  qty: "3/4 [cup_us]",
+                  measured: "after" as const,
+                  select: { implementation: "stock-chicken-brown-pressure-cooked" },
+                },
+              },
+            }
+          : n,
       ),
     };
-    expect(withImpls(strict).issues).toEqual(["bourbon-strict/stock:homemade: stock-chicken-brown-pressure-cooked does not produce stock-chicken-low-sodium"]);
+    expect(withImpls(strict).issues).toEqual([
+      "bourbon-strict/stock:homemade: stock-chicken-brown-pressure-cooked does not produce stock-chicken-low-sodium",
+    ]);
     const exp = expand(lib, "french-onion-soup", { select: { "stock-beef": "stock-beef-brown-pressure-cooked" } });
     expect(exp.issues).toEqual([]);
     expect(exp.selections.map((s) => [s.at, s.impl])).toEqual([
@@ -671,22 +828,41 @@ describe("stock composition", () => {
 
   it("saved preferences pick only among offered options, and are recorded as such", () => {
     const prefs = { pins: { "stock-chicken": "stock-chicken-brown-pressure-cooked" } };
-    for (const id of ["soup-roasted-broccoli-buttermilk", "risotto-corn-pressure-cooker", "chicken-breasts-bourbon-mustard"]) {
-      expect(decided(expand(lib, id, { prefs }), "stock")).toMatchObject({ option: expect.stringMatching(/homemade/), by: "preference" });
+    for (const id of [
+      "soup-roasted-broccoli-buttermilk",
+      "risotto-corn-pressure-cooker",
+      "chicken-breasts-bourbon-mustard",
+    ]) {
+      expect(decided(expand(lib, id, { prefs }), "stock")).toMatchObject({
+        option: expect.stringMatching(/homemade/),
+        by: "preference",
+      });
     }
     // The butternut risotto offers no chicken stock, so its default stands.
-    expect(decided(expand(lib, "risotto-butternut-pressure-cooker", { prefs }), "stock")).toMatchObject({ option: "bought", by: "default" });
+    expect(decided(expand(lib, "risotto-butternut-pressure-cooker", { prefs }), "stock")).toMatchObject({
+      option: "bought",
+      by: "default",
+    });
     // A per-recipe preference; the cook's pick still wins.
     const byRecipe = { choices: { "demi-glace-beef/stock": "bought", "demi-glace-beef/msg": "include" } };
     const demi = expand(lib, "demi-glace-beef", { prefs: byRecipe });
-    expect([decided(demi, "stock"), decided(demi, "msg")]).toMatchObject([{ option: "bought", by: "preference" }, { option: "include", by: "preference" }]);
+    expect([decided(demi, "stock"), decided(demi, "msg")]).toMatchObject([
+      { option: "bought", by: "preference" },
+      { option: "include", by: "preference" },
+    ]);
     expect(line(demi, "msg")).toBe("1 g");
-    expect(decided(expand(lib, "demi-glace-beef", { prefs: byRecipe, choose: { stock: "homemade" } }), "stock")).toMatchObject({ option: "homemade", by: "cook" });
+    expect(
+      decided(expand(lib, "demi-glace-beef", { prefs: byRecipe, choose: { stock: "homemade" } }), "stock"),
+    ).toMatchObject({ option: "homemade", by: "cook" });
   });
 
   it("when preferences match several options, the default stands and the cook is asked", () => {
     const prefs = { pins: { "stock-chicken-low-sodium": "buy", "stock-vegetable-low-sodium": "buy" } };
-    expect(decided(expand(lib, "risotto-corn-pressure-cooker", { prefs }), "stock")).toMatchObject({ option: "chicken-bought", by: "default", ambiguous: true });
+    expect(decided(expand(lib, "risotto-corn-pressure-cooker", { prefs }), "stock")).toMatchObject({
+      option: "chicken-bought",
+      by: "default",
+      ambiguous: true,
+    });
   });
 
   it("a parent recipe can fix a child's choice; the library checks it, and a cook's conflicting pick is reported", () => {
@@ -695,27 +871,61 @@ describe("stock composition", () => {
       produces: [{ port: "out", product: "demi-glace-beef" }],
       params: { demi: { kind: "scale", default: "225 g" } },
       nodes: [
-        { id: "demi", kind: "use", product: "demi-glace-beef", qty: "$demi", measured: "after", select: { implementation: "demi-glace-beef" }, choose: { stock: "bought", glucose: "include" } },
+        {
+          id: "demi",
+          kind: "use",
+          product: "demi-glace-beef",
+          qty: "$demi",
+          measured: "after",
+          select: { implementation: "demi-glace-beef" },
+          choose: { stock: "bought", glucose: "include" },
+        },
       ],
       outputs: { out: { from: "demi" } },
     };
     const l = withImpls(poutine);
     expect(l.issues).toEqual([]);
     const exp = expand(l, "demi-on-fries");
-    expect([decided(exp, "demi/stock"), decided(exp, "demi/glucose")]).toMatchObject([{ option: "bought", by: "parent" }, { option: "include", by: "parent" }]);
-    expect(expand(l, "demi-on-fries", { choose: { "demi/stock": "homemade" } }).issues).toEqual(["demi/stock: the parent recipe fixed bought; the cook's homemade is ignored"]);
+    expect([decided(exp, "demi/stock"), decided(exp, "demi/glucose")]).toMatchObject([
+      { option: "bought", by: "parent" },
+      { option: "include", by: "parent" },
+    ]);
+    expect(expand(l, "demi-on-fries", { choose: { "demi/stock": "homemade" } }).issues).toEqual([
+      "demi/stock: the parent recipe fixed bought; the cook's homemade is ignored",
+    ]);
     const bad = { ...poutine, id: "demi-bad", nodes: [{ ...poutine.nodes[0]!, choose: { stock: "carton" } } as Node] };
-    expect(withImpls(bad).issues).toEqual(["demi-bad/demi: choose stock=carton doesn't match a choice in demi-glace-beef"]);
+    expect(withImpls(bad).issues).toEqual([
+      "demi-bad/demi: choose stock=carton doesn't match a choice in demi-glace-beef",
+    ]);
   });
 
   it("an output's own conversion facts win over the Product's", () => {
     const brown = lib.implementations.get("stock-chicken-brown-pressure-cooked")!;
-    const dense = { ...brown, id: "brown-dense", outputs: { out: { ...brown.outputs["out"]!, conversions: [{ qty: "1 [cup_us]", equals: "250 g" }] } } };
+    const dense = {
+      ...brown,
+      id: "brown-dense",
+      outputs: { out: { ...brown.outputs["out"]!, conversions: [{ qty: "1 [cup_us]", equals: "250 g" }] } },
+    };
     const soup = lib.implementations.get("soup-roasted-broccoli-buttermilk")!;
     const repinned = {
       ...soup,
       id: "soup-dense",
-      nodes: soup.nodes.map((n) => (n.kind === "choice" && n.id === "stock" ? { ...n, options: { only: { product: "stock-chicken", qty: "3/2 [qt_us]", measured: "after" as const, select: { implementation: "brown-dense" } } }, default: "only" } : n)),
+      nodes: soup.nodes.map((n) =>
+        n.kind === "choice" && n.id === "stock"
+          ? {
+              ...n,
+              options: {
+                only: {
+                  product: "stock-chicken",
+                  qty: "3/2 [qt_us]",
+                  measured: "after" as const,
+                  select: { implementation: "brown-dense" },
+                },
+              },
+              default: "only",
+            }
+          : n,
+      ),
     };
     const exp = expand(withImpls(dense, repinned), "soup-dense");
     expect(exp.issues).toEqual([]);
@@ -727,9 +937,22 @@ describe("stock composition", () => {
 
   it("storage is per condition: an output may tighten the Product's limit for the same condition only", () => {
     const easy = lib.implementations.get("pie-dough-easy")!;
-    const withStorage = (storage: NonNullable<Implementation["outputs"][string]["storage"]>) => ({ ...easy, id: "easy-stored", outputs: { out: { ...easy.outputs["out"]!, storage } } });
-    expect(withImpls(withStorage([{ condition: "fridge, wrapped", max: "3 d" }])).issues).toEqual(["easy-stored output out: storage 3 d loosens pie-dough's 2 d"]);
-    expect(withImpls(withStorage([{ condition: "fridge, wrapped", max: "2 d" }, { condition: "freezer", max: "3 mo" }])).issues).toEqual([]);
+    const withStorage = (storage: NonNullable<Implementation["outputs"][string]["storage"]>) => ({
+      ...easy,
+      id: "easy-stored",
+      outputs: { out: { ...easy.outputs["out"]!, storage } },
+    });
+    expect(withImpls(withStorage([{ condition: "fridge, wrapped", max: "3 d" }])).issues).toEqual([
+      "easy-stored output out: storage 3 d loosens pie-dough's 2 d",
+    ]);
+    expect(
+      withImpls(
+        withStorage([
+          { condition: "fridge, wrapped", max: "2 d" },
+          { condition: "freezer", max: "3 mo" },
+        ]),
+      ).issues,
+    ).toEqual([]);
   });
 
   it("the library checks pins on choice options too", () => {
@@ -738,10 +961,25 @@ describe("stock composition", () => {
       ...demi,
       id: "demi-repinned",
       nodes: demi.nodes.map((n) =>
-        n.kind === "choice" ? { ...n, options: { ...n.options, homemade: { product: "stock-beef", qty: "1300 g", measured: "after" as const, select: { implementation: "stock-chicken-brown-pressure-cooked" } } } } : n,
+        n.kind === "choice"
+          ? {
+              ...n,
+              options: {
+                ...n.options,
+                homemade: {
+                  product: "stock-beef",
+                  qty: "1300 g",
+                  measured: "after" as const,
+                  select: { implementation: "stock-chicken-brown-pressure-cooked" },
+                },
+              },
+            }
+          : n,
       ),
     };
-    expect(withImpls(repinned).issues).toEqual(["demi-repinned/stock:homemade: stock-chicken-brown-pressure-cooked does not produce stock-beef"]);
+    expect(withImpls(repinned).issues).toEqual([
+      "demi-repinned/stock:homemade: stock-chicken-brown-pressure-cooked does not produce stock-beef",
+    ]);
   });
 
   it("reverse dependencies see choice options and follow their pins", () => {
@@ -753,7 +991,11 @@ describe("stock composition", () => {
       "poutine-modern": "stock-beef-brown-pressure-cooked",
       "menu-chefsteps-tasting": "stock-beef-brown-pressure-cooked",
     });
-    expect(dependents(lib, "stock-vegetable").map((d) => d.impl).sort()).toEqual([
+    expect(
+      dependents(lib, "stock-vegetable")
+        .map((d) => d.impl)
+        .sort(),
+    ).toEqual([
       "menu-fall-dinner",
       // Its liquid is a choice: toasted corn stock (a subtype), bought vegetable stock, or water (plated.json, #126).
       "polenta-pressure-cooked-mcah",
@@ -776,7 +1018,14 @@ describe("stock composition", () => {
       nodes: [{ id: "pb", kind: "input", product: "peanut-butter-crunchy", qty: "2 [tbs_us]" }],
       outputs: { out: { from: "pb" } },
     };
-    const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", products: [{ id: "peanut-butter-crunchy", name: "crunchy peanut butter", is_a: ["peanut-butter"] }], implementations: [crunchy] }]);
+    const l = buildLibrary([
+      ...bundles,
+      {
+        format: "recipe-graph/0-draft",
+        products: [{ id: "peanut-butter-crunchy", name: "crunchy peanut butter", is_a: ["peanut-butter"] }],
+        implementations: [crunchy],
+      },
+    ]);
     expect(l.issues).toEqual([]);
     expect(of(l, "pb-toast")).toEqual(["peanut"]);
   });
@@ -789,7 +1038,8 @@ describe("menu composition", () => {
   const decided = (exp: ReturnType<typeof expand>, path: string) => exp.decisions.find((d) => d.path === path);
   const node = (exp: ReturnType<typeof expand>, path: string) => exp.nodes.find((n) => n.path === path);
   const sel = (exp: ReturnType<typeof expand>, at: string) => exp.selections.find((s) => s.at === at)!;
-  const withImpls = (...implementations: Implementation[]) => buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations }]);
+  const withImpls = (...implementations: Implementation[]) =>
+    buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations }]);
 
   it("a meal is an Implementation with one output per dish; only the dessert has an assembly step", () => {
     const exp = expand(lib, MENU);
@@ -799,23 +1049,41 @@ describe("menu composition", () => {
       { option: "homemade", by: "parent" },
     ]);
     expect(decided(exp, "cream")).toMatchObject({ option: "mixer", by: "default" });
-    expect(exp.outputs).toEqual({ soup: "soup/serve", main: "main/serve", biscuits: "biscuits/cool", dessert: "plate_dessert", leftover_pie: "dessert/cool" });
+    expect(exp.outputs).toEqual({
+      soup: "soup/serve",
+      main: "main/serve",
+      biscuits: "biscuits/cool",
+      dessert: "plate_dessert",
+      leftover_pie: "dessert/cool",
+    });
     expect(node(exp, "plate_dessert")!.inputs.map((e) => e.from)).toEqual(["dessert/cool", "cream"]);
   });
 
   it("amounts are per guest: each use's rate times the guests param", () => {
     const ten = expand(lib, MENU, { params: { guests: "10 {guest}" } });
     expect(ten.issues).toEqual([]);
-    expect(["soup", "main", "biscuits", "dessert", "cream"].map((at) => displayQuantity(sel(ten, at).demand))).toEqual(["10 cups", "10 servings", "20 biscuits", "10 servings", "20 tbsp"]);
+    expect(["soup", "main", "biscuits", "dessert", "cream"].map((at) => displayQuantity(sel(ten, at).demand))).toEqual([
+      "10 cups",
+      "10 servings",
+      "20 biscuits",
+      "10 servings",
+      "20 tbsp",
+    ]);
     const menu = lib.implementations.get(MENU)!;
-    const bad = { ...menu, id: "menu-bad-rate", nodes: menu.nodes.map((n) => (n.id === "soup" ? { ...n, qty: "1 [cup_us] per {table}" } : n)) } as Implementation;
+    const bad = {
+      ...menu,
+      id: "menu-bad-rate",
+      nodes: menu.nodes.map((n) => (n.id === "soup" ? { ...n, qty: "1 [cup_us] per {table}" } : n)),
+    };
     expect(graphIssues(bad)).toEqual(["menu-bad-rate/soup: 1 [cup_us] per {table}: no param counted in {table}"]);
   });
 
   it("the leftover pie is an output: what the plated dessert doesn't take from the whole pie", () => {
     expect(displayQuantity(sel(expand(lib, MENU), "dessert").surplus!)).toBe("about 2 servings");
     expect(sel(expand(lib, MENU, { params: { guests: "8 {guest}" } }), "dessert").surplus).toBeUndefined();
-    expect(displayQuantity(sel(expand(lib, MENU, { params: { guests: "10 {guest}" } }), "dessert").surplus!)).toBe("about 6 servings");
+    expect(displayQuantity(sel(expand(lib, MENU, { params: { guests: "10 {guest}" } }), "dessert").surplus!)).toBe(
+      "about 6 servings",
+    );
   });
 
   it("two dishes that pin the same stock recipe share one batch at exactly the summed demand, split by edges", () => {
@@ -829,10 +1097,17 @@ describe("menu composition", () => {
     expect(quantityRatio(b!.made, parseQuantity("3000 g"))).toEqual(rat(96, 125));
     expect(exp.nodes.filter((n) => n.node.id === "bones").map((n) => n.path)).toEqual([`${STOCK}/bones`]);
     expect(node(exp, "main/stock")).toMatchObject({ batch: STOCK, inputs: [{ from: `${STOCK}/strain.stock` }] });
-    expect(sel(exp, "main/stock")).toMatchObject({ impl: "stock-chicken-brown-pressure-cooked", batch: STOCK, problems: [] });
+    expect(sel(exp, "main/stock")).toMatchObject({
+      impl: "stock-chicken-brown-pressure-cooked",
+      batch: STOCK,
+      problems: [],
+    });
     expect(decided(exp, STOCK)).toMatchObject({ option: "together", by: "default", options: ["together", "separate"] });
     // The soup's "the rest, as needed" edges stay relative to its own portion.
-    expect(node(exp, "soup/simmer")!.inputs.find((e) => e.from === "soup/stock")).toMatchObject({ qty: "remainder", asNeeded: true });
+    expect(node(exp, "soup/simmer")!.inputs.find((e) => e.from === "soup/stock")).toMatchObject({
+      qty: "remainder",
+      asNeeded: true,
+    });
   });
 
   it("the cook can keep a shared batch separate; the decision is recorded as theirs", () => {
@@ -840,7 +1115,12 @@ describe("menu composition", () => {
     expect(exp.issues).toEqual([]);
     expect(exp.batches.map((b) => b.path)).toEqual([CREAM]);
     expect(decided(exp, STOCK)).toMatchObject({ option: "separate", by: "cook" });
-    expect(exp.nodes.filter((n) => n.node.id === "bones").map((n) => n.path).sort()).toEqual(["main/stock/bones", "soup/stock/bones"]);
+    expect(
+      exp.nodes
+        .filter((n) => n.node.id === "bones")
+        .map((n) => n.path)
+        .sort(),
+    ).toEqual(["main/stock/bones", "soup/stock/bones"]);
   });
 
   it("a progressive state splits one batch: whip all the cream to soft, take out the pie's share, whip the rest stiff", () => {
@@ -852,19 +1132,38 @@ describe("menu composition", () => {
       ["cream", "soft", "12 tbsp"],
     ]);
     expect(displayQuantity(b.made)).toBe("1⅞ cups");
-    expect(node(exp, `${CREAM}/high@soft`)).toMatchObject({ state: { peak: "soft" }, inputs: [{ from: `${CREAM}/medium` }] });
-    expect(node(exp, `${CREAM}/high`)).toMatchObject({ state: { peak: "stiff" }, inputs: [{ from: `${CREAM}/high@soft`, qty: "remainder" }] });
+    expect(node(exp, `${CREAM}/high@soft`)).toMatchObject({
+      state: { peak: "soft" },
+      inputs: [{ from: `${CREAM}/medium` }],
+    });
+    expect(node(exp, `${CREAM}/high`)).toMatchObject({
+      state: { peak: "stiff" },
+      inputs: [{ from: `${CREAM}/high@soft`, qty: "remainder" }],
+    });
     expect(node(exp, "cream")!.inputs).toMatchObject([{ from: `${CREAM}/high@soft` }]);
     expect(node(exp, "main/cream")!.inputs).toMatchObject([{ from: `${CREAM}/high` }]);
     // A different method for the pie's cream: no shared batch.
     expect(expand(lib, MENU, { choose: { cream: "hand" } }).batches.map((x) => x.path)).toEqual([STOCK]);
     // Pourable stops before high speed, so its share comes out after medium.
-    const use = (id: string, peak: string): Node => ({ id, kind: "use", product: "whipped-cream", state: { peak }, qty: "1 [cup_us]", measured: "before", select: { implementation: "whipped-cream-electric-mixer" } });
+    const use = (id: string, peak: string): Node => ({
+      id,
+      kind: "use",
+      product: "whipped-cream",
+      state: { peak },
+      qty: "1 [cup_us]",
+      measured: "before",
+      select: { implementation: "whipped-cream-electric-mixer" },
+    });
     const three: Implementation = {
       id: "three-creams",
       produces: [{ port: "out", product: "whipped-cream" }],
       params: { n: { kind: "scale", default: "1" } },
-      nodes: [use("p", "pourable"), use("s", "soft"), use("t", "stiff"), { id: "mix", kind: "op", technique: "combine", in: ["p", "s", "t"], text: "Serve." }],
+      nodes: [
+        use("p", "pourable"),
+        use("s", "soft"),
+        use("t", "stiff"),
+        { id: "mix", kind: "op", technique: "combine", in: ["p", "s", "t"], text: "Serve." },
+      ],
       outputs: { out: { from: "mix" } },
     };
     const e3 = expand(withImpls(three), "three-creams");
@@ -886,21 +1185,61 @@ describe("menu composition", () => {
           id: "cream",
           kind: "choice",
           default: "mixer",
-          options: { mixer: { product: "whipped-cream", state: { peak: "soft" }, qty: "1 [cup_us]", measured: "before", select: { implementation: "whipped-cream-electric-mixer" }, bind: { sweetener: { from: "sugar" } } } },
+          options: {
+            mixer: {
+              product: "whipped-cream",
+              state: { peak: "soft" },
+              qty: "1 [cup_us]",
+              measured: "before",
+              select: { implementation: "whipped-cream-electric-mixer" },
+              bind: { sweetener: { from: "sugar" } },
+            },
+          },
         },
       ],
       outputs: { out: { from: "cream" } },
     };
     const exp = expand(withImpls(sweet), "sweet-cream");
     expect(node(exp, "cream/sweetener")).toMatchObject({ boundFrom: "sugar", inputs: [{ from: "sugar" }] });
-    expect(expand(lib, MENU, { choose: { cream: "blender" } }).issues).toEqual(["cream: whipped-cream-blender: 12 [tbs_us] is below its min 1 [cup_us]"]);
+    expect(expand(lib, MENU, { choose: { cream: "blender" } }).issues).toEqual([
+      "cream: whipped-cream-blender: 12 [tbs_us] is below its min 1 [cup_us]",
+    ]);
   });
 
   it("every dish Product carries a serving fact; anything counted in servings must", () => {
-    const dishes = ["pancakes", "waffles", "biscuits", "cornbread", "broccoli-soup", "flour-tortillas", "apple-pie", "lemon-chiffon-pie", "peanut-butter-pie", "risotto-parmesan", "risotto-corn", "risotto-butternut-squash", "chicken-breasts-pan-sauce", "french-onion-soup", "irish-coffee", "rhubarb-fool", "chocolate-pots-de-creme", "apple-pie-with-whipped-cream"];
-    for (const id of dishes) expect(lib.products.get(id)!.conversions!.some((c) => `${c.qty} ${c.equals}`.includes("{serving}"))).toBe(true);
-    const stew: Implementation = { id: "stew", produces: [{ port: "out", product: "stew" }], params: { servings: { kind: "scale", default: "4 {serving}" } }, nodes: [{ id: "water", kind: "input", product: "water", qty: "1 L" }], outputs: { out: { from: "water" } } };
-    const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", products: [{ id: "stew", name: "stew" }], implementations: [stew] }]);
+    const dishes = [
+      "pancakes",
+      "waffles",
+      "biscuits",
+      "cornbread",
+      "broccoli-soup",
+      "flour-tortillas",
+      "apple-pie",
+      "lemon-chiffon-pie",
+      "peanut-butter-pie",
+      "risotto-parmesan",
+      "risotto-corn",
+      "risotto-butternut-squash",
+      "chicken-breasts-pan-sauce",
+      "french-onion-soup",
+      "irish-coffee",
+      "rhubarb-fool",
+      "chocolate-pots-de-creme",
+      "apple-pie-with-whipped-cream",
+    ];
+    for (const id of dishes)
+      expect(lib.products.get(id)!.conversions!.some((c) => `${c.qty} ${c.equals}`.includes("{serving}"))).toBe(true);
+    const stew: Implementation = {
+      id: "stew",
+      produces: [{ port: "out", product: "stew" }],
+      params: { servings: { kind: "scale", default: "4 {serving}" } },
+      nodes: [{ id: "water", kind: "input", product: "water", qty: "1 L" }],
+      outputs: { out: { from: "water" } },
+    };
+    const l = buildLibrary([
+      ...bundles,
+      { format: "recipe-graph/0-draft", products: [{ id: "stew", name: "stew" }], implementations: [stew] },
+    ]);
     expect(l.issues).toEqual(["product stew: counted in {serving} but has no serving fact"]);
   });
 
@@ -910,7 +1249,11 @@ describe("menu composition", () => {
     expect(displayQuantity(node(exp, "soup/broccoli")!.qty!)).toBe("about 1¼ lb");
     expect(displayQuantity(node(exp, "main/rice")!.qty!)).toBe("2¼ cups");
     const menu = lib.implementations.get(MENU)!;
-    const byServing = { ...menu, id: "menu-soup-servings", nodes: menu.nodes.map((n) => (n.id === "soup" ? { ...n, qty: "1 {serving} per {guest}" } : n)) } as Implementation;
+    const byServing = {
+      ...menu,
+      id: "menu-soup-servings",
+      nodes: menu.nodes.map((n) => (n.id === "soup" ? { ...n, qty: "1 {serving} per {guest}" } : n)),
+    };
     const soup = expand(withImpls(byServing), "menu-soup-servings");
     // The Product's 1½-cup serving: 9 cups of a 10-cup recipe, approximate.
     expect(displayQuantity(node(soup, "soup/broccoli")!.qty!)).toBe("about 1¾ lb");
@@ -979,16 +1322,39 @@ describe("menu composition", () => {
       nodes: [{ id: "sugar", kind: "input", product: "sugar-granulated", qty: "100 g" }],
       outputs: { out: { from: "sugar" } },
     });
-    const use = (id: string, product: string, qty: string, impl: string): Node => ({ id, kind: "use", product, qty, measured: "after", select: { implementation: impl } });
-    const x: Implementation = { ...leaf("x-make", "px"), nodes: [use("y", "py", "50 g", "y-make")], outputs: { out: { from: "y" } } };
+    const use = (id: string, product: string, qty: string, impl: string): Node => ({
+      id,
+      kind: "use",
+      product,
+      qty,
+      measured: "after",
+      select: { implementation: impl },
+    });
+    const x: Implementation = {
+      ...leaf("x-make", "px"),
+      nodes: [use("y", "py", "50 g", "y-make")],
+      outputs: { out: { from: "y" } },
+    };
     const root: Implementation = {
       id: "xy-root",
       produces: [{ port: "out", product: "pr" }],
       params: { n: { kind: "scale", default: "1" } },
-      nodes: [use("a", "px", "100 g", "x-make"), use("b", "px", "100 g", "x-make"), use("c", "py", "50 g", "y-make"), { id: "mix", kind: "op", technique: "combine", in: ["a", "b", "c"], text: "Mix." }],
+      nodes: [
+        use("a", "px", "100 g", "x-make"),
+        use("b", "px", "100 g", "x-make"),
+        use("c", "py", "50 g", "y-make"),
+        { id: "mix", kind: "op", technique: "combine", in: ["a", "b", "c"], text: "Mix." },
+      ],
       outputs: { out: { from: "mix" } },
     };
-    const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", products: ["px", "py", "pr"].map((id) => ({ id, name: id })), implementations: [leaf("y-make", "py"), x, root] }]);
+    const l = buildLibrary([
+      ...bundles,
+      {
+        format: "recipe-graph/0-draft",
+        products: ["px", "py", "pr"].map((id) => ({ id, name: id })),
+        implementations: [leaf("y-make", "py"), x, root],
+      },
+    ]);
     expect(l.issues).toEqual([]);
     const exp = expand(l, "xy-root");
     expect(exp.issues).toEqual([]);
@@ -1015,7 +1381,12 @@ describe("menu composition", () => {
       id: `two-creams-${bind}`,
       produces: [{ port: "out", product: "whipped-cream" }],
       params: { n: { kind: "scale", default: "1" } },
-      nodes: [{ id: "sugar", kind: "input", product: "sugar-granulated", qty: "1 [tbs_us]" }, cream("a", bind), cream("b", false), { id: "mix", kind: "op", technique: "combine", in: ["a", "b", "sugar"], text: "Mix." }],
+      nodes: [
+        { id: "sugar", kind: "input", product: "sugar-granulated", qty: "1 [tbs_us]" },
+        cream("a", bind),
+        cream("b", false),
+        { id: "mix", kind: "op", technique: "combine", in: ["a", "b", "sugar"], text: "Mix." },
+      ],
       outputs: { out: { from: "mix" } },
     });
     const l = withImpls(two(true), two(false));
@@ -1034,7 +1405,14 @@ describe("complex composition (#10): depth, fan-in, and partly used sub-recipes"
   it("a use's step makes whole recipes; what the plate doesn't take is a leftover output", () => {
     const exp = expand(lib, "poutine-modern");
     expect(exp.issues).toEqual([]);
-    expect(["demi", "sauce", "fries"].map((at) => [at, shown(sel(exp, at).demand), shown(sel(exp, at).made), shown(sel(exp, at).surplus)])).toEqual([
+    expect(
+      ["demi", "sauce", "fries"].map((at) => [
+        at,
+        shown(sel(exp, at).demand),
+        shown(sel(exp, at).made),
+        shown(sel(exp, at).surplus),
+      ]),
+    ).toEqual([
       ["demi", "100 g", "225 g", "125 g"],
       ["sauce", "75 g", "600 g", "525 g"],
       ["fries", "275 g", "330 g", "55 g"],
@@ -1042,12 +1420,21 @@ describe("complex composition (#10): depth, fan-in, and partly used sub-recipes"
     const text = renderExpansion(exp, lib);
     expect(text).toContain("demi_left: beef demi-glace ← demi/season (left over: 125 g)");
     expect(text).toContain("fries_left: thin-cut French fries ← fries/season (left over: 55 g)");
-    expect(renderImplementation(lib.implementations.get("poutine-modern")!, lib)).toContain("100 g per serving beef demi-glace (in whole batches of 225 g)");
+    expect(renderImplementation(lib.implementations.get("poutine-modern")!, lib)).toContain(
+      "100 g per serving beef demi-glace (in whole batches of 225 g)",
+    );
   });
 
   it("gram sub-recipes scale from servings, rounded up to whole batches: ceil(demand / one recipe)", () => {
     const exp = expand(lib, "poutine-modern", { params: { servings: "3 {serving}" } });
-    expect(["demi", "sauce", "fries"].map((at) => [at, shown(sel(exp, at).demand), shown(sel(exp, at).made), shown(sel(exp, at).surplus)])).toEqual([
+    expect(
+      ["demi", "sauce", "fries"].map((at) => [
+        at,
+        shown(sel(exp, at).demand),
+        shown(sel(exp, at).made),
+        shown(sel(exp, at).surplus),
+      ]),
+    ).toEqual([
       ["demi", "300 g", "450 g", "150 g"],
       ["sauce", "225 g", "600 g", "375 g"],
       ["fries", "825 g", "990 g", "165 g"],
@@ -1066,7 +1453,11 @@ describe("complex composition (#10): depth, fan-in, and partly used sub-recipes"
     // 425 g is more than one 225 g batch, so two.
     expect(displayQuantity(b.made)).toBe("450 g");
     // Joining the batch, a member keeps only its demand; the batch reports what's made.
-    expect([sel(exp, "poutine/demi").batch, sel(exp, "poutine/demi").made, sel(exp, "poutine/demi").surplus]).toEqual([DEMI, undefined, undefined]);
+    expect([sel(exp, "poutine/demi").batch, sel(exp, "poutine/demi").made, sel(exp, "poutine/demi").surplus]).toEqual([
+      DEMI,
+      undefined,
+      undefined,
+    ]);
     expect(shown(sel(exp, DEMI).surplus)).toBe("25 g");
     expect(exp.nodes.filter((n) => n.node.id === "feet").map((n) => n.path)).toEqual([`${DEMI}/stock/feet`]);
     expect(quantityRatio(sel(exp, `${DEMI}/stock`).demand, parseQuantity("1300 g"))).toEqual(rat(2));
@@ -1083,13 +1474,18 @@ describe("complex composition (#10): depth, fan-in, and partly used sub-recipes"
     const exp = expand(lib, MENU, { choose: { [DEMI]: "separate" } });
     expect(exp.issues).toEqual([]);
     expect(shown(sel(exp, "poutine/demi").surplus)).toBe("25 g");
-    expect(exp.batches.map((b) => [b.path, displayQuantity(b.made)])).toEqual([["batch:stock-beef-brown-pressure-cooked", "2600 g"]]);
+    expect(exp.batches.map((b) => [b.path, displayQuantity(b.made)])).toEqual([
+      ["batch:stock-beef-brown-pressure-cooked", "2600 g"],
+    ]);
   });
 
   it("a sub-recipe asked partway: the parcooked roots skip their own steaming, and the bourguignon steams them", () => {
     const exp = expand(lib, "boeuf-bourguignon-chefsteps");
     expect(exp.issues).toEqual([]);
-    expect(exp.dropped.filter((d) => d.reason === "state-guard").map((d) => d.path)).toEqual(["roots/steam", "roots/season"]);
+    expect(exp.dropped.filter((d) => d.reason === "state-guard").map((d) => d.path)).toEqual([
+      "roots/steam",
+      "roots/season",
+    ]);
     expect(node(exp, "finish_roots")!.inputs.map((e) => e.from)).toEqual(["roots/shock", "steam_water"]);
     expect(expand(lib, "baby-root-vegetables-chefsteps").dropped.filter((d) => d.reason === "state-guard")).toEqual([]);
   });
@@ -1098,10 +1494,22 @@ describe("complex composition (#10): depth, fan-in, and partly used sub-recipes"
     const exp = expand(lib, "duck-beet-chocolate-chefsteps");
     expect(exp.issues).toEqual([]);
     expect(exp.selections.filter((s) => s.impl === "duck-breast-sous-vide-crumble")).toHaveLength(1);
-    expect(node(exp, "plate_up")!.inputs.map((e) => e.from)).toEqual(["portion", "roasted/cut", "strain_beets.beets", "melt", "duck/season", "blush", "spinach"]);
+    expect(node(exp, "plate_up")!.inputs.map((e) => e.from)).toEqual([
+      "portion",
+      "roasted/cut",
+      "strain_beets.beets",
+      "melt",
+      "duck/season",
+      "blush",
+      "spinach",
+    ]);
     expect(node(exp, "dry")!.inputs.map((e) => e.from)).toEqual(["duck/cook"]);
     const bad = { ...lib.implementations.get("duck-beet-chocolate-chefsteps")!, id: "duck-bad-port" };
-    bad.nodes = bad.nodes.map((n) => (n.id === "plate_up" && n.kind === "op" ? { ...n, in: [...n.in!.filter((i) => i !== "duck.crumble"), "duck.skin"] } : n));
+    bad.nodes = bad.nodes.map((n) =>
+      n.id === "plate_up" && n.kind === "op"
+        ? { ...n, in: [...n.in!.filter((i) => i !== "duck.crumble"), "duck.skin"] }
+        : n,
+    );
     const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [bad] }]);
     expect(expand(l, "duck-bad-port").issues).toEqual(["duck.skin: the sub-recipe has no output skin"]);
   });

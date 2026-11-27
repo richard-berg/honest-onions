@@ -48,8 +48,21 @@ export function parseRational(s: string): Rational {
 }
 
 const VULGAR: Record<string, [number, number]> = {
-  "½": [1, 2], "⅓": [1, 3], "⅔": [2, 3], "¼": [1, 4], "¾": [3, 4], "⅕": [1, 5], "⅖": [2, 5], "⅗": [3, 5],
-  "⅘": [4, 5], "⅙": [1, 6], "⅚": [5, 6], "⅛": [1, 8], "⅜": [3, 8], "⅝": [5, 8], "⅞": [7, 8],
+  "½": [1, 2],
+  "⅓": [1, 3],
+  "⅔": [2, 3],
+  "¼": [1, 4],
+  "¾": [3, 4],
+  "⅕": [1, 5],
+  "⅖": [2, 5],
+  "⅗": [3, 5],
+  "⅘": [4, 5],
+  "⅙": [1, 6],
+  "⅚": [5, 6],
+  "⅛": [1, 8],
+  "⅜": [3, 8],
+  "⅝": [5, 8],
+  "⅞": [7, 8],
 };
 
 /** Lenient parse of human numerals: "1 1/2", "1½", "½", "0.5", "1⁄2". Decimals are read exactly. */
@@ -99,7 +112,10 @@ export function roundKitchen(r: Rational): Rational {
   if (r.n < 0n) return neg(roundKitchen(neg(r)));
   const near = (steps: bigint) => rat((2n * r.n * steps + r.d) / (2n * r.d), steps);
   const [e, t] = [near(8n), near(3n)];
-  const dist = (x: Rational) => { const d = sub(x, r); return d.n < 0n ? rat(-d.n, d.d) : d; };
+  const dist = (x: Rational) => {
+    const d = sub(x, r);
+    return d.n < 0n ? rat(-d.n, d.d) : d;
+  };
   const best = cmp(dist(t), dist(e)) < 0 ? t : e;
   return best.n === 0n && r.n > 0n ? rat(1, 8) : best;
 }

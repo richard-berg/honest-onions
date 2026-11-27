@@ -33,7 +33,7 @@ export function parseStrictJson(text: string): unknown {
       i++;
       const obj: Record<string, unknown> = {};
       ws();
-      if (text[i] === "}") return i++, obj;
+      if (text[i] === "}") return (i++, obj);
       for (;;) {
         ws();
         const k = str();
@@ -43,19 +43,19 @@ export function parseStrictJson(text: string): unknown {
         obj[k] = value();
         ws();
         if (text[i] === ",") i++;
-        else return expect("}"), obj;
+        else return (expect("}"), obj);
       }
     }
     if (c === "[") {
       i++;
       const arr: unknown[] = [];
       ws();
-      if (text[i] === "]") return i++, arr;
+      if (text[i] === "]") return (i++, arr);
       for (;;) {
         arr.push(value());
         ws();
         if (text[i] === ",") i++;
-        else return expect("]"), arr;
+        else return (expect("]"), arr);
       }
     }
     if (c === '"') return str();
