@@ -13,6 +13,8 @@
     "lint": "node tooling/eslint/node_modules/eslint/bin/eslint.js --config tooling/eslint/eslint.config.js --max-warnings 0 .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "verify": "node scripts/verify.ts",
+    "check:action-pins": "node scripts/check-action-pins.ts",
     "hon": "tsx packages/engines/src/cli.ts"
   },
   "devDependencies": {
