@@ -25,7 +25,7 @@ import {
 import { renderTimeline, schedule } from "./schedule/index.ts";
 import { shoppingList } from "./scale/index.ts";
 import { renderExpansion, renderImplementation, renderReview, renderShopping } from "./render/index.ts";
-import { lintImplementation } from "./lint/index.ts";
+import { formatSuggestion, lintImplementation, renderLint } from "./lint/index.ts";
 
 const USAGE = `usage: pnpm hon <command> [options]
   check                        validate every fixture (strict JSON, schema, canonical rules, graph, lint rules)
@@ -33,6 +33,7 @@ const USAGE = `usage: pnpm hon <command> [options]
   show <impl>                  one recipe as a card
   expand <impl> [opts]         inline sub-recipes, scaled, plus a shopping list
   review <impl> [opts]         expand, plus allergens per course and reverse deps of shared sub-recipes (menus)
+  lint [impl]                  recipe lint findings for every recipe, or one, grouped by recipe (never fails on them)
   deps <product>               recipes that depend on a Product (directly or through pinned sub-recipes) [first pin]
   schedule <impl> [opts]       a timeline backward from the deadline, for one cook in a kitchen
 options:
@@ -134,15 +135,7 @@ function main(argv: string[]): number {
       const impl = lib.implementations.get(id);
       return impl ? lintOf(impl) : [];
     });
-    return found.length
-      ? "\n\nlint:\n" +
-          found
-            .map(
-              (s) =>
-                `  ${s.severity} ${s.rule} ${s.at}: ${s.message}${s.expected ? " (expected: recorded in expect.lint)" : ""}`,
-            )
-            .join("\n")
-      : "";
+    return found.length ? "\n\nlint:\n" + found.map((s) => `  ${formatSuggestion(s, s.expected)}`).join("\n") : "";
   };
 
   switch (cmd) {
@@ -188,6 +181,18 @@ function main(argv: string[]): number {
           lints,
       );
       return exp.issues.length ? 1 : 0;
+    }
+    case "lint": {
+      const one = opts.args[0];
+      if (one !== undefined && !lib.implementations.has(one))
+        return (console.error(`unknown implementation ${one}`), 1);
+      const ids = one === undefined ? [...lib.implementations.keys()].sort() : [one];
+      const groups = ids.flatMap((id) => {
+        const impl = lib.implementations.get(id);
+        return impl ? [{ impl: id, found: lintImplementation(impl, lib) }] : [];
+      });
+      console.log(renderLint(groups, expected));
+      return 0;
     }
     case "deps": {
       const product = opts.args[0] ?? "";

@@ -1,8 +1,14 @@
 import {
   type Implementation,
   type Node,
+  type Rational,
+  type Term,
+  ZERO,
+  add,
+  cmp,
   convertQuantity,
   displayQuantity,
+  isCanonicalQuantity,
   parseQuantity,
 } from "@honestonions/recipe-schema";
 import { type Library, conversionsOf, nodeOfRef, refOf } from "../core/index.ts";
@@ -40,6 +46,8 @@ interface Draw {
   /** "As needed" is anything from 0 to the rest (domain model), so it never competes for the rest. */
   readonly asNeeded?: boolean;
   readonly by: string;
+  /** An Implementation output: what is left over, which may be nothing. */
+  readonly output?: boolean;
 }
 
 function draws(impl: Implementation): Draw[] {
@@ -68,7 +76,7 @@ function draws(impl: Implementation): Draw[] {
   }
   // An output alongside measured draws is what's left (the menu's leftover pie).
   for (const [port, o] of Object.entries(impl.outputs))
-    out.push({ ref: o.from, qty: "remainder", by: `output ${port}` });
+    out.push({ ref: o.from, qty: "remainder", by: `output ${port}`, output: true });
   return out;
 }
 
@@ -247,6 +255,119 @@ const equivalentMismatch: Rule = {
   },
 };
 
+/** An input or use with one exact stated amount, its measured draws converted to its unit, and who takes the rest. */
+interface Split {
+  readonly node: Node;
+  readonly total: Term;
+  readonly measured: readonly Draw[];
+  /** Rest takers that may get nothing, so they never wait for it: as-needed draws and Implementation outputs. */
+  readonly restTakers: readonly Draw[];
+  readonly waiting: readonly Draw[];
+  readonly takenLo: Rational;
+  readonly takenHi: Rational;
+}
+
+/** The ways a stated amount is split, in node order; a node whose amounts don't compare exactly is skipped. */
+function splits(impl: Implementation, lib: Library): Split[] {
+  const ds = draws(impl);
+  const out: Split[] = [];
+  for (const n of impl.nodes) {
+    if (n.kind !== "input" && n.kind !== "use") continue;
+    const qty = n.qty;
+    // Rates ($param amounts) and unquantified inputs aren't split arithmetic.
+    if (typeof qty !== "string" || !isCanonicalQuantity(qty)) continue;
+    const stated = parseQuantity(qty);
+    const total = stated.terms.length === 1 ? stated.terms[0] : undefined;
+    if (!total || total.approx || total.bound) continue;
+    const mine = ds.filter((d) => d.ref === n.id);
+    const measured = mine.filter((d) => d.qty !== undefined && d.qty !== "remainder" && !d.asNeeded);
+    if (!measured.length) continue;
+    const terms: Term[] = [];
+    for (const d of measured) {
+      const dq = d.qty;
+      if (dq === undefined || !isCanonicalQuantity(dq)) break;
+      const parsed = parseQuantity(dq);
+      const one = parsed.terms.length === 1 ? parsed.terms[0] : undefined;
+      // Across dimensions this goes through the Product's facts, which only approximate: not comparable exactly.
+      const converted = one ? convertQuantity({ terms: [one] }, stated, conversionsOf(lib, n.product)) : undefined;
+      const t = converted?.terms.length === 1 ? converted.terms[0] : undefined;
+      if (!t || t.approx || t.bound) break;
+      terms.push(t);
+    }
+    if (terms.length !== measured.length) continue;
+    let takenLo = ZERO;
+    let takenHi = ZERO;
+    for (const t of terms) {
+      takenLo = add(takenLo, t.lo);
+      takenHi = add(takenHi, t.hi ?? t.lo);
+    }
+    const restTakers = mine.filter(takesRest);
+    out.push({
+      node: n,
+      total,
+      measured,
+      restTakers,
+      waiting: restTakers.filter((d) => !d.asNeeded && !d.output),
+      takenLo,
+      takenHi,
+    });
+  }
+  return out;
+}
+
+/** How much is taken, as a cook reads it. */
+const displayTaken = (s: Split): string =>
+  displayQuantity({
+    terms: [
+      {
+        approx: false,
+        lo: s.takenLo,
+        ...(cmp(s.takenHi, s.takenLo) > 0 ? { hi: s.takenHi } : {}),
+        ...(s.total.unit !== undefined ? { unit: s.total.unit } : {}),
+      },
+    ],
+  });
+
+/** Measured draws take more than a stated amount, or all of it while a step still waits for the rest. */
+const splitOverdraw: Rule = {
+  id: "split-overdraw",
+  severity: "warning",
+  check(impl, lib) {
+    const found: Finding[] = [];
+    for (const s of splits(impl, lib)) {
+      const total = displayQuantity({ terms: [s.total] });
+      if (cmp(s.takenLo, s.total.hi ?? s.total.lo) > 0)
+        found.push({
+          at: `${impl.id}/${s.node.id}`,
+          message: `measured draws take ${displayTaken(s)} (${list(s.measured)}), more than its ${total}`,
+        });
+      else if (cmp(s.takenLo, s.total.hi ?? s.total.lo) === 0 && s.waiting.length)
+        found.push({
+          at: `${impl.id}/${s.node.id}`,
+          message: `measured draws take all of its ${total} (${list(s.measured)}), leaving nothing for ${list(s.waiting)}`,
+        });
+    }
+    return found;
+  },
+};
+
+/** Measured draws take less than a stated amount, and nothing takes the rest. */
+const partlyConsumed: Rule = {
+  id: "partly-consumed",
+  severity: "warning",
+  check(impl, lib) {
+    const found: Finding[] = [];
+    for (const s of splits(impl, lib)) {
+      if (s.restTakers.length || cmp(s.takenHi, s.total.lo) >= 0) continue;
+      found.push({
+        at: `${impl.id}/${s.node.id}`,
+        message: `measured draws take only ${displayTaken(s)} of its ${displayQuantity({ terms: [s.total] })} (${list(s.measured)}), and nothing takes the rest: draw it with "remainder", discard it, or keep it as an output`,
+      });
+    }
+    return found;
+  },
+};
+
 /** @experimental */
 export const RULES: readonly Rule[] = [
   doubleUse,
@@ -254,11 +375,40 @@ export const RULES: readonly Rule[] = [
   unconsumedPort,
   unconsumedRest,
   equivalentMismatch,
+  splitOverdraw,
+  partlyConsumed,
 ];
 
 /** @experimental */
 export function lintImplementation(impl: Implementation, lib: Library, rules: readonly Rule[] = RULES): Suggestion[] {
   return rules.flatMap((r) => r.check(impl, lib).map((s) => ({ rule: r.id, severity: r.severity, ...s })));
+}
+
+/**
+ * One finding as a line of text: "warning split-overdraw soup/oil: …", marked when a fixture records it in `expect.lint`.
+ * @experimental
+ */
+export function formatSuggestion(s: Suggestion, expected = false): string {
+  return `${s.severity} ${s.rule} ${s.at}: ${s.message}${expected ? " (expected: recorded in expect.lint)" : ""}`;
+}
+
+/**
+ * Findings grouped by recipe, for `pnpm hon lint`: each Implementation id on a line of its own, then its
+ * findings indented two spaces, groups in the order given, separated by a blank line; a recipe with no
+ * findings is left out. `expected` holds `"<rule> <at>"` keys from the fixtures' `expect.lint`.
+ * @experimental
+ */
+export function renderLint(
+  groups: readonly { readonly impl: string; readonly found: readonly Suggestion[] }[],
+  expected: ReadonlySet<string> = new Set(),
+): string {
+  const shown = groups.filter((g) => g.found.length);
+  if (!shown.length) return "no lint findings";
+  return shown
+    .map((g) =>
+      [g.impl, ...g.found.map((s) => `  ${formatSuggestion(s, expected.has(`${s.rule} ${s.at}`))}`)].join("\n"),
+    )
+    .join("\n\n");
 }
 
 /** @experimental */

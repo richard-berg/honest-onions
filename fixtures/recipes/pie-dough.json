@@ -1846,7 +1846,6 @@
     ],
     "lint": [
       { "rule": "recipe-unit", "at": "import", "suggest": "a source that says 'n recipe X' becomes a demand in the Product's unit (crusts, grams), with the source's wording in provenance" },
-      { "rule": "partly-consumed", "at": "any use", "suggest": "a use whose demand exceeds what its edges consume (Apple-Pecan's '1 recipe' rolling one crust, before the author's fix)" },
       { "rule": "hidden-sub-recipe", "at": "apple-pie-pecan-bourbon-caramel/fit", "suggest": "fit through bake_bottom is a blind-baked shell (pie-shell-baked), except the egg-washed, sugared rim; an open input on the shell could carry the rim finish" },
       { "rule": "hidden-sub-recipe", "at": "apple-pie-pecan-bourbon-caramel/pecans", "suggest": "use pecans, toasted" },
       { "rule": "hidden-sub-recipe", "at": "lemon-chiffon-pie/lemons", "suggest": "lemon zest and lemon juice; same in apple-pie-gooey/lemon" },
@@ -1858,6 +1857,7 @@
       "Gooey apple pie's sous-vide alternative: a choice between op sequences, not modeled. Worth a notation? (#74)"
     ],
     "resolved": [
+      "partly-consumed is a recipe lint rule now (#134): measured draws that take less than a use's or an input's stated amount, with nothing taking the rest. It would have caught Apple-Pecan's '1 recipe' rolling one crust, before the author's fix; no fixture triggers it today.",
       "Two single-crust pies from one batch of dough (operator, 2026-10-14; H3, menu.json): uses anywhere in one expansion that pin the same recipe, port, state, and choices are one shared batch at the summed demand (domain model › Shared batches), so two parents' crusts from pie-dough-easy are one batch of 2 crusts.",
       "Whole pies only (operator, 2026-10-14): every pie declares 'step: 1 {pie}', so a parent's demand or a cook's --set rounds up. Apple pie carries a serving fact (8 servings = 1 pie, from the Apple-Pecan source); see menu.json.",
       "Product identity (operator, 2026-10-11): pie-dough and pie-shell-baked as drafted; a crumb crust is unlikely to be reused, so it isn't a Product. That is the author's decision, not the engine's.",

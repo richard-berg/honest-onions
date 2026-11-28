@@ -47,10 +47,11 @@ These were settled 2026-10-11; see the [domain model](domain-model.md).
 
 ## Workflow
 - **Commands:**
-  - `pnpm hon check` validates every fixture: strict JSON, schema, canonical rules, graph, equipment types (each slot's type must be in `packages/reference-data/equipment-types.json`, by id or alias; add a type or alias there rather than inventing one), and the lint rules (`double-use`, `impossible-control`, `unconsumed-port`, `unconsumed-rest`, `equivalent-mismatch`). A lint finding fails the check unless the fixture records it in `expect.lint` as intended (`{ "rule", "at", "suggest" }`). `show`, `expand`, and `review` print the findings for the recipes they touch, as warnings.
+  - `pnpm hon check` validates every fixture: strict JSON, schema, canonical rules, graph, equipment types (each slot's type must be in `packages/reference-data/equipment-types.json`, by id or alias; add a type or alias there rather than inventing one), and the lint rules (`double-use`, `impossible-control`, `unconsumed-port`, `unconsumed-rest`, `equivalent-mismatch`, `split-overdraw`, `partly-consumed`). A lint finding fails the check unless the fixture records it in `expect.lint` as intended (`{ "rule", "at", "suggest" }`). `show`, `expand`, and `review` print the findings for the recipes they touch, as warnings.
   - `pnpm hon schedule <impl> --serve-by HH:MM` prints a timeline in the sample kitchen; use it to check a fixture's `expect.schedule` cases (golden ones are asserted in `packages/engines/test/schedule.test.ts`).
   - `pnpm hon expand <impl> [--set k=v --select product=impl --choose path=opt --optional]`.
   - `pnpm hon review <impl>`, for menus.
+  - `pnpm hon lint [impl]`: every recipe's lint findings (or one recipe's), grouped by recipe and marked when `expect.lint` records them; it never fails on them.
   - `pnpm hon deps <product>`.
   - `pnpm verify`: typecheck, lint, tests, `hon check`, and formatting in one run, listing changed golden files first.
 - **Where changes go:**
