@@ -1,0 +1,154 @@
+import { expect, test } from "vitest";
+import { briefOf, briefPaths, expectation, fencedBlocks, mentions, review } from "./review-check.ts";
+
+const brief = [
+  "## Agent brief",
+  "Hardened against `abc1234` on 2026-11-28 (Standard tier).",
+  "",
+  "**Files**",
+  "- modify: `packages/engines/src/lint/index.ts`: two rules.",
+  "- modify: `docs/fixture-authoring.md`: exact text in **Docs**.",
+  "- golden: `fixtures/recipes/pie-dough.json`: one line.",
+  "- move: `specs/41/rounding.test.ts` → `packages/engines/test/rounding.test.ts`",
+  "- do not touch: `packages/engines/src/cli.ts`, `packages/recipe-schema/`.",
+  "",
+  "**Contracts** (exact; copy them):",
+  "```ts",
+  "// a comment line is not checked",
+  "export function formatSuggestion(s: Suggestion, expected = false): string;",
+  "```",
+  "",
+  "**Steps**",
+  "1. Example, not exact text:",
+  "   ```ts",
+  "   const x = 1;",
+  "   ```",
+  "",
+  "**Docs:** in `docs/fixture-authoring.md`, replace",
+  "",
+  "```text",
+  "`unconsumed-rest`)",
+  "```",
+  "",
+  "with",
+  "",
+  "````text",
+  "`unconsumed-rest`, `split-overdraw`)",
+  "```ts",
+  "inner fence",
+  "```",
+  "````",
+  "",
+  "and directly after the line",
+  "",
+  "```text",
+  "  - `pnpm hon review <impl>`, for menus.",
+  "```",
+].join("\n");
+
+test("the brief starts at its heading; an issue without one has none", () => {
+  expect(briefOf(`spec text\r\n---\r\n${brief}`)?.startsWith("## Agent brief\nHardened")).toBe(true);
+  expect(briefOf("## Agent briefing notes\nno")).toBeUndefined();
+  expect(briefOf("just a spec")).toBeUndefined();
+});
+
+test("finds fenced blocks with their paragraph and lead, including longer fences around inner ones", () => {
+  const blocks = fencedBlocks(brief).map((b) => ({ section: b.section, text: b.text, kind: expectation(b) }));
+  expect(blocks).toEqual([
+    {
+      section: "Contracts",
+      text: "// a comment line is not checked\nexport function formatSuggestion(s: Suggestion, expected = false): string;",
+      kind: "lines",
+    },
+    { section: "Steps", text: "const x = 1;", kind: "skip" },
+    { section: "Docs", text: "`unconsumed-rest`)", kind: "absent" },
+    { section: "Docs", text: "`unconsumed-rest`, `split-overdraw`)\n```ts\ninner fence\n```", kind: "present" },
+    { section: "Docs", text: "  - `pnpm hon review <impl>`, for menus.", kind: "present" },
+  ]);
+});
+
+test("reads the paths a brief allows and the ones it forbids, with folders and short forms", () => {
+  const { named, forbidden } = briefPaths(brief);
+  expect(named.has("packages/engines/src/lint/index.ts")).toBe(true);
+  expect(named.has("specs/41/rounding.test.ts")).toBe(true);
+  expect([...forbidden]).toEqual(["packages/engines/src/cli.ts", "packages/recipe-schema/"]);
+  expect(mentions(forbidden, "packages/recipe-schema/src/quantity.ts")).toBe(true);
+  expect(mentions(new Set(["core/expand.ts"]), "packages/engines/src/core/expand.ts")).toBe(true);
+  expect(mentions(new Set(["core/expand.ts"]), "packages/engines/src/core/unexpand.ts")).toBe(false);
+});
+
+const files: Record<string, string> = {
+  "packages/engines/src/lint/index.ts":
+    "export function formatSuggestion(s: Suggestion, expected = false): string {\n  return '';\n}\n",
+  "docs/fixture-authoring.md":
+    "rules (`unconsumed-rest`, `split-overdraw`)\n```ts\ninner fence\n```\n  - `pnpm hon review <impl>`, for menus.\n",
+  "fixtures/recipes/pie-dough.json": "{}",
+  "packages/engines/test/rounding.test.ts": "test",
+};
+const good = {
+  issue: 41,
+  brief,
+  message: "scale: practical rounding (#41)\n\n- rounds\n\nCloses #41\n\nCo-authored-by: Pi <noreply@pi.dev>\n",
+  changes: [
+    { status: "M", path: "packages/engines/src/lint/index.ts" },
+    { status: "M", path: "docs/fixture-authoring.md" },
+    { status: "M", path: "fixtures/recipes/pie-dough.json" },
+    { status: "R100", path: "packages/engines/test/rounding.test.ts", from: "specs/41/rounding.test.ts" },
+  ],
+  contentAt: (path: string) => files[path],
+  specsBefore: ["specs/41/rounding.test.ts"],
+};
+
+test("a build that matches its brief has no flags", () => {
+  const findings = review(good);
+  expect(findings.filter((f) => !f.ok)).toEqual([]);
+  expect(findings.length).toBe(9);
+});
+
+test("flags an edited spec, stray and forbidden files, an unnamed golden file, and missing exact text", () => {
+  const flags = review({
+    ...good,
+    message: "scale: practical rounding\n\nSpec adaptations: none needed.\n",
+    changes: [
+      { status: "M", path: "packages/engines/src/lint/index.ts" },
+      { status: "R091", path: "packages/engines/test/rounding.test.ts", from: "specs/41/rounding.test.ts" },
+      { status: "M", path: "packages/engines/src/cli.ts" },
+      { status: "M", path: "packages/engines/src/scale/index.ts" },
+      { status: "M", path: "packages/engines/test/lint.test.ts" },
+    ],
+    contentAt: (path: string) =>
+      path === "packages/engines/src/lint/index.ts" ? "export function formatSuggestion(s: Suggestion): string {}" : "",
+  })
+    .filter((f) => !f.ok)
+    .map((f) => f.what.split("\n")[0]);
+  expect(flags).toEqual([
+    "specs/41/rounding.test.ts → packages/engines/test/rounding.test.ts was edited while moving (R091)",
+    "M packages/engines/src/cli.ts: the brief says not to touch it",
+    "M packages/engines/src/scale/index.ts: not named in the brief",
+    "M packages/engines/test/lint.test.ts: not named in the brief",
+    "golden M packages/engines/test/lint.test.ts: NOT named",
+    'Contracts block "// a comment line is not checked": 1 line(s) not in any changed file (rewrapped, or changed?):',
+    'Docs block "`unconsumed-rest`, `split-overdraw`)" is in no changed file',
+    'Docs block "- `pnpm hon review <impl>`, for menus." is in no changed file',
+    'title ends with (#41): "scale: practical rounding"',
+    'message says "Closes #41"',
+    "Pi's Co-authored-by trailer",
+    'message has "Spec adaptations:": each one is a brief gap',
+  ]);
+});
+
+test("flags a provided test that wasn't moved, and old text that's still there", () => {
+  const flags = review({
+    ...good,
+    changes: good.changes.filter((c) => c.from === undefined),
+    contentAt: (path: string) => (path === "docs/fixture-authoring.md" ? "`unconsumed-rest`)" : files[path]),
+  })
+    .filter((f) => !f.ok)
+    .map((f) => f.what);
+  expect(flags).toEqual([
+    "specs/41/rounding.test.ts wasn't moved (it's still in specs/, or was deleted)",
+    'Docs block "`unconsumed-rest`)" (old text) is still in docs/fixture-authoring.md',
+    'Docs block "`unconsumed-rest`, `split-overdraw`)" is in no changed file',
+    'Docs block "- `pnpm hon review <impl>`, for menus." is in no changed file',
+  ]);
+});
