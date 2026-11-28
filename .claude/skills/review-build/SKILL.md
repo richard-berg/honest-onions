@@ -21,8 +21,10 @@ ADR-017's review cadence: after every build, a strong-model session reads the Pi
 
 ## 2. Check the build
 - **Phases.** Did it stop at both STOPs (plan, then push), and wait for an explicit "push"? Did it run `pnpm verify` after each step, unpiped?
+- **Review the code adversarially, not just against the brief.** The brief and its tests came from a strong model, and they can be wrong. Probe edge cases the specs don't cover with a throwaway script in your scratch directory that imports the sources by absolute path and runs under `pnpm exec tsx`. Reviewing #134 that way found that a `discard` taking the rest counts as "waiting", a case no spec covered (#138).
 - **The diff matches the brief:** only the brief's files, exact text where the brief gave it, no golden file the brief doesn't name, no logic in a comment-only or docs-only change. Read the source diff yourself; don't trust the self-review.
-- **CI:** `gh run list --branch main --limit 3`, and the issue closed and moved to Done on the Project (`gh issue view <n> --json state,projectItems`).
+- **CI:** `gh run list --commit <full sha>`, not the newest run on `main`. Before the prompt was fixed, three of #133–#17's builders watched the previous commit's run and reported it as theirs. Check that the issue is closed and Done on the Project (`gh issue view <n> --json state,projectItems`): the Project's close automation left #134 and #39 In progress.
+- **Wall time:** a long gap between a CALL and its RESULT on an edit is usually the guard waiting for the operator, not the builder. #17 and #39 together waited 49 minutes on protected-path prompts. Report those gaps separately from the builder's own time.
 - **Where it departed from the instructions,** even sensibly. A sensible departure means the instruction was wrong for this case: fix the instruction.
 - **Cost:** the header's numbers, or `pnpm pi:usage` inside the container. Expect a cache miss after each long operator pause, since the provider's cache expires. Misses without a pause, or a hit rate well under 90%, mean something broke the prompt prefix: look for dates or other changing text in `AGENTS.md` or the prompt.
 

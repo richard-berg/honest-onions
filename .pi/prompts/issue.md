@@ -30,12 +30,13 @@ Then STOP and wait for my OK.
 ## 4. Build
 1. `pwsh scripts/agent-queue.ps1 -Issue $1 -SetStatus 'In progress'`, then `git pull --rebase`. If the status change fails, mention it in your next report and carry on; don't debug `gh` credentials.
 2. If the brief lists files in `specs/$1/`, `git mv` each into its target path first. They are the contract: make them pass, and never weaken, skip, or delete them.
-3. Follow the brief's **Steps** in order. After each step that compiles, run `pnpm verify` exactly as written, with no pipe and no redirect.
-4. STOP and explain what you tried if the same check fails 3 times in a row, or a fix would need anything under **Stop and ask** in the brief or AGENTS.md.
-5. Also STOP before you change a file that isn't in the brief's **Files** list (docs lines that AGENTS.md lets you fix are the exception). If an existing test, `pnpm hon check`, or a provided test fails and the fix isn't in a file the brief names, the test may be right and the brief wrong. Show me the failing assertion and the code it depends on, and let me decide. Never edit an expected value to match what your code now prints.
+3. Follow the brief's **Steps** in order. After each step that compiles, run `pnpm verify` exactly as written, with no pipe and no redirect. Until every export a moved spec imports exists, `verify` fails on that spec's typecheck and lint; if a step's check says "`pnpm verify` passes" before then, check that the only failures are in the moved spec, and say so in your report.
+4. Before each edit to a protected path (AGENTS.md), say in one line which **Files** or **Docs** item of the brief it is. The guard then asks me, and I approve against the brief's text.
+5. STOP and explain what you tried if the same check fails 3 times in a row, or a fix would need anything under **Stop and ask** in the brief or AGENTS.md.
+6. Also STOP before you change a file that isn't in the brief's **Files** list (docs lines that AGENTS.md lets you fix are the exception). If an existing test, `pnpm hon check`, or a provided test fails and the fix isn't in a file the brief names, the test may be right and the brief wrong. Show me the failing assertion and the code it depends on, and let me decide. Never edit an expected value to match what your code now prints.
 
 ## 5. Self-review, then STOP
-Run `pnpm verify --all`, `git status --short`, `git diff origin/main --stat`, and `git diff origin/main`, and check every item:
+Run `pnpm verify` (it formats what you changed), then `pnpm verify --all`, `git status --short`, `git diff origin/main --stat`, and `git diff origin/main`, and check every item:
 - Every acceptance criterion has a test, and `pnpm verify --all` passes.
 - Every file under "GOLDEN FILES CHANGED" in `verify`'s output is named in the brief's **Files** list. List them.
 - No rule is re-derived inline where `honest-onions-domain` lists a canonical function.
@@ -45,7 +46,13 @@ Run `pnpm verify --all`, `git status --short`, `git diff origin/main --stat`, an
 - Docs named in the brief's **Docs** list are updated with its text. List any nearby lines you also fixed so they match (AGENTS.md allows this; it doesn't need a question).
 - Nothing outside the brief's file list changed (explain any exception).
 
-Then show me the summary, the exact paths you'll stage, and the draft commit message, and STOP for my OK to push. Only a reply that tells you to push or land (such as "push" or "OK to push") is that OK. Anything else, such as a question, a fix, or news that a tool works again, isn't: deal with it, then ask again.
+Then show me the summary, the exact paths you'll stage, and the draft commit message, and STOP for my OK to push. A reply that approves and says nothing else ("ok", "push", "OK to push") is that OK. Anything more, such as a question, a fix, or news that a tool works again, isn't: deal with it, then ask again.
 
 ## 6. Land
-Stage **only the paths you changed, by name** (`git add <path> <path> …`). `git mv` already staged each moved spec, both paths: don't `git add` a moved spec's old path, which no longer exists, so git refuses the whole command. Never `git add -A`, `git add .`, or `git commit -a`: other sessions may be editing. Commit in the style of `git log -5`: a title ending in `(#$1)`, a bulleted body, a "Spec adaptations:" paragraph if anything differed from the brief, `Closes #$1`, and the trailer `Co-authored-by: Pi <noreply@pi.dev>`. Then `git pull --rebase`, `git push`, and watch CI with `gh run watch --exit-status $(gh run list --branch main --limit 1 --json databaseId --jq '.[0].databaseId')`. If CI goes red, fix forward before anything else.
+Stage **only the paths you changed, by name** (`git add <path> <path> …`). `git mv` already staged each moved spec, both paths: don't `git add` a moved spec's old path, which no longer exists, so git refuses the whole command. Never `git add -A`, `git add .`, or `git commit -a`: other sessions may be editing. Commit in the style of `git log -5`: a title ending in `(#$1)`, a bulleted body, a "Spec adaptations:" paragraph if anything differed from the brief, `Closes #$1`, and the trailer `Co-authored-by: Pi <noreply@pi.dev>`. Then `git pull --rebase` and `git push`. Watch CI for **your** commit; GitHub takes a few seconds to start the run, and until then the newest run on `main` is the previous commit's:
+```bash
+sha=$(git rev-parse HEAD); id=""
+for i in $(seq 60); do id=$(gh run list --commit "$sha" --json databaseId --jq '.[0].databaseId // empty'); [ -n "$id" ] && break; sleep 5; done
+if [ -n "$id" ]; then gh run watch --exit-status "$id"; else echo "no CI run for $sha after 5 minutes"; fi
+```
+If CI goes red, fix forward before anything else. When it's green, run `pwsh scripts/agent-queue.ps1 -Issue $1 -SetStatus Done` (the Project's own close automation misses some issues), and report the commit, the run id, and the issue's state.
