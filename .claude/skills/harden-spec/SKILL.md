@@ -30,6 +30,7 @@ Do one issue at a time. For each issue:
 - Read the canonical functions the work depends on (`.agents/skills/honest-onions-domain/SKILL.md` lists them). Name exactly which ones the builder must call, and which private helpers it must change rather than copy.
 - Check the spec against AGENTS.md's hard rules, the ADRs it cites, and the *Settled* sections of `docs/domain-model.md`. On a real conflict, **stop and ask the operator**; don't paper over it.
 - **Find what the change will break.** Grep the fixtures (`expect.lint`, `expect.open`, the shapes the change touches) and the existing tests for values the new rule changes. Name each breakage in the brief with its exact fix, or the builder will either stall or "fix" your new code.
+- **Find the doc lines the change makes wrong.** For each doc the brief edits, and each decision you record, read the whole section (and grep the doc for the terms the decision changes), and put every line it contradicts in the brief's **Docs** with exact text. #23 recorded "no `units` folder for now" in ADR-004 but left that section's `units` package bullet and its `core ← units ← scale` edge saying the opposite. The builder rightly flagged them instead of guessing, which left them stale on `main`.
 - **Then run the suite against the change; grepping isn't enough.** On a scratch branch, make the minimal code change, run `pnpm verify`, and put every failure in the brief with its fix. Every existing test that changes is a golden change: the brief names it, says why, and gives the new assertion verbatim. An existing assertion that has to change is also a decision the operator sees (step 7).
 - **Probe assumptions** the tests rely on (what a fixture expands to, which issues it already reports, a timeline's task order) with a throwaway test or `pnpm hon …`, then delete it. Don't hand the builder a test whose premise you haven't seen.
 - **Protected paths** the work must touch (`docs/`, `schema.ts`, `canonical.ts`, `package.json`, fixtures): give the builder the exact text. The guard asks the operator, who approves verbatim text, not a judgment.
@@ -56,7 +57,7 @@ The brief must fit about 8 steps and about 12 files. If it doesn't, propose a sp
 ## 6. Write the brief
 Append it to the issue body. Keep the original spec above it, unchanged, followed by a line `---`. Use exactly this structure:
 
-```markdown
+````markdown
 ## Agent brief
 Hardened against `<short sha of origin/main>` on <YYYY-MM-DD>. This brief wins over anything above it.
 
@@ -68,7 +69,7 @@ Hardened against `<short sha of origin/main>` on <YYYY-MM-DD>. This brief wins o
 
 **Files**
 - create: `<path>`: <what goes in it>
-- modify: `<path>`: <what changes>
+- modify: `<path>`: <what changes>. Read: <in full | the symbols or line ranges to read>.
 - move: `specs/<n>/<file>` → `<target>`
 - golden: `<fixture or existing test>`: <exactly what changes, and why>
 - do not touch: <anything nearby that's tempting but out of scope>
@@ -97,9 +98,12 @@ Hardened against `<short sha of origin/main>` on <YYYY-MM-DD>. This brief wins o
 **Commit:** `<area>: <title> (#<n>)`. Labels to confirm: <format-change, if any>.
 
 **Operator, after landing:** <edits to other issues, private generators; omit if none>
-```
+````
 
 Give **exact text** for every doc edit, fixture edit, protected-path edit, and changed assertion. Exact text costs you a few lines; paraphrased instructions are where cheap builders drift.
+- **Put exact text in a fenced block, never in inline code.** Use ` ```text ` (or a four-backtick fence when the text itself holds a fence), with old and new as separate blocks. Inline code can't quote text that starts or ends with a backtick: #23's ADR text began with `` `render` ``, the span ate that backtick, and the builder had to ask, which cost an operator round trip.
+- **Check each old text matches the file once:** `grep -cF '<old text>' <file>` prints `1`. The builder's edit tool needs an exact, unique match.
+- **Say what to read in each long file.** The builder reads every file it modifies in full unless the brief says otherwise. For a file over about 300 lines where the change is local (#23: comment lines above exports in two 1,000-line files), name the symbols or line ranges on its **Files** line. Otherwise the builder either spends context on the whole file or skips part of it on its own judgment, as #23's builder did.
 
 ## 7. Land the brief
 - Show the operator the brief, the test list, and every golden change, and get a yes before writing to GitHub.

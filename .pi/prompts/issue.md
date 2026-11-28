@@ -15,7 +15,7 @@ Run these three commands:
 ## 2. Load context (read; don't skim)
 1. `.agents/skills/honest-onions-domain/SKILL.md`, always.
 2. Every skill and file listed under **Read** in the brief.
-3. Every file under **Files → modify**, in full (for a fixture, only the ranges the brief names).
+3. Every file under **Files → modify**, in full, unless the brief names the parts to read (it does for long files and fixtures). Then read exactly those parts.
 
 ## 3. Plan, then STOP
 Reply with:
@@ -48,4 +48,4 @@ Run `pnpm verify --all`, `git status --short`, `git diff origin/main --stat`, an
 Then show me the summary, the exact paths you'll stage, and the draft commit message, and STOP for my OK to push. Only a reply that tells you to push or land (such as "push" or "OK to push") is that OK. Anything else, such as a question, a fix, or news that a tool works again, isn't: deal with it, then ask again.
 
 ## 6. Land
-Stage **only the paths you changed, by name** (`git add <path> <path> …`; for moved specs, `git add` both the old and the new path). Never `git add -A`, `git add .`, or `git commit -a`: other sessions may be editing. Commit in the style of `git log -5`: a title ending in `(#$1)`, a bulleted body, a "Spec adaptations:" paragraph if anything differed from the brief, `Closes #$1`, and the trailer `Co-authored-by: Pi <noreply@pi.dev>`. Then `git pull --rebase`, `git push`, and watch CI with `gh run watch --exit-status $(gh run list --branch main --limit 1 --json databaseId --jq '.[0].databaseId')`. If CI goes red, fix forward before anything else.
+Stage **only the paths you changed, by name** (`git add <path> <path> …`). `git mv` already staged each moved spec, both paths: don't `git add` a moved spec's old path, which no longer exists, so git refuses the whole command. Never `git add -A`, `git add .`, or `git commit -a`: other sessions may be editing. Commit in the style of `git log -5`: a title ending in `(#$1)`, a bulleted body, a "Spec adaptations:" paragraph if anything differed from the brief, `Closes #$1`, and the trailer `Co-authored-by: Pi <noreply@pi.dev>`. Then `git pull --rebase`, `git push`, and watch CI with `gh run watch --exit-status $(gh run list --branch main --limit 1 --json databaseId --jq '.[0].databaseId')`. If CI goes red, fix forward before anything else.

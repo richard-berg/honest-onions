@@ -95,12 +95,12 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - `packages/reference-data` (CC0, added 2026-11-01 with #63): shared reference data as JSON with no code: equipment types and sample kitchens now; storage conditions ([#62](https://github.com/richard-berg/honest-onions/issues/62)) and the allergen vocabulary ([#118](https://github.com/richard-berg/honest-onions/issues/118)) may join it. Its schemas live in `recipe-schema`; engines take the data as arguments and never import it (only the CLI and tests read it);
   - `packages/engines` (MPL-2.0), with one folder per engine, each a subpath export (`@…/engines/schedule`):
     - `core`: graph model, validation, invariants, interface diff, **semantic diff and merge**;
-    - `units`: dimensions, Product conversion facts, practical rounding;
+    - `units`: dimensions, Product conversion facts, practical rounding (*not built for now*, #23: see "Built" below);
     - `scale`: the demand-driven scaling solver;
     - `schedule`: resource-constrained list scheduling, working backward from the deadline, with live replanning;
     - `lint`: maturity levels and refactor suggestions;
     - `render`: graph → flat printable recipe, focus-mode steps, mise-en-place grouping.
-- **Folder boundaries are lint-enforced** (e.g. dependency-cruiser): allowed edges are `core ← units ← scale`, and `core ← schedule|lint|render`. This keeps a later split into separate packages cheap.
+- **Folder boundaries are lint-enforced** (e.g. dependency-cruiser): allowed edges are `core ← units ← scale`, and `core ← schedule|lint|render` (as built: `core ← scale ← render`, with no `units`). This keeps a later split into separate packages cheap.
   - **Built (2026-11-27, ADR-017):** a Vitest import scan, `scripts/boundaries.test.ts`, rather than dependency-cruiser. It also checks the license tiers (no MIT package imports MPL or AGPL code), that only the CLI and tests read `reference-data`, and engine purity (no Node built-ins, `Date`, `Math.random`, `process`, `console`, `fetch`, or timers outside `cli.ts`). `render` may also import `scale`: `renderExpansion()` prints the shopping list (*Settled* by the operator 2026-11-27, #23). **No `units` folder for now** (#23): units, the quantity grammar, and kitchen rounding stay in `@honestonions/recipe-schema`, because anyone reading the format needs them, and conversion through Product facts is `conversionsOf()` in `core` with `convertQuantity()` in the schema. Revisit when practical rounding (#41) adds engine-side rounding rules. **Engine exports are marked `@experimental`** until v1.0 (ADR-013 #6; `packages/engines/test/experimental.test.ts`).
 - **Why not one package per engine:** they share a license, a release cadence, and consumers. Separate packages would add config and coordinated releases with no benefit before v1.0.
 - **Rules:**

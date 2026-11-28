@@ -35,6 +35,7 @@ Run `pnpm verify` as is: don't pipe it into `tail`, `head`, or `grep`, or redire
 
 - **Pi sessions** run in a Linux devcontainer (`.devcontainer/`), under bash. `pwsh` is there only for `scripts/agent-queue.ps1`. Use `node -e` for JSON; `python3` is unusable.
 - `gh` is logged in, and reading GitHub is normal work: `gh issue view <n>` (the body), `gh issue view <n> --comments` (comments only, and empty output when there are none), `gh run …`.
+- In the container, `git pull` and `git push` print `'C:\Program Files\GitHub CLI\gh.exe' auth git-credential …: not found`. That's the host's git config, which VS Code copies in; git then uses the forwarded helper. Ignore it.
 - When the guard refuses a command, its message quotes the exact part it refused; nothing else in that command ran. Run the other parts on their own.
 - **On the Windows host (PowerShell):** load Node with `fnm env --use-on-cd --shell powershell | Out-String | Invoke-Expression`; for `½` and `°F` output, `[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)`; put multi-line commands in a script file.
 - **Commit with explicit paths** (`git add <path> …`), never `git add -A`, `git add .`, or `git commit -a`: other sessions may be editing this checkout. Never push without the operator's explicit OK.
