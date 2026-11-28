@@ -8,6 +8,7 @@ import {
   displayScale,
   parseQuantity,
   parseRate,
+  pluralizeNamed,
 } from "@honestonions/recipe-schema";
 import {
   type Expansion,
@@ -36,6 +37,39 @@ const qtyText = (q: string | Quantity | undefined) =>
         : (rateText(q) ?? displayQuantity(parseQuantity(q)))
       : displayQuantity(q);
 
+/** Whether two words name one noun, in either number: "egg", "eggs". */
+const sameNoun = (a: string, b: string): boolean => a === b || pluralizeNamed(a) === b || a === pluralizeNamed(b);
+
+/** The amount's unit word: "eggs" in "3 eggs", "egg" in "about ½ egg"; undefined for a bare count. */
+function unitWord(amount: string): string | undefined {
+  const i = amount.lastIndexOf(" ");
+  return i < 0 ? undefined : amount.slice(i + 1);
+}
+
+/** Joins an amount to a label, dropping the unit when the label's first or last word names the same noun. */
+function joinAmount(amount: string, label: string, words: readonly string[]): string {
+  const unit = unitWord(amount);
+  const first = words[0];
+  const last = words[words.length - 1];
+  if (unit === undefined || first === undefined || last === undefined) return `${amount} ${label}`;
+  if (!sameNoun(unit, first) && !sameNoun(unit, last)) return `${amount} ${label}`;
+  return `${amount.slice(0, amount.length - unit.length - 1)} ${label}`;
+}
+
+/** "3 eggs" + "egg" is "3 eggs"; "½ egg" + "egg yolk" is "½ egg yolk"; "3 cloves" + "garlic" is "3 cloves garlic". */
+function amountWithName(amount: string, name: string): string {
+  const words = name.split(" ");
+  const unit = unitWord(amount);
+  if (words.length === 1 && unit !== undefined && sameNoun(unit, name)) return amount;
+  return joinAmount(amount, name, words);
+}
+
+/** A ← label: "3 cloves garlic"; "2 sprigs" + "sage_sprigs" is "2 sage_sprigs". */
+function amountWithPath(amount: string, path: string): string {
+  const segment = path.slice(path.lastIndexOf("/") + 1);
+  return joinAmount(amount, path, segment.split(/[_.-]/));
+}
+
 /**
  * Fills "{id}" placeholders with Product names (inputs, uses, choices) or state values.
  * @experimental
@@ -54,7 +88,7 @@ export function fillText(
     const n = byId.get(id);
     if (!n) return whole;
     const amount = amountOf(id);
-    const named = (name: string) => (amount ? `${amount} ${name}` : name);
+    const named = (name: string) => (amount ? amountWithName(amount, name) : name);
     if (n.kind === "input" || n.kind === "use") return named(productName(lib, n.product));
     if (n.kind === "choice") {
       const p = n.options[optionOf(id) ?? n.default]?.product;
@@ -331,7 +365,7 @@ function edgeText(e: { from: string; qty?: Quantity | "remainder"; asNeeded?: bo
   const src = exp.nodes.find((n) => n.path === e.from || e.from.startsWith(n.path + "."));
   let label = e.from;
   if (src && (src.node.kind === "input" || src.node.kind === "choice" || src.batch) && src.qty)
-    label = `${displayQuantity(src.qty)} ${e.from}`;
+    label = amountWithPath(displayQuantity(src.qty), e.from);
   if (e.qty)
     label += ` (${e.qty === "remainder" ? "the rest" : displayQuantity(e.qty)}${e.asNeeded ? ", as needed" : ""})`;
   return label;
