@@ -17,6 +17,7 @@
     "check:action-pins": "node scripts/check-action-pins.ts",
     "pi:usage": "node scripts/pi-usage.ts",
     "claude:usage": "node scripts/claude-usage.ts",
+    "pi:runs": "node scripts/pi-runs.ts",
     "hon": "tsx packages/engines/src/cli.ts",
     "schema": "tsx packages/engines/src/cli.ts schema && prettier --write packages/recipe-schema/schema/recipe-graph-0.schema.json"
   },

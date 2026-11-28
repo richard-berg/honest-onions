@@ -23,6 +23,16 @@ Because the credentials come from VS Code, **this container is VS Code-only**. W
 3. Review diffs in the Source Control view. Approve the push when `/issue` asks.
 4. Back on the host, `git pull` (and `pnpm install` if the lockfile changed).
 
+## Unattended runs
+
+`pnpm pi:runs <issue>` builds one briefed issue with nobody at the keyboard: several attempts in parallel (`--attempts 3` by default), each `pi -p` with `.pi/prompts/build.md`, in its own git worktree (`~/runs/<issue>-<k>`, branch `run/<issue>-<k>`). Run it in a terminal in this container with VS Code attached (git and `gh` borrow its credentials). Nothing is pushed.
+- **The guard refuses instead of asking.** It lets a protected edit through only when the edit's text is exactly the brief's fenced text (`.pi/extensions/guard/brief.ts`), so a well-hardened brief needs no one, and anything else ends that attempt with a STOP.
+- When every attempt has finished (or hit `--timeout-min 45`), each is checked with `pnpm verify --all`. The winner has one commit, a passing verify, and no SPEC QUESTION, with the smallest diff, then the lowest cost. The summary (`~/.pi/agent/runs/<issue>-<time>/summary.txt`, with each attempt's final message beside it as `<k>.out`) says how to review it and land it with a cherry-pick, after your OK.
+- Sessions are in `~/.pi/agent/sessions/runs/<issue>/`, for `review-build`.
+- **Several issues at once:** one `pnpm pi:runs` per issue, each in its own terminal. Briefs of issues that touch the same files will conflict at the cherry-pick; land them one at a time.
+- `--model <id>` picks the model (Flash is the default from your settings; Pro costs more per attempt, so use fewer). `--dry-run` sets up the worktrees and prints the prompt without running Pi. `pnpm pi:runs --clean <issue>` removes the worktrees and branches (`--keep <k>` keeps one).
+- A SPEC QUESTION in an attempt's `<k>.out` goes to `/fix-spec <issue>` in Claude Code on the host; once the fixed spec is on `main`, clean up and run again.
+
 **Inside the container, after pulling others' work:** `git pull --rebase && pnpm install --frozen-lockfile`. `/issue` pulls before it starts, but only you run `pnpm install`.
 
 **Don't rebuild the container mid-build.** Pi resumes the session afterwards, but its environment (tools, credentials) can differ from what the session started with. If you must, start Pi again in a new terminal.
