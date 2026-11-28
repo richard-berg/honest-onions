@@ -262,8 +262,9 @@ interface Split {
   readonly node: Node;
   readonly total: Term;
   readonly measured: readonly Draw[];
-  /** Rest takers that may get nothing, so they never wait for it: as-needed draws and Implementation outputs. */
+  /** Every draw that takes the rest (or all of it): `partly-consumed` is quiet while there is one. */
   readonly restTakers: readonly Draw[];
+  /** The rest takers that need something left: not as-needed draws or Implementation outputs, which may get nothing. */
   readonly waiting: readonly Draw[];
   readonly takenLo: Rational;
   readonly takenHi: Rational;

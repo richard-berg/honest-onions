@@ -195,7 +195,9 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
   const mode = opts.mode ?? "jit";
   const issues: string[] = [];
   const stateful = statefulLanes(opts);
-  const ops = buildOps(exp, lib, opts, stateful, issues);
+  const built = buildOps(exp, lib, opts, stateful, issues);
+  issues.push(...summaryIssues(built));
+  const { ops } = built;
   const forced = new Map<string, number>();
   const groups = buildGroups(ops, forced);
   // A timeline that keeps its storage limits and resources beats one that doesn't; then the mode's goals decide.
@@ -289,13 +291,30 @@ export function compareGoals(mode: Mode, a: Goals, b: Goals): number {
 
 // ---- building the problem ----
 
+/** What `buildOps()` builds: the ops, and the paths of the steps it can't time and of those it treats as hands-off. */
+interface BuiltOps {
+  readonly ops: Map<string, Op>;
+  readonly untimed: readonly string[];
+  readonly intermittent: readonly string[];
+}
+
+/** The timeline's summary issues for a `buildOps()` result, in the order it has always reported them. */
+function summaryIssues({ untimed, intermittent }: BuiltOps): string[] {
+  return [
+    ...(intermittent.length
+      ? [`${intermittent.length} intermittent step(s) are treated as hands-off until #31: ${intermittent.join(", ")}`]
+      : []),
+    ...(untimed.length ? [`${untimed.length} step(s) have no duration and take no time: ${untimed.join(", ")}`] : []),
+  ];
+}
+
 function buildOps(
   exp: Expansion,
   lib: Library,
   opts: ScheduleOptions,
   stateful: StatefulLanes,
   issues: string[],
-): Map<string, Op> {
+): BuiltOps {
   const byPath = new Map(exp.nodes.map((n) => [n.path, n]));
   const ops = new Map<string, Op>();
   const pools = opts.equipment ? poolsOf(opts.equipment.kitchen) : undefined;
@@ -331,12 +350,6 @@ function buildOps(
       succs: [],
     });
   }
-  if (intermittent.length)
-    issues.push(
-      `${intermittent.length} intermittent step(s) are treated as hands-off until #31: ${intermittent.join(", ")}`,
-    );
-  if (untimed.length) issues.push(`${untimed.length} step(s) have no duration and take no time: ${untimed.join(", ")}`);
-
   // Op predecessors through non-op nodes (shared-batch portions, pass-throughs).
   const opPreds = nearestOps(exp);
   // A preheat makes no food, so nothing limits how long its heat waits.
@@ -359,7 +372,7 @@ function buildOps(
   for (const out of new Set(Object.values(exp.outputs))) {
     for (const p of opPreds(nodeOfRef(out))) ops.get(p)!.deadline = limit(p);
   }
-  return ops;
+  return { ops, untimed, intermittent };
 }
 
 /**
@@ -1064,14 +1077,12 @@ export interface CriticalPath {
 
 /**
  * The longest chain of steps through an expansion, ignoring the cook and the equipment: in typical seconds and in steps.
- * What the timeline would warn about (a fallback duration, control edges it doesn't place yet) is pushed to `issues`.
+ * What the timeline would warn about for a step (a fallback duration, control edges it doesn't place yet) is pushed
+ * to `issues`; its summaries aren't, since `untimed` counts the steps with no time and attention belongs to the cook.
  * @experimental
  */
 export function criticalPath(exp: Expansion, lib: Library, issues: string[] = []): CriticalPath {
-  const found: string[] = [];
-  const ops = buildOps(exp, lib, {}, statefulLanes({}), found);
-  // Leave out buildOps' two summaries: attention belongs to the cook, which this ignores, and `untimed` counts the rest.
-  issues.push(...found.filter((i) => !/^\d+ (intermittent )?step\(s\) /.test(i)));
+  const { ops, untimed } = buildOps(exp, lib, {}, statefulLanes({}), issues);
   const head = heads(ops);
   let seconds = 0;
   for (const [p, op] of ops) seconds = Math.max(seconds, (head.get(p) ?? 0) + op.dur);
@@ -1087,9 +1098,7 @@ export function criticalPath(exp: Expansion, lib: Library, issues: string[] = []
   };
   let steps = 0;
   for (const p of ops.keys()) steps = Math.max(steps, chain(p));
-  let untimed = 0;
-  for (const op of ops.values()) if (op.x.node.kind === "op" && op.x.node.time?.duration === undefined) untimed++;
-  return { seconds, steps, untimed };
+  return { seconds, steps, untimed: untimed.length };
 }
 
 /**
@@ -1103,7 +1112,7 @@ export function validateTimeline(
   opts: ScheduleOptions = {},
 ): string[] {
   const stateful = statefulLanes(opts);
-  const ops = buildOps(exp, lib, opts, stateful, []);
+  const { ops } = buildOps(exp, lib, opts, stateful, []);
   const forced = new Map<string, number>();
   buildGroups(ops, forced);
   const holdsOf = (lane: string, item: number) => stateful.get(lane)?.items[item] ?? 1;
