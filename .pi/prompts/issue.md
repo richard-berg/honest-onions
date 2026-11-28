@@ -44,6 +44,7 @@ Run `pnpm verify` (it formats what you changed), then `pnpm verify --all`, `git 
 - No float arithmetic on amounts; quantities stay `Rational` and canonical strings.
 - No third-party recipe prose was added anywhere.
 - Docs named in the brief's **Docs** list are updated with its text. List any nearby lines you also fixed so they match (AGENTS.md allows this; it doesn't need a question).
+- Every comment you wrote says what the code beside it does (#134's builder put the description of the waiting draws on the field that holds every rest taker).
 - Nothing outside the brief's file list changed (explain any exception).
 
 Then show me the summary, the exact paths you'll stage, and the draft commit message, and STOP for my OK to push. A reply that approves and says nothing else ("ok", "push", "OK to push") is that OK. Anything more, such as a question, a fix, or news that a tool works again, isn't: deal with it, then ask again.
