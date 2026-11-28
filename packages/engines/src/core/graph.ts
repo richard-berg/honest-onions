@@ -12,7 +12,10 @@ import {
 
 type Time = NonNullable<OpNode["time"]>;
 
-/** Polling fields belong to intermittent steps: an interval or a count over the step, and a time per check. */
+/**
+ * Polling fields belong to intermittent steps: an interval or a count over the step, and a time per check.
+ * @experimental
+ */
 export function attentionIssues(time: Time | undefined): string[] {
   const a = time?.attention;
   if (!a || typeof a === "string") return [];
@@ -30,7 +33,10 @@ export function attentionIssues(time: Time | undefined): string[] {
   return issues;
 }
 
-/** attentionIssues for the enter/exit steps of storage entries, labelled by condition. */
+/**
+ * attentionIssues for the enter/exit steps of storage entries, labelled by condition.
+ * @experimental
+ */
 export function storageAttentionIssues(storage: readonly StorageEntry[] | undefined): string[] {
   return (storage ?? []).flatMap((s) =>
     (["enter", "exit"] as const).flatMap((k) =>
@@ -39,13 +45,18 @@ export function storageAttentionIssues(storage: readonly StorageEntry[] | undefi
   );
 }
 
+/** @experimental */
 export function refOf(item: InItem): string {
   return typeof item === "string" ? item : item.from;
 }
 
-/** "node.port" -> "node". */
+/**
+ * "node.port" -> "node".
+ * @experimental
+ */
 export const nodeOfRef = (ref: string) => ref.split(".")[0]!;
 
+/** @experimental */
 export function dependencies(node: Node): string[] {
   const deps: string[] = [];
   if ("in" in node && node.in) deps.push(...node.in.map((i) => nodeOfRef(refOf(i))));
@@ -55,7 +66,10 @@ export function dependencies(node: Node): string[] {
   return deps;
 }
 
-/** Structural problems in one Implementation: dangling references, unknown slots and params, cycles. */
+/**
+ * Structural problems in one Implementation: dangling references, unknown slots and params, cycles.
+ * @experimental
+ */
 export function graphIssues(impl: Implementation): string[] {
   const { nodes, id: scope } = impl;
   const outputs = Object.entries(impl.outputs).map(([port, out]) => [`output ${port}`, out.from] as const);
@@ -128,7 +142,10 @@ export function graphIssues(impl: Implementation): string[] {
   return issues;
 }
 
-/** Stable topological order (source order among ready nodes). Throws on cycles. */
+/**
+ * Stable topological order (source order among ready nodes). Throws on cycles.
+ * @experimental
+ */
 export function topoOrder<T extends { id: string }>(
   nodes: readonly T[],
   deps: (n: T) => string[] = (n) => dependencies(n as unknown as Node),

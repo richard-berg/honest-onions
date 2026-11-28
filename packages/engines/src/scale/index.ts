@@ -28,6 +28,7 @@ import {
 import type { Expansion, XNode } from "../core/expand.ts";
 import { type Library, conversionsOf } from "../core/library.ts";
 
+/** @experimental */
 export interface ShoppingLine {
   readonly product: string;
   /** One display string per measure (volume, mass, count, named unit) that could not be combined. */
@@ -36,17 +37,20 @@ export interface ShoppingLine {
   readonly unquantified: readonly { path: string; text: string }[];
 }
 
+/** @experimental */
 export interface ShoppingList {
   readonly lines: readonly ShoppingLine[];
   readonly optional: readonly { path: string; product?: string; text?: string }[];
 }
 
+/** @experimental */
 export interface RoundPanSet {
   readonly shape: "round";
   readonly count: string;
   readonly diameter: string;
 }
 
+/** @experimental */
 export interface PanAreaScale {
   /** The exact ingredient-scale factor that preserves batter depth in the target pans (internal; never shown as is). */
   readonly factor: Rational;
@@ -56,7 +60,10 @@ export interface PanAreaScale {
   readonly warning?: string;
 }
 
-/** Suggests a scale from round-pan area (G8 v1: advisory, the cook confirms); it never changes the selected pans or bake time. */
+/**
+ * Suggests a scale from round-pan area (G8 v1: advisory, the cook confirms); it never changes the selected pans or bake time.
+ * @experimental
+ */
 export function panAreaScale(source: RoundPanSet, target: RoundPanSet, requestedScale: string): PanAreaScale {
   const panCount = (count: string) => {
     if (!/^[1-9]\d*$/.test(count)) throw new Error(`pan count must be a positive integer: ${count}`);
@@ -95,6 +102,7 @@ interface Acc {
 /**
  * Combined list of everything to buy: leaf inputs and chosen options, excluding utility and parent-fed inputs.
  * With a library, one Product's amounts in different dimensions merge through its conversion facts.
+ * @experimental
  */
 export function shoppingList(exp: Expansion, lib?: Library): ShoppingList {
   const groups = new Map<

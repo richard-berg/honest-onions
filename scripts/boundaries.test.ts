@@ -129,7 +129,7 @@ describe("engines and the schema are pure (ADR-004)", () => {
 
 /**
  * Which engine folders each folder may import (ADR-004: core ← units ← scale; core ← schedule | lint | render).
- * render → scale is today's code (renderExpansion prints the shopping list); it isn't in ADR-004's list (#23).
+ * render → scale is allowed too: renderExpansion prints the shopping list (ADR-004, #23).
  */
 const ENGINE_EDGES: Record<string, readonly string[]> = {
   core: [],

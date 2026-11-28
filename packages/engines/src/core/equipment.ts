@@ -6,6 +6,7 @@ import {
   parseQuantity,
 } from "@honestonions/recipe-schema";
 
+/** @experimental */
 export interface EquipmentRegistry {
   /** By canonical id. */
   readonly types: ReadonlyMap<string, EquipmentType>;
@@ -14,6 +15,7 @@ export interface EquipmentRegistry {
   readonly issues: readonly string[];
 }
 
+/** @experimental */
 export function buildEquipmentRegistry(types: readonly EquipmentType[]): EquipmentRegistry {
   const byId = new Map<string, EquipmentType>();
   const byName = new Map<string, EquipmentType>();
@@ -43,7 +45,10 @@ export function buildEquipmentRegistry(types: readonly EquipmentType[]): Equipme
   return { types: byId, byName, issues };
 }
 
-/** Whether an item of type `have` can fill a slot that needs `need`: the same type (by id or alias), or one it satisfies, transitively. */
+/**
+ * Whether an item of type `have` can fill a slot that needs `need`: the same type (by id or alias), or one it satisfies, transitively.
+ * @experimental
+ */
 export function canServe(reg: EquipmentRegistry, have: string, need: string): boolean {
   const target = reg.byName.get(need);
   const start = reg.byName.get(have);
@@ -60,7 +65,10 @@ export function canServe(reg: EquipmentRegistry, have: string, need: string): bo
   return false;
 }
 
-/** The types a recipe's equipment slot names: `type`, or each `choice` option's type. */
+/**
+ * The types a recipe's equipment slot names: `type`, or each `choice` option's type.
+ * @experimental
+ */
 export function slotTypes(slot: Record<string, unknown>): string[] {
   if (typeof slot["type"] === "string") return [slot["type"]];
   const choice = slot["choice"];
@@ -71,7 +79,10 @@ export function slotTypes(slot: Record<string, unknown>): string[] {
   });
 }
 
-/** Equipment slots whose types the registry doesn't know. */
+/**
+ * Equipment slots whose types the registry doesn't know.
+ * @experimental
+ */
 export function equipmentIssues(impl: Implementation, reg: EquipmentRegistry): string[] {
   return Object.entries(impl.equipment ?? {}).flatMap(([slot, spec]) => {
     const types = slotTypes(spec);
@@ -80,6 +91,7 @@ export function equipmentIssues(impl: Implementation, reg: EquipmentRegistry): s
   });
 }
 
+/** @experimental */
 export interface ResolvedItem {
   /** Canonical type id. */
   readonly type: string;
@@ -89,6 +101,7 @@ export interface ResolvedItem {
   readonly attributes: Readonly<Record<string, string | boolean>>;
 }
 
+/** @experimental */
 export interface ResolvedEquipment {
   readonly id: string;
   readonly name: string;
@@ -96,7 +109,10 @@ export interface ResolvedEquipment {
   readonly issues: readonly string[];
 }
 
-/** What a Cook binds: aliases resolved, and each item's count, holds, and `unattended` filled from the type unless the household overrides them. */
+/**
+ * What a Cook binds: aliases resolved, and each item's count, holds, and `unattended` filled from the type unless the household overrides them.
+ * @experimental
+ */
 export function resolveEquipment(snapshot: EquipmentSnapshot, reg: EquipmentRegistry): ResolvedEquipment {
   const issues: string[] = [];
   const items: ResolvedItem[] = [];

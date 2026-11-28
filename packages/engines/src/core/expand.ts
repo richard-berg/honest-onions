@@ -23,7 +23,10 @@ import {
 import { type Library, conversionsOf, pinLabel, portFor } from "./library.ts";
 import { refOf, topoOrder } from "./graph.ts";
 
-/** A user's saved preferences. They only pick among options a recipe offers. */
+/**
+ * A user's saved preferences. They only pick among options a recipe offers.
+ * @experimental
+ */
 export interface Preferences {
   /** "<implementation>/<node>" -> option key, or "include"/"omit" for an optional node. */
   readonly choices?: Readonly<Record<string, string>>;
@@ -31,6 +34,7 @@ export interface Preferences {
   readonly pins?: Readonly<Record<string, string>>;
 }
 
+/** @experimental */
 export interface ExpandOptions {
   /** Root param overrides: a state value or a canonical quantity. */
   readonly params?: Readonly<Record<string, string>>;
@@ -43,9 +47,13 @@ export interface ExpandOptions {
   readonly prefs?: Preferences;
 }
 
-/** Who resolved a decision: a parent recipe's `choose`, the cook, a saved preference, or the author's default. */
+/**
+ * Who resolved a decision: a parent recipe's `choose`, the cook, a saved preference, or the author's default.
+ * @experimental
+ */
 export type DecidedBy = "parent" | "cook" | "preference" | "default";
 
+/** @experimental */
 export interface Decision {
   readonly path: string;
   readonly impl: string;
@@ -56,6 +64,7 @@ export interface Decision {
   readonly ambiguous?: boolean;
 }
 
+/** @experimental */
 export interface XEdge {
   readonly from: string;
   readonly qty?: Quantity | "remainder";
@@ -63,6 +72,7 @@ export interface XEdge {
   readonly interject?: Extract<InItem, { from: string }>["interject"];
 }
 
+/** @experimental */
 export type XControlEdge =
   | {
       readonly type: "start-when";
@@ -72,6 +82,7 @@ export type XControlEdge =
     }
   | { readonly type: "finish-together"; readonly with: string };
 
+/** @experimental */
 export interface XNode {
   readonly path: string;
   readonly impl: string;
@@ -94,6 +105,7 @@ export interface XNode {
   control?: XControlEdge[];
 }
 
+/** @experimental */
 export interface Selection {
   readonly at: string;
   readonly product: string;
@@ -115,7 +127,10 @@ export interface Selection {
   readonly batch?: string;
 }
 
-/** One sub-recipe made once for several uses: same Implementation, version, port, state, and resolved choices. */
+/**
+ * One sub-recipe made once for several uses: same Implementation, version, port, state, and resolved choices.
+ * @experimental
+ */
 export interface Batch {
   readonly path: string;
   readonly impl: string;
@@ -129,6 +144,7 @@ export interface Batch {
   }[];
 }
 
+/** @experimental */
 export interface Dropped {
   readonly path: string;
   readonly impl: string;
@@ -136,6 +152,7 @@ export interface Dropped {
   readonly reason: "optional" | "unbound-open-input" | "state-guard";
 }
 
+/** @experimental */
 export interface Expansion {
   readonly root: string;
   readonly factor: Rational;
@@ -190,7 +207,10 @@ interface Frame {
 
 const MAX_DEPTH = 12;
 
-/** Inlines every `use` with a selected Implementation, scaling each level to the parent's demand. */
+/**
+ * Inlines every `use` with a selected Implementation, scaling each level to the parent's demand.
+ * @experimental
+ */
 export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): Expansion {
   const root = lib.implementations.get(rootId);
   if (!root) throw new Error(`unknown implementation ${rootId}`);
@@ -958,7 +978,10 @@ function minus(a: Quantity, b: Quantity): Quantity | undefined {
     : undefined;
 }
 
-/** Every node an output draws on through data edges, shared batches included. */
+/**
+ * Every node an output draws on through data edges, shared batches included.
+ * @experimental
+ */
 export function upstream(exp: Expansion, port: string): Set<string> {
   const byPath = new Map(exp.nodes.map((n) => [n.path, n]));
   const nodeOf = (ref: string) => (byPath.has(ref) ? ref : ref.slice(0, ref.lastIndexOf(".")));

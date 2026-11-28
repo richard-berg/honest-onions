@@ -54,8 +54,10 @@ import { fmt, setting } from "./fmt.ts";
 export { fmt, setting } from "./fmt.ts";
 export { clock, renderTimeline } from "./text.ts";
 
+/** @experimental */
 export type Mode = "jit" | "relaxed";
 
+/** @experimental */
 export interface ScheduleOptions {
   readonly mode?: Mode;
   /** The kitchen, resolved (#63), and the registry that says which types serve which slots. Without it, equipment is unconstrained. */
@@ -64,6 +66,7 @@ export interface ScheduleOptions {
   readonly available?: readonly [number, number];
 }
 
+/** @experimental */
 export interface Task {
   /** Expanded node path. */
   readonly node: string;
@@ -83,6 +86,7 @@ export interface Task {
   readonly imputedKeep?: number;
 }
 
+/** @experimental */
 export interface Goals {
   /** Freshness: the sum of wait ÷ storage max over edges with a finite, nonzero max. */
   readonly F: number;
@@ -92,6 +96,7 @@ export interface Goals {
   readonly O: number;
 }
 
+/** @experimental */
 export interface Timeline {
   readonly mode: Mode;
   readonly tasks: readonly Task[];
@@ -182,6 +187,7 @@ interface Placed {
   readonly inferred?: { readonly range: Task["range"] };
 }
 
+/** @experimental */
 export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {}): Timeline {
   const mode = opts.mode ?? "jit";
   const issues: string[] = [];
@@ -264,7 +270,10 @@ function itemOf(lane: string, resources: readonly string[]): number {
   return 0;
 }
 
-/** Tolerance-lexicographic comparison in the mode's order: negative if `a` is better. */
+/**
+ * Tolerance-lexicographic comparison in the mode's order: negative if `a` is better.
+ * @experimental
+ */
 export function compareGoals(mode: Mode, a: Goals, b: Goals): number {
   const order: (keyof Goals)[] = mode === "jit" ? ["F", "S"] : ["O", "F", "S"];
   for (const g of order) {
@@ -1052,7 +1061,10 @@ function validate(
   return out;
 }
 
-/** Checks a timeline (e.g. one shifted or edited by hand) against the hard constraints. */
+/**
+ * Checks a timeline (e.g. one shifted or edited by hand) against the hard constraints.
+ * @experimental
+ */
 export function validateTimeline(
   exp: Expansion,
   lib: Library,

@@ -13,13 +13,19 @@ import {
 } from "@honestonions/recipe-schema";
 import { storageAttentionIssues } from "./graph.ts";
 
-/** Short label for a pin: the Implementation id, or "buy" ("buy:sku"). */
+/**
+ * Short label for a pin: the Implementation id, or "buy" ("buy:sku").
+ * @experimental
+ */
 export function pinLabel(pin: Pin): string {
   if ("implementation" in pin) return pin.implementation;
   return pin.buy.sku ? `buy:${pin.buy.sku}` : "buy";
 }
 
-/** Every pinned dependency in a recipe: `use` nodes, and choice options that are uses (at "choice:option"). */
+/**
+ * Every pinned dependency in a recipe: `use` nodes, and choice options that are uses (at "choice:option").
+ * @experimental
+ */
 export function usesIn(
   impl: Implementation,
 ): { at: string; use: Pick<UseNode, "product" | "measured" | "select" | "hold" | "qty"> }[] {
@@ -30,6 +36,7 @@ export function usesIn(
   });
 }
 
+/** @experimental */
 export interface Library {
   readonly products: ReadonlyMap<string, Product>;
   readonly implementations: ReadonlyMap<string, Implementation>;
@@ -40,7 +47,10 @@ export interface Library {
 
 type Products = Pick<Library, "products">;
 
-/** The Product and its `is_a` ancestors, nearest first. */
+/**
+ * The Product and its `is_a` ancestors, nearest first.
+ * @experimental
+ */
 export function lineage(lib: Products, id: string): string[] {
   const out: string[] = [];
   const queue = [id];
@@ -53,13 +63,20 @@ export function lineage(lib: Products, id: string): string[] {
   return out;
 }
 
+/** @experimental */
 export const isA = (lib: Products, sub: string, sup: string) => lineage(lib, sub).includes(sup);
 
-/** Conversion facts for a Product: its own first, then inherited. */
+/**
+ * Conversion facts for a Product: its own first, then inherited.
+ * @experimental
+ */
 export const conversionsOf = (lib: Products, id: string) =>
   lineage(lib, id).flatMap((p) => lib.products.get(p)?.conversions ?? []);
 
-/** Storage for a Product: its own, or the nearest ancestor's. */
+/**
+ * Storage for a Product: its own, or the nearest ancestor's.
+ * @experimental
+ */
 export function storageOf(lib: Products, id: string): readonly StorageEntry[] | undefined {
   for (const p of lineage(lib, id)) {
     const s = lib.products.get(p)?.storage;
@@ -68,11 +85,15 @@ export function storageOf(lib: Products, id: string): readonly StorageEntry[] | 
   return undefined;
 }
 
-/** The port of `impl` that serves a use of `product`: the Product itself, else a subtype. */
+/**
+ * The port of `impl` that serves a use of `product`: the Product itself, else a subtype.
+ * @experimental
+ */
 export function portFor(lib: Products, impl: Implementation, product: string) {
   return impl.produces.find((p) => p.product === product) ?? impl.produces.find((p) => isA(lib, p.product, product));
 }
 
+/** @experimental */
 export function buildLibrary(bundles: readonly Bundle[]): Library {
   const products = new Map<string, Product>();
   const implementations = new Map<string, Implementation>();
@@ -172,6 +193,7 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
   return { products, implementations, byProduct, issues };
 }
 
+/** @experimental */
 export function productName(lib: Library, id: string): string {
   return lib.products.get(id)?.name ?? id.replace(/-/g, " ");
 }
@@ -179,6 +201,7 @@ export function productName(lib: Library, id: string): string {
 /**
  * Implementations that use `productId`: directly (whatever they pin), or through a pinned
  * sub-recipe that does. `pin` is the Implementation chosen at the first hop.
+ * @experimental
  */
 export function dependents(lib: Library, productId: string): { impl: string; via: string[]; pin: string }[] {
   const out: { impl: string; via: string[]; pin: string }[] = [];

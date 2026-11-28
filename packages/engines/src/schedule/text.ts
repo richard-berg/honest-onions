@@ -2,7 +2,10 @@ import type { Expansion } from "../core/index.ts";
 import { fmt, setting } from "./fmt.ts";
 import type { Task, Timeline } from "./index.ts";
 
-/** Clock text for a time relative to the deadline: "13:05", or "21:30 (1 day before)". */
+/**
+ * Clock text for a time relative to the deadline: "13:05", or "21:30 (1 day before)".
+ * @experimental
+ */
 export function clock(t: number, serveBy: number): string {
   const abs = serveBy * 60 + t;
   const day = Math.floor(abs / 86400);
@@ -11,7 +14,10 @@ export function clock(t: number, serveBy: number): string {
   return day < 0 ? `${hhmm} (${-day} day${day < -1 ? "s" : ""} before)` : hhmm;
 }
 
-/** A text timeline: each step with its time, the cook's load, and its lanes; then each lane's busy times; then the goals. `serveBy` is minutes after midnight. */
+/**
+ * A text timeline: each step with its time, the cook's load, and its lanes; then each lane's busy times; then the goals. `serveBy` is minutes after midnight.
+ * @experimental
+ */
 export function renderTimeline(tl: Timeline, exp: Expansion, serveBy: number): string {
   const nodes = new Map(exp.nodes.map((n) => [n.path, n]));
   const label = (t: Task) => {

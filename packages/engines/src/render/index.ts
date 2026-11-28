@@ -36,7 +36,10 @@ const qtyText = (q: string | Quantity | undefined) =>
         : (rateText(q) ?? displayQuantity(parseQuantity(q)))
       : displayQuantity(q);
 
-/** Fills "{id}" placeholders with Product names (inputs, uses, choices) or state values. */
+/**
+ * Fills "{id}" placeholders with Product names (inputs, uses, choices) or state values.
+ * @experimental
+ */
 export function fillText(
   text: string,
   impl: Implementation,
@@ -118,7 +121,10 @@ function endpointText(node: Node): string | undefined {
   return "until " + [measurable, ep.sensory ?? ""].filter(Boolean).join("; ");
 }
 
-/** One Implementation as a readable recipe card. */
+/**
+ * One Implementation as a readable recipe card.
+ * @experimental
+ */
 export function renderImplementation(impl: Implementation, lib: Library): string {
   const L: string[] = [`## ${impl.name ?? impl.id}  (${impl.id})`, `   ${contentId(impl)}`];
   if (impl.maturity) L.push(`   maturity: ${impl.maturity}`);
@@ -222,7 +228,10 @@ function storageText(storage: readonly StorageEntry[] | undefined): string {
     .join("; ");
 }
 
-/** The whole expanded recipe graph as one flat sequence, labelled by sub-recipe. */
+/**
+ * The whole expanded recipe graph as one flat sequence, labelled by sub-recipe.
+ * @experimental
+ */
 export function renderExpansion(exp: Expansion, lib: Library): string {
   const L: string[] = [
     `# ${lib.implementations.get(exp.root)?.name ?? exp.root} — expanded (scale ${displayScale(exp.factor)})`,
@@ -328,6 +337,7 @@ function edgeText(e: { from: string; qty?: Quantity | "remainder"; asNeeded?: bo
   return label;
 }
 
+/** @experimental */
 export function renderShopping(list: ShoppingList, lib: Library): string {
   const L = ["shopping list:"];
   for (const line of list.lines) {
@@ -351,7 +361,10 @@ const containsText = (m: Map<string, string[]>, lib: Library) =>
   [...m].map(([a, ps]) => `${a} (${ps.map((p) => productName(lib, p)).join(", ")})`).join("; ") ||
   "no listed allergens";
 
-/** One pass for review: the expansion, the merged shopping list, allergens per output, and reverse deps of sub-recipe Products that outputs share. */
+/**
+ * One pass for review: the expansion, the merged shopping list, allergens per output, and reverse deps of sub-recipe Products that outputs share.
+ * @experimental
+ */
 export function renderReview(exp: Expansion, lib: Library): string {
   const L = [renderExpansion(exp, lib), "", renderShopping(shoppingList(exp, lib), lib), "", "allergens by output:"];
   const feeds = new Map(Object.keys(exp.outputs).map((port) => [port, upstream(exp, port)]));

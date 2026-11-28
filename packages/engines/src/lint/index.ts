@@ -7,7 +7,10 @@ import {
 } from "@honestonions/recipe-schema";
 import { type Library, conversionsOf, nodeOfRef, refOf } from "../core/index.ts";
 
-/** A rule's finding. Errors make a recipe wrong; warnings ask the author to decide (fix, or record it in `expect.lint`). */
+/**
+ * A rule's finding. Errors make a recipe wrong; warnings ask the author to decide (fix, or record it in `expect.lint`).
+ * @experimental
+ */
 export interface Suggestion {
   readonly rule: string;
   readonly severity: "error" | "warning";
@@ -18,7 +21,10 @@ export interface Suggestion {
 
 type Finding = Omit<Suggestion, "rule" | "severity">;
 
-/** A deterministic rule over one Implementation, with the library for Product facts (the future plugin interface, #38). */
+/**
+ * A deterministic rule over one Implementation, with the library for Product facts (the future plugin interface, #38).
+ * @experimental
+ */
 export interface Rule {
   readonly id: string;
   readonly severity: Suggestion["severity"];
@@ -241,6 +247,7 @@ const equivalentMismatch: Rule = {
   },
 };
 
+/** @experimental */
 export const RULES: readonly Rule[] = [
   doubleUse,
   impossibleControl,
@@ -249,16 +256,19 @@ export const RULES: readonly Rule[] = [
   equivalentMismatch,
 ];
 
+/** @experimental */
 export function lintImplementation(impl: Implementation, lib: Library, rules: readonly Rule[] = RULES): Suggestion[] {
   return rules.flatMap((r) => r.check(impl, lib).map((s) => ({ rule: r.id, severity: r.severity, ...s })));
 }
 
+/** @experimental */
 export interface MaturitySuggestion {
   readonly rule: "maturity-l1" | "maturity-l2";
   readonly at: string;
   readonly suggest: string;
 }
 
+/** @experimental */
 export function maturitySuggestions(impl: Implementation): MaturitySuggestion[] {
   if (impl.maturity !== "L0") return [];
   const ingredientCount = impl.raw_ingredients?.length ?? 0;

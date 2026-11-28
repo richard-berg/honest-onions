@@ -4,6 +4,7 @@ import { type Library, lineage } from "./library.ts";
 /**
  * Allergens of an expanded recipe, each with the leaf Products that carry it. Only bought
  * leaves count: a Product's allergens describe its bought form, not whatever makes it.
+ * @experimental
  */
 export function allergens(
   exp: Expansion,
