@@ -50,6 +50,8 @@ interface Draw {
   readonly by: string;
   /** An Implementation output: what is left over, which may be nothing. */
   readonly output?: boolean;
+  /** A discard's draw: what is thrown away, which may be nothing. */
+  readonly discard?: boolean;
 }
 
 function draws(impl: Implementation): Draw[] {
@@ -68,6 +70,7 @@ function draws(impl: Implementation): Draw[] {
           ref: refOf(i),
           ...(obj?.qty !== undefined ? { qty: obj.qty } : {}),
           ...(obj?.as_needed ? { asNeeded: true } : {}),
+          ...(n.kind === "discard" ? { discard: true } : {}),
           by: n.id,
         });
       }
@@ -264,7 +267,7 @@ interface Split {
   readonly measured: readonly Draw[];
   /** Every draw that takes the rest (or all of it): `partly-consumed` is quiet while there is one. */
   readonly restTakers: readonly Draw[];
-  /** The rest takers that need something left: not as-needed draws or Implementation outputs, which may get nothing. */
+  /** The rest takers that need something left: not as-needed draws, Implementation outputs, or discards, which may get nothing. */
   readonly waiting: readonly Draw[];
   readonly takenLo: Rational;
   readonly takenHi: Rational;
@@ -310,7 +313,7 @@ function splits(impl: Implementation, lib: Library): Split[] {
       total,
       measured,
       restTakers,
-      waiting: restTakers.filter((d) => !d.asNeeded && !d.output),
+      waiting: restTakers.filter((d) => !d.asNeeded && !d.output && !d.discard),
       takenLo,
       takenHi,
     });
