@@ -12,7 +12,7 @@ import {
   parseRational,
   roundKitchen,
 } from "./rational.ts";
-import { type Dimension, isNamedUnit, unitDef } from "./units.ts";
+import { type Dimension, UNITS, isNamedUnit, unitDef } from "./units.ts";
 
 /**
  * Canonical quantity grammar (domain model, "Units"):
@@ -252,3 +252,34 @@ export function isCanonicalRate(s: string): boolean {
   const r = parseRate(s);
   return r !== undefined && `${formatQuantity(r.qty)} per ${r.per}` === s;
 }
+
+// ---- The grammar's shape as regular expressions, for the published JSON Schema (#17) ----
+// A regex can't check that a fraction is reduced or that a range's top is above its bottom;
+// `isCanonicalQuantity()` stays the definition, and these only mirror its shape.
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const codes = (temperature: boolean) =>
+  [...UNITS.values()]
+    .filter((u) => (u.dimension === "temperature") === temperature)
+    .map((u) => escapeRegExp(u.code))
+    .join("|");
+const NAMED_SRC = String.raw`\{[a-z][a-z0-9-]*\}`;
+/** A canonical non-negative number: "0", "3", "3/2"; never "0/2" or "4/1". */
+const NUM_SRC = String.raw`(?:0|[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)`;
+/** A temperature's number may be negative: "-18", "-3/2"; never "-0". */
+const SIGNED_SRC = String.raw`(?:0|-?[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)`;
+const OTHER_UNIT_SRC = `(?:${codes(false)}|${NAMED_SRC})`;
+const TEMPERATURE_UNIT_SRC = `(?:${codes(true)})`;
+const TERM_SRC =
+  `(?:~?(?:(?:>=|<=)${NUM_SRC}|${NUM_SRC}(?:-${NUM_SRC})?)(?: ${OTHER_UNIT_SRC})?` +
+  `|~?(?:(?:>=|<=)${SIGNED_SRC}|${SIGNED_SRC}(?:-${SIGNED_SRC})?) ${TEMPERATURE_UNIT_SRC})`;
+const QUANTITY_SRC = `${TERM_SRC}(?: \\+ ${TERM_SRC})*`;
+
+/** The shape of a canonical quantity ("1/2 [cup_us]", "-18--15 Cel"), anchored. Looser than `isCanonicalQuantity()`: it accepts unreduced fractions ("2/4") and backward ranges ("3-2"). */
+export const QUANTITY_PATTERN = `^${QUANTITY_SRC}$`;
+/** A canonical quantity or rate ("1 [cup_us] per {guest}"), anchored; as loose as `QUANTITY_PATTERN`. */
+export const AMOUNT_PATTERN = `^${QUANTITY_SRC}(?: per ${NAMED_SRC})?$`;
+/** An equipment count: "1 per {serving}", or a canonical quantity; anchored. */
+export const EQUIPMENT_COUNT_PATTERN = `^(?:${NUM_SRC} per ${NAMED_SRC}|${QUANTITY_SRC})$`;
+/** A UCUM code from the unit table, or a named unit ("{stick}"); anchored. */
+export const UNIT_PATTERN = `^(?:${codes(false)}|${codes(true)}|${NAMED_SRC})$`;

@@ -1,13 +1,25 @@
 import * as z from "zod";
-import { isCanonicalQuantity, isCanonicalRate, parsePer } from "./quantity.ts";
+import {
+  AMOUNT_PATTERN,
+  EQUIPMENT_COUNT_PATTERN,
+  QUANTITY_PATTERN,
+  UNIT_PATTERN,
+  isCanonicalQuantity,
+  isCanonicalRate,
+  parsePer,
+} from "./quantity.ts";
 import { isNamedUnit, unitDef } from "./units.ts";
 
 const Id = z.string().regex(/^[a-z0-9][a-z0-9_-]*$/, "ids are lowercase [a-z0-9_-]");
-const QtyStr = z.string().refine(isCanonicalQuantity, { message: "not a canonical quantity" });
+const QtyStr = z
+  .string()
+  .refine(isCanonicalQuantity, { message: "not a canonical quantity" })
+  .meta({ pattern: QUANTITY_PATTERN });
 /** A quantity, or an amount per unit of a param ("1 [cup_us] per {guest}"). */
 const Amount = z
   .string()
-  .refine((s) => isCanonicalQuantity(s) || isCanonicalRate(s), { message: "not a canonical quantity or rate" });
+  .refine((s) => isCanonicalQuantity(s) || isCanonicalRate(s), { message: "not a canonical quantity or rate" })
+  .meta({ pattern: AMOUNT_PATTERN });
 const ParamRef = z.string().regex(/^\$[a-z_][a-z0-9_]*$/);
 const QtyField = z.union([Amount, ParamRef]);
 const EdgeQty = z.union([Amount, z.literal("remainder")]);
@@ -225,9 +237,12 @@ const Output = z.strictObject({
   provenance: Provenance.optional(),
 });
 
-const EquipmentCount = z.string().refine((s) => parsePer(s) !== undefined || isCanonicalQuantity(s), {
-  message: "equipment count must be a quantity or 'n per {unit}'",
-});
+const EquipmentCount = z
+  .string()
+  .refine((s) => parsePer(s) !== undefined || isCanonicalQuantity(s), {
+    message: "equipment count must be a quantity or 'n per {unit}'",
+  })
+  .meta({ pattern: EQUIPMENT_COUNT_PATTERN });
 
 export const Implementation = z
   .strictObject({
@@ -294,7 +309,12 @@ export const Product = z.strictObject({
   allergens: z.array(Id).optional(),
   /** Units a shopper buys it in (sticks, pounds); the shopping list picks the biggest that wastes at most one of the smallest. */
   purchase_units: z
-    .array(z.string().refine((u) => unitDef(u) !== undefined || isNamedUnit(u), { message: "unknown unit" }))
+    .array(
+      z
+        .string()
+        .refine((u) => unitDef(u) !== undefined || isNamedUnit(u), { message: "unknown unit" })
+        .meta({ pattern: UNIT_PATTERN }),
+    )
     .optional(),
   storage: Storage.optional(),
   provenance: Provenance.optional(),

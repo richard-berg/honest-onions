@@ -16,7 +16,8 @@
     "verify": "node scripts/verify.ts",
     "check:action-pins": "node scripts/check-action-pins.ts",
     "pi:usage": "node scripts/pi-usage.ts",
-    "hon": "tsx packages/engines/src/cli.ts"
+    "hon": "tsx packages/engines/src/cli.ts",
+    "schema": "tsx packages/engines/src/cli.ts schema && prettier --write packages/recipe-schema/schema/recipe-graph-0.schema.json"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",

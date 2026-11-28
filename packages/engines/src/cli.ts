@@ -1,11 +1,12 @@
 // CLI for fixtures; the only engines file that does I/O.
-import { readFileSync, readdirSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import {
   Bundle,
   EquipmentSnapshot,
   EquipmentTypes,
   type Implementation,
+  bundleJsonSchema,
   canonicalProblems,
   contentId,
   parseStrictJson,
@@ -36,6 +37,8 @@ const USAGE = `usage: pnpm hon <command> [options]
   lint [impl]                  recipe lint findings for every recipe, or one, grouped by recipe (never fails on them)
   metrics [impl]               critical path, branch, step, and ingredient counts, and Peterson's complexity score,
                                for every structured recipe (not L0) at its defaults, or one [opts]
+  schema                       write the JSON Schema to packages/recipe-schema/schema/recipe-graph-0.schema.json
+                               ('pnpm schema' also formats it)
   deps <product>               recipes that depend on a Product (directly or through pinned sub-recipes) [first pin]
   schedule <impl> [opts]       a timeline backward from the deadline, for one cook in a kitchen
 options:
@@ -51,6 +54,9 @@ options:
                                "together"/"separate" for a shared batch, e.g. batch:<impl>=separate)
   --prefs <file.json>          saved preferences: { "choices": { "impl/node": option }, "pins": { product: pin } }
   --optional                   include optional items`;
+
+/** The published JSON Schema for format 0, checked in (#17). */
+const SCHEMA_FILE = "packages/recipe-schema/schema/recipe-graph-0.schema.json";
 
 function main(argv: string[]): number {
   const [cmd, ...rest] = argv;
@@ -94,6 +100,12 @@ function main(argv: string[]): number {
     else opts.args.push(a);
   }
   if (!cmd || cmd === "help" || cmd === "--help") return (console.log(USAGE), cmd ? 0 : 1);
+  if (cmd === "schema") {
+    mkdirSync(dirname(SCHEMA_FILE), { recursive: true });
+    writeFileSync(SCHEMA_FILE, JSON.stringify(bundleJsonSchema(), null, 2) + "\n");
+    console.log(`wrote ${SCHEMA_FILE}`);
+    return 0;
+  }
 
   const dir = resolve(opts.dir);
   const files = readdirSync(dir)

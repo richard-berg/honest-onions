@@ -57,7 +57,7 @@ These were settled 2026-10-11; see the [domain model](domain-model.md).
   - `pnpm verify`: typecheck, lint, tests, `hon check`, and formatting in one run, listing changed golden files first.
 - **Where changes go:**
   - Engine changes go in `packages/engines`, with tests.
-  - Schema changes go in `packages/recipe-schema`.
+  - Schema changes go in `packages/recipe-schema`; then run `pnpm schema`, since a test fails while the checked-in JSON Schema (`packages/recipe-schema/schema/recipe-graph-0.schema.json`) is stale.
 - **Hash check:** if the content of `chocolate-pots-de-creme` changes, recompute its hash independently before updating the test. The Python check is sorted-key compact JSON, then SHA-256.
 - **Windows:** see the dev-box notes in [AGENTS.md](../AGENTS.md).
 

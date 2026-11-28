@@ -1,0 +1,1044 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://honestonions.org/schema/recipe-graph-0.schema.json",
+  "title": "Honest Onions recipe-graph bundle, format 0",
+  "$comment": "Generated from packages/recipe-schema/src/schema.ts by `pnpm schema`; don't edit by hand. Checked by Zod but not here: Quantities: a fraction is reduced, and a range's top is above its bottom (the patterns check only the shape). Duration tables: every value except `by` is a canonical quantity. An L0 Implementation has non-empty `raw_ingredients` and an ordered chain of `op` nodes with no structured inputs. Canonical form: strings are NFC, numbers are safe integers, there are no nulls, and no object repeats a key.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "type": "string",
+      "pattern": "^recipe-graph\\/\\d+(-draft)?$"
+    },
+    "fixture": {
+      "$ref": "#/$defs/__schema0"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema0"
+      }
+    },
+    "products": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/__schema1"
+          },
+          "name": {
+            "type": "string"
+          },
+          "base": {
+            "$ref": "#/$defs/__schema1"
+          },
+          "is_a": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/__schema1"
+            }
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "doc": {
+                  "type": "string"
+                },
+                "progressive": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["values"],
+              "additionalProperties": false
+            }
+          },
+          "conversions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/__schema2"
+            }
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/__schema1"
+            }
+          },
+          "purchase_units": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^(?:mL|cL|dL|L|\\[gal_us\\]|\\[qt_us\\]|\\[pt_us\\]|\\[cup_us\\]|\\[foz_us\\]|\\[tbs_us\\]|\\[tsp_us\\]|\\[cup_m\\]|\\[tbs_m\\]|\\[tsp_m\\]|mg|g|kg|\\[lb_av\\]|\\[oz_av\\]|s|min|h|d|mo|mm|cm|\\[in_i\\]|%|\\[degF\\]|Cel|\\{[a-z][a-z0-9-]*\\})$"
+            }
+          },
+          "storage": {
+            "$ref": "#/$defs/__schema5"
+          },
+          "provenance": {
+            "$ref": "#/$defs/__schema4"
+          }
+        },
+        "required": ["id", "name"],
+        "additionalProperties": false
+      }
+    },
+    "implementations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/__schema1"
+          },
+          "name": {
+            "$ref": "#/$defs/__schema12"
+          },
+          "maturity": {
+            "$ref": "#/$defs/__schema13"
+          },
+          "raw_ingredients": {
+            "$ref": "#/$defs/__schema14"
+          },
+          "produces": {
+            "$ref": "#/$defs/__schema15"
+          },
+          "params": {
+            "$ref": "#/$defs/__schema19"
+          },
+          "applies": {
+            "$ref": "#/$defs/__schema20"
+          },
+          "tags": {
+            "$ref": "#/$defs/__schema21"
+          },
+          "provenance": {
+            "$ref": "#/$defs/__schema22"
+          },
+          "notes": {
+            "$ref": "#/$defs/__schema23"
+          },
+          "equipment": {
+            "$ref": "#/$defs/__schema24"
+          },
+          "nodes": {
+            "$ref": "#/$defs/__schema25"
+          },
+          "outputs": {
+            "$ref": "#/$defs/__schema35"
+          }
+        },
+        "required": ["id", "produces", "params", "nodes", "outputs"],
+        "additionalProperties": false
+      }
+    },
+    "expect": {
+      "$ref": "#/$defs/__schema0"
+    }
+  },
+  "required": ["format", "implementations"],
+  "additionalProperties": false,
+  "$defs": {
+    "__schema0": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    },
+    "__schema1": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*$"
+    },
+    "__schema2": {
+      "type": "object",
+      "properties": {
+        "qty": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "equals": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "provenance": {
+          "$ref": "#/$defs/__schema4"
+        }
+      },
+      "required": ["qty", "equals"],
+      "additionalProperties": false
+    },
+    "__schema3": {
+      "type": "string",
+      "pattern": "^(?:~?(?:(?:>=|<=)(?:0|[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)|(?:0|[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)(?:-(?:0|[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?))?)(?: (?:mL|cL|dL|L|\\[gal_us\\]|\\[qt_us\\]|\\[pt_us\\]|\\[cup_us\\]|\\[foz_us\\]|\\[tbs_us\\]|\\[tsp_us\\]|\\[cup_m\\]|\\[tbs_m\\]|\\[tsp_m\\]|mg|g|kg|\\[lb_av\\]|\\[oz_av\\]|s|min|h|d|mo|mm|cm|\\[in_i\\]|%|\\{[a-z][a-z0-9-]*\\}))?|~?(?:(?:>=|<=)(?:0|-?[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)|(?:0|-?[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)(?:-(?:0|-?[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?))?) (?:\\[degF\\]|Cel))(?: \\+ (?:~?(?:(?:>=|<=)(?:0|[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)|(?:0|[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)(?:-(?:0|[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?))?)(?: (?:mL|cL|dL|L|\\[gal_us\\]|\\[qt_us\\]|\\[pt_us\\]|\\[cup_us\\]|\\[foz_us\\]|\\[tbs_us\\]|\\[tsp_us\\]|\\[cup_m\\]|\\[tbs_m\\]|\\[tsp_m\\]|mg|g|kg|\\[lb_av\\]|\\[oz_av\\]|s|min|h|d|mo|mm|cm|\\[in_i\\]|%|\\{[a-z][a-z0-9-]*\\}))?|~?(?:(?:>=|<=)(?:0|-?[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)|(?:0|-?[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)(?:-(?:0|-?[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?))?) (?:\\[degF\\]|Cel)))*$"
+    },
+    "__schema4": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["original", "paraphrased", "private-source"]
+        },
+        "spans": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "authored": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "inferred": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": {}
+    },
+    "__schema5": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema6"
+      }
+    },
+    "__schema6": {
+      "type": "object",
+      "properties": {
+        "condition": {
+          "type": "string"
+        },
+        "min": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "max": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "note": {
+          "type": "string"
+        },
+        "enter": {
+          "$ref": "#/$defs/__schema7"
+        },
+        "exit": {
+          "$ref": "#/$defs/__schema7"
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema7": {
+      "type": "object",
+      "properties": {
+        "technique": {
+          "$ref": "#/$defs/__schema1"
+        },
+        "text": {
+          "type": "string"
+        },
+        "time": {
+          "$ref": "#/$defs/__schema8"
+        },
+        "provenance": {
+          "$ref": "#/$defs/__schema4"
+        }
+      },
+      "required": ["technique", "text"],
+      "additionalProperties": false
+    },
+    "__schema8": {
+      "type": "object",
+      "properties": {
+        "attention": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/__schema9"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "class": {
+                  "$ref": "#/$defs/__schema9"
+                },
+                "polls": {
+                  "$ref": "#/$defs/__schema3"
+                },
+                "poll_every": {
+                  "$ref": "#/$defs/__schema3"
+                },
+                "poll_cost": {
+                  "$ref": "#/$defs/__schema3"
+                }
+              },
+              "required": ["class"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/__schema3"
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "$ref": "#/$defs/__schema10"
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema11"
+              }
+            }
+          ]
+        },
+        "endpoint": {
+          "$ref": "#/$defs/__schema0"
+        }
+      },
+      "required": ["attention"],
+      "additionalProperties": false
+    },
+    "__schema9": {
+      "type": "string",
+      "enum": ["active", "passive", "intermittent"]
+    },
+    "__schema10": {
+      "type": "string"
+    },
+    "__schema11": {
+      "type": "string"
+    },
+    "__schema12": {
+      "type": "string"
+    },
+    "__schema13": {
+      "type": "string",
+      "enum": ["L0", "L1", "L2", "L3"]
+    },
+    "__schema14": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "__schema15": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema16"
+      }
+    },
+    "__schema16": {
+      "type": "object",
+      "properties": {
+        "port": {
+          "type": "string"
+        },
+        "product": {
+          "$ref": "#/$defs/__schema1"
+        },
+        "state": {
+          "$ref": "#/$defs/__schema17"
+        },
+        "qty": {
+          "$ref": "#/$defs/__schema18"
+        }
+      },
+      "required": ["port", "product"],
+      "additionalProperties": false
+    },
+    "__schema17": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "__schema18": {
+      "type": "string",
+      "pattern": "^(?:~?(?:(?:>=|<=)(?:0|[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)|(?:0|[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)(?:-(?:0|[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?))?)(?: (?:mL|cL|dL|L|\\[gal_us\\]|\\[qt_us\\]|\\[pt_us\\]|\\[cup_us\\]|\\[foz_us\\]|\\[tbs_us\\]|\\[tsp_us\\]|\\[cup_m\\]|\\[tbs_m\\]|\\[tsp_m\\]|mg|g|kg|\\[lb_av\\]|\\[oz_av\\]|s|min|h|d|mo|mm|cm|\\[in_i\\]|%|\\{[a-z][a-z0-9-]*\\}))?|~?(?:(?:>=|<=)(?:0|-?[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)|(?:0|-?[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)(?:-(?:0|-?[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?))?) (?:\\[degF\\]|Cel))(?: \\+ (?:~?(?:(?:>=|<=)(?:0|[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)|(?:0|[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)(?:-(?:0|[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?))?)(?: (?:mL|cL|dL|L|\\[gal_us\\]|\\[qt_us\\]|\\[pt_us\\]|\\[cup_us\\]|\\[foz_us\\]|\\[tbs_us\\]|\\[tsp_us\\]|\\[cup_m\\]|\\[tbs_m\\]|\\[tsp_m\\]|mg|g|kg|\\[lb_av\\]|\\[oz_av\\]|s|min|h|d|mo|mm|cm|\\[in_i\\]|%|\\{[a-z][a-z0-9-]*\\}))?|~?(?:(?:>=|<=)(?:0|-?[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)|(?:0|-?[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)(?:-(?:0|-?[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?))?) (?:\\[degF\\]|Cel)))*(?: per \\{[a-z][a-z0-9-]*\\})?$"
+    },
+    "__schema19": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["state", "quantity", "scale"]
+          },
+          "of": {
+            "type": "string"
+          },
+          "default": {
+            "type": "string"
+          },
+          "measures": {
+            "type": "string",
+            "enum": ["input", "output"]
+          },
+          "step": {
+            "$ref": "#/$defs/__schema3"
+          }
+        },
+        "required": ["kind", "default"],
+        "additionalProperties": false
+      }
+    },
+    "__schema20": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "min": {
+            "$ref": "#/$defs/__schema3"
+          },
+          "max": {
+            "$ref": "#/$defs/__schema3"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "__schema21": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "__schema22": {
+      "$ref": "#/$defs/__schema4"
+    },
+    "__schema23": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "__schema24": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "string",
+            "pattern": "^(?:(?:0|[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?) per \\{[a-z][a-z0-9-]*\\}|(?:~?(?:(?:>=|<=)(?:0|[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)|(?:0|[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)(?:-(?:0|[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?))?)(?: (?:mL|cL|dL|L|\\[gal_us\\]|\\[qt_us\\]|\\[pt_us\\]|\\[cup_us\\]|\\[foz_us\\]|\\[tbs_us\\]|\\[tsp_us\\]|\\[cup_m\\]|\\[tbs_m\\]|\\[tsp_m\\]|mg|g|kg|\\[lb_av\\]|\\[oz_av\\]|s|min|h|d|mo|mm|cm|\\[in_i\\]|%|\\{[a-z][a-z0-9-]*\\}))?|~?(?:(?:>=|<=)(?:0|-?[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)|(?:0|-?[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)(?:-(?:0|-?[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?))?) (?:\\[degF\\]|Cel))(?: \\+ (?:~?(?:(?:>=|<=)(?:0|[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)|(?:0|[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)(?:-(?:0|[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?))?)(?: (?:mL|cL|dL|L|\\[gal_us\\]|\\[qt_us\\]|\\[pt_us\\]|\\[cup_us\\]|\\[foz_us\\]|\\[tbs_us\\]|\\[tsp_us\\]|\\[cup_m\\]|\\[tbs_m\\]|\\[tsp_m\\]|mg|g|kg|\\[lb_av\\]|\\[oz_av\\]|s|min|h|d|mo|mm|cm|\\[in_i\\]|%|\\{[a-z][a-z0-9-]*\\}))?|~?(?:(?:>=|<=)(?:0|-?[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)|(?:0|-?[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?)(?:-(?:0|-?[1-9][0-9]*(?:/(?:[2-9]|[1-9][0-9]+))?))?) (?:\\[degF\\]|Cel)))*)$"
+          }
+        },
+        "additionalProperties": {}
+      }
+    },
+    "__schema25": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "optional": {
+                "$ref": "#/$defs/__schema26"
+              },
+              "provenance": {
+                "$ref": "#/$defs/__schema27"
+              },
+              "note": {
+                "$ref": "#/$defs/__schema28"
+              },
+              "kind": {
+                "type": "string",
+                "const": "input"
+              },
+              "product": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "state": {
+                "$ref": "#/$defs/__schema17"
+              },
+              "qty": {
+                "$ref": "#/$defs/__schema29"
+              },
+              "measured": {
+                "$ref": "#/$defs/__schema30"
+              },
+              "utility": {
+                "type": "boolean"
+              },
+              "open": {
+                "type": "boolean"
+              },
+              "scaling": {
+                "type": "string",
+                "enum": ["linear", "fixed"]
+              },
+              "prep": {
+                "type": "string"
+              },
+              "ratio_group": {
+                "type": "string"
+              },
+              "equivalent": {
+                "type": "object",
+                "properties": {
+                  "qty": {
+                    "$ref": "#/$defs/__schema3"
+                  },
+                  "measured": {
+                    "$ref": "#/$defs/__schema30"
+                  }
+                },
+                "required": ["qty"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["id", "kind", "product"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "optional": {
+                "$ref": "#/$defs/__schema26"
+              },
+              "provenance": {
+                "$ref": "#/$defs/__schema27"
+              },
+              "note": {
+                "$ref": "#/$defs/__schema28"
+              },
+              "kind": {
+                "type": "string",
+                "const": "use"
+              },
+              "product": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "state": {
+                "$ref": "#/$defs/__schema17"
+              },
+              "qty": {
+                "$ref": "#/$defs/__schema29"
+              },
+              "measured": {
+                "$ref": "#/$defs/__schema30"
+              },
+              "select": {
+                "$ref": "#/$defs/__schema31"
+              },
+              "bind": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema32"
+                }
+              },
+              "choose": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "hold": {
+                "type": "object",
+                "properties": {
+                  "condition": {
+                    "type": "string"
+                  },
+                  "min": {
+                    "$ref": "#/$defs/__schema3"
+                  },
+                  "max": {
+                    "$ref": "#/$defs/__schema3"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "step": {
+                "$ref": "#/$defs/__schema3"
+              }
+            },
+            "required": ["id", "kind", "product", "qty", "measured", "select"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "optional": {
+                "$ref": "#/$defs/__schema26"
+              },
+              "provenance": {
+                "$ref": "#/$defs/__schema27"
+              },
+              "note": {
+                "$ref": "#/$defs/__schema28"
+              },
+              "kind": {
+                "type": "string",
+                "const": "choice"
+              },
+              "default": {
+                "type": "string"
+              },
+              "options": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "product": {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        "state": {
+                          "$ref": "#/$defs/__schema17"
+                        },
+                        "qty": {
+                          "$ref": "#/$defs/__schema18"
+                        },
+                        "measured": {
+                          "$ref": "#/$defs/__schema30"
+                        },
+                        "select": {
+                          "$ref": "#/$defs/__schema31"
+                        },
+                        "bind": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "$ref": "#/$defs/__schema32"
+                          }
+                        }
+                      },
+                      "required": ["product", "qty", "measured", "select"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "product": {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        "state": {
+                          "$ref": "#/$defs/__schema17"
+                        },
+                        "qty": {
+                          "$ref": "#/$defs/__schema18"
+                        },
+                        "qty_text": {
+                          "type": "string"
+                        },
+                        "inputs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "product": {
+                                "$ref": "#/$defs/__schema1"
+                              },
+                              "qty": {
+                                "$ref": "#/$defs/__schema3"
+                              },
+                              "state": {
+                                "$ref": "#/$defs/__schema17"
+                              },
+                              "utility": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": ["product", "qty"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "prep": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "kind", "default", "options"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "optional": {
+                "$ref": "#/$defs/__schema26"
+              },
+              "provenance": {
+                "$ref": "#/$defs/__schema27"
+              },
+              "note": {
+                "$ref": "#/$defs/__schema28"
+              },
+              "kind": {
+                "type": "string",
+                "const": "op"
+              },
+              "technique": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "actor": {
+                "type": "string",
+                "enum": ["cook", "food", "appliance"]
+              },
+              "in": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema34"
+                }
+              },
+              "after": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema1"
+                }
+              },
+              "control": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "start-when"
+                        },
+                        "from": {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        "offset": {
+                          "$ref": "#/$defs/__schema3"
+                        },
+                        "note": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["type", "from"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "finish-together"
+                        },
+                        "with": {
+                          "$ref": "#/$defs/__schema1"
+                        }
+                      },
+                      "required": ["type", "with"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "uses": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "settings": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "effects": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "when": {
+                "$ref": "#/$defs/__schema17"
+              },
+              "text": {
+                "type": "string"
+              },
+              "time": {
+                "$ref": "#/$defs/__schema8"
+              },
+              "storage": {
+                "$ref": "#/$defs/__schema5"
+              },
+              "out": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              }
+            },
+            "required": ["id", "kind", "technique", "text"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "optional": {
+                "$ref": "#/$defs/__schema26"
+              },
+              "provenance": {
+                "$ref": "#/$defs/__schema27"
+              },
+              "note": {
+                "$ref": "#/$defs/__schema28"
+              },
+              "kind": {
+                "type": "string",
+                "const": "discard"
+              },
+              "in": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema34"
+                }
+              },
+              "frees": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "kind", "in"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "__schema26": {
+      "type": "boolean"
+    },
+    "__schema27": {
+      "$ref": "#/$defs/__schema4"
+    },
+    "__schema28": {
+      "type": "string"
+    },
+    "__schema29": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/__schema18"
+        },
+        {
+          "type": "string",
+          "pattern": "^\\$[a-z_][a-z0-9_]*$"
+        }
+      ]
+    },
+    "__schema30": {
+      "type": "string",
+      "enum": ["before", "after"]
+    },
+    "__schema31": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "implementation": {
+              "$ref": "#/$defs/__schema1"
+            },
+            "version": {
+              "type": "string",
+              "pattern": "^sha-256:[0-9a-f]{64}$"
+            }
+          },
+          "required": ["implementation"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "buy": {
+              "type": "object",
+              "properties": {
+                "sku": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "required": ["buy"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "__schema32": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "product": {
+          "$ref": "#/$defs/__schema1"
+        },
+        "qty": {
+          "$ref": "#/$defs/__schema33"
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema33": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/__schema18"
+        },
+        {
+          "type": "string",
+          "const": "remainder"
+        }
+      ]
+    },
+    "__schema34": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/__schema1"
+        },
+        {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*\\.[a-z0-9_-]+$"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string"
+            },
+            "qty": {
+              "$ref": "#/$defs/__schema33"
+            },
+            "as_needed": {
+              "type": "boolean"
+            },
+            "interject": {
+              "$ref": "#/$defs/__schema0"
+            }
+          },
+          "required": ["from"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "__schema35": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "vessel": {
+            "type": "string"
+          },
+          "yield": {
+            "$ref": "#/$defs/__schema0"
+          },
+          "loss": {
+            "$ref": "#/$defs/__schema0"
+          },
+          "storage": {
+            "$ref": "#/$defs/__schema5"
+          },
+          "conversions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/__schema2"
+            }
+          },
+          "provenance": {
+            "$ref": "#/$defs/__schema4"
+          }
+        },
+        "required": ["from"],
+        "additionalProperties": false
+      }
+    }
+  }
+}
