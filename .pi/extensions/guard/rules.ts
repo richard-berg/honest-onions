@@ -79,6 +79,12 @@ const BASH_REFUSED: readonly [RegExp, string][] = [
     "run `pnpm verify` as is: it already prints only failures, and a pipe or a redirect hides its progress until it exits",
   ],
   [
+    // A pipe hands on tail's exit code, so `git pull --rebase | tail && git push | tail` pushes after a failed
+    // rebase and reports success either way (#137's and #138's builders). `||` and `2>&1` are fine.
+    /\bgit\s+(?:push|pull)\b(?:[^\n|;&>]|\d*>&\d)*(?:\|(?!\|)|&>|>(?!&))/,
+    "run `git pull` and `git push` as is: a pipe or a redirect hides their exit code, so a failed pull or push looks like success",
+  ],
+  [
     /--suppress-(all|rule)\b|--prune-suppressions\b/,
     "lint suppressions are the operator's (eslint-suppressions.json); fix the code or stop and ask",
   ],

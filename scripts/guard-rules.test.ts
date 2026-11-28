@@ -39,6 +39,23 @@ test("pnpm verify runs as is: no pipe, no redirect to a file", () => {
     expect(bash(command), command).toBe("block");
 });
 
+test("git pull and git push run as is: no pipe, no redirect to a file", () => {
+  for (const command of [
+    "git pull --rebase 2>&1 | tail -3 && git push 2>&1 | tail -5",
+    "git pull --rebase && git push 2>&1 | tail -5",
+    "git push > /tmp/push.log",
+    "git pull --rebase &> /tmp/pull.log",
+  ])
+    expect(bash(command), command).toBe("block");
+  for (const command of [
+    "git pull --rebase && git push",
+    "git push 2>&1",
+    "git pull --rebase || git rebase --abort",
+    "git pull --rebase; git log -1 --oneline | cat",
+  ])
+    expect(bash(command), command).toBe("allow");
+});
+
 test("operator paths need a yes, by tool or by shell", () => {
   for (const path of [
     "AGENTS.md",
