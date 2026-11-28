@@ -71,4 +71,6 @@ Pi talks to OpenRouter. Pin dated or versioned IDs; the `~…-latest` aliases ca
 
 `pnpm pi:usage` reports cost, tokens, and cache-hit rate per issue, model, and day, from Pi's session logs (`--since YYYY-MM-DD`, `--all` for every project). Container sessions live on the `honest-onions-pi-home` volume, so run it inside the container. If the cache-hit rate drops sharply, something changed the prompt prefix (for example, an edit to `AGENTS.md`), or OpenRouter is routing away from DeepSeek.
 
+The strong-model half of each issue's cost (hardening, review, spec fixes) is `pnpm claude:usage`, run on the host: Claude Code's own cost per session, with the issues each session wrote to.
+
 **For a strong-model review of a build,** copy the session log out on the host: `docker cp <container>:/home/vscode/.pi/agent/sessions <scratch dir>` (`docker ps` names the container).
