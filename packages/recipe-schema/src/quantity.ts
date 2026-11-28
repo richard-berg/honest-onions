@@ -234,7 +234,12 @@ export function displayQuantity(q: Quantity): string {
 /** Equipment counts: "1 per {serving}". */
 export function parsePer(s: string): { count: Rational; per: string } | undefined {
   const m = /^(\d+(?:\/\d+)?) per (\{[a-z][a-z0-9-]*\})$/.exec(s);
-  return m ? { count: parseRational(m[1]!), per: m[2]! } : undefined;
+  if (!m) return undefined;
+  try {
+    return { count: parseRational(m[1]!), per: m[2]! };
+  } catch {
+    return undefined;
+  }
 }
 
 /** An amount per unit of a param: "1 [cup_us] per {guest}". */
