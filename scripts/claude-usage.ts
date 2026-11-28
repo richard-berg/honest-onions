@@ -8,7 +8,7 @@
 // from before those entries existed, shows tokens only.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
 export interface SessionUsage {
   id: string;
@@ -140,9 +140,9 @@ export function sessionUsage(id: string, jsonl: string): SessionUsage {
   };
 }
 
-/** The transcript folder Claude Code uses for a repo checked out at `root`. */
+/** The transcript folder Claude Code uses for a repo checked out at `root` (an absolute path). */
 export function projectDir(root: string, home: string): string {
-  return join(home, ".claude", "projects", resolve(root).replace(/[^A-Za-z0-9]/g, "-"));
+  return join(home, ".claude", "projects", root.replace(/[^A-Za-z0-9]/g, "-"));
 }
 
 const k = (n: number) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : String(n));
