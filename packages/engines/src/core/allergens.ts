@@ -1,5 +1,6 @@
 import type { Expansion } from "./expand.ts";
 import { type Library, lineage } from "./library.ts";
+import { compareCodeUnits } from "./order.ts";
 
 /**
  * Allergens of an expanded recipe, each with the leaf Products that carry it. Only bought
@@ -30,5 +31,5 @@ export function allergens(
       if (!("select" in opt)) for (const i of opt.inputs ?? []) add(i.product);
     }
   }
-  return new Map([...out.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([a, ps]) => [a, ps.sort()]));
+  return new Map([...out.entries()].sort(([a], [b]) => compareCodeUnits(a, b)).map(([a, ps]) => [a, ps.sort()]));
 }

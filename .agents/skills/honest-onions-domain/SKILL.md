@@ -39,6 +39,7 @@ Engines import `@honestonions/recipe-schema` by name and their own folders by re
 | Expand a recipe: pins, choices, scaling, `step` rounding, `applies`, shared batches, state guards | `expand(lib, implId, opts)` | `engines/src/core/expand.ts` |
 | What feeds a port in an expansion | `upstream()` | same |
 | A recipe's allergens (from its expansion's leaves) | `allergens()` | `engines/src/core/allergens.ts` |
+| Sort ids and names the same on every host | `compareCodeUnits()`, never `localeCompare()` | `engines/src/core/order.ts` |
 | Equipment types: registry, "can X serve Y", a slot's types, a kitchen | `buildEquipmentRegistry()`, `canServe()`, `slotTypes()`, `resolveEquipment()`, `equipmentIssues()` | `engines/src/core/equipment.ts` |
 | Shopping list, purchase units | `shoppingList(exp, lib)` | `engines/src/scale/index.ts` |
 | Pan-area scale suggestion | `panAreaScale()` | same |
@@ -75,7 +76,7 @@ Inside `schedule/index.ts`, imputed storage limits (`IMPUTED`, `limitOf()`, `sto
 
 ## Hard rules
 
-- Engines and the schema are pure: no I/O, clock, randomness, environment, or `console` (`scripts/boundaries.test.ts`). Only `packages/engines/src/cli.ts` reads files.
+- Engines and the schema are pure: no I/O, clock, randomness, locale, environment, or `console` (`scripts/boundaries.test.ts`). Only `packages/engines/src/cli.ts` reads files.
 - MIT packages (`recipe-schema`, later `converters`) never import the MPL engines. Engines never import `reference-data`; they take it as an argument.
-- Deterministic output: iterate in a defined order (sorted ids, `topoOrder()`), never in hash or insertion order you didn't define.
+- Deterministic output: iterate in a defined order (sorted ids, `topoOrder()`), never in hash or insertion order you didn't define. Sort strings with `compareCodeUnits()`: `localeCompare()` follows the host's locale.
 - No verbatim third-party recipe prose, ever, in code, tests, fixtures, or commits.

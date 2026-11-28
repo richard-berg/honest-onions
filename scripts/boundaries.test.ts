@@ -1,13 +1,18 @@
 // Architecture rules, checked mechanically so no reviewer has to remember them:
 //   - license tiers (ADR-008, ADR-016): an MIT package never imports MPL or AGPL code;
 //   - reference data (ADR-004): engines take it as arguments; only the CLI and tests read it;
-//   - purity (ADR-004): engines and the schema do no I/O and read no clock, randomness, or environment;
+//   - purity (ADR-004): engines and the schema do no I/O and read no clock, randomness, locale, or environment;
 //   - engine folders (ADR-004): each engine imports only the folders it is allowed to.
 // If one of these fails, the code is wrong, not the rule: stop and ask the operator (AGENTS.md).
+//
+// Files are parsed with TypeScript, not scanned with regexes: a regex scan missed template-literal imports,
+// `./../` paths, and code after a string holding `/*` (tactus review, 2026-11-28). The root's TypeScript 7 has
+// no JS API yet, so this uses the TypeScript 6 that tooling/eslint already pins for typescript-eslint.
 import { readdirSync, readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { describe, expect, test } from "vitest";
+import ts from "../tooling/eslint/node_modules/typescript/lib/typescript.js";
 
 interface Pkg {
   dir: string;
@@ -40,22 +45,150 @@ function tsFiles(dir: string): string[] {
   }
 }
 
-/** Strips comments, so prose about `Date` or `fs` in a comment never counts. Strings stay: imports live in them. */
-export function stripComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
+function parse(source: string): ts.SourceFile {
+  return ts.createSourceFile("file.ts", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
 }
 
-/** Every module specifier a file imports or re-exports, statically or dynamically. */
+function walk(node: ts.Node, visit: (node: ts.Node) => void): void {
+  visit(node);
+  ts.forEachChild(node, (child) => {
+    walk(child, visit);
+  });
+}
+
+/** What `importsOf` returns for `import(x)` or `require(x)` whose specifier isn't a plain string. */
+export const DYNAMIC = "<computed specifier>";
+
+function literalText(node: ts.Node | undefined): string | undefined {
+  return node !== undefined && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
+    ? node.text
+    : undefined;
+}
+
+/** Every module specifier a file imports or re-exports: static, side-effect, type, `import =`, dynamic, or `require`. */
 export function importsOf(source: string): string[] {
-  const code = stripComments(source);
   const found: string[] = [];
-  for (const re of [
-    /^\s*(?:import|export)\s[^;]*?\sfrom\s*["']([^"']+)["']/gm,
-    /^\s*import\s*["']([^"']+)["']/gm,
-    /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
-  ])
-    for (const m of code.matchAll(re)) if (m[1] !== undefined) found.push(m[1]);
+  walk(parse(source), (node) => {
+    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) {
+      found.push(literalText(node.moduleSpecifier) ?? DYNAMIC);
+    } else if (ts.isExternalModuleReference(node)) {
+      found.push(literalText(node.expression) ?? DYNAMIC);
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+      found.push(literalText(node.argument.literal) ?? DYNAMIC);
+    } else if (
+      ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(node.expression) && node.expression.text === "require"))
+    ) {
+      found.push(literalText(node.arguments[0]) ?? DYNAMIC);
+    }
+  });
   return found;
+}
+
+/** True when `node` is a name in a declaration or a property access, not a reference to a variable. */
+function isPropertyName(node: ts.Identifier): boolean {
+  const parent = node.parent;
+  return (
+    ((ts.isPropertyAccessExpression(parent) ||
+      ts.isPropertyAssignment(parent) ||
+      ts.isPropertyDeclaration(parent) ||
+      ts.isPropertySignature(parent) ||
+      ts.isMethodDeclaration(parent) ||
+      ts.isMethodSignature(parent) ||
+      ts.isGetAccessorDeclaration(parent) ||
+      ts.isSetAccessorDeclaration(parent) ||
+      ts.isEnumMember(parent)) &&
+      parent.name === node) ||
+    (ts.isQualifiedName(parent) && parent.right === node) ||
+    (ts.isBindingElement(parent) && parent.propertyName === node)
+  );
+}
+
+/** Globals that do I/O or make a result depend on when, where, or how often it runs. */
+const IMPURE_GLOBALS: ReadonlyMap<string, string> = new Map([
+  ["process", "process (environment, argv, exit)"],
+  ["Date", "Date (the clock)"],
+  ["performance", "performance (the clock)"],
+  ["crypto", "crypto (randomness; hashing goes through @noble/hashes)"],
+  ["fetch", "fetch (I/O)"],
+  ["console", "console (I/O)"],
+  ["setTimeout", "timers"],
+  ["setInterval", "timers"],
+  ["setImmediate", "timers"],
+  ["queueMicrotask", "timers"],
+  ["globalThis", "globalThis"],
+  ["require", "require"],
+  ["eval", "eval"],
+  ["Intl", "Intl (the host's locale and time zone)"],
+  ["WeakRef", "WeakRef (garbage collection)"],
+  ["FinalizationRegistry", "FinalizationRegistry (garbage collection)"],
+]);
+
+/** Methods whose result depends on the host's locale: compare and format by code point or our own rules instead. */
+const LOCALE_METHODS = new Set([
+  "localeCompare",
+  "toLocaleString",
+  "toLocaleDateString",
+  "toLocaleTimeString",
+  "toLocaleLowerCase",
+  "toLocaleUpperCase",
+]);
+
+/** Every impure global, `Math.random`, and locale-dependent method a file uses, each once. */
+export function impuritiesOf(source: string): string[] {
+  const found = new Set<string>();
+  walk(parse(source), (node) => {
+    if (ts.isIdentifier(node) && !isPropertyName(node)) {
+      const what = IMPURE_GLOBALS.get(node.text);
+      if (what !== undefined) found.add(what);
+    }
+    if (!ts.isPropertyAccessExpression(node) && !ts.isElementAccessExpression(node)) return;
+    const member = ts.isPropertyAccessExpression(node) ? node.name.text : literalText(node.argumentExpression);
+    if (member === undefined) return;
+    if (LOCALE_METHODS.has(member)) found.add(`${member} (the host's locale)`);
+    if (member === "random" && ts.isIdentifier(node.expression) && node.expression.text === "Math") {
+      found.add("Math.random");
+    }
+  });
+  return [...found];
+}
+
+/** Vitest's test functions. Their modifiers that switch tests off, wherever they sit in a chain. */
+const TEST_FUNCTIONS = new Set(["describe", "it", "test", "suite", "bench"]);
+const SWITCHED_OFF = new Set(["only", "skip", "skipIf", "runIf", "todo", "fails"]);
+
+/** Every `.only`, `.skip`, `.skipIf`, `.runIf`, `.todo`, or `.fails` on a Vitest test function, under any alias. */
+export function switchedOffTestsOf(source: string): string[] {
+  const file = parse(source);
+  const roots = new Set(TEST_FUNCTIONS);
+  for (const statement of file.statements) {
+    if (!ts.isImportDeclaration(statement) || literalText(statement.moduleSpecifier) !== "vitest") continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (bindings === undefined) continue;
+    if (ts.isNamespaceImport(bindings)) roots.add(bindings.name.text);
+    else
+      for (const element of bindings.elements)
+        if (TEST_FUNCTIONS.has((element.propertyName ?? element.name).text)) roots.add(element.name.text);
+  }
+  const found: string[] = [];
+  walk(file, (node) => {
+    if (!ts.isPropertyAccessExpression(node) || !SWITCHED_OFF.has(node.name.text)) return;
+    let root: ts.Expression = node.expression;
+    for (;;) {
+      if (ts.isPropertyAccessExpression(root) || ts.isElementAccessExpression(root) || ts.isCallExpression(root))
+        root = root.expression;
+      else if (ts.isParenthesizedExpression(root)) root = root.expression;
+      else break;
+    }
+    if (ts.isIdentifier(root) && roots.has(root.text)) found.push(`${root.text} … .${node.name.text}`);
+  });
+  return found;
+}
+
+/** Where a relative specifier points, as a repo path; bare specifiers come back unchanged. */
+function resolveFrom(file: string, spec: string): string {
+  return spec.startsWith(".") ? posix.normalize(posix.join(posix.dirname(file), spec)) : spec;
 }
 
 const COPYLEFT = new Set(["MPL-2.0", "AGPL-3.0-only", "AGPL-3.0-or-later", "GPL-3.0-only", "GPL-3.0-or-later"]);
@@ -73,9 +206,10 @@ describe("license tiers (ADR-008, ADR-016)", () => {
     }
     for (const file of [...tsFiles(`${pkg.dir}/src`), ...tsFiles(`${pkg.dir}/test`)])
       for (const spec of importsOf(readFileSync(file, "utf8"))) {
+        if (spec === DYNAMIC) bad.push(`${file} imports a computed specifier`);
         const target = [...byName.values()].find((p) => spec === p.name || spec.startsWith(`${p.name}/`));
         if (target && COPYLEFT.has(target.license)) bad.push(`${file} imports ${spec} (${target.license})`);
-        if (spec.startsWith("../") && /\.\.\/\.\.\//.test(spec))
+        if (spec.startsWith(".") && !resolveFrom(file, spec).startsWith(`${pkg.dir}/`))
           bad.push(`${file} reaches outside its package: ${spec}`);
       }
     expect(bad).toEqual([]);
@@ -93,35 +227,21 @@ const PURE_SOURCES = [...tsFiles("packages/engines/src"), ...tsFiles("packages/r
 
 describe("reference data reaches engines only as arguments (ADR-004)", () => {
   test.each(PURE_SOURCES)("%s doesn't import reference data", (file) => {
-    const specs = importsOf(readFileSync(file, "utf8")).filter((s) => s.includes("reference-data"));
+    const specs = importsOf(readFileSync(file, "utf8")).filter((s) => resolveFrom(file, s).includes("reference-data"));
     expect(specs).toEqual([]);
   });
 });
 
 const BUILTINS = new Set(builtinModules.flatMap((m) => [m, `node:${m}`]));
-/** Globals that do I/O or make a result depend on when, where, or how often it runs. */
-const IMPURE: readonly [RegExp, string][] = [
-  [/\bprocess\b/, "process (environment, argv, exit)"],
-  [/\bDate\b/, "Date (the clock)"],
-  [/\bperformance\b/, "performance (the clock)"],
-  [/\bMath\.random\b/, "Math.random"],
-  [/\bcrypto\b/, "crypto (randomness; hashing goes through @noble/hashes)"],
-  [/\bfetch\b/, "fetch (I/O)"],
-  [/\bconsole\b/, "console (I/O)"],
-  [/\b(setTimeout|setInterval|setImmediate|queueMicrotask)\b/, "timers"],
-  [/\bglobalThis\b/, "globalThis"],
-  [/\brequire\s*\(/, "require"],
-];
 
 describe("engines and the schema are pure (ADR-004)", () => {
-  test.each(PURE_SOURCES)("%s does no I/O and reads no clock or randomness", (file) => {
+  test.each(PURE_SOURCES)("%s does no I/O and reads no clock, randomness, or locale", (file) => {
     const source = readFileSync(file, "utf8");
-    const code = stripComments(source);
     const bad = [
       ...importsOf(source)
-        .filter((s) => BUILTINS.has(s))
+        .filter((s) => BUILTINS.has(s) || s === DYNAMIC)
         .map((s) => `imports ${s}`),
-      ...IMPURE.filter(([re]) => re.test(code)).map(([, what]) => `uses ${what}`),
+      ...impuritiesOf(source).map((what) => `uses ${what}`),
     ];
     expect(bad).toEqual([]);
   });
@@ -140,6 +260,17 @@ const ENGINE_EDGES: Record<string, readonly string[]> = {
   render: ["core", "scale"],
 };
 
+const ENGINE_SRC = "packages/engines/src/";
+
+/** The engine folder a specifier reaches from `file`, or undefined when it leaves the engines' source. */
+export function engineFolderOf(file: string, spec: string): string | undefined {
+  if (spec.startsWith("@honestonions/engines/")) return spec.split("/")[2];
+  const target = resolveFrom(file, spec);
+  if (!target.startsWith(ENGINE_SRC)) return undefined;
+  const rest = target.slice(ENGINE_SRC.length).split("/");
+  return rest.length > 1 ? rest[0] : undefined; // a file directly in src/ (cli.ts, index.ts) isn't a folder
+}
+
 describe("engine folder boundaries (ADR-004)", () => {
   const files = tsFiles("packages/engines/src").filter((f) => f !== "packages/engines/src/cli.ts");
 
@@ -152,29 +283,97 @@ describe("engine folder boundaries (ADR-004)", () => {
     const from = file.split("/")[3] ?? "";
     const allowed = ENGINE_EDGES[from] ?? [];
     const bad = importsOf(readFileSync(file, "utf8"))
-      .filter((s) => s.startsWith("../") || s.startsWith("@honestonions/engines"))
-      .map((s) => (s.startsWith("../") ? s.split("/")[1] : s.split("/")[2]))
+      .map((s) => engineFolderOf(file, s))
       .filter((to): to is string => to !== undefined && to !== from && !allowed.includes(to));
     expect(bad, `${from} may import only ${allowed.join(", ") || "nothing"}`).toEqual([]);
   });
 });
 
 describe("the checks themselves", () => {
-  test("importsOf finds static, side-effect, re-export, and dynamic imports, not comments", () => {
+  test("importsOf finds static, side-effect, re-export, type, dynamic, and require imports, not comments or strings", () => {
     const source = [
       'import { a } from "x";',
       'import type { B } from "./b.ts";',
       'export * from "../core/index.ts";',
       'import "side";',
       'const m = await import("dyn");',
+      "const t = await import(`tpl`);",
+      'type T = import("typed").T;',
+      'import e = require("eq");',
       '// import { c } from "commented";',
+      '/* import { c } from "block"; */',
+      'const s = "import { c } from \\"in-a-string\\"";',
       'import {\n  d,\n  e,\n} from "multi";',
     ].join("\n");
-    expect(importsOf(source).sort()).toEqual(["../core/index.ts", "./b.ts", "dyn", "multi", "side", "x"]);
+    expect(importsOf(source).sort()).toEqual([
+      "../core/index.ts",
+      "./b.ts",
+      "dyn",
+      "eq",
+      "multi",
+      "side",
+      "tpl",
+      "typed",
+      "x",
+    ]);
   });
 
-  test("stripComments keeps URLs in strings", () => {
-    expect(stripComments('const u = "https://x.org/a"; // note')).toBe('const u = "https://x.org/a"; ');
+  test("a computed import or require specifier is reported, not skipped", () => {
+    expect(importsOf('const fs = await import("node:" + "fs");')).toEqual([DYNAMIC]);
+    expect(importsOf("const fs = await import(`node:${name}`);")).toEqual([DYNAMIC]);
+    expect(importsOf("const fs = require(name);")).toEqual([DYNAMIC]);
+  });
+
+  test("impuritiesOf sees code that a comment-stripping regex would hide, and ignores names that aren't globals", () => {
+    expect(
+      impuritiesOf('const GLOB = "units/*";\nexport const t = () => Date.now();\n/** doc */\nexport const x = 1;'),
+    ).toEqual(["Date (the clock)"]);
+    expect(impuritiesOf('export const f = () => g("a//b", Date.now());')).toEqual(["Date (the clock)"]);
+    expect(
+      impuritiesOf(
+        '// Date.now()\nconst s = "Date and process";\nconst o = { process: 1 };\no.process;\ninterface I { Date: string }',
+      ),
+    ).toEqual([]);
+  });
+
+  test("impuritiesOf reports locale-dependent methods and Math.random, by dot or by string", () => {
+    expect(impuritiesOf("xs.sort((a, b) => a.localeCompare(b));")).toEqual(["localeCompare (the host's locale)"]);
+    expect(impuritiesOf('n.toLocaleString(); Intl.NumberFormat(); Math["random"]();').sort()).toEqual([
+      "Intl (the host's locale and time zone)",
+      "Math.random",
+      "toLocaleString (the host's locale)",
+    ]);
+  });
+
+  test("engineFolderOf resolves the path, so ./../ and nested files can't slip past", () => {
+    expect(engineFolderOf("packages/engines/src/core/a.ts", "./../scale/index.ts")).toBe("scale");
+    expect(engineFolderOf("packages/engines/src/core/a.ts", "../scale/index.ts")).toBe("scale");
+    expect(engineFolderOf("packages/engines/src/core/sub/a.ts", "../b.ts")).toBe("core");
+    expect(engineFolderOf("packages/engines/src/core/a.ts", "@honestonions/engines/render")).toBe("render");
+    expect(engineFolderOf("packages/engines/src/core/a.ts", "@honestonions/recipe-schema")).toBeUndefined();
+  });
+
+  test("switchedOffTestsOf finds every modifier form and alias", () => {
+    const source = [
+      'import { test as t, describe } from "vitest";',
+      'import * as v from "vitest";',
+      't.skip("a", () => {});',
+      'test.concurrent.only("b", () => {});',
+      'describe.sequential.skip("c", () => {});',
+      'suite.todo("d");',
+      'test.each([[f(1)]]).fails("e", () => {});',
+      'v.it.skipIf(true)("f", () => {});',
+      "const other = { skip: 1 }; other.skip;",
+      '// test.only("commented")',
+    ].join("\n");
+    expect(switchedOffTestsOf(source)).toEqual([
+      "t … .skip",
+      "test … .only",
+      "describe … .skip",
+      "suite … .todo",
+      "test … .fails",
+      "v … .skipIf",
+    ]);
   });
 });
 
@@ -183,10 +382,7 @@ describe("tests are never switched off", () => {
     ...readdirSync("packages").flatMap((dir) => tsFiles(`packages/${dir}/test`)),
     ...tsFiles("scripts"),
   ].filter((f) => f.endsWith(".test.ts") && f !== "scripts/boundaries.test.ts");
-  test.each(files)("%s has no .only, .skip, .todo, or .fails", (file) => {
-    const code = stripComments(readFileSync(file, "utf8"));
-    expect(
-      code.match(/\b(?:describe|it|test)(?:\.each\([^)]*\))?\.(?:only|skip|skipIf|runIf|todo|fails)\b/g) ?? [],
-    ).toEqual([]);
+  test.each(files)("%s has no .only, .skip, .skipIf, .runIf, .todo, or .fails", (file) => {
+    expect(switchedOffTestsOf(readFileSync(file, "utf8"))).toEqual([]);
   });
 });

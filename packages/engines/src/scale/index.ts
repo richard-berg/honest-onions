@@ -27,6 +27,7 @@ import {
 } from "@honestonions/recipe-schema";
 import type { Expansion, XNode } from "../core/expand.ts";
 import { type Library, conversionsOf } from "../core/library.ts";
+import { compareCodeUnits } from "../core/order.ts";
 
 /** @experimental */
 export interface ShoppingLine {
@@ -145,7 +146,7 @@ export function shoppingList(exp: Expansion, lib?: Library): ShoppingList {
       const totals = bought ? [bought] : [...accumulate(terms).entries()].map(([key, a]) => showTotal(key, a));
       return { product, totals, parts: g.parts, unquantified: g.unq };
     })
-    .sort((a, b) => a.product.localeCompare(b.product));
+    .sort((a, b) => compareCodeUnits(a.product, b.product));
   return { lines, optional };
 }
 
