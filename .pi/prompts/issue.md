@@ -1,5 +1,5 @@
 ---
-description: "Build one hardened issue with the operator, plan first. Usage: /issue <number>"
+description: "Build one hardened issue with the operator. Usage: /issue <number>"
 argument-hint: <issue number>
 ---
 Build GitHub issue #$1 with me. Follow AGENTS.md exactly. Work in these phases, and **stop where it says STOP**.
@@ -17,23 +17,38 @@ Run these three commands:
 2. Every skill and file listed under **Read** in the brief.
 3. Every file under **Files → modify**, in full, unless the brief names the parts to read (it does for long files and fixtures). Then read exactly those parts.
 
-## 3. Plan, then STOP
-Reply with:
+## 3. Plan
+Write down:
 - each file you'll create or change, and for each, the exported names and signatures;
 - the order you'll work in (schema → engine logic → CLI → tests → docs);
 - for each acceptance criterion, the test that covers it (by file and test name);
 - which canonical functions from `honest-onions-domain` you'll call, and where;
-- anything in the brief that's unclear or contradicts the code. Don't guess: ask.
+- anything in the brief that's unclear or contradicts the code.
 
-Then STOP and wait for my OK.
+For a light brief (`## Agent brief (light)`), the plan is two lines: the file and function you'll fix, and the canonical function you'll call.
+
+If the last list is empty, **carry on to step 4 without waiting**: the brief settled everything. If it isn't empty, don't guess: STOP and ask.
 
 ## 4. Build
 1. `pwsh scripts/agent-queue.ps1 -Issue $1 -SetStatus 'In progress'`, then `git pull --rebase`. If the status change fails, mention it in your next report and carry on; don't debug `gh` credentials.
 2. If the brief lists files in `specs/$1/`, `git mv` each into its target path first. They are the contract: make them pass, and never weaken, skip, or delete them.
 3. Follow the brief's **Steps** in order. After each step that compiles, run `pnpm verify` exactly as written, with no pipe and no redirect. Until every export a moved spec imports exists, `verify` fails on that spec's typecheck and lint; if a step's check says "`pnpm verify` passes" before then, check that the only failures are in the moved spec, and say so in your report.
-4. Before each edit to a protected path (AGENTS.md), say in one line which **Files** or **Docs** item of the brief it is. The guard then asks me, and I approve against the brief's text.
+4. Before each edit to a protected path (AGENTS.md), say in one line which **Files** or **Docs** item of the brief it is. When the text you replace and the text you write are both copied exactly from the brief's fenced blocks, the guard lets the edit through; otherwise it asks me. So copy exact text from the brief byte for byte: don't reflow, retype, or reformat it.
 5. STOP and explain what you tried if the same check fails 3 times in a row, or a fix would need anything under **Stop and ask** in the brief or AGENTS.md.
-6. Also STOP before you change a file that isn't in the brief's **Files** list (docs lines that AGENTS.md lets you fix are the exception). If an existing test, `pnpm hon check`, or a provided test fails and the fix isn't in a file the brief names, the test may be right and the brief wrong. Show me the failing assertion and the code it depends on, and let me decide. Never edit an expected value to match what your code now prints.
+6. Also STOP before you change a file that isn't in the brief's **Files** list (docs lines that AGENTS.md lets you fix are the exception). Never edit an expected value to match what your code now prints.
+7. **If a provided test fails and you think the test or the brief is wrong**, don't change the test and don't work around it. STOP with exactly this block, filled in. I paste it into `/fix-spec` in a Claude Code session:
+   ````text
+   SPEC QUESTION #$1
+   Test: <target path> › <test name>
+   Assertion: <the failing expect line, copied>
+   Expected: <expected value, verbatim>
+   Received: <received value, verbatim>
+   My code: <the function that produced it, with path and the relevant lines>
+   Brief says: <the Contracts, Steps, or Decisions line you followed, quoted>
+   Why I think the test or brief is wrong: <one or two sentences>
+   Step I stopped at: <n>
+   ````
+   The same goes for an existing test or `pnpm hon check` that fails when the fix isn't in a file the brief names: fill in the block with that test. The answer comes back as a message telling you what changed; follow it, then carry on from the step you stopped at.
 
 ## 5. Self-review, then STOP
 Run `pnpm verify` (it formats what you changed), then `pnpm verify --all`, `git status --short`, `git diff origin/main --stat`, and `git diff origin/main`, and check every item:

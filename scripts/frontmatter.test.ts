@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 
-const DIRS = [".pi/prompts", ".agents/skills", ".claude/skills"];
+const DIRS = [".pi/prompts", ".agents/skills", ".claude/skills", ".claude/agents"];
 
 function markdownFiles(dir: string): string[] {
   return readdirSync(dir, { recursive: true, encoding: "utf8" })

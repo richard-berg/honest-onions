@@ -7,7 +7,7 @@ description: "How to write and run Vitest tests in Honest Onions: loading the fi
 
 - **Runner:** Vitest. `pnpm verify` runs everything; for a fast loop, `pnpm exec vitest run packages/engines/test/<file>.test.ts -t "<name>"`.
 - **Where:** `packages/<pkg>/test/*.test.ts` for package code; `scripts/*.test.ts` for the repo's own scripts and gates. Put new tests in a **new file** named after the feature (`rounding.test.ts`). Existing test files are golden: the guard asks the operator before you edit one.
-- **Provided tests** from a brief live in `specs/<issue>/`, outside every glob. Their first line is `// Target: <path>`. `git mv` each to its target, then make it pass. Never weaken, skip, or delete one. If one looks wrong, stop and show the operator the assertion and the code it depends on.
+- **Provided tests** from a brief live in `specs/<issue>/`, outside every glob. Their first line is `// Target: <path>`. `git mv` each to its target, then make it pass. Never weaken, skip, or delete one. If one looks wrong, stop with a SPEC QUESTION block (`.pi/prompts/issue.md`, step 4.7): the assertion, what it got, and the code it depends on.
 - **Load the fixture library** exactly as the existing engine tests do:
 
   ```ts
