@@ -7,7 +7,7 @@
 //   - whole-file reads of the lockfile and of big fixtures are refused, with a pointer to what to do instead.
 // A protected edit whose text is exactly the brief's needs no yes (brief.ts): the operator approved that text
 // with the brief. The brief is read once per session, when `/issue <n>` starts it (or from HON_BRIEF_FILE,
-// which scripts/pi-runs.sh sets for unattended runs), so a later edit to the issue can't widen it.
+// which scripts/pi-runs.ts sets for unattended runs), so a later edit to the issue can't widen it.
 // The agent can't edit these files without a human yes either (.pi/ is protected).
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { execFileSync } from "node:child_process";

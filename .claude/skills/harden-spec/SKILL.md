@@ -174,7 +174,7 @@ Give **exact text** for every doc edit, fixture edit, protected-path edit, and c
 - Show the operator the brief, the test list, and every golden change, and get a yes before writing to GitHub.
 - Commit `specs/<n>/` to `main` with explicit paths, as "Acceptance tests for #<n> (agent brief)", with the Co-Authored-By trailer, and push after the operator's OK.
 - Append the brief: `gh issue view <n> --json body --jq .body > <scratch>/body.md`, append the brief file, then `gh issue edit <n> --body-file <scratch>/body.md --add-label agent-brief`.
-- Tell the operator what you decided, the tier, and which traps you think are most likely, in a few lines. Then the builds: `/issue <n>` in Pi to pair, or `scripts/pi-runs.sh <n>` in the devcontainer for unattended best-of-N attempts (`.devcontainer/README.md`).
+- Tell the operator what you decided, the tier, and which traps you think are most likely, in a few lines. Then the builds: `/issue <n>` in Pi to pair, or `pnpm pi:runs <n>` in the devcontainer for unattended best-of-N attempts (`.devcontainer/README.md`).
 - **When a builder asks a spec question** (its "SPEC QUESTION" block), the operator runs `/fix-spec <n>` here with the block pasted. That skill (Sonnet) fixes `specs/<n>/` or the brief, or says the builder is wrong, and writes the message to paste back. Fold what it found into this skill if it's a pattern.
 - If you amend a brief after a builder has started, the builder won't re-read the issue. Give the operator the exact change as a message to paste into the builder's session.
 
