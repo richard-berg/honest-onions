@@ -15,5 +15,7 @@
   "dependencies": {
     "@honestonions/recipe-schema": "workspace:*"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "fast-check": "4.10.2"
+  }
 }
