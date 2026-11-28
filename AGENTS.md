@@ -96,7 +96,7 @@ Change these only with the operator's explicit yes. Pi's guard asks the operator
 - The golden contract: `fixtures/`, `packages/reference-data/`, and every existing file in `packages/*/test/`
 - The format: `packages/recipe-schema/src/canonical.ts`, `packages/recipe-schema/src/schema.ts`
 
-When the brief lists a doc in its **Docs** line and gives the text, add it (the guard asks; the operator approves the brief's text). You may also fix nearby lines in that section that your change makes wrong; name each one in self-review.
+When the brief lists a doc in its **Docs** line and gives the text, add it, copying the brief's fenced text byte for byte: the guard lets exact brief text through to `docs/`, fixtures, reference data, skills, and existing tests, and asks the operator about anything else. You may also fix nearby lines in that section that your change makes wrong; name each one in self-review.
 
 ## Reference docs (read only the section a brief cites)
 

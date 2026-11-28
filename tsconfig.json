@@ -1,5 +1,5 @@
 {
   // Typechecks the repo's own scripts and the Pi guard's rules; each package has its own tsconfig.
   "extends": "./tsconfig.base.json",
-  "include": ["scripts/**/*.ts", ".pi/extensions/guard/rules.ts", "vitest.config.ts"]
+  "include": ["scripts/**/*.ts", ".pi/extensions/guard/rules.ts", ".pi/extensions/guard/brief.ts", "vitest.config.ts"]
 }

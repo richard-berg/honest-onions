@@ -5,10 +5,15 @@
 //   - force-pushes, skipped hooks, `git add -A`, lint suppressions, and piping `pnpm verify` are refused;
 //   - discarding work, changing dependencies, or editing the tracker needs a yes;
 //   - whole-file reads of the lockfile and of big fixtures are refused, with a pointer to what to do instead.
+// A protected edit whose text is exactly the brief's needs no yes (brief.ts): the operator approved that text
+// with the brief. The brief is read once per session, when `/issue <n>` starts it (or from HON_BRIEF_FILE,
+// which scripts/pi-runs.sh sets for unattended runs), so a later edit to the issue can't widen it.
 // The agent can't edit these files without a human yes either (.pi/ is protected).
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
+import { approveFromBrief, briefOf } from "./brief.ts";
 import { decide } from "./rules.ts";
 
 const ROOT = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
@@ -26,13 +31,56 @@ function isLanded(path: string): boolean {
   }
 }
 
+/** The Agent brief of a GitHub issue labeled agent-brief, or undefined. */
+function fetchBrief(issue: string): string | undefined {
+  try {
+    const raw = execFileSync("gh", ["issue", "view", issue, "--json", "body,labels"], {
+      cwd: ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    const json = JSON.parse(raw) as { body?: string; labels?: { name?: string }[] };
+    if (!(json.labels ?? []).some((l) => l.name === "agent-brief")) return undefined;
+    return briefOf(json.body ?? "");
+  } catch {
+    return undefined;
+  }
+}
+
+function briefFromFile(): string | undefined {
+  const file = process.env.HON_BRIEF_FILE;
+  if (!file) return undefined;
+  try {
+    return briefOf(readFileSync(file, "utf8"));
+  } catch {
+    return undefined;
+  }
+}
+
 export default function guard(pi: ExtensionAPI) {
+  let brief = briefFromFile();
+
+  pi.on("input", async (event) => {
+    const issue = /^\s*\/issue\s+(\d+)\b/.exec(event.text)?.[1];
+    if (issue !== undefined && brief === undefined) brief = fetchBrief(issue);
+    return { action: "continue" as const };
+  });
+
   pi.on("tool_call", async (event, ctx) => {
-    const input = event.input as { path?: string; command?: string; limit?: number };
+    const input = event.input as {
+      path?: string;
+      command?: string;
+      limit?: number;
+      edits?: { oldText?: unknown; newText?: unknown }[];
+      oldText?: unknown;
+      newText?: unknown;
+      content?: unknown;
+    };
+    const path = input.path === undefined ? undefined : repoPath(input.path);
     const decision = decide(
       {
         toolName: event.toolName,
-        path: input.path === undefined ? undefined : repoPath(input.path),
+        path,
         limit: input.limit,
         command: input.command,
       },
@@ -40,6 +88,14 @@ export default function guard(pi: ExtensionAPI) {
     );
     if (decision.action === "allow") return undefined;
     if (decision.action === "block") return { block: true, reason: decision.reason };
+
+    if (brief !== undefined) {
+      const why = approveFromBrief({ ...input, toolName: event.toolName, path }, brief, isLanded);
+      if (why !== undefined) {
+        if (ctx.hasUI) ctx.ui.notify(`Approved by the brief: ${why}`, "info");
+        return undefined;
+      }
+    }
 
     const reason = `${decision.what} is operator-owned (AGENTS.md, "Protected paths"). Explain why the change is needed and ask the operator.`;
     if (!ctx.hasUI) return { block: true, reason };
