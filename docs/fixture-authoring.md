@@ -53,7 +53,7 @@ These were settled 2026-10-11; see the [domain model](domain-model.md).
   - `pnpm hon review <impl>`, for menus.
   - `pnpm hon lint [impl]`: every recipe's lint findings (or one recipe's), grouped by recipe and marked when `expect.lint` records them; it never fails on them.
   - `pnpm hon deps <product>`.
-  - `pnpm hon metrics [impl]`: critical path, step, branch, and ingredient counts, and Peterson's complexity score, at the recipe's defaults (informational; no rule fails on them).
+  - `pnpm hon metrics [impl]`: critical path, step, branch, and ingredient counts, and Peterson's complexity score, at the recipe's defaults (informational; no rule fails on them). Each recipe also lists the timeline's notes that bear on its critical path (control edges it ignores, durations that fall back), and the expansion's issues, which fail the command as they fail `expand`.
   - `pnpm verify`: typecheck, lint, tests, `hon check`, and formatting in one run, listing changed golden files first.
 - **Where changes go:**
   - Engine changes go in `packages/engines`, with tests.

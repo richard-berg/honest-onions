@@ -47,6 +47,7 @@ import {
   type XNode,
   canServe,
   nearestOps,
+  nodeOfRef,
   slotTypes,
   sourcesOf,
   storageOf,
@@ -356,7 +357,7 @@ function buildOps(
   }
   bridgeHeat(ops, raw, stateful, limit);
   for (const out of new Set(Object.values(exp.outputs))) {
-    for (const p of opPreds(out.split(".")[0]!)) ops.get(p)!.deadline = limit(p);
+    for (const p of opPreds(nodeOfRef(out))) ops.get(p)!.deadline = limit(p);
   }
   return ops;
 }
@@ -477,7 +478,7 @@ function amountIn(x: XNode, per: Quantity, byPath: Map<string, XNode>): number |
   const unit = mid(per);
   if (!unit || unit.v === 0) return undefined;
   for (const e of x.inputs) {
-    const q = e.qty !== undefined && e.qty !== "remainder" ? e.qty : byPath.get(e.from.split(".")[0]!)?.qty;
+    const q = e.qty !== undefined && e.qty !== "remainder" ? e.qty : byPath.get(nodeOfRef(e.from))?.qty;
     const m = q && mid(q);
     if (m && m.key === unit.key) return m.v / unit.v;
   }
@@ -583,7 +584,7 @@ function storageFor(p: XNode, lib: Library): readonly StorageEntry[] | undefined
   if (p.node.kind === "op" && p.node.storage) return p.node.storage;
   const impl = lib.implementations.get(p.impl);
   const local = p.path.slice(p.path.lastIndexOf("/") + 1);
-  const port = impl && Object.entries(impl.outputs).find(([, o]) => o.from.split(".")[0] === local)?.[0];
+  const port = impl && Object.entries(impl.outputs).find(([, o]) => nodeOfRef(o.from) === local)?.[0];
   if (!impl || !port) return undefined;
   const product = impl.produces.find((x) => x.port === port)?.product;
   return impl.outputs[port]!.storage ?? (product ? storageOf(lib, product) : undefined);
@@ -1063,10 +1064,14 @@ export interface CriticalPath {
 
 /**
  * The longest chain of steps through an expansion, ignoring the cook and the equipment: in typical seconds and in steps.
+ * What the timeline would warn about (a fallback duration, control edges it doesn't place yet) is pushed to `issues`.
  * @experimental
  */
-export function criticalPath(exp: Expansion, lib: Library): CriticalPath {
-  const ops = buildOps(exp, lib, {}, statefulLanes({}), []);
+export function criticalPath(exp: Expansion, lib: Library, issues: string[] = []): CriticalPath {
+  const found: string[] = [];
+  const ops = buildOps(exp, lib, {}, statefulLanes({}), found);
+  // Leave out buildOps' two summaries: attention belongs to the cook, which this ignores, and `untimed` counts the rest.
+  issues.push(...found.filter((i) => !/^\d+ (intermittent )?step\(s\) /.test(i)));
   const head = heads(ops);
   let seconds = 0;
   for (const [p, op] of ops) seconds = Math.max(seconds, (head.get(p) ?? 0) + op.dur);

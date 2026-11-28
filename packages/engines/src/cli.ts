@@ -227,9 +227,22 @@ function main(argv: string[]): number {
           includeOptional: opts.optional,
           ...(opts.prefs ? { prefs: opts.prefs } : {}),
         });
-        return { impl: id, structure: structureMetrics(exp), critical: criticalPath(exp, lib) };
+        const notes: string[] = [];
+        const critical = criticalPath(exp, lib, notes);
+        return { impl: id, structure: structureMetrics(exp), critical, issues: exp.issues, notes };
       });
-      console.log(renderMetrics(groups));
+      // Expansion issues make the counts wrong, so they fail the command as `expand` does; timeline notes don't.
+      console.log(
+        groups
+          .map(
+            (g) =>
+              renderMetrics([g]) +
+              g.issues.map((i) => `\n  issue: ${i}`).join("") +
+              g.notes.map((n) => `\n  note: ${n}`).join(""),
+          )
+          .join("\n\n"),
+      );
+      return groups.some((g) => g.issues.length) ? 1 : 0;
       return 0;
     }
     case "deps": {
