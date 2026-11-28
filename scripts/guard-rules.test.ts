@@ -22,7 +22,10 @@ test("ordinary work is allowed", () => {
   expect(bash("git mv specs/41/rounding.test.ts packages/engines/test/rounding.test.ts")).toBe("allow");
   expect(bash("git add packages/engines/src/scale/index.ts packages/engines/test/rounding.test.ts")).toBe("allow");
   expect(bash('git commit -m "scale: practical rounding (#41)" -m "Closes #41"')).toBe("allow");
-  expect(bash("git push")).toBe("allow");
+  expect(bash("git push -u origin pi/41")).toBe("allow");
+  expect(bash('gh pr create --base main --head pi/41 --title "scale: rounding (#41)" --body "Closes #41"')).toBe(
+    "allow",
+  );
   expect(bash("git restore --staged packages/engines/src/x.ts")).toBe("allow");
   expect(bash('grep -n \'"id": "menu"\' fixtures/recipes/menu.json')).toBe("allow");
   expect(bash("sed -n 120,200p fixtures/recipes/plated.json")).toBe("allow");
@@ -42,18 +45,30 @@ test("pnpm verify runs as is: no pipe, no redirect to a file", () => {
 test("git pull and git push run as is: no pipe, no redirect to a file", () => {
   for (const command of [
     "git pull --rebase 2>&1 | tail -3 && git push 2>&1 | tail -5",
-    "git pull --rebase && git push 2>&1 | tail -5",
-    "git push > /tmp/push.log",
+    "git pull --rebase && git push -u origin pi/41 2>&1 | tail -5",
+    "git push -u origin pi/41 > /tmp/push.log",
     "git pull --rebase &> /tmp/pull.log",
   ])
     expect(bash(command), command).toBe("block");
   for (const command of [
-    "git pull --rebase && git push",
-    "git push 2>&1",
+    "git pull --rebase && git push -u origin pi/41",
+    "git push -u origin pi/41 2>&1",
     "git pull --rebase || git rebase --abort",
     "git pull --rebase; git log -1 --oneline | cat",
   ])
     expect(bash(command), command).toBe("allow");
+});
+
+test("a builder pushes only its own pi/<n> branch, and never merges", () => {
+  for (const command of [
+    "git push",
+    "git push origin main",
+    "git push origin HEAD:main",
+    "git push -u origin pi/41 && git push origin main",
+    "git push origin pi/41-old",
+    "gh pr merge 12 --rebase",
+  ])
+    expect(bash(command), command).toBe("block");
 });
 
 test("operator paths need a yes, by tool or by shell", () => {

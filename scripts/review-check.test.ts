@@ -152,3 +152,32 @@ test("flags a provided test that wasn't moved, and old text that's still there",
     'Docs block "- `pnpm hon review <impl>`, for menus." is in no changed file',
   ]);
 });
+
+test("old text that its replacement keeps (a line added after it) isn't flagged", () => {
+  const addLine = [
+    "## Agent brief (light)",
+    "**Files**",
+    "- modify: `packages/engines/src/lint/index.ts`",
+    "",
+    "**Fix:** replace:",
+    "```text",
+    "  readonly output?: boolean;",
+    "```",
+    "with:",
+    "```text",
+    "  readonly output?: boolean;",
+    "  readonly discard?: boolean;",
+    "```",
+  ].join("\n");
+  const findings = review({
+    ...good,
+    brief: addLine,
+    specsBefore: [],
+    changes: [{ status: "M", path: "packages/engines/src/lint/index.ts" }],
+    contentAt: () => "interface Draw {\n  readonly output?: boolean;\n  readonly discard?: boolean;\n}\n",
+  });
+  expect(findings.filter((f) => !f.ok)).toEqual([]);
+  expect(findings.map((f) => f.what)).toContain(
+    'Fix block "readonly output?: boolean;" (old text) is kept inside its replacement',
+  );
+});

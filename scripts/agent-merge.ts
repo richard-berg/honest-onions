@@ -1,0 +1,124 @@
+// The operator's batch merge for agent builds (technical-design ADR-017). Run it on the host:
+//   pnpm agent:merge [--dry-run]
+// Each open PR from a builder's branch (pi/<issue>) is checked against its brief (scripts/review-check.ts, before
+// merge) and merged, in PR order, when its CI is green, it doesn't conflict, and nothing in the check holds it.
+// A "Spec adaptations:" note doesn't hold a PR; it's listed for the sampled review. Merged issues are set to Done.
+// Last, it says how many agent builds have landed since the last strong-model review (review-build's cadence).
+import { execFileSync } from "node:child_process";
+import { checkCommit, type Finding } from "./review-check.ts";
+
+/** Agent builds between strong-model reviews (.claude/skills/review-build, "When to review"). */
+export const REVIEW_EVERY = 10;
+const AGENT_EMAIL = "agent@users.noreply.github.com";
+
+export interface Check {
+  status?: string | null;
+  conclusion?: string | null;
+  state?: string | null;
+}
+
+/** The issue a builder's branch is for: pi/41 → 41; undefined for any other branch. */
+export function branchIssue(head: string): number | undefined {
+  const m = /^pi\/([1-9]\d*)$/.exec(head);
+  return m ? Number(m[1]) : undefined;
+}
+
+/** A PR's CI, from its status-check rollup: green only when every check finished and passed. */
+export function ciState(rollup: readonly Check[]): "green" | "red" | "pending" | "none" {
+  if (rollup.length === 0) return "none";
+  const outcome = (c: Check) => (c.conclusion ?? c.state ?? "").toUpperCase();
+  if (
+    rollup.some(
+      (c) => (c.status !== undefined && c.status !== null && c.status !== "COMPLETED") || outcome(c) === "PENDING",
+    )
+  )
+    return "pending";
+  return rollup.every((c) => ["SUCCESS", "NEUTRAL", "SKIPPED"].includes(outcome(c))) ? "green" : "red";
+}
+
+/** Whether a review-check FLAG holds the PR: everything but a "Spec adaptations" note and CI (judged by the rollup). */
+export function holds(f: Finding): boolean {
+  return !f.ok && !f.what.startsWith('message has "Spec adaptations:"') && !/^(CI |no CI run)/.test(f.what);
+}
+
+/** Merge or hold, and why. */
+export function verdict(ci: string, mergeable: string, holding: readonly Finding[]): { merge: boolean; why: string } {
+  if (ci !== "green") return { merge: false, why: `CI is ${ci}` };
+  if (mergeable === "CONFLICTING") return { merge: false, why: "conflicts with main: rebuild it, or rebase pi/<n>" };
+  if (holding.length > 0) return { merge: false, why: `${String(holding.length)} flag(s) from review-check` };
+  return { merge: true, why: "green, and matches its brief" };
+}
+
+interface Pr {
+  number: number;
+  title: string;
+  headRefName: string;
+  headRefOid: string;
+  mergeable: string;
+  statusCheckRollup: Check[];
+}
+
+const run = (cmd: string, args: string[]) =>
+  execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 }).trim();
+
+function main(): number {
+  const dryRun = process.argv.includes("--dry-run");
+  run("git", ["fetch", "-q", "origin"]);
+  const prs = (
+    JSON.parse(
+      run("gh", [
+        "pr",
+        "list",
+        "--state",
+        "open",
+        "--limit",
+        "100",
+        "--json",
+        "number,title,headRefName,headRefOid,mergeable,statusCheckRollup",
+      ]),
+    ) as Pr[]
+  )
+    .filter((p) => branchIssue(p.headRefName) !== undefined)
+    .sort((a, b) => a.number - b.number);
+  if (prs.length === 0) process.stdout.write("No open agent PRs (pi/<n>).\n");
+
+  for (const pr of prs) {
+    const issue = branchIssue(pr.headRefName) ?? 0;
+    const findings = checkCommit(issue, pr.headRefOid, { preMerge: true });
+    const holding =
+      findings === undefined ? [{ ok: false, what: `#${String(issue)} has no Agent brief` }] : findings.filter(holds);
+    const notes = (findings ?? []).filter((f) => !f.ok && !holds(f) && !/^(CI |no CI run)/.test(f.what));
+    const v = verdict(ciState(pr.statusCheckRollup), pr.mergeable, holding);
+    let line = `${v.merge ? (dryRun ? "WOULD MERGE" : "MERGE") : "HOLD"}  PR #${String(pr.number)} (${pr.headRefName}) ${pr.title}: ${v.why}`;
+    if (v.merge && !dryRun) {
+      try {
+        run("gh", ["pr", "merge", String(pr.number), "--rebase", "--delete-branch"]);
+        try {
+          run("pwsh", ["scripts/agent-queue.ps1", "-Issue", String(issue), "-SetStatus", "Done"]);
+        } catch {
+          line += " (merged; set its Status to Done by hand)";
+        }
+      } catch (error) {
+        line = `HOLD  PR #${String(pr.number)} (${pr.headRefName}): the merge failed, likely a conflict with an earlier merge: ${String(error).split("\n")[0] ?? ""}`;
+      }
+    }
+    process.stdout.write(`${line}\n`);
+    for (const f of [...holding, ...notes])
+      process.stdout.write(`      ${holds(f) ? "FLAG" : "NOTE"}  ${f.what.split("\n")[0] ?? ""}\n`);
+  }
+
+  // The review cadence: count agent commits on main since the last review commit (its Reviewed-through: trailer).
+  run("git", ["fetch", "-q", "origin"]);
+  const last = run("git", ["log", "-1", "--format=%H", "--grep=^Reviewed-through:", "origin/main"]);
+  const range = last ? `${last}..origin/main` : "origin/main";
+  const builds = Number(run("git", ["rev-list", "--count", `--author=${AGENT_EMAIL}`, range]));
+  process.stdout.write(
+    `\n${String(builds)} agent build(s) on main since the last review${last ? ` (${last.slice(0, 7)})` : ""}.` +
+      (builds >= REVIEW_EVERY
+        ? ` Time for a batch review: in Claude Code, "review the builds since ${last ? last.slice(0, 7) : "the start"}".\n`
+        : ` The next batch review is due at ${String(REVIEW_EVERY)}.\n`),
+  );
+  return 0;
+}
+
+if (import.meta.main) process.exitCode = main();

@@ -172,6 +172,9 @@ export function review(input: ReviewInput): Finding[] {
     return t === undefined ? [] : [{ path: c.path, text: normalize(t) }];
   });
   const where = (needle: string) => texts.filter((t) => t.text.includes(needle)).map((t) => t.path);
+  const replacements = fencedBlocks(brief)
+    .filter((b) => expectation(b) !== "absent")
+    .map((b) => normalize(b.text));
   for (const block of fencedBlocks(brief)) {
     const kind = expectation(block);
     const text = normalize(block.text).replace(/\n+$/, "");
@@ -192,6 +195,11 @@ export function review(input: ReviewInput): Finding[] {
       continue;
     }
     const found = where(text);
+    if (kind !== "present" && found.length > 0 && replacements.some((r) => r.includes(text))) {
+      // #138's fix appended a line after its old text, so the old text stays, inside its replacement.
+      flag(true, `${block.section} block "${head}" (old text) is kept inside its replacement`);
+      continue;
+    }
     if (kind === "present")
       flag(
         found.length > 0,
@@ -221,20 +229,15 @@ function run(cmd: string, args: string[]): string {
   return execFileSync(cmd, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 }
 
-function main(): number {
-  const [issueArg, shaArg] = process.argv.slice(2);
-  const issue = Number(issueArg);
-  if (!Number.isInteger(issue) || shaArg === undefined) {
-    process.stderr.write("usage: node scripts/review-check.ts <issue> <sha>\n");
-    return 2;
-  }
+/**
+ * Every check of one commit against its issue's brief, and its CI run. Before merge (a PR's head, for
+ * scripts/agent-merge.ts) the issue is still open, so its state isn't checked. Undefined when the issue has no brief.
+ */
+export function checkCommit(issue: number, shaArg: string, opts: { preMerge?: boolean } = {}): Finding[] | undefined {
   const sha = run("git", ["rev-parse", shaArg]).trim();
   const body = run("gh", ["issue", "view", String(issue), "--json", "body", "--jq", ".body"]);
   const brief = briefOf(body);
-  if (brief === undefined) {
-    process.stderr.write(`#${String(issue)} has no Agent brief\n`);
-    return 1;
-  }
+  if (brief === undefined) return undefined;
   const changes = run("git", ["show", "-M", "--name-status", "--format=", sha])
     .split("\n")
     .filter(Boolean)
@@ -266,6 +269,7 @@ function main(): number {
         ok: r.conclusion === "success",
         what: `CI ${r.workflowName} run ${String(r.databaseId)}: ${r.status} ${r.conclusion}`,
       });
+    if (opts.preMerge === true) return findings;
     const state = JSON.parse(run("gh", ["issue", "view", String(issue), "--json", "state,projectItems"])) as {
       state: string;
       projectItems?: { status?: { name?: string } }[];
@@ -278,7 +282,21 @@ function main(): number {
   } catch (error) {
     findings.push({ ok: false, what: `couldn't read GitHub state: ${String(error)}` });
   }
+  return findings;
+}
 
+function main(): number {
+  const [issueArg, shaArg] = process.argv.slice(2);
+  const issue = Number(issueArg);
+  if (!Number.isInteger(issue) || shaArg === undefined) {
+    process.stderr.write("usage: node scripts/review-check.ts <issue> <sha>\n");
+    return 2;
+  }
+  const findings = checkCommit(issue, shaArg);
+  if (findings === undefined) {
+    process.stderr.write(`#${String(issue)} has no Agent brief\n`);
+    return 1;
+  }
   for (const f of findings) process.stdout.write(`${f.ok ? "PASS" : "FLAG"}  ${f.what}\n`);
   const flags = findings.filter((f) => !f.ok).length;
   process.stdout.write(`${String(flags)} flag(s), ${String(findings.length - flags)} pass(es)\n`);

@@ -20,16 +20,16 @@ Because the credentials come from VS Code, **this container is VS Code-only**. W
 
 1. In VS Code on the host checkout, run **"Dev Containers: Reopen in Container"**. The first time, it builds the image, clones the repo into the volume, and runs `pnpm install`; that takes a few minutes. Later attaches are quick.
 2. Open a terminal and run `pi`. On first launch, trust the project (its prompts, skills, and guard load only after that). Then run `/issue <n>`.
-3. Review diffs in the Source Control view. Approve the push when `/issue` asks.
-4. Back on the host, `git pull` (and `pnpm install` if the lockfile changed).
+3. `/issue` pushes branch `pi/<n>` and opens a PR without waiting; nothing reaches `main` until you merge.
+4. On the host, `pnpm agent:merge` merges every green agent PR that matches its brief (`--dry-run` to look first); then `git pull` (and `pnpm install` if the lockfile changed).
 
 ## Unattended runs
 
-`pnpm pi:runs <issue>` builds one briefed issue with nobody at the keyboard: several attempts in parallel (`--attempts 3` by default), each `pi -p` with `.pi/prompts/build.md`, in its own git worktree (`~/runs/<issue>-<k>`, branch `run/<issue>-<k>`). Run it in a terminal in this container with VS Code attached (git and `gh` borrow its credentials). Nothing is pushed.
+`pnpm pi:runs <issue> [<issue> …]` builds briefed issues with nobody at the keyboard, one issue after another: several attempts in parallel (`--attempts 3` by default), each `pi -p` with `.pi/prompts/build.md`, in its own git worktree (`~/runs/<issue>-<k>`, branch `run/<issue>-<k>`). Run it in a terminal in this container with VS Code attached (git and `gh` borrow its credentials). Attempts never push; the runner pushes each issue's winner as `pi/<issue>` and opens its PR (`--no-push` to skip that).
 - **The guard refuses instead of asking.** It lets a protected edit through only when the edit's text is exactly the brief's fenced text (`.pi/extensions/guard/brief.ts`), so a well-hardened brief needs no one, and anything else ends that attempt with a STOP.
-- When every attempt has finished (or hit `--timeout-min 45`), each is checked with `pnpm verify --all`. The winner has one commit, a passing verify, and no SPEC QUESTION, with the smallest diff, then the lowest cost. The summary (`~/.pi/agent/runs/<issue>-<time>/summary.txt`, with each attempt's final message beside it as `<k>.out`) says how to review it and land it with a cherry-pick, after your OK.
+- When every attempt has finished (or hit `--timeout-min 45`), each is checked with `pnpm verify --all`. The winner has one commit, a passing verify, and no SPEC QUESTION, with the smallest diff, then the lowest cost. The summary (`~/.pi/agent/runs/<issue>-<time>/summary.txt`, with each attempt's final message beside it as `<k>.out`) links the winner's PR. Merge green PRs in batches with `pnpm agent:merge` on the host; it checks each against its brief first (`scripts/review-check.ts`) and says when a strong-model batch review is due.
 - Sessions are in `~/.pi/agent/sessions/runs/<issue>/`, for `review-build`.
-- **Several issues at once:** one `pnpm pi:runs` per issue, each in its own terminal. Briefs of issues that touch the same files will conflict at the cherry-pick; land them one at a time.
+- **Several issues:** `pnpm pi:runs 140 141 142`. Each branches from `origin/main` as it was when that issue started, so two issues that touch the same files conflict at merge: `agent:merge` holds the second; rebuild it once the first is on `main`.
 - `--model <id>` picks the model (Flash is the default from your settings; Pro costs more per attempt, so use fewer). `--dry-run` sets up the worktrees and prints the prompt without running Pi. `pnpm pi:runs --clean <issue>` removes the worktrees and branches (`--keep <k>` keeps one).
 - A SPEC QUESTION in an attempt's `<k>.out` goes to `/fix-spec <issue>` in Claude Code on the host; once the fixed spec is on `main`, clean up and run again.
 

@@ -1,14 +1,23 @@
 ---
 name: review-build
-description: "Review a cheap-model (DeepSeek via Pi) build of a briefed Honest Onions issue: pull its Pi session log out of the devcontainer, have a Haiku agent list its stumbles, check the commit against the brief with scripts/review-check.ts, red-team what it adds, and fold every stumble back into the brief process, the /issue prompt, or the harness. Use when the operator says \"review the build of #N\", names a Pi session id, or asks how an offloaded build went."
-argument-hint: <Pi session id> [commit sha]
+description: "Review cheap-model (DeepSeek via Pi) builds of briefed Honest Onions issues, as a sample: a batch of about 10 (pnpm agent:merge says when), any build that failed or was held, or a milestone red-team. Pulls the Pi session logs out of the devcontainer, checks each commit with scripts/review-check.ts, has a Haiku agent list stumbles only where a log shows trouble, red-teams the controls the builds add, triages findings against M0, and changes the harness only for failures or repeated stumbles. Use when the operator says \"review the builds since <sha>\", \"review the build of #N\", names a Pi session id, or asks how offloaded builds went."
+argument-hint: <since sha | issue numbers | Pi session id>
 ---
 
-# Review a cheap-model build
+# Review cheap-model builds
 
-ADR-017's review cadence: after every build, a strong-model session reads the Pi session log and the commit. **Every stop, workaround, operator question, and "Spec adaptation" is a gap upstream**: in the brief (`.claude/skills/harden-spec`), the prompt (`.pi/prompts/issue.md`), `AGENTS.md`, the skills, or a gate. Fix it there, not in the builder's code. The builder is rarely the weak link.
+## When to review (operator, 2026-11-28)
+Builds land as PRs that the operator merges in batches with `pnpm agent:merge`, which runs `scripts/review-check.ts` on every PR first and holds any that don't match their brief. So a strong-model review is a sample, not a gate:
+- **A batch of about 10 builds** (`pnpm agent:merge` says when one is due): "review the builds since <sha>". List them with `git log --reverse --format='%h %s' --author=agent@users.noreply.github.com <sha>..origin/main`.
+- **Any build that failed**: it stopped and needed the operator, it asked a SPEC QUESTION, its CI went red, or `agent:merge` held it.
+- **Each milestone's red-team**: before a Phase R epic or a milestone closes, attack every control it added (step 2's list), across all its builds at once.
 
-**Where the Opus time goes (operator, 2026-11-28).** Scripts and cheaper models do the reading: `scripts/review-check.ts` checks the commit against the brief, and the `build-log-reader` agent (Haiku) lists the transcript's stumbles. You read their output, the source diff, and the excerpts they point to, never the whole transcript. Spend the rest on red-teaming: since briefs are no longer proven against a reference build, **this is the only place anyone attacks the code**.
+**In a batch**, spend the time where it pays: run `review-check.ts` and read the condensed log's header (cost, tool errors, guard refusals) for every build, but send a log to the `build-log-reader` only when its header shows errors, refusals, or operator turns, or its commit has "Spec adaptations:". Red-team only the builds that add a control (a lint rule, a refinement, a parser, a guard rule), briefly. End the review with a commit whose message has the trailer `Reviewed-through: <sha of the newest build reviewed>` (`git commit --allow-empty` when there's nothing to fix): `agent:merge` counts the builds since it.
+
+## What a review is for
+**Every stop, workaround, operator question, and "Spec adaptation" is a gap upstream**: in the brief (`.claude/skills/harden-spec`), the prompt (`.pi/prompts/issue.md`), `AGENTS.md`, the skills, or a gate. The builder is rarely the weak link. But **the harness is frozen** (operator, 2026-11-28): change it only for a build that failed (above) or a stumble seen in 3 or more builds, and list one-offs in the report instead. Fixing every stumble is how orchestration ate the time M0 needs.
+
+**Where the Opus time goes (operator, 2026-11-28).** Scripts and cheaper models do the reading: `scripts/review-check.ts` checks the commit against the brief, and the `build-log-reader` agent (Haiku) lists the transcript's stumbles. You read their output, the source diff, and the excerpts they point to, never the whole transcript. Spend the rest on red-teaming: since briefs are no longer proven against a reference build, **the sampled reviews and the milestone red-teams are the only places anyone attacks the code**.
 
 ## 1. Get the evidence
 - **The commit.** The builder pushes from the container's own clone, so the host checkout may not have it yet: `git fetch origin`, then `git show --stat <sha>`. Pull it in only if the working tree is clean apart from untracked files. An unattended run (`pnpm pi:runs`) doesn't push: its winner is a branch in the container's clone, named in the run's `summary.txt` (`.devcontainer/README.md`, "Unattended runs").
@@ -24,7 +33,7 @@ ADR-017's review cadence: after every build, a strong-model session reads the Pi
 
 ## 2. Check the build
 - **Mechanical checks: run `node scripts/review-check.ts <n> <sha>`.** It checks that each `specs/<n>/` file moved unchanged (R100), that only the brief's files changed and none from its "do not touch" line, that every golden file is named, that each fenced Contracts and Docs block is in the commit (and each old text is gone), the commit message's title, `Closes`, and trailer, CI for **this** commit, and that the issue is closed and Done. Read every FLAG and decide whether it's real: a Contracts line Prettier rewrapped is a FLAG but not a finding. Each "Spec adaptations:" FLAG is a brief gap: find it in the transcript.
-- **Phases.** From the agent's `Phases:` line: did it stop before planning only when something was unclear, and stop for an explicit "push"? (An unattended run never pushes.) Did it run `pnpm verify` after each step, unpiped?
+- **Phases.** From the agent's `Phases:` line: did it stop before planning only when something was unclear, and push only `pi/<n>` with a PR, without waiting? (An unattended attempt never pushes; `pi:runs` pushes the winner.) Did it run `pnpm verify` after each step, unpiped?
 - **Read the source diff yourself** (`git show <sha> -- packages/`); don't trust the self-review or the script.
   - The commit message's claims (test counts, "nothing else differed") match the diff.
   - Comments the builder wrote match the code they describe. #134's builder put the description of the *waiting* draws on `Split.restTakers`, which holds every rest taker, and its self-review didn't catch it.
@@ -51,8 +60,9 @@ ADR-017's review cadence: after every build, a strong-model session reads the Pi
 
 Confirm each root cause before you write the fix (re-run the failing command, read the config): a guessed cause becomes a wrong rule.
 
-## 4. Fix and report
+## 4. Triage, fix, and report
+- **Triage every finding against M0** (the dogfood milestone; `docs/roadmap.md` D1 lists its scope). File an issue only for a finding that would affect M0: what a cook sees or does while dogfooding, lost or corrupted data, or anything in the format, canonical form, or hashes, which can't be fixed later without a migration. Add every other finding as one line to the post-M0 hardening issue (`gh issue list --search "Post-M0 hardening in:title"`). #137 (a throw on malformed input nobody writes) and #138 (a spurious warning) wouldn't have been filed under this rule.
 - Keep fixes small, and in the file that owns them. Write each lesson where the next session reads it, with the issue number as its evidence, the way `harden-spec` records #23's. `AGENTS.md`, `.pi/`, `.claude/`, `.agents/`, and `docs/` are protected: the operator's request to review the build covers the fixes it finds, but list each one.
-- **Follow-up issues:** one per finding. Search for duplicates first (`gh issue list --state all --search …`). Give the repro, what isn't affected, and the verified fix or the options the operator must choose between; use the original issue's labels, and add it to the Project (`gh project item-add 2 --owner richard-berg --url <url>`).
-- Run `pnpm verify --all`, then commit with explicit paths, as "Harness fixes from reviewing #<n>'s build: …", with the Co-Authored-By trailer. Ask before pushing.
+- **Follow-up issues** (M0 findings only): one per finding. Search for duplicates first (`gh issue list --state all --search …`). Give the repro, what isn't affected, and the verified fix or the options the operator must choose between; use the original issue's labels, and add it to the Project (`gh project item-add 2 --owner richard-berg --url <url>`).
+- Run `pnpm verify --all`, then commit with explicit paths, as "Review of #<n>…#<m>'s builds: …", with the `Reviewed-through:` and Co-Authored-By trailers. Ask before pushing.
 - Report to the operator: what went well (with cost and time), each stumble with its root cause and fix, and anything left for them to decide.

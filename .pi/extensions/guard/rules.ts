@@ -60,6 +60,11 @@ const UNREADABLE: readonly [RegExp, string][] = [
 /** Never allowed. */
 const BASH_REFUSED: readonly [RegExp, string][] = [
   [/\bgit\s+push\b[^\n]*(--force|\s-f\b|\s\+\S)/, "force-push rewrites shared history"],
+  [
+    // Builds land as PRs that the operator merges (technical-design ADR-017): a builder pushes its own branch only.
+    /\bgit\s+push\b(?![^\n|;&]*\sorigin\s+pi\/\d+(?=\s|$|;|&|\|))/,
+    "push only your own branch, `git push -u origin pi/<n>`: never main; the operator merges",
+  ],
   [/--no-verify\b/, "hooks and checks are never skipped"],
   [/\bgit\s+rebase\s+(-i|--interactive)\b/, "interactive rebase needs a terminal"],
   [
@@ -69,7 +74,7 @@ const BASH_REFUSED: readonly [RegExp, string][] = [
   ],
   [
     // `gh auth status` is fine; `token` prints the credential, the rest change who gh is.
-    /\bgh\s+(secret|auth\s+(token|login|logout|refresh|switch|setup-git)|repo\s+(delete|edit|rename))\b/,
+    /\bgh\s+(secret|auth\s+(token|login|logout|refresh|switch|setup-git)|repo\s+(delete|edit|rename)|pr\s+merge)\b/,
     "operator-only GitHub action",
   ],
   [

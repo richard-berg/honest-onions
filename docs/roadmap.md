@@ -33,7 +33,8 @@ The Project is a copy of the Tactus project layout.
   - **Also:** Priority, Size, and ADRs.
 - **Dependencies:** native "blocked by" relationships, also listed in each issue body.
 - **Agents:**
-  - Cheap-model builders (Pi) take only what `pwsh scripts/agent-queue.ps1 -Briefed` lists, through `/issue <n>` ([ADR-017](technical-design.md)); strong-model sessions harden the next briefs with `harden-spec`.
+  - Cheap-model builders (Pi) take only what `pwsh scripts/agent-queue.ps1 -Briefed` lists, unattended through `pnpm pi:runs <n> …` or paired through `/issue <n>` ([ADR-017](technical-design.md)); strong-model sessions brief the next batch with `harden-spec`.
+  - Builds land as PRs from branch `pi/<n>` (Status *In review*); the operator merges green ones in batches with `pnpm agent:merge`, which sets them *Done*.
   - Otherwise, take the top item in the *Agent queue* view (Ready, Executor Agent, sorted by priority).
   - Fixture work follows [fixture-authoring.md](fixture-authoring.md).
   - When done, comment a short outcome, and update the docs the issue names.
@@ -78,6 +79,12 @@ The Project is a copy of the Tactus project layout.
 - **ADR review [2026-10-11]:**
   - Settled: ADR-004, ADR-006 (Python still open until R3), ADR-009, ADR-011, ADR-013, ADR-014.
   - Still Proposed: ADR-005 (R6), ADR-007 (G2), ADR-010 (later).
+- **D6 [settled 2026-11-28] Trust the cheap builder more, and spend the strong model on reaching M0:**
+  - Light briefs by default: the goal, files, canonical functions, and acceptance tests, with no steps or fix text. Full briefs only for the format, fixtures, and licensing.
+  - Builds run unattended in batches and land as PRs the operator merges in batches.
+  - Strong-model review by sample: about every 10 builds, any failed build, and a red-team at each milestone.
+  - Red-team findings are filed only when they affect M0 or the format; the rest go to one post-M0 hardening issue.
+  - The harness is frozen except for failed builds and stumbles seen in 3 or more builds. Tactus shares this process, so a speed-up in one helps both.
 - **Backlog moved to GitHub [2026-10-23]:** the R/H task lists in this file became issues in the Project. Concrete todos no longer live in the docs.
 
 ## Working mode

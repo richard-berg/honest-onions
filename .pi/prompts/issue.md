@@ -25,14 +25,14 @@ Write down:
 - which canonical functions from `honest-onions-domain` you'll call, and where;
 - anything in the brief that's unclear or contradicts the code.
 
-For a light brief (`## Agent brief (light)`), the plan is two lines: the file and function you'll fix, and the canonical function you'll call.
+For a light brief (`## Agent brief (light)`), the plan is a few lines: the functions you'll change in each file, the canonical functions you'll call, and anything unclear.
 
 If the last list is empty, **carry on to step 4 without waiting**: the brief settled everything. If it isn't empty, don't guess: STOP and ask.
 
 ## 4. Build
-1. `pwsh scripts/agent-queue.ps1 -Issue $1 -SetStatus 'In progress'`, then `git pull --rebase`. If the status change fails, mention it in your next report and carry on; don't debug `gh` credentials.
+1. `pwsh scripts/agent-queue.ps1 -Issue $1 -SetStatus 'In progress'`, then `git switch main && git pull --rebase && git switch -c pi/$1`. You work on branch `pi/$1`, never on `main`. If the status change fails, mention it in your next report and carry on; don't debug `gh` credentials.
 2. If the brief lists files in `specs/$1/`, `git mv` each into its target path first. They are the contract: make them pass, and never weaken, skip, or delete them.
-3. Follow the brief's **Steps** in order. After each step that compiles, run `pnpm verify` exactly as written, with no pipe and no redirect. Until every export a moved spec imports exists, `verify` fails on that spec's typecheck and lint; if a step's check says "`pnpm verify` passes" before then, check that the only failures are in the moved spec, and say so in your report.
+3. Follow the brief's **Steps** in order. A light brief has none: make its acceptance tests pass with the smallest change in its **Files**, calling the functions it names. After each step (or, for a light brief, each change) that compiles, run `pnpm verify` exactly as written, with no pipe and no redirect. Until every export a moved spec imports exists, `verify` fails on that spec's typecheck and lint; if a step's check says "`pnpm verify` passes" before then, check that the only failures are in the moved spec, and say so in your report.
 4. Before each edit to a protected path (AGENTS.md), say in one line which **Files** or **Docs** item of the brief it is. When the text you replace and the text you write are both copied exactly from the brief's fenced blocks, the guard lets the edit through; otherwise it asks me. So copy exact text from the brief byte for byte: don't reflow, retype, or reformat it.
 5. STOP and explain what you tried if the same check fails 3 times in a row, or a fix would need anything under **Stop and ask** in the brief or AGENTS.md.
 6. Also STOP before you change a file that isn't in the brief's **Files** list (docs lines that AGENTS.md lets you fix are the exception). Never edit an expected value to match what your code now prints.
@@ -50,7 +50,7 @@ If the last list is empty, **carry on to step 4 without waiting**: the brief set
    ````
    The same goes for an existing test or `pnpm hon check` that fails when the fix isn't in a file the brief names: fill in the block with that test. The answer comes back as a message telling you what changed; follow it, then carry on from the step you stopped at.
 
-## 5. Self-review, then STOP
+## 5. Self-review
 Run `pnpm verify` (it formats what you changed), then `pnpm verify --all`, `git status --short`, `git diff origin/main --stat`, and `git diff origin/main`, and check every item:
 - Every acceptance criterion has a test, and `pnpm verify --all` passes.
 - Every file under "GOLDEN FILES CHANGED" in `verify`'s output is named in the brief's **Files** list. List them.
@@ -62,13 +62,20 @@ Run `pnpm verify` (it formats what you changed), then `pnpm verify --all`, `git 
 - Every comment you wrote says what the code beside it does (#134's builder put the description of the waiting draws on the field that holds every rest taker).
 - Nothing outside the brief's file list changed (explain any exception).
 
-Then show me the summary, the exact paths you'll stage, and the draft commit message, and STOP for my OK to push. A reply that approves and says nothing else ("ok", "push", "OK to push") is that OK. Anything more, such as a question, a fix, or news that a tool works again, isn't: deal with it, then ask again.
+Then show me the summary, the exact paths you'll stage, and the commit message, and carry on to step 6 without waiting: the operator reviews and merges your PR.
 
 ## 6. Land
-Stage **only the paths you changed, by name** (`git add <path> <path> …`). `git mv` already staged each moved spec, both paths: don't `git add` a moved spec's old path, which no longer exists, so git refuses the whole command. Never `git add -A`, `git add .`, or `git commit -a`: other sessions may be editing. Commit in the style of `git log -5`: a title ending in `(#$1)`, a bulleted body, a "Spec adaptations:" paragraph if anything differed from the brief, `Closes #$1`, and the trailer `Co-authored-by: Pi <noreply@pi.dev>`. Then `git pull --rebase` and `git push`. Watch CI for **your** commit; GitHub takes a few seconds to start the run, and until then the newest run on `main` is the previous commit's:
+Stage **only the paths you changed, by name** (`git add <path> <path> …`). `git mv` already staged each moved spec, both paths: don't `git add` a moved spec's old path, which no longer exists, so git refuses the whole command. Never `git add -A`, `git add .`, or `git commit -a`: other sessions may be editing. Commit in the style of `git log -5`: a title ending in `(#$1)`, a bulleted body, a "Spec adaptations:" paragraph if anything differed from the brief, `Closes #$1`, and the trailer `Co-authored-by: Pi <noreply@pi.dev>`. Then push your branch and open a PR. Never push `main`, and never merge: the operator merges green PRs in batches.
+```bash
+git push -u origin pi/$1
+gh pr create --base main --head pi/$1 --title "$(git log -1 --format=%s)" --body "<the self-review summary>
+
+Closes #$1"
+```
+Watch CI for **your** commit; GitHub takes a few seconds to start the run:
 ```bash
 sha=$(git rev-parse HEAD); id=""
 for i in $(seq 60); do id=$(gh run list --commit "$sha" --json databaseId --jq '.[0].databaseId // empty'); [ -n "$id" ] && break; sleep 5; done
 if [ -n "$id" ]; then gh run watch --exit-status "$id"; else echo "no CI run for $sha after 5 minutes"; fi
 ```
-If CI goes red, fix forward before anything else. When it's green, run `pwsh scripts/agent-queue.ps1 -Issue $1 -SetStatus Done` (the Project's own close automation misses some issues), and report the commit, the run id, and the issue's state.
+If CI goes red, fix forward on the branch (a new commit, then `git push`). When it's green, run `pwsh scripts/agent-queue.ps1 -Issue $1 -SetStatus 'In review'`, and report the commit, the PR, and the run id.

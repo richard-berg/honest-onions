@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { type Attempt, changedLines, pick, promptFor, readOutcome, sessionCost, summary } from "./pi-runs.ts";
+import { type Attempt, changedLines, pick, promptFor, readOutcome, sessionCost, summary, issuesIn } from "./pi-runs.ts";
 
 const attempt = (k: number, over: Partial<Attempt> = {}): Attempt => ({
   k,
@@ -71,6 +71,14 @@ test("the summary names the winner and how to land it, or what to do when none q
   const runs = [attempt(1), attempt(2, { verifyOk: false })];
   const won = summary(41, runs, runs[0]);
   expect(won).toContain("Winner: attempt 1 (run/41-1)");
-  expect(won).toContain("git cherry-pick run/41-1 && git push");
+  expect(won).toContain("git push origin run/41-1:pi/41");
+  expect(summary(41, runs, runs[0], "Pushed as pi/41: https://github.com/o/r/pull/9")).toContain(
+    "Pushed as pi/41: https://github.com/o/r/pull/9",
+  );
   expect(summary(41, runs, undefined)).toContain("No attempt qualifies.");
+});
+
+test("reads the issue numbers, skipping options and their values", () => {
+  expect(issuesIn(["140", "141", "--attempts", "2", "--model", "x", "142", "--no-push"])).toEqual([140, 141, 142]);
+  expect(issuesIn(["--dry-run"])).toEqual([]);
 });

@@ -1,12 +1,13 @@
 // Unattended, best-of-N builds of one briefed issue (technical-design ADR-017). Run it INSIDE the
 // devcontainer, from the clone's root, with VS Code attached (git and gh borrow its credentials):
-//   pnpm pi:runs <issue> [--attempts 3] [--model <id>] [--timeout-min 45] [--dry-run]
+//   pnpm pi:runs <issue> [<issue> …] [--attempts 3] [--model <id>] [--timeout-min 45] [--no-push] [--dry-run]
 //   pnpm pi:runs --clean <issue> [--keep <attempt>]
 // Each attempt is `pi -p` with .pi/prompts/build.md in its own git worktree (~/runs/<issue>-<k>, branch
 // run/<issue>-<k>), all in parallel. The guard refuses every protected edit whose text isn't exactly the
-// brief's (HON_BRIEF_FILE), and nothing is pushed. When all have finished, each is checked with
-// `pnpm verify --all`, and the winner is the attempt with one commit, a passing verify, and no spec
-// question, with the smallest diff (then the lowest cost). The summary says how to review and land it.
+// brief's (HON_BRIEF_FILE). When all have finished, each is checked with `pnpm verify --all`, and the
+// winner is the attempt with one commit, a passing verify, and no spec question, with the smallest diff
+// (then the lowest cost). The winner is pushed as pi/<issue> with a PR (unless --no-push), for the operator
+// to merge with `pnpm agent:merge`. Several issues run one after another.
 // Sessions go to ~/.pi/agent/sessions/runs/<issue>/, on the persisted volume, for review-build.
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -75,8 +76,13 @@ export function changedLines(shortstat: string): number {
   return n(/(\d+) insertions?/) + n(/(\d+) deletions?/);
 }
 
-/** The run's summary table, the winner, and how to review and land it. */
-export function summary(issue: number, attempts: readonly Attempt[], winner: Attempt | undefined): string {
+/** The run's summary table, the winner, and where it landed (its PR) or how to land it. */
+export function summary(
+  issue: number,
+  attempts: readonly Attempt[],
+  winner: Attempt | undefined,
+  landing?: string,
+): string {
   const rows = attempts.map(
     (a) =>
       `  ${String(a.k)}  ${a.branch.padEnd(16)} commits ${String(a.commits)}  verify ${a.verifyOk ? "pass" : "FAIL"}  ` +
@@ -86,9 +92,9 @@ export function summary(issue: number, attempts: readonly Attempt[], winner: Att
   if (winner) {
     lines.push(
       `Winner: attempt ${String(winner.k)} (${winner.branch}), session in ${winner.sessionDir}`,
-      "Review it before it lands (on the host, in Claude Code: review-build, with the session id and the branch's sha).",
-      "Then, with the operator's OK, land it from the container's clone:",
-      `  git checkout main && git pull --rebase && git cherry-pick ${winner.branch} && git push`,
+      landing ??
+        `Not pushed (--no-push). To open its PR: git push origin ${winner.branch}:pi/${String(issue)}, then gh pr create --base main --head pi/${String(issue)} --fill`,
+      "CI runs on the PR; the operator merges green PRs with `pnpm agent:merge` on the host. Clean up the worktrees with:",
       `  pnpm pi:runs --clean ${String(issue)}`,
     );
   } else {
@@ -163,28 +169,51 @@ function runPi(
   });
 }
 
-async function main(): Promise<number> {
-  const args = process.argv.slice(2);
-  const cleanArg = option(args, "--clean");
-  if (cleanArg !== undefined) {
-    const keep = option(args, "--keep");
-    clean(Number(cleanArg), keep === undefined ? undefined : Number(keep));
-    return 0;
-  }
-  const issue = Number(args[0]);
-  if (!Number.isInteger(issue) || issue <= 0) {
-    process.stderr.write("usage: pnpm pi:runs <issue> [--attempts 3] [--model <id>] [--timeout-min 45] [--dry-run]\n");
-    return 2;
-  }
-  const attempts = Number(option(args, "--attempts") ?? 3);
-  const model = option(args, "--model");
-  const timeoutMin = Number(option(args, "--timeout-min") ?? 45);
-  const dryRun = args.includes("--dry-run");
+interface Options {
+  attempts: number;
+  model: string | undefined;
+  timeoutMin: number;
+  dryRun: boolean;
+  push: boolean;
+}
 
+/** The issue numbers among the arguments, skipping each option and the value it takes. */
+export function issuesIn(args: readonly string[]): number[] {
+  const takesValue = new Set(["--attempts", "--model", "--timeout-min", "--clean", "--keep"]);
+  const issues: number[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i] ?? "";
+    if (takesValue.has(a)) i++;
+    else if (/^[1-9]\d*$/.test(a)) issues.push(Number(a));
+  }
+  return issues;
+}
+
+/** Pushes the winner as pi/<issue>, opens its PR, and returns the summary's line about it. */
+function land(issue: number, winner: Attempt, runDir: string): string {
+  const head = `pi/${String(issue)}`;
+  try {
+    sh("git", ["push", "origin", `${winner.branch}:refs/heads/${head}`]);
+    const title = sh("git", ["log", "-1", "--format=%s", winner.branch]);
+    const report = readFileSync(join(runDir, `${String(winner.k)}.out`), "utf8").slice(-6000);
+    const body = `Unattended build (\`pnpm pi:runs\`), attempt ${String(winner.k)}.\n\n${report}\n\nCloses #${String(issue)}\n`;
+    const url = sh("gh", ["pr", "create", "--base", "main", "--head", head, "--title", title, "--body", body]);
+    try {
+      sh("pwsh", ["scripts/agent-queue.ps1", "-Issue", String(issue), "-SetStatus", "In review"]);
+    } catch {
+      // The status is a convenience; the PR is what matters.
+    }
+    return `Pushed as ${head}: ${url}`;
+  } catch (error) {
+    return `Couldn't push or open the PR (${String(error).split("\n")[0] ?? ""}). By hand: git push origin ${winner.branch}:${head}, then gh pr create --base main --head ${head} --fill`;
+  }
+}
+
+/** Builds one issue: its attempts in parallel, then judges them and lands the winner. */
+async function runIssue(issue: number, opts: Options, briefed: readonly number[]): Promise<number> {
+  const { attempts, model, timeoutMin, dryRun } = opts;
   // The issue must be on the briefed frontier, as /issue requires.
-  const queue = JSON.parse(sh("pwsh", ["scripts/agent-queue.ps1", "-Briefed", "-Json"]) || "[]") as unknown;
-  const listed = (Array.isArray(queue) ? queue : [queue]) as { Issue?: number }[];
-  if (!listed.some((row) => row.Issue === issue)) {
+  if (!briefed.includes(issue)) {
     process.stderr.write(
       `#${String(issue)} isn't in agent-queue.ps1 -Briefed (Ready, Agent, unblocked, agent-brief).\n`,
     );
@@ -267,10 +296,46 @@ async function main(): Promise<number> {
       a.verifyOk = false;
     }
   }
-  const text = summary(issue, runs, pick(runs));
+  const winner = pick(runs);
+  const landing = winner && opts.push ? land(issue, winner, runDir) : undefined;
+  const text = summary(issue, runs, winner, landing);
   writeFileSync(join(runDir, "summary.txt"), `${text}\n`);
   process.stdout.write(`${text}\n(also in ${join(runDir, "summary.txt")})\n`);
-  return 0;
+  return winner ? 0 : 1;
+}
+
+async function main(): Promise<number> {
+  const args = process.argv.slice(2);
+  const cleanArg = option(args, "--clean");
+  if (cleanArg !== undefined) {
+    const keep = option(args, "--keep");
+    clean(Number(cleanArg), keep === undefined ? undefined : Number(keep));
+    return 0;
+  }
+  const issues = issuesIn(args);
+  if (issues.length === 0) {
+    process.stderr.write(
+      "usage: pnpm pi:runs <issue> [<issue> …] [--attempts 3] [--model <id>] [--timeout-min 45] [--no-push] [--dry-run]\n",
+    );
+    return 2;
+  }
+  const opts: Options = {
+    attempts: Number(option(args, "--attempts") ?? 3),
+    model: option(args, "--model"),
+    timeoutMin: Number(option(args, "--timeout-min") ?? 45),
+    dryRun: args.includes("--dry-run"),
+    push: !args.includes("--no-push"),
+  };
+  const queue = JSON.parse(sh("pwsh", ["scripts/agent-queue.ps1", "-Briefed", "-Json"]) || "[]") as unknown;
+  const briefed = ((Array.isArray(queue) ? queue : [queue]) as { Issue?: number }[]).flatMap((r) =>
+    r.Issue === undefined ? [] : [r.Issue],
+  );
+  // One issue at a time, each with its attempts in parallel: two issues' verify runs would fight over the CPU.
+  let failed = 0;
+  for (const issue of issues) if ((await runIssue(issue, opts, briefed)) !== 0) failed++;
+  if (issues.length > 1)
+    process.stdout.write(`${String(issues.length - failed)} of ${String(issues.length)} issue(s) have a winner.\n`);
+  return failed === 0 ? 0 : 1;
 }
 
 if (import.meta.main) process.exitCode = await main();

@@ -1,42 +1,45 @@
 ---
 name: harden-spec
-description: 'Turn a Ready Honest Onions engine or schema issue into an Agent brief that a cheap model (DeepSeek via Pi) can build without judgment calls, by verifying every contract against the code, settling every decision, and writing acceptance tests that are proven red against a stub. Use when the operator says "harden #N", "brief #N", or "prepare the next issues for Pi".'
+description: 'Turn a Ready Honest Onions engine or schema issue into an Agent brief that a cheap model (DeepSeek via Pi) can build: a Light brief (goal, files, canonical functions, and acceptance tests run once on main) by default, or a Full brief, with every contract verified and the tests proven against a stub, for format, fixture, and licensing work. Use when the operator says "harden #N", "brief #N", or "prepare the next issues for Pi".'
 argument-hint: <issue number> [more issue numbers]
 ---
 
-# Harden a spec for a cheap builder
+# Brief an issue for a cheap builder
 
-The builder will be a cheap model. Assume it:
-- follows instructions literally and fills any gap with a confident guess;
+**Trust the builder more (operator, 2026-11-28).** DeepSeek Flash built #136, #137, and #138 correctly with no questions, no tool errors, and honest self-reports, and the gates (`pnpm verify`: typecheck, ESLint, the architecture tests, `hon check`, golden-file listing) catch the rules that matter mechanically. What gates can't catch, a rule that's wrong in meaning, is caught by the sampled review and each milestone's red-team (`.claude/skills/review-build`), and before M0 nothing depends on the code. So a brief states the goal and the contract, not the code: Opus time goes to the tests and the decisions, and to getting to M0.
+
+Still assume the builder:
 - doesn't know the domain, and reads everyday meanings into domain words ("batch", "step", "choice", "the graph", "lint");
-- will re-derive a rule inline rather than find the canonical function;
-- will make a failing expectation match its output, if nothing stops it;
-- stops reading long documents early.
+- will re-derive a rule inline rather than find the canonical function, unless the brief names it;
+- will make a failing expectation match its output, if nothing stops it (the moved specs and golden files stop it).
 
-So the brief must leave **nothing to judge**. Every name, path, signature, and decision is settled, and every acceptance criterion is a test that already exists, compiles against the brief's contracts, and fails on `main` for the reason the brief gives.
+**The economics (operator, 2026-11-28).** Don't build the issue yourself, and don't write its fix into the brief: #137's and #138's briefs held the exact fix text, so Opus wrote the code and DeepSeek pasted it, for about $2 of Opus per 10 lines. A test bug that reaches the builder costs one `/fix-spec` round (Sonnet). Hand fact gathering to the `spec-scout` agent (Sonnet) only for a Full brief.
 
-**The economics (operator, 2026-11-28).** The point of a cheap builder is velocity per dollar. **Don't build the issue yourself**: an Opus build followed by a DeepSeek build of the same issue costs more than Opus building it alone (`pnpm claude:usage`: hardening #133, #134, #39, and #17 with reference builds cost about $3.60 an issue, against cents for each DeepSeek build). Spend Opus on decisions, contracts, tests, and traps. Hand fact gathering to the `spec-scout` agent (Sonnet). A test bug that survives to the build costs one `/fix-spec` round (Sonnet) and a pasted message, not a full pre-build. Red-teaming happens once, in `review-build`, against the code that will actually land.
+**Scope (operator, 2026-11-27):** cheap builders take engine and schema `type:task` and `type:bug` issues only. Fixture authoring, decisions, and research stay with strong models and the operator. If an issue needs new or changed fixtures, you author them here (`docs/fixture-authoring.md`, operator review), and the brief carries them as exact text (Full tier).
 
-**Scope (operator, 2026-11-27):** cheap builders take engine and schema `type:task` and `type:bug` issues only. Fixture authoring, decisions, and research stay with strong models and the operator. If an issue needs new or changed fixtures, you author them here (`docs/fixture-authoring.md`, operator review), and the brief carries them as exact text.
-
-Harden one issue at a time, but gather facts for a batch together (step 2).
+**Batch it.** Brief several Light issues in one session, show the operator all of them at once, and land them with one OK (step 7). A Light brief should take minutes, not an hour.
 
 ## 0. Pick the tier
-Choose the cheapest tier that fits, and say which in the brief's header.
 
-| Tier | When | What you skip |
+| Tier | When | What it holds |
 |---|---|---|
-| **Light** | A `type:bug` with a repro, or a mechanical task: at most 3 files, no new exports, no decision, no golden change. Red-team findings from `review-build` (#137, #138) are the model case. | Contracts, Steps, Traps, the scout. The failing test *is* the spec. |
-| **Standard** (default) | Any other engine or schema task. | The reference build. |
-| **Full** | `format-change`; anything touching `canonical.ts`, `schema.ts`, `contentId()`, or the quantity grammar; or an issue where a wrong test would cost more than a build (the operator says so). | Nothing: you also build the brief on a scratch branch (step 5, "Full tier only"). |
-
-When unsure between Standard and Full, pick Standard: a test bug at build time costs a `/fix-spec` round, which is cheaper than a reference build.
+| **Light** (default) | Any engine or schema `type:task` or `type:bug` that isn't Full. | The Light template (step 6): goal, files, the canonical functions, the signatures the tests import, and acceptance tests run once on `main`. No steps, no fix text, no traps, no scout, no stub. |
+| **Full** | `format-change`; anything touching `canonical.ts`, `schema.ts`, `contentId()`, or the quantity grammar (hashes can't be fixed later without a migration); any fixture or `packages/reference-data/` change; licensing or third-party content; or the operator asks. | Steps 2–6 in full: the scout, contracts, steps, traps, exact text for every protected edit, and tests proven against a stub. A reference build only when the operator asks. |
 
 ## 1. Gate
-- `pwsh scripts/agent-queue.ps1 -Blocked`, `gh issue view <n>` (the body), and `gh issue view <n> --comments` (comments only: nothing at all when there are none). Harden only issues that are Ready, Executor = Agent, and **have every blocker closed**. Contracts can't be verified against unlanded code. If blockers are open, say so and skip the issue.
+- `pwsh scripts/agent-queue.ps1 -Blocked`, `gh issue view <n>` (the body), and `gh issue view <n> --comments` (comments only: nothing at all when there are none). Brief only issues that are Ready, Executor = Agent, and **have every blocker closed**. If blockers are open, say so and skip the issue.
 - Skip `external` issues, and anything `type:decision` or mostly fixture authoring: say why.
-- If it already has `agent-brief`, check whether `main` has moved under the brief (step 2); refresh the brief or leave it.
+- If it already has `agent-brief`, check whether `main` has moved under the brief; refresh the brief or leave it.
 
+## Light tier, start to finish
+1. Read the issue and the code it names: a few greps and the functions it changes. Name the canonical functions the builder must call (`.agents/skills/honest-onions-domain/SKILL.md` lists them).
+2. Settle any decision the spec leaves open. One that changes a *Settled* doc or domain semantics goes to the operator.
+3. Write the acceptance tests to `specs/<n>/<name>.test.ts`, as step 5 describes (first line `// Target: …`, real fixtures, public exports only, the existing tests' assertion style). Cover the issue's cases and the case that must not change. Skip the misfire matrix: the milestone red-team covers it.
+4. Run them once on `main`: copy each to its target in a scratch `git worktree`, run `pnpm exec vitest run <target>`, and read each failure. A new-behavior test must fail at its own assertion, or at a missing export the brief's **Contracts** line names; a setup or fixture-loading failure is a test bug. Record the counts for the brief. Throw the worktree away.
+5. If the change needs a protected path, a golden change, or more than about 5 files, it's Full: start again at step 2.
+6. Write the brief from the Light template (step 6), and land it with the batch (step 7).
+
+**Steps 2–6 are the Full tier.** A Light brief uses only step 5's rules for writing tests and step 6's Light template.
 ## 2. Verify against the code at `origin/main`
 **Gather the facts with the scout, then judge them yourself.** Spawn the `spec-scout` agent (`.claude/agents/spec-scout.md`, Sonnet) once per batch of issues, with:
 - each issue number, and the parent epic's;
@@ -48,7 +51,6 @@ It returns a facts sheet: each name's real path and signature (or "not found"), 
 
 Then check what the scout can't judge:
 - Name exactly which canonical functions the builder must call (`.agents/skills/honest-onions-domain/SKILL.md` lists them), and which private helpers it must change rather than copy.
-- **Don't count new private helpers** ("add three private helpers"). Name the ones the brief needs, and say whether more are fine. #136's Files line said three while its Contracts and Steps named four, so the builder recorded a fifth (`unitWord()`) as a "Spec adaptation".
 - Check the spec against AGENTS.md's hard rules, the ADRs it cites, and the *Settled* sections of `docs/domain-model.md`. On a real conflict, **stop and ask the operator**; don't paper over it.
 - **Name what the change will break.** Each fixture value and existing test in the scout's sheet that the new rule changes goes in the brief with its exact fix, or the builder will either stall or "fix" your new code. Every existing test that changes is a golden change: the brief names it, says why, and gives the new assertion verbatim. An existing assertion that has to change is also a decision the operator sees (step 7).
 - **Find the doc lines the change makes wrong.** For each doc the brief edits, and each decision you record, read the whole section (and grep the doc for the terms the decision changes), and put every line it contradicts in the brief's **Docs** with exact text. #23 recorded "no `units` folder for now" in ADR-004 but left that section's `units` package bullet and its `core ← units ← scale` edge saying the opposite. The builder rightly flagged them instead of guessing, which left them stale on `main`.
@@ -62,7 +64,7 @@ Then check what the scout can't judge:
 Turn every conditional, option, threshold, and judgment in the spec into a decision. Record any decision that goes beyond the spec under "Decisions made while hardening", and post those as an issue comment too. A decision that changes a *Settled* doc or domain semantics isn't yours: ask the operator.
 
 ## 4. Size
-The brief must fit about 8 steps and about 12 files. If it doesn't, propose a split to the operator (new issues, blocked-by links) instead of writing a brief.
+A Full brief must fit about 8 steps and about 12 files; a Light one, about 5 files. If it doesn't, propose a split to the operator (new issues, blocked-by links) instead of writing a brief.
 
 ## 5. Write the acceptance tests
 - Write real Vitest files to `specs/<n>/<name>.test.ts`. Each file's first line is `// Target: <repo path where the builder must git mv it>`. Write them **as they'll exist at the target**: imports relative to the target, the real fixture library (the loader in `.agents/skills/honest-onions-tests/SKILL.md`), and real fixture ids.
@@ -84,7 +86,7 @@ The brief must fit about 8 steps and about 12 files. If it doesn't, propose a sp
   3. `pnpm exec vitest run <each target>`. **Every new-behavior test must fail, and fail at the stub or at its own assertion**: read each failure message. A failure in fixture loading, a missing export, or a setup error is a test bug. A new-behavior test that *passes* against the stub is vacuous: fix it. Tests of "the case that must not change" must pass.
   4. Record the result for the brief ("against the stub: 12 fail at the stub, 3 must-not-change tests pass").
   Then throw the worktree away and commit only `specs/<n>/`.
-- **Full tier only: also build it.** On the same scratch worktree, build the brief from its own contracts and steps, quickly, until `pnpm verify --all` passes. Every change you needed beyond the brief is a bug in the brief or the tests: fix it there.
+- **A reference build, only when the operator asks.** On the same scratch worktree, build the brief from its own contracts and steps, quickly, until `pnpm verify --all` passes. Every change you needed beyond the brief is a bug in the brief or the tests: fix it there.
 - **Every number and state the brief quotes comes from a run, not a grep:** how many declarations, tests, or findings; which tests fail at step 1. #23's first draft counted 70 exports by grep where the test's own parser (rightly) found 69, and said 14 tests where Vitest ran 15. A builder told "expect 70" stops, or worse, adds one.
 - **A step's check must be able to pass at that step.** Once step 1 moves the specs into place, `pnpm verify` fails on their typecheck and lint until every export they import exists. So a check before then names something narrower: "`pnpm exec vitest run packages/engines/test/schedule.test.ts` passes, and typecheck fails only in the moved spec". #39's step 3 said "`pnpm verify` passes" with the spec already moved; the builder had to judge what to check instead.
 - **A property that skips cases must show it ran.** When a property `continue`s past inputs its oracle can't judge (#133's waste law skips a line whose amounts don't all convert), count the cases it checked and assert the count is above zero, or a fixture change can make it pass vacuously.
@@ -98,32 +100,33 @@ Append it to the issue body. Keep the original spec above it, unchanged, followe
 
 ````markdown
 ## Agent brief (light)
-Hardened against `<short sha of origin/main>` on <YYYY-MM-DD>. This brief wins over anything above it.
+Briefed against `<short sha of origin/main>` on <YYYY-MM-DD>. This brief wins over anything above it.
 
-**Read:** `.agents/skills/honest-onions-domain/SKILL.md`, `.agents/skills/honest-onions-tests/SKILL.md`, and `<file to fix>` (<symbols or line range>).
+**Goal:** <one or two sentences: what's true after the change, in domain words>.
+
+**Read:** `.agents/skills/honest-onions-domain/SKILL.md`, `.agents/skills/honest-onions-tests/SKILL.md`, <other skills it needs>, and `<each file to change>` (<the symbols or line ranges, for a file over about 300 lines>).
 
 **Files**
-- modify: `<path>`: <what changes>
+- modify: `<path>`; …
 - move: `specs/<n>/<file>` → `<target>`
+- New private helpers and small edits inside these files are fine.
 
-**Failing test:** `specs/<n>/<file>` (N tests). On `<sha>` it fails with:
-```text
-<the failure, verbatim from the run>
-```
-All must pass unmodified, and nothing else may change.
+**Contracts:** <only the new exports the tests import, as signatures in a `ts` fence; omit the line when there are none>
 
-**Fix:** <one or two sentences: where the bug is, and the canonical function to call>.
+**Call, don't re-derive:** `<canonical function>` for <rule>; …
 
-**Stop and ask if:** the fix needs a file not listed, or any other test or `pnpm hon check` changes, plus the AGENTS.md list.
+**Acceptance tests:** `specs/<n>/<file>` (N tests). On `<sha>`, M fail at their own assertions (or at the missing exports above) and K pass now and must keep passing. All must pass unmodified.
+
+**Stop and ask if:** the change needs a file not listed, or an existing test, a fixture, or `pnpm hon check` changes; plus the AGENTS.md list.
 
 **Commit:** `<area>: <title> (#<n>)`.
 ````
 
-**Standard and Full tiers**: exactly this structure:
+**Full tier**: exactly this structure:
 
 ````markdown
 ## Agent brief
-Hardened against `<short sha of origin/main>` on <YYYY-MM-DD> (<Standard | Full> tier). This brief wins over anything above it.
+Hardened against `<short sha of origin/main>` on <YYYY-MM-DD> (Full tier). This brief wins over anything above it.
 
 **Read** (in full, before planning):
 - `.agents/skills/honest-onions-domain/SKILL.md`
@@ -172,10 +175,10 @@ Give **exact text** for every doc edit, fixture edit, protected-path edit, and c
 - **Say what to read in each long file.** The builder reads every file it modifies in full unless the brief says otherwise. For a file over about 300 lines where the change is local (#23: comment lines above exports in two 1,000-line files), name the symbols or line ranges on its **Files** line. Otherwise the builder either spends context on the whole file or skips part of it on its own judgment, as #23's builder did.
 
 ## 7. Land the brief
-- Show the operator the brief, the test list, and every golden change, and get a yes before writing to GitHub.
-- Commit `specs/<n>/` to `main` with explicit paths, as "Acceptance tests for #<n> (agent brief)", with the Co-Authored-By trailer, and push after the operator's OK.
+- Show the operator every brief in the batch at once, with its test list and any golden change, and get one yes before writing to GitHub.
+- Commit the batch's `specs/<n>/` folders to `main` in one commit with explicit paths, as "Acceptance tests for #<n>, #<m> (agent brief)", with the Co-Authored-By trailer, and push after the operator's OK.
 - Append the brief: `gh issue view <n> --json body --jq .body > <scratch>/body.md`, append the brief file, then `gh issue edit <n> --body-file <scratch>/body.md --add-label agent-brief`.
-- Tell the operator what you decided, the tier, and which traps you think are most likely, in a few lines. Then the builds: `/issue <n>` in Pi to pair, or `pnpm pi:runs <n>` in the devcontainer for unattended best-of-N attempts (`.devcontainer/README.md`).
+- Tell the operator what you decided and each brief's tier, in a few lines. Then the builds: `pnpm pi:runs <n> <m> …` in the devcontainer, which builds each issue unattended and opens a PR for each winner; the operator merges the green ones with `pnpm agent:merge` on the host (`.devcontainer/README.md`). `/issue <n>` in Pi is for pairing on one.
 - **When a builder asks a spec question** (its "SPEC QUESTION" block), the operator runs `/fix-spec <n>` here with the block pasted. That skill (Sonnet) fixes `specs/<n>/` or the brief, or says the builder is wrong, and writes the message to paste back. Fold what it found into this skill if it's a pattern.
 - If you amend a brief after a builder has started, the builder won't re-read the issue. Give the operator the exact change as a message to paste into the builder's session.
 
