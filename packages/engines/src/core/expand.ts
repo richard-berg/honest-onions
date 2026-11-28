@@ -21,7 +21,7 @@ import {
   sub,
 } from "@honestonions/recipe-schema";
 import { type Library, conversionsOf, pinLabel, portFor } from "./library.ts";
-import { refOf, topoOrder } from "./graph.ts";
+import { nodeOfRef, refOf, topoOrder } from "./graph.ts";
 
 /**
  * A user's saved preferences. They only pick among options a recipe offers.
@@ -993,6 +993,37 @@ export function upstream(exp: Expansion, port: string): Set<string> {
     for (const e of byPath.get(p)?.inputs ?? []) todo.push(nodeOf(e.from));
   }
   return seen;
+}
+
+/**
+ * The node paths an expanded node draws on: the nodes its data edges come from, then its `after` steps.
+ * @experimental
+ */
+export function sourcesOf(x: XNode): string[] {
+  return [...x.inputs.map((e) => nodeOfRef(e.from)), ...x.after];
+}
+
+/**
+ * The nearest ops each node of an expansion draws on, through data and `after` edges and any non-op
+ * nodes between (inputs, shared-batch portions, pass-throughs); an op is its own nearest op. Paths
+ * come in the order the edges list them, each once.
+ * @experimental
+ */
+export function nearestOps(exp: Expansion): (path: string) => readonly string[] {
+  const byPath = new Map(exp.nodes.map((n) => [n.path, n]));
+  const memo = new Map<string, readonly string[]>();
+  const visit = (path: string, seen: Set<string>): readonly string[] => {
+    const n = byPath.get(path);
+    if (n?.node.kind === "op") return [path];
+    const known = memo.get(path);
+    if (known) return known;
+    if (seen.has(path)) return [];
+    seen.add(path);
+    const out = n ? [...new Set(sourcesOf(n).flatMap((p) => visit(p, seen)))] : [];
+    memo.set(path, out);
+    return out;
+  };
+  return (path) => visit(path, new Set());
 }
 
 /** Rounds up to a whole number of steps (at least one); the same object when it is already whole. */

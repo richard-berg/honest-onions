@@ -9,9 +9,11 @@ import {
   convertQuantity,
   displayQuantity,
   isCanonicalQuantity,
+  mul,
   parseQuantity,
+  rat,
 } from "@honestonions/recipe-schema";
-import { type Library, conversionsOf, nodeOfRef, refOf } from "../core/index.ts";
+import { type Expansion, type Library, conversionsOf, nearestOps, nodeOfRef, refOf, sourcesOf } from "../core/index.ts";
 
 /**
  * A rule's finding. Errors make a recipe wrong; warnings ask the author to decide (fix, or record it in `expect.lint`).
@@ -434,4 +436,82 @@ export function maturitySuggestions(impl: Implementation): MaturitySuggestion[] 
       suggest: "Add ingredient-to-operation edges, time models, and equipment.",
     },
   ];
+}
+
+/**
+ * Peterson's (2025) structural counts for an expansion, and his complexity score
+ * `0.5·branches + 0.35·actions + 0.15·ingredients` (not validated against cooks; informational only).
+ * @experimental
+ */
+export interface StructureMetrics {
+  /** Steps: the expansion's op nodes. */
+  readonly actions: number;
+  /** Steps with no step before them: where parallel work starts (a linear recipe has 1). */
+  readonly branches: number;
+  /** Leaf ingredients: non-utility inputs the parent doesn't feed, bought uses, and each chosen option's products. */
+  readonly ingredients: number;
+  /** Exact; always a whole number of hundredths. */
+  readonly complexity: Rational;
+}
+
+/**
+ * Counts an expansion's steps, branches, and leaf ingredients, and scores them (Peterson 2025).
+ * @experimental
+ */
+export function structureMetrics(exp: Expansion): StructureMetrics {
+  const near = nearestOps(exp);
+  let actions = 0;
+  let branches = 0;
+  let ingredients = 0;
+  for (const x of exp.nodes) {
+    if (x.node.kind === "op") {
+      actions++;
+      if (!sourcesOf(x).some((p) => near(p).length > 0)) branches++;
+    } else if (x.node.kind === "input") {
+      if (!x.node.utility && x.boundFrom === undefined) ingredients++;
+    } else if (x.node.kind === "use") {
+      if (x.bought || x.unresolved) ingredients++;
+    } else if (x.node.kind === "choice" && x.option !== undefined) {
+      const option = x.node.options[x.option];
+      if (option === undefined || "select" in option) continue;
+      if (option.inputs) ingredients += option.inputs.filter((i) => !i.utility).length;
+      else if (option.product !== undefined) ingredients++;
+    }
+  }
+  const complexity = add(
+    add(mul(rat(1, 2), rat(branches)), mul(rat(7, 20), rat(actions))),
+    mul(rat(3, 20), rat(ingredients)),
+  );
+  return { actions, branches, ingredients, complexity };
+}
+
+/**
+ * Metrics for `pnpm hon metrics`: each Implementation id on a line of its own, then three indented
+ * lines (critical path, counts, complexity), groups in the order given, separated by a blank line.
+ * The critical path comes from `criticalPath()` in `schedule`, which this folder can't import.
+ * @experimental
+ */
+export function renderMetrics(
+  groups: readonly {
+    readonly impl: string;
+    readonly structure: StructureMetrics;
+    readonly critical: { readonly seconds: number; readonly steps: number; readonly untimed: number };
+  }[],
+): string {
+  return groups
+    .map((g) => {
+      const { seconds, steps, untimed } = g.critical;
+      const under = seconds < 3600;
+      const path = displayQuantity({
+        terms: [{ approx: false, lo: under ? rat(seconds, 60) : rat(seconds, 3600), unit: under ? "min" : "h" }],
+      });
+      const hundredths = (g.structure.complexity.n * 100n) / g.structure.complexity.d;
+      return [
+        g.impl,
+        `  critical path: ${path} typical, ${steps} step${steps === 1 ? "" : "s"}${untimed > 0 ? ` (${untimed} without a time)` : ""}`,
+        `  actions ${g.structure.actions}, branches ${g.structure.branches}, ingredients ${g.structure.ingredients}`,
+        `  complexity ${hundredths / 100n}.${String(hundredths % 100n).padStart(2, "0")} (Peterson 2025: 0.5 × branches + 0.35 × actions + 0.15 × ingredients)`,
+      ].join("\n");
+    })
+    .join("\n\n");
 }

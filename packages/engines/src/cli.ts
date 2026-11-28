@@ -22,10 +22,10 @@ import {
   productName,
   resolveEquipment,
 } from "./core/index.ts";
-import { renderTimeline, schedule } from "./schedule/index.ts";
+import { criticalPath, renderTimeline, schedule } from "./schedule/index.ts";
 import { shoppingList } from "./scale/index.ts";
 import { renderExpansion, renderImplementation, renderReview, renderShopping } from "./render/index.ts";
-import { formatSuggestion, lintImplementation, renderLint } from "./lint/index.ts";
+import { formatSuggestion, lintImplementation, renderLint, renderMetrics, structureMetrics } from "./lint/index.ts";
 
 const USAGE = `usage: pnpm hon <command> [options]
   check                        validate every fixture (strict JSON, schema, canonical rules, graph, lint rules)
@@ -34,6 +34,8 @@ const USAGE = `usage: pnpm hon <command> [options]
   expand <impl> [opts]         inline sub-recipes, scaled, plus a shopping list
   review <impl> [opts]         expand, plus allergens per course and reverse deps of shared sub-recipes (menus)
   lint [impl]                  recipe lint findings for every recipe, or one, grouped by recipe (never fails on them)
+  metrics [impl]               critical path, branch, step, and ingredient counts, and Peterson's complexity score,
+                               for every structured recipe (not L0) at its defaults, or one [opts]
   deps <product>               recipes that depend on a Product (directly or through pinned sub-recipes) [first pin]
   schedule <impl> [opts]       a timeline backward from the deadline, for one cook in a kitchen
 options:
@@ -192,6 +194,30 @@ function main(argv: string[]): number {
         return impl ? [{ impl: id, found: lintImplementation(impl, lib) }] : [];
       });
       console.log(renderLint(groups, expected));
+      return 0;
+    }
+    case "metrics": {
+      const one = opts.args[0];
+      if (one !== undefined && !lib.implementations.has(one))
+        return (console.error(`unknown implementation ${one}`), 1);
+      const ids =
+        one === undefined
+          ? [...lib.implementations.values()]
+              .filter((i) => i.maturity !== "L0")
+              .map((i) => i.id)
+              .sort()
+          : [one];
+      const groups = ids.map((id) => {
+        const exp = expand(lib, id, {
+          params: opts.set,
+          select: opts.select,
+          choose: opts.choose,
+          includeOptional: opts.optional,
+          ...(opts.prefs ? { prefs: opts.prefs } : {}),
+        });
+        return { impl: id, structure: structureMetrics(exp), critical: criticalPath(exp, lib) };
+      });
+      console.log(renderMetrics(groups));
       return 0;
     }
     case "deps": {

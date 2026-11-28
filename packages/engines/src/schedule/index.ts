@@ -46,7 +46,9 @@ import {
   type ResolvedEquipment,
   type XNode,
   canServe,
+  nearestOps,
   slotTypes,
+  sourcesOf,
   storageOf,
 } from "../core/index.ts";
 import { fmt, setting } from "./fmt.ts";
@@ -335,17 +337,7 @@ function buildOps(
   if (untimed.length) issues.push(`${untimed.length} step(s) have no duration and take no time: ${untimed.join(", ")}`);
 
   // Op predecessors through non-op nodes (shared-batch portions, pass-throughs).
-  const memo = new Map<string, string[]>();
-  const opPreds = (path: string, seen = new Set<string>()): string[] => {
-    if (ops.has(path)) return [path];
-    if (memo.has(path)) return memo.get(path)!;
-    if (seen.has(path)) return [];
-    seen.add(path);
-    const n = byPath.get(path);
-    const out = n ? [...new Set(sources(n).flatMap((p) => opPreds(p, seen)))] : [];
-    memo.set(path, out);
-    return out;
-  };
+  const opPreds = nearestOps(exp);
   // A preheat makes no food, so nothing limits how long its heat waits.
   const limit = (p: string): Limit => {
     const op = ops.get(p)!;
@@ -354,7 +346,7 @@ function buildOps(
       : limitOf(storageFor(op.x, lib));
   };
   for (const op of ops.values()) {
-    for (const p of new Set(sources(op.x).flatMap((f) => opPreds(f)))) {
+    for (const p of new Set(sourcesOf(op.x).flatMap((f) => opPreds(f)))) {
       if (p === op.x.path) continue;
       const l = limit(p);
       const edge = (to: string): Edge => ({ op: to, max: l.max, ...(l.imputed ? { imputed: true } : {}) });
@@ -419,8 +411,6 @@ function bridgeHeat(
     });
   }
 }
-
-const sources = (n: XNode) => [...n.inputs.map((e) => e.from.split(".")[0]!), ...n.after];
 
 /** Seconds: typical (the middle of a range), min, and max (undefined when open-ended). */
 function durationOf(x: XNode, d: string | Record<string, string>, byPath: Map<string, XNode>, issues: string[]) {
@@ -1059,6 +1049,42 @@ function validate(
     );
   }
   return out;
+}
+
+/** @experimental */
+export interface CriticalPath {
+  /** Typical seconds along the longest chain of steps; a step with no duration counts 0. */
+  readonly seconds: number;
+  /** Steps on the longest chain, counting each step as one. */
+  readonly steps: number;
+  /** Steps in the expansion with no duration. */
+  readonly untimed: number;
+}
+
+/**
+ * The longest chain of steps through an expansion, ignoring the cook and the equipment: in typical seconds and in steps.
+ * @experimental
+ */
+export function criticalPath(exp: Expansion, lib: Library): CriticalPath {
+  const ops = buildOps(exp, lib, {}, statefulLanes({}), []);
+  const head = heads(ops);
+  let seconds = 0;
+  for (const [p, op] of ops) seconds = Math.max(seconds, (head.get(p) ?? 0) + op.dur);
+  // The longest chain of ops through data and `after` predecessors, counting each as one.
+  const memo = new Map<string, number>();
+  const chain = (p: string): number => {
+    const known = memo.get(p);
+    if (known !== undefined) return known;
+    memo.set(p, 1);
+    const before = Math.max(0, ...(ops.get(p)?.preds ?? []).map((e) => chain(e.op)));
+    memo.set(p, before + 1);
+    return before + 1;
+  };
+  let steps = 0;
+  for (const p of ops.keys()) steps = Math.max(steps, chain(p));
+  let untimed = 0;
+  for (const op of ops.values()) if (op.x.node.kind === "op" && op.x.node.time?.duration === undefined) untimed++;
+  return { seconds, steps, untimed };
 }
 
 /**
