@@ -68,6 +68,11 @@
           "qty": "1 [cup_us]",
           "equals": "227 g",
           "provenance": { "spans": ["src-fdc-butter portion cup"], "note": "verified against the FDC API 2026-10-13" }
+        },
+        {
+          "qty": "1 {pat}",
+          "equals": "5 g",
+          "provenance": { "spans": ["src-fdc-butter portion pat"], "note": "FDC: 1 pat (1-inch square, 1/3 inch high) = 5 g; verified against the FDC API 2026-11-28 (#140)" }
         }
       ]
     },
