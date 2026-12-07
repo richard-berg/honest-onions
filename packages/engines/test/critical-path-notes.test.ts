@@ -20,12 +20,9 @@ const notes = (id: string) => {
 };
 
 describe("critical path notes", () => {
-  it("say which control edges the path ignores, but not the untimed or intermittent summaries", () => {
+  it("say nothing of control edges, which the timeline places (#28), nor the untimed or intermittent summaries", () => {
     // The jollof has 9 untimed steps; `untimed` counts them, so no note repeats it.
-    expect(notes("jollof-chicken-thighs")).toEqual([
-      "salt_chicken: control edges aren't scheduled yet (#28)",
-      "roast_chicken: control edges aren't scheduled yet (#28)",
-    ]);
+    expect(notes("jollof-chicken-thighs")).toEqual([]);
   });
 
   it("say when a duration falls back to one unit's time", () => {

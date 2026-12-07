@@ -9,6 +9,8 @@
  *   serve it (count × holds), only while the op runs (vessel occupancy is #27);
  * - data and `after` edges are finish-to-start; an edge's wait stays within the producer's storage
  *   `max` (`0 s` forbids waiting), and ops joined by no-wait edges are placed as one rigid group;
+ * - a control edge pins an op to another's start (start-when, plus its `offset`) or end (finish-together);
+ *   data edges win, and a pin the timeline can't meet is placed as close as they allow and reported;
  * - the root's outputs are ready by T, within their own storage;
  * - stateful equipment (#26; a type with a `preheat` default: the oven) is tracked per item. An op's
  *   state on it is its `effects`, else its `settings`, else the one its recipe's preheats set (else
@@ -159,6 +161,15 @@ interface Heat {
   readonly lead: number;
 }
 
+/** A control edge from an op: start when the other op starts (+offset), or finish together with it. */
+interface Control {
+  readonly kind: "start-when" | "finish-together";
+  /** The path of the op this edge names. */
+  readonly op: string;
+  /** start-when only: seconds after that op starts. */
+  readonly offset: number;
+}
+
 /** A stateful lane: each item's holds, and the type's preheat duration. */
 interface Stateful {
   readonly items: readonly number[];
@@ -176,6 +187,7 @@ interface Op {
   heat: readonly HeatNeed[];
   readonly preds: Edge[];
   readonly succs: Edge[];
+  control: Control[];
   /** Set when the op makes a root output: that output's storage limit. */
   deadline?: Limit;
 }
@@ -326,7 +338,6 @@ function buildOps(
     const t = x.node.time;
     const cls = !t ? "active" : typeof t.attention === "string" ? t.attention : t.attention.class;
     if (cls === "intermittent") intermittent.push(x.path);
-    if (x.control?.length) issues.push(`${x.path}: control edges aren't scheduled yet (#28)`);
     const { needs, heat } =
       pools && opts.equipment
         ? needsOf(x, lib, opts.equipment.registry, pools, stateful, issues)
@@ -348,6 +359,17 @@ function buildOps(
       heat: [],
       preds: [],
       succs: [],
+      control: [],
+    });
+  }
+  // Control edges name ops (the graph checks it), wherever in the expansion they land.
+  for (const op of ops.values()) {
+    op.control = (op.x.control ?? []).flatMap((edge): Control[] => {
+      const at = edge.type === "start-when" ? edge.from : edge.with;
+      if (!ops.has(at)) return [];
+      return edge.type === "start-when"
+        ? [{ kind: edge.type, op: at, offset: edge.offset === undefined ? 0 : seconds(edge.offset) }]
+        : [{ kind: edge.type, op: at, offset: 0 }];
     });
   }
   // Op predecessors through non-op nodes (shared-batch portions, pass-throughs).
@@ -731,7 +753,18 @@ function place(
         [...g.offsets.keys()].every((p) => ops.get(p)!.succs.every((s) => groupOf.get(s.op) === g || placed.has(s.op))),
     );
     if (!ready.length) throw new Error("schedule: cycle among groups");
-    ready.sort((a, b) => cmpNums(priority(a), priority(b)) || cmpStr(a.key, b.key));
+    // A group whose control partners are placed can be pinned to them, so it goes first; otherwise the rule decides.
+    const partnersPlaced = (g: Group) =>
+      [...g.offsets.keys()].every((p) => {
+        const op = ops.get(p);
+        return op !== undefined && op.control.every((c) => placed.has(c.op));
+      });
+    ready.sort(
+      (a, b) =>
+        Number(!partnersPlaced(a)) - Number(!partnersPlaced(b)) ||
+        cmpNums(priority(a), priority(b)) ||
+        cmpStr(a.key, b.key),
+    );
     const g = ready[0]!;
     const members = [...g.offsets].map(([p, off]) => ({ op: ops.get(p)!, off }));
     let upper = Infinity;
@@ -779,8 +812,11 @@ function place(
     ]
       .filter((c) => c <= upper)
       .sort((a, b) => b - a);
-    let fit: Placed[] | undefined;
-    for (const c of candidates) if ((fit = tryAt(c))) break;
+    // A control edge with a placed partner fixes the group's anchor; the data bounds still have to allow it.
+    const pinned = controlStart(members, placed);
+    const pinnedFit = pinned !== undefined && pinned <= upper && pinned >= lower ? tryAt(pinned) : undefined;
+    let fit: Placed[] | undefined = pinnedFit;
+    if (!fit) for (const c of candidates) if ((fit = tryAt(c))) break;
     if (!fit) {
       fit = members.map(({ op, off }) => ({
         path: op.x.path,
@@ -798,7 +834,7 @@ function place(
         })),
       }));
     }
-    if (mode === "relaxed" && members.some((m) => m.op.load > 0)) {
+    if (pinnedFit === undefined && mode === "relaxed" && members.some((m) => m.op.load > 0)) {
       const steps = Array.from({ length: RELAXED_REACH / RELAXED_STEP + 1 }, (_, i) => upper - i * RELAXED_STEP);
       const inWindow = (c: number) =>
         windowStart === undefined || members.every(({ op, off }) => op.load === 0 || c + off >= windowStart);
@@ -821,6 +857,26 @@ function place(
     done.add(g);
   }
   return [...placed.values()];
+}
+
+/**
+ * Where the group's control edges fix its anchor (its latest member start), given the partners placed: undefined
+ * when none of them is placed yet, or when two edges ask for different anchors (the data bounds decide then).
+ */
+function controlStart(
+  members: readonly { readonly op: Op; readonly off: number }[],
+  at: ReadonlyMap<string, Placed>,
+): number | undefined {
+  let anchor: number | undefined;
+  for (const { op, off } of members)
+    for (const c of op.control) {
+      const partner = at.get(c.op);
+      if (!partner) continue;
+      const start = (c.kind === "start-when" ? partner.start + c.offset : partner.end - op.dur) - off;
+      if (anchor === undefined) anchor = start;
+      else if (anchor !== start) return undefined;
+    }
+  return anchor;
 }
 
 /** Longest chain of typical durations before each op starts. */
@@ -1035,6 +1091,23 @@ function validate(
   const out: string[] = [];
   for (const op of ops.values()) {
     const me = at.get(op.x.path)!;
+    for (const c of op.control) {
+      const partner = at.get(c.op);
+      if (!partner) continue;
+      if (c.kind === "start-when") {
+        const gap = me.start - (partner.start + c.offset);
+        if (gap !== 0)
+          out.push(
+            `${op.x.path}: should start ${c.offset ? `${fmt(c.offset)} after ${c.op}` : `when ${c.op}`} starts, but starts ${fmt(gap)} ${gap > 0 ? "later" : "earlier"}`,
+          );
+      } else {
+        const gap = me.end - partner.end;
+        if (gap !== 0)
+          out.push(
+            `${op.x.path}: should finish together with ${c.op}, but ends ${fmt(gap)} ${gap > 0 ? "later" : "earlier"}`,
+          );
+      }
+    }
     for (const s of op.succs) {
       const wait = at.get(s.op)!.start - me.end;
       const allowed = s.max === undefined ? undefined : Math.max(s.max, forced.get(`${op.x.path}→${s.op}`) ?? 0);
@@ -1077,8 +1150,8 @@ export interface CriticalPath {
 
 /**
  * The longest chain of steps through an expansion, ignoring the cook and the equipment: in typical seconds and in steps.
- * What the timeline would warn about for a step (a fallback duration, control edges it doesn't place yet) is pushed
- * to `issues`; its summaries aren't, since `untimed` counts the steps with no time and attention belongs to the cook.
+ * What the timeline would warn about for a step (a fallback duration) is pushed to `issues`; its summaries aren't,
+ * since `untimed` counts the steps with no time and attention belongs to the cook.
  * @experimental
  */
 export function criticalPath(exp: Expansion, lib: Library, issues: string[] = []): CriticalPath {
