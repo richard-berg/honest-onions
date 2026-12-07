@@ -154,17 +154,20 @@ type Facts = Parameters<typeof convertQuantity>[2];
 
 /** The total in the biggest purchase unit that wastes at most one of the smallest (6 sticks, not 2 lb, for 5½ sticks). */
 function inPurchaseUnits(terms: readonly Term[], units: readonly string[], facts: Facts): string | undefined {
-  const totals = units.flatMap((unit) => {
+  const totals: { unit: string; lo: Rational; hi: Rational; approx: boolean }[] = [];
+  for (const unit of units) {
     let lo = ZERO,
       hi = ZERO,
       approx = false;
     for (const t of terms) {
       const c = convertQuantity({ terms: [t] }, { terms: [{ approx: false, lo: rat(1), unit }] }, facts)?.terms[0];
-      if (!c) return [];
+      // The waste rule measures against the smallest purchase unit, so one the need can't reach
+      // means no purchase unit can be picked: the list keeps the amounts as written.
+      if (!c) return undefined;
       [lo, hi, approx] = [add(lo, c.lo), add(hi, c.hi ?? c.lo), approx || c.approx];
     }
-    return cmp(hi, ZERO) > 0 ? [{ unit, lo, hi, approx }] : [];
-  });
+    if (cmp(hi, ZERO) > 0) totals.push({ unit, lo, hi, approx });
+  }
   if (!totals.length) return undefined;
   // More of a unit means a smaller unit; the most is the smallest.
   totals.sort((a, b) => cmp(a.hi, b.hi));

@@ -144,23 +144,52 @@ export interface Conversion {
   readonly equals: string;
 }
 
+/** One Product fact read both ways: the base-value ratio between the two measures it names. */
+interface FactStep {
+  readonly from: MeasureKey;
+  readonly to: MeasureKey;
+  readonly ratio: Rational;
+}
+
+/** Every Product fact as a ratio between its two measures, in the order given. */
+function factSteps(facts: readonly Conversion[]): FactStep[] {
+  const out: FactStep[] = [];
+  for (const f of facts) {
+    const [a, b] = [termToBase(parseQuantity(f.qty).terms[0]!), termToBase(parseQuantity(f.equals).terms[0]!)];
+    if (!a || !b || a.key === b.key) continue;
+    out.push({ from: a.key, to: b.key, ratio: div(b.lo, a.lo) }, { from: b.key, to: a.key, ratio: div(a.lo, b.lo) });
+  }
+  return out;
+}
+
+/**
+ * How many base units of `to` one base unit of `from` is: one within a measure, a direct fact if
+ * there is one, else two facts chained through the single measure they share (never three).
+ */
+function conversionFactor(from: MeasureKey, to: MeasureKey, facts: readonly Conversion[]): Rational | undefined {
+  if (from === to) return ONE;
+  const steps = factSteps(facts);
+  const direct = steps.find((s) => s.from === from && s.to === to);
+  if (direct) return direct.ratio;
+  for (const first of steps) {
+    if (first.from !== from) continue;
+    const second = steps.find((s) => s.from === first.to && s.to === to);
+    if (second) return mul(first.ratio, second.ratio);
+  }
+  return undefined;
+}
+
 /**
  * Re-expresses a single-term quantity in the unit of `like`. Across dimensions it goes only
- * through the given Product facts, and the result is marked approximate.
+ * through the given Product facts, and the result is marked approximate. A direct fact wins; with
+ * none, two facts chain through their shared measure (`1 {pat}` = 5 g, `1 {stick}` = 100 g).
  */
 export function convertQuantity(q: Quantity, like: Quantity, facts: readonly Conversion[]): Quantity | undefined {
   if (q.terms.length !== 1 || like.terms.length !== 1) return undefined;
   const [t, target] = [q.terms[0]!, like.terms[0]!];
   const [from, to] = [termToBase(t), termToBase(target)];
   if (!from || !to) return undefined;
-  let perBase: Rational | undefined = from.key === to.key ? ONE : undefined;
-  for (const f of facts) {
-    if (perBase) break;
-    const [a, b] = [termToBase(parseQuantity(f.qty).terms[0]!), termToBase(parseQuantity(f.equals).terms[0]!)];
-    if (!a || !b) continue;
-    if (a.key === from.key && b.key === to.key) perBase = div(b.lo, a.lo);
-    else if (b.key === from.key && a.key === to.key) perBase = div(a.lo, b.lo);
-  }
+  const perBase = conversionFactor(from.key, to.key, facts);
   if (!perBase) return undefined;
   const unitBase = target.unit && !isNamedUnit(target.unit) ? unitDef(target.unit)!.toBase! : ONE;
   const conv = (r: Rational) => div(mul(r, perBase), unitBase);
