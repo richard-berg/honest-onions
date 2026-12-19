@@ -48,6 +48,8 @@ const PRODUCT_SET_KEYS = new Set(["aliases", "is_a", "allergens", "purchase_unit
 
 /** Reverses every set-like array. */
 function reversed(value: unknown, key = "", parent = "", inOption = false): unknown {
+  // A loose record inside provenance: its arrays, `spans` included, stay as written.
+  if (key === "hadPrimarySource") return value;
   if (Array.isArray(value)) {
     const out = value.map((x) => reversed(x, "", key, inOption));
     const isSet =
