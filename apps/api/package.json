@@ -9,7 +9,8 @@
     ".": "./src/app.ts"
   },
   "scripts": {
-    "start": "tsx src/main.ts"
+    "start": "tsx src/main.ts",
+    "seed": "tsx src/seed.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
