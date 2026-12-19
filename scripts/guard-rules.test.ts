@@ -94,6 +94,21 @@ test("operator paths need a yes, by tool or by shell", () => {
   expect(bash("pnpm exec prettier --write fixtures/recipes/menu.json")).toBe("ask");
 });
 
+test("quoted text and heredoc bodies aren't writes: a node read or a commit message may name a protected path", () => {
+  for (const command of [
+    `node -e 'const b=JSON.parse(require("fs").readFileSync("fixtures/recipes/jollof.json","utf8")); console.log(b.implementations.filter((i) => i.id))'`,
+    `git commit -m "scale: x (#140)" -m "- docs/domain-model.md gets two lines; mv the spec into place"`,
+    "git add docs/domain-model.md && git commit -F - <<'EOF'\nschedule: x (#28)\n\n- docs/domain-model.md: the line the brief gives\n- rm the placeholder; a => b\nEOF",
+  ])
+    expect(bash(command), command).toBe("allow");
+  for (const command of [
+    'echo x > "docs/domain-model.md"',
+    "cat > docs/notes.md <<'EOF'\nhi\nEOF",
+    "node -e 'x' > fixtures/recipes/menu.json",
+  ])
+    expect(bash(command), command).toBe("ask");
+});
+
 test("the golden contract needs a yes: fixtures, reference data, and existing tests", () => {
   expect(write("fixtures/recipes/menu.json")).toBe("ask");
   expect(decide({ toolName: "edit", path: "fixtures/recipes/complex.json" }, isLanded).action).toBe("ask");

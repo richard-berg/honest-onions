@@ -1098,13 +1098,13 @@ function validate(
         const gap = me.start - (partner.start + c.offset);
         if (gap !== 0)
           out.push(
-            `${op.x.path}: should start ${c.offset ? `${fmt(c.offset)} after ${c.op}` : `when ${c.op}`} starts, but starts ${fmt(gap)} ${gap > 0 ? "later" : "earlier"}`,
+            `${op.x.path}: should start ${c.offset ? `${fmt(c.offset)} after ${c.op}` : `when ${c.op}`} starts, but starts ${fmt(Math.abs(gap))} ${gap > 0 ? "later" : "earlier"}`,
           );
       } else {
         const gap = me.end - partner.end;
         if (gap !== 0)
           out.push(
-            `${op.x.path}: should finish together with ${c.op}, but ends ${fmt(gap)} ${gap > 0 ? "later" : "earlier"}`,
+            `${op.x.path}: should finish together with ${c.op}, but ends ${fmt(Math.abs(gap))} ${gap > 0 ? "later" : "earlier"}`,
           );
       }
     }

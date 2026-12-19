@@ -129,3 +129,25 @@ describe("control edges in the timeline (#28)", () => {
     ]);
   });
 });
+
+describe("control edges: a miss in either direction (#28 review)", () => {
+  it("says how much earlier, without a sign, when the cook can't start both at once", () => {
+    const op = (id: string, extra: object) => ({ id, kind: "op", technique: "simmer", text: id, ...extra });
+    const impl = Implementation.parse({
+      id: "both-hands",
+      produces: [{ port: "out", product: "water" }],
+      params: {},
+      nodes: [
+        op("a", { time: { attention: "active", duration: "10 min" } }),
+        op("b", {
+          control: [{ type: "start-when", from: "a" }],
+          time: { attention: "active", duration: "10 min" },
+        }),
+        op("c", { in: ["a", "b"], time: { attention: "active", duration: "1 min" } }),
+      ],
+      outputs: { out: { from: "c" } },
+    });
+    const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [impl] }]);
+    expect(control(timeline(l, "both-hands"))).toEqual(["b: should start when a starts, but starts 10 min earlier"]);
+  });
+});

@@ -119,6 +119,11 @@ const BASH_ASK: readonly [RegExp, string][] = [
 /** Shell operations that write files. Redirects to /dev/null or between descriptors don't count. */
 const BASH_WRITES = /(>|\btee\b|\bsed\s+-i|\bmv\b|\brm\b|\bcp\b|\btruncate\b|\bperl\s+-i|\bprettier\s+[^\n]*--write)/;
 const HARMLESS_REDIRECTS = /\d*>>?\s*&\d|\d*>>?\s*\/dev\/null/g;
+/**
+ * Heredoc bodies and quoted strings: text, not shell. A `=>` in a `node -e '…'` read, or "mv" and "docs/" in a commit
+ * message, isn't a write (every #140 and #28 build was refused for one, and #28's reworded its message to dodge it).
+ */
+const QUOTED = /<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\2(?=\n|$)|'[^']*'|"(?:[^"\\]|\\.)*"/g;
 const TEST_PATHS = /packages\/[\w-]+\/test\/[\w./-]+\.ts/g;
 
 export function isOperatorPath(path: string): boolean {
@@ -163,7 +168,7 @@ export function decide(call: ToolCall, isLanded: (path: string) => boolean): Dec
         };
     }
     for (const [pattern, what] of BASH_ASK) if (pattern.test(command)) return { action: "ask", what };
-    if (BASH_WRITES.test(command.replace(HARMLESS_REDIRECTS, ""))) {
+    if (BASH_WRITES.test(command.replace(QUOTED, "''").replace(HARMLESS_REDIRECTS, ""))) {
       const named = OPERATOR_PATHS.find((p) => command.includes(p));
       if (named) return { action: "ask", what: `${named} (via bash)` };
       // A provided test moved into place (`git mv specs/<n>/… packages/…`) is new on main, so it isn't landed.
