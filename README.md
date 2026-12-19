@@ -11,7 +11,7 @@ The goal is a "Lichess model": one free, donation-funded hosted instance, with s
 
 ## Status
 
-- **Tactus has priority until Sept 2027.** Until then, work here is limited to design, research, and pure-engine prototypes ([roadmap](docs/roadmap.md); decisions D1–D5 are settled). Households come first (replacing the operator's family's Paprika); a public commons grows later.
+- **M0 is being built now** ([roadmap](docs/roadmap.md) D7, 2026-12-19), in parallel with Tactus, by an autonomous agent loop; Phase R research and engine work continue alongside. Households come first (replacing the operator's family's Paprika); a public commons grows later.
 - **Built so far:** the recipe-graph schema with content hashing (`packages/recipe-schema`), engines for expansion, scaling, shopping lists, lint, rendering, and scheduling (`packages/engines`), reference data (`packages/reference-data`), and golden fixtures (`fixtures/recipes`).
 - **Done:** the concept interview, domain model v0, technical design v0, competitor landscape, and academic prior-art review (2026-10-11); the agent harness for cheap-model builders (2026-11-27, [ADR-017](docs/technical-design.md)).
 - **Backlog:** every task, operator action, and open decision is an issue in the [Honest Onions Project](https://github.com/users/richard-berg/projects/2).

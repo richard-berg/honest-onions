@@ -2,16 +2,15 @@
 
 **The backlog lives in the [Honest Onions GitHub Project](https://github.com/users/richard-berg/projects/2).** Every concrete task, operator action, and open design decision is an issue there, grouped by phase (milestones) and by epic (sub-issues). This file keeps only the phase outline, the decision log, and the working mode.
 
-**Constraint (Settled):**
-- Tactus has priority until its Sept 2027 cutover.
-- Until then, Honest Onions work is limited to **design, research, and pure-engine prototypes**. All of it can be delegated to AI agents and needs no infrastructure.
-- No hosted services, apps, or crawling yet.
+**Constraint (Settled; revised 2026-12-19, D7):**
+- M0 runs now, in parallel with Tactus, as an autonomous agent loop limited by machines and credits, not by operator time. Tactus Phase 0 keeps its own sessions.
+- No crawling, and no public hosted services, until v1.x. The M0 instance serves one household.
 
 ## Phases
 | Phase | Milestone | Scope | Epics |
 |---|---|---|---|
-| **R** (now → Sept 2027) | [Phase R: Research and design](https://github.com/richard-berg/honest-onions/milestone/1) | Format, fixtures, pure engines, research, outreach | [R4 close-out](https://github.com/richard-berg/honest-onions/issues/1), [format spec](https://github.com/richard-berg/honest-onions/issues/14), [engines](https://github.com/richard-berg/honest-onions/issues/22), [diff/merge](https://github.com/richard-berg/honest-onions/issues/43), [conversion spike](https://github.com/richard-berg/honest-onions/issues/49), [taxonomy](https://github.com/richard-berg/honest-onions/issues/57), [lexicon](https://github.com/richard-berg/honest-onions/issues/64), [converters](https://github.com/richard-berg/honest-onions/issues/68), [public repo](https://github.com/richard-berg/honest-onions/issues/75), [outreach](https://github.com/richard-berg/honest-onions/issues/80), [legal and market](https://github.com/richard-berg/honest-onions/issues/87) |
-| **M0** dogfood (after the Tactus cutover) | [M0: Dogfood](https://github.com/richard-berg/honest-onions/milestone/2) | Online-only web client, one household, Paprika and URL import, LLM conversion with review, focus mode with the scheduler, grocery list. **Exit:** the operator's family cooks from Honest Onions instead of Paprika for 4 weeks | Placeholder epics, specified when the phase starts |
+| **R** (now; alongside M0 since D7) | [Phase R: Research and design](https://github.com/richard-berg/honest-onions/milestone/1) | Format, fixtures, pure engines, research, outreach | [R4 close-out](https://github.com/richard-berg/honest-onions/issues/1), [format spec](https://github.com/richard-berg/honest-onions/issues/14), [engines](https://github.com/richard-berg/honest-onions/issues/22), [diff/merge](https://github.com/richard-berg/honest-onions/issues/43), [conversion spike](https://github.com/richard-berg/honest-onions/issues/49), [taxonomy](https://github.com/richard-berg/honest-onions/issues/57), [lexicon](https://github.com/richard-berg/honest-onions/issues/64), [converters](https://github.com/richard-berg/honest-onions/issues/68), [public repo](https://github.com/richard-berg/honest-onions/issues/75), [outreach](https://github.com/richard-berg/honest-onions/issues/80), [legal and market](https://github.com/richard-berg/honest-onions/issues/87) |
+| **M0** dogfood (started 2026-12-19, D7) | [M0: Dogfood](https://github.com/richard-berg/honest-onions/milestone/2) | Online-only web client, one household, Paprika and URL import, LLM conversion with review, focus mode with the scheduler, grocery list. **Exit:** the operator's family cooks from Honest Onions instead of Paprika for 4 weeks | [Scaffold](https://github.com/richard-berg/honest-onions/issues/95), [households](https://github.com/richard-berg/honest-onions/issues/96), [objects](https://github.com/richard-berg/honest-onions/issues/97), [import](https://github.com/richard-berg/honest-onions/issues/98), [conversion](https://github.com/richard-berg/honest-onions/issues/99), [editor](https://github.com/richard-berg/honest-onions/issues/100), [focus mode](https://github.com/richard-berg/honest-onions/issues/101), [grocery list](https://github.com/richard-berg/honest-onions/issues/102), [web client](https://github.com/richard-berg/honest-onions/issues/103) |
 | **v1.0** store launch | [v1.0: Store launch](https://github.com/richard-berg/honest-onions/milestone/3) | Expo apps and offline, meal planner and pantry, OCR import, nutrition, forks and change requests, kitchen profiles, timing telemetry, donations | Placeholder epics |
 | **v1.x** and later | [v1.x: Commons and beyond](https://github.com/richard-berg/honest-onions/milestone/4) | Public commons with SSR pages, canonical curation, index-only crawl, GitHub mirror, voice and video, multiple cooks | Placeholder epics; beyond that, the [v2+ backlog](product-requirements.md#v2-backlog-track-dont-build-in-v1) |
 
@@ -85,6 +84,12 @@ The Project is a copy of the Tactus project layout.
   - Strong-model review by sample: about every 10 builds, any failed build, and a red-team at each milestone.
   - Red-team findings are filed only when they affect M0 or the format; the rest go to one post-M0 hardening issue.
   - The harness is frozen except for failed builds and stumbles seen in 3 or more builds. Tactus shares this process, so a speed-up in one helps both.
+- **D7 [settled 2026-12-19] Start M0 now, autonomously:**
+  - M0 starts now instead of after the Tactus cutover, in parallel with Tactus. Every M0 epic stays in scope, including the editor (#100) and the sync protocol (#97).
+  - A Claude Code session in the devcontainer drives the work (`.claude/skills/drive`): it briefs issues, runs the cheap builders, builds the strong-model ("Pair") tasks itself, and merges green PRs. It stops for the operator only for a real decision (product direction, spend, accounts and credentials, reversing a *Settled* doc) or an intractable problem.
+  - Hosting: Cloud Run and Cloud SQL, as in Tactus (its ADR-014); a home server is the fallback.
+  - The conversion model is chosen by an eval on a gold set from the operator's Paprika library (#99), not up front.
+  - Format work that changes stored hashes (#15, #18) lands before the app stores Versions.
 - **Backlog moved to GitHub [2026-10-23]:** the R/H task lists in this file became issues in the Project. Concrete todos no longer live in the docs.
 
 ## Working mode

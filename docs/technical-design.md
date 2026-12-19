@@ -8,7 +8,7 @@
 Prices and limits are order-of-magnitude figures as of 2026-10. Verify them before relying on them.
 
 ## Guiding constraints
-- **One operator, side project, heavy AI delegation.** Tactus has priority until Sept 2027, so this repo is design and research only until then.
+- **One operator, side project, heavy AI delegation.** Since roadmap D7 (2026-12-19), M0 is built now, in parallel with Tactus, by an autonomous agent loop.
 - **Optimize for AI fluency and verifiability:**
   - strict types;
   - schema-first contracts;
