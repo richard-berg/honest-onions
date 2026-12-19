@@ -37,12 +37,36 @@ function inviteOf(context: unknown): string | undefined {
 
 /**
  * Writes a single-use invite and returns its raw token. Only its SHA-256, in hex, is stored in
- * `invite.token_hash`.
+ * `invite.token_hash`. An invite with a `householdId` joins the person who uses it as `role` (a cook by
+ * default); one without joins them to no household.
  */
-export async function createInvite(db: NodePgDatabase, options: { expiresAt: Date }): Promise<string> {
+export async function createInvite(
+  db: NodePgDatabase,
+  options: { expiresAt: Date; householdId?: string; role?: "owner" | "cook" },
+): Promise<string> {
   const token = randomBytes(32).toString("base64url");
-  await db.insert(schema.invite).values({ tokenHash: tokenHash(token), expiresAt: options.expiresAt });
+  await db.insert(schema.invite).values({
+    tokenHash: tokenHash(token),
+    expiresAt: options.expiresAt,
+    householdId: options.householdId ?? null,
+    role: options.role ?? "cook",
+  });
   return token;
+}
+
+/** The invite a request names, with its household and role, or `undefined` when it names none. */
+async function inviteOfRequest(
+  db: NodePgDatabase,
+  context: unknown,
+): Promise<{ householdId: string | null; role: "owner" | "cook" } | undefined> {
+  const token = inviteOf(context);
+  if (token === undefined) return undefined;
+  const [invite] = await db
+    .select({ householdId: schema.invite.householdId, role: schema.invite.role })
+    .from(schema.invite)
+    .where(eq(schema.invite.tokenHash, tokenHash(token)))
+    .limit(1);
+  return invite;
 }
 
 /**
@@ -61,6 +85,20 @@ export function createAuth(options: { db: NodePgDatabase; secret: string; baseUR
         const token = inviteOf(context);
         if (token === undefined || !(await spendInvite(db, token))) return { error: "invite-required" };
         return undefined;
+      },
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          // The invite this request spent says which household the new member joins, and as what.
+          after: async (created, context) => {
+            const invite = await inviteOfRequest(db, context);
+            if (invite === undefined || invite.householdId === null) return;
+            await db
+              .insert(schema.member)
+              .values({ userId: created.id, householdId: invite.householdId, role: invite.role });
+          },
+        },
       },
     },
   });

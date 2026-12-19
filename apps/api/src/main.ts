@@ -18,15 +18,19 @@ function required(name: string): string {
   return value;
 }
 
+const db = drizzle(required("DATABASE_URL"));
 const auth = createAuth({
-  db: drizzle(required("DATABASE_URL")),
+  db,
   secret: required("BETTER_AUTH_SECRET"),
   baseURL: required("BASE_URL"),
 });
 
-const server = serve({ fetch: createApp({ logger, auth }).fetch, port: parsePort(process.env["PORT"]) }, ({ port }) => {
-  process.stdout.write(`${JSON.stringify({ level: "info", msg: "listening", port })}\n`);
-});
+const server = serve(
+  { fetch: createApp({ logger, auth, db }).fetch, port: parsePort(process.env["PORT"]) },
+  ({ port }) => {
+    process.stdout.write(`${JSON.stringify({ level: "info", msg: "listening", port })}\n`);
+  },
+);
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {

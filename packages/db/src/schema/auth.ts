@@ -1,6 +1,7 @@
 // Better Auth's core tables (the keys are its field names; don't rename them), and sign-up invites. Users are
 // not namespaced: one signs in before any namespace is known.
-import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { MEMBER_ROLES, namespace } from "./household.ts";
 
 const at = (name: string) => timestamp(name, { withTimezone: true });
 const stamps = () => ({
@@ -67,10 +68,15 @@ export const verification = pgTable(
   (table) => [index("verification_identifier").on(table.identifier)],
 );
 
-/** A single-use sign-up invite. Only the SHA-256 (hex) of the token is stored. */
+/**
+ * A single-use sign-up invite. Only the SHA-256 (hex) of the token is stored. An invite with a
+ * `household_id` joins the new member to that household, with `role`; one without joins none.
+ */
 export const invite = pgTable("invite", {
   tokenHash: text("token_hash").primaryKey(),
   expiresAt: at("expires_at").notNull(),
   usedAt: at("used_at"),
   createdAt: at("created_at").notNull().defaultNow(),
+  householdId: uuid("household_id").references(() => namespace.id),
+  role: text("role", { enum: MEMBER_ROLES }).notNull().default("cook"),
 });

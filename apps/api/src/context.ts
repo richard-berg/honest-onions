@@ -1,3 +1,4 @@
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Auth } from "./auth.ts";
 
 /** Where the API writes what went wrong. `main.ts` supplies the real one; tests supply a recorder. */
@@ -18,6 +19,8 @@ export interface AppDeps {
   readonly logger: Logger;
   /** Better Auth, when the app has a database. Without it, no `/api/v1` route requires a session. */
   readonly auth?: Auth;
+  /** The database, when the app has one; with `auth`, it enables the household routes. */
+  readonly db?: NodePgDatabase;
 }
 
 /** The Hono environment of every route. */
