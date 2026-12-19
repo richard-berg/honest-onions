@@ -1,3 +1,5 @@
+import type { Auth } from "./auth.ts";
+
 /** Where the API writes what went wrong. `main.ts` supplies the real one; tests supply a recorder. */
 export interface Logger {
   error(fields: Readonly<Record<string, string | number | null>>, message: string): void;
@@ -7,11 +9,15 @@ export interface Logger {
 export interface RequestContext {
   /** A UUID, also sent as `X-Request-Id` and in every problem's `instance`. */
   readonly requestId: string;
+  /** Who is signed in, set by the auth middleware on every `/api/v1` route but health and the document. */
+  user?: { id: string; email: string; name: string };
 }
 
 /** Everything the app is built from. Nothing is read from module-level state or the environment. */
 export interface AppDeps {
   readonly logger: Logger;
+  /** Better Auth, when the app has a database. Without it, no `/api/v1` route requires a session. */
+  readonly auth?: Auth;
 }
 
 /** The Hono environment of every route. */
