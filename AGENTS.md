@@ -31,6 +31,7 @@ These instructions are the same for every session. Follow them exactly. When som
 | `pnpm exec vitest run <file> -t "<name>"` | A fast loop on one test. |
 | `pnpm --filter @honestonions/api start` | The API on `PORT` (default 8080). |
 | `pnpm --filter @honestonions/web dev` | The web client's dev server; it proxies `/api` to the API. |
+| `pnpm api:client` | Regenerates `apps/web/src/api/schema.ts` after a route or its schemas change (a test fails while it's stale). |
 | `pnpm build` | Builds the apps through Turborepo (`pnpm verify` runs it too). |
 | `pnpm --filter @honestonions/db db:generate` | A new migration from `packages/db/src/schema` (add `--custom` for hand-written SQL). |
 | `pnpm hon check` | Validates every fixture (schema, canonical form, graph, equipment, recipe lint). |
@@ -80,10 +81,11 @@ Read `.agents/skills/honest-onions-domain/SKILL.md` before touching any code. Ev
 | `packages/reference-data` (CC0) | Equipment types and sample kitchens, as JSON |
 | `packages/db` (AGPL-3.0) | Drizzle + Postgres: tables in `src/schema`, migrations, `withNamespace()` and `tenantPolicy()` (row-level security), graphile-worker jobs. Tests get Postgres from `startTestServer()` (`@honestonions/db/testing`, no Docker); copy `test/database.test.ts` |
 | `apps/api` (AGPL-3.0) | Hono + zod-openapi: `createApp(deps)` in `src/app.ts`, problem+json in `src/problems.ts`, one file per route group in `src/routes/` (copy `health.ts`); `test/app.test.ts` is the test pattern |
-| `apps/web` (AGPL-3.0) | React + Vite SPA (`src/app.tsx`); tests in `test/*.test.tsx` |
+| `apps/web` (AGPL-3.0) | React + Vite SPA: screens in `src/pages/` (routed in `src/routes.tsx`), the API only through `useApi()` (copy `pages/members.tsx`: `useLoad` + `<Loaded>`), styles in `src/styles.css`. Component tests in `test/*.test.tsx` start with `// @vitest-environment jsdom` and use `renderAt()` from `test/render.tsx` (copy `test/app.test.tsx`). The API serves the built client when `WEB_DIST` is set |
 | `fixtures/recipes/` | Golden fixtures: the contract the engines are tested against |
 | `specs/<issue>/` | Tests a strong model wrote for an issue, waiting to be moved into place |
 | `scripts/` | `verify`, the architecture gates, the guard's tests, the queue script |
+| `tooling/openapi/` | The API client's type generator, with its own TypeScript 5 |
 | `tooling/eslint/` | ESLint, with its own TypeScript 6 (typescript-eslint doesn't support TypeScript 7 yet) |
 
 ## Skills (read the ones your task needs)

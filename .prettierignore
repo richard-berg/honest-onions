@@ -10,3 +10,5 @@ eslint-suppressions.json
 specs/**/*.json
 # Written by Drizzle Kit.
 packages/db/migrations/meta/
+# Written by `pnpm api:client`.
+apps/web/src/api/schema.ts

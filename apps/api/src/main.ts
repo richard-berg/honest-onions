@@ -25,12 +25,13 @@ const auth = createAuth({
   baseURL: required("BASE_URL"),
 });
 
-const server = serve(
-  { fetch: createApp({ logger, auth, db }).fetch, port: parsePort(process.env["PORT"]) },
-  ({ port }) => {
-    process.stdout.write(`${JSON.stringify({ level: "info", msg: "listening", port })}\n`);
-  },
-);
+// Set in production, where the API also serves the built web client (`pnpm build`).
+const webRoot = process.env["WEB_DIST"];
+const app = createApp({ logger, auth, db, ...(webRoot === undefined || webRoot === "" ? {} : { webRoot }) });
+
+const server = serve({ fetch: app.fetch, port: parsePort(process.env["PORT"]) }, ({ port }) => {
+  process.stdout.write(`${JSON.stringify({ level: "info", msg: "listening", port })}\n`);
+});
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {

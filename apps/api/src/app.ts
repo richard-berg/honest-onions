@@ -8,6 +8,7 @@ import { problem, ProblemSchema, toValidationErrors, type ProblemSlug } from "./
 import { registerHealth } from "./routes/health.ts";
 import { registerHousehold } from "./routes/household.ts";
 import { registerMe } from "./routes/me.ts";
+import { serveWeb } from "./web.ts";
 
 /** 1 MiB, applied before any parsing. */
 export const MAX_BODY_BYTES = 1_048_576;
@@ -74,5 +75,6 @@ export function createApp(deps: AppDeps): OpenAPIHono<AppEnv> {
   app.openAPIRegistry.register("Problem", ProblemSchema);
   registerHealth(app);
   app.get("/api/v1/openapi.json", (c) => c.json(openApiDocument(app)));
+  if (deps.webRoot !== undefined) serveWeb(app, deps.webRoot);
   return app;
 }

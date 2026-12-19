@@ -10,7 +10,16 @@ import tseslint from "typescript-eslint";
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
 export default tseslint.config(
-  { ignores: ["**/node_modules/", "**/dist/", "specs/", "fixtures/", ".pi/extensions/guard/index.ts"] },
+  {
+    ignores: [
+      "**/node_modules/",
+      "**/dist/",
+      "specs/",
+      "fixtures/",
+      ".pi/extensions/guard/index.ts",
+      "apps/web/src/api/schema.ts",
+    ],
+  },
   {
     files: ["**/*.{ts,tsx}"],
     extends: [js.configs.recommended, ...tseslint.configs.strictTypeChecked],
