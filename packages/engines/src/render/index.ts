@@ -3,7 +3,9 @@ import {
   type Node,
   type Quantity,
   type StorageEntry,
-  contentId,
+  DRAFT_FORMAT,
+  canonicalForm,
+  implementationId,
   displayQuantity,
   displayScale,
   parseQuantity,
@@ -159,8 +161,11 @@ function endpointText(node: Node): string | undefined {
  * One Implementation as a readable recipe card.
  * @experimental
  */
-export function renderImplementation(impl: Implementation, lib: Library): string {
-  const L: string[] = [`## ${impl.name ?? impl.id}  (${impl.id})`, `   ${contentId(impl)}`];
+export function renderImplementation(authored: Implementation, lib: Library): string {
+  // The canonical form, so sets (tags, control edges, storage) print in one order.
+  const impl = canonicalForm(authored);
+  const id = implementationId(lib.formats.get(impl.id) ?? DRAFT_FORMAT, impl);
+  const L: string[] = [`## ${impl.name ?? impl.id}  (${impl.id})`, `   ${id}`];
   if (impl.maturity) L.push(`   maturity: ${impl.maturity}`);
   for (const p of impl.produces)
     L.push(`   makes: ${productName(lib, p.product)}${p.qty ? " — " + qtyText(p.qty) : ""}`);

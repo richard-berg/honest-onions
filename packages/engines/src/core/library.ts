@@ -1,12 +1,13 @@
 import {
   type Bundle,
+  DRAFT_FORMAT,
   type Implementation,
   type Pin,
   type Product,
   type StorageEntry,
   type UseNode,
   compareQuantities,
-  contentId,
+  implementationId,
   parseQuantity,
   parseRate,
   quantityRatio,
@@ -43,6 +44,8 @@ export interface Library {
   /** Implementations by produced Product, in load order. */
   readonly byProduct: ReadonlyMap<string, readonly Implementation[]>;
   readonly issues: readonly string[];
+  /** Implementation id → the format of the bundle it came from. */
+  readonly formats: ReadonlyMap<string, string>;
 }
 
 type Products = Pick<Library, "products">;
@@ -99,6 +102,7 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
   const implementations = new Map<string, Implementation>();
   const byProduct = new Map<string, Implementation[]>();
   const issues: string[] = [];
+  const formats = new Map<string, string>();
   for (const b of bundles) {
     for (const p of b.products ?? []) {
       if (products.has(p.id)) issues.push(`duplicate product ${p.id}`);
@@ -107,6 +111,7 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
     for (const impl of b.implementations) {
       if (implementations.has(impl.id)) issues.push(`duplicate implementation ${impl.id}`);
       implementations.set(impl.id, impl);
+      formats.set(impl.id, b.format);
       for (const out of impl.produces) {
         const list = byProduct.get(out.product) ?? [];
         list.push(impl);
@@ -144,8 +149,11 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
         const child = implementations.get(n.select.implementation);
         if (!child) issues.push(`${at}: unknown implementation ${n.select.implementation}`);
         else if (!portFor(lib, child, n.product)) issues.push(`${at}: ${child.id} does not produce ${n.product}`);
-        else if (n.select.version && n.select.version !== contentId(child))
-          issues.push(`${at}: locked to ${n.select.version} but ${child.id} is ${contentId(child)}`);
+        else if (n.select.version) {
+          const actual = implementationId(formats.get(child.id) ?? DRAFT_FORMAT, child);
+          if (n.select.version !== actual)
+            issues.push(`${at}: locked to ${n.select.version} but ${child.id} is ${actual}`);
+        }
       } else if ("buy" in n.select && n.measured !== "after") {
         issues.push(`${at}: a bought Product is measured as bought (measured: after)`);
       }
@@ -190,7 +198,7 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
     const facts = conversionsOf(lib, id).flatMap((c) => [c.qty, c.equals]);
     if (!facts.some(servings)) issues.push(`product ${id}: counted in {serving} but has no serving fact`);
   }
-  return { products, implementations, byProduct, issues };
+  return { products, implementations, byProduct, issues, formats };
 }
 
 /** @experimental */

@@ -1,6 +1,7 @@
 import canonicalize from "canonicalize";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
+import { Implementation, InItem, Product } from "./schema.ts";
 
 export class CanonicalError extends Error {}
 
@@ -39,4 +40,147 @@ export function canonicalJson(value: unknown): string {
 /** Content address of a JSON object: "sha-256:<64 hex>" (ADR-003). */
 export function contentId(value: unknown): string {
   return "sha-256:" + bytesToHex(sha256(utf8ToBytes(canonicalJson(value))));
+}
+
+/** The format id of the current draft. */
+export const DRAFT_FORMAT = "recipe-graph/0-draft";
+
+// Canonical form (technical-design ADR-002). Each rule maps a field's value; undefined omits the field.
+// Only the fields named here change, so loose records (equipment, endpoint, yield, …) stay as written.
+type Rule = (value: unknown) => unknown;
+type Rules = Readonly<Record<string, Rule>>;
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+const tidy =
+  (rules: Rules): Rule =>
+  (value) => {
+    if (!isRecord(value)) return value;
+    return Object.fromEntries(
+      Object.entries(value).flatMap(([key, v]) => {
+        const rule = Object.hasOwn(rules, key) ? rules[key] : undefined;
+        const out = rule ? rule(v) : v;
+        return out === undefined ? [] : [[key, out]];
+      }),
+    );
+  };
+
+const list =
+  (rule: Rule): Rule =>
+  (value) =>
+    Array.isArray(value) ? value.map(rule) : value;
+
+const record =
+  (rule: Rule): Rule =>
+  (value) =>
+    isRecord(value) ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, rule(v)])) : value;
+
+const unlessEmpty =
+  (rule: Rule = (v) => v): Rule =>
+  (value) => {
+    const out = rule(value);
+    const empty = Array.isArray(out) ? out.length === 0 : isRecord(out) && Object.keys(out).length === 0;
+    return empty ? undefined : out;
+  };
+
+/** Sorts a set-like array by its elements' canonical JSON, in UTF-16 code unit order. */
+const sorted =
+  (rule: Rule = (v) => v): Rule =>
+  (value) => {
+    if (!Array.isArray(value)) return value;
+    const items = value.map((v) => {
+      const item = rule(v);
+      return { item, key: canonicalJson(item) };
+    });
+    items.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    const twice = items.find((x, i) => items[i - 1]?.key === x.key);
+    if (twice) throw new CanonicalError(`duplicate element in a set: ${twice.key}`);
+    return items.map((x) => x.item);
+  };
+
+const set = (rule?: Rule) => unlessEmpty(sorted(rule));
+const flag: Rule = (v) => (v === false ? undefined : v);
+
+const provenance = unlessEmpty(tidy({ spans: set(), authored: set() }));
+/** A state requirement: each list of accepted values is a set; the params themselves all stay. */
+const requirement = unlessEmpty(record(sorted()));
+const conversion = tidy({ provenance });
+const time = tidy({
+  attention: (a) => (isRecord(a) && Object.keys(a).join() === "class" ? a["class"] : a),
+});
+const storageStep = tidy({ time, provenance });
+const storage = set(tidy({ enter: storageStep, exit: storageStep }));
+
+const inItem: Rule = (value) => {
+  const out = tidy({ as_needed: flag })(value);
+  if (!isRecord(out) || Object.keys(out).join() !== "from") return out;
+  const from = out["from"];
+  return typeof from === "string" && InItem.safeParse(from).success ? from : out;
+};
+
+const optionInput = tidy({ state: requirement, utility: flag });
+const option = tidy({ state: requirement, inputs: set(optionInput), bind: unlessEmpty() });
+
+const nodeRules: Rules = {
+  optional: flag,
+  provenance,
+  state: requirement,
+  utility: flag,
+  open: flag,
+  scaling: (v) => (v === "linear" ? undefined : v),
+  bind: unlessEmpty(),
+  choose: unlessEmpty(),
+  options: record(option),
+  in: unlessEmpty(list(inItem)),
+  after: set(),
+  uses: set(),
+  control: set(),
+  settings: unlessEmpty(),
+  effects: unlessEmpty(),
+  when: requirement,
+  time,
+  storage,
+  out: unlessEmpty(),
+};
+const otherNode = tidy(nodeRules);
+/** A discard's `in` is required, so it stays when empty. */
+const discardNode = tidy({ ...nodeRules, in: list(inItem) });
+const node: Rule = (v) => (isRecord(v) && v["kind"] === "discard" ? discardNode(v) : otherNode(v));
+
+const implementation = tidy({
+  raw_ingredients: unlessEmpty(),
+  tags: set(),
+  provenance,
+  notes: unlessEmpty(),
+  applies: unlessEmpty(),
+  equipment: unlessEmpty(),
+  produces: list(tidy({ state: requirement })),
+  nodes: list(node),
+  outputs: record(tidy({ storage, conversions: set(conversion), provenance })),
+});
+
+const product = tidy({
+  is_a: set(),
+  aliases: set(),
+  allergens: set(),
+  purchase_units: set(),
+  conversions: set(conversion),
+  storage,
+  provenance,
+  state: unlessEmpty(record(tidy({ progressive: flag }))),
+});
+
+/** The one canonical form of a recipe: sets sorted, defaults omitted. Throws CanonicalError on a duplicate set element. */
+export function canonicalForm(impl: Implementation): Implementation {
+  return Implementation.parse(implementation(impl));
+}
+
+/** The canonical form of a Product, by the same rules. */
+export function canonicalProduct(value: Product): Product {
+  return Product.parse(product(value));
+}
+
+/** A recipe's content id: its canonical form and the format version, hashed together. */
+export function implementationId(format: string, impl: Implementation): string {
+  return contentId({ format, implementation: canonicalForm(impl) });
 }

@@ -8,7 +8,8 @@ import {
   type Implementation,
   bundleJsonSchema,
   canonicalProblems,
-  contentId,
+  DRAFT_FORMAT,
+  implementationId,
   parseStrictJson,
 } from "@honestonions/recipe-schema";
 import {
@@ -154,7 +155,8 @@ function main(argv: string[]): number {
 
   switch (cmd) {
     case "check": {
-      for (const impl of lib.implementations.values()) console.log(`${contentId(impl)}  ${impl.id}`);
+      for (const impl of lib.implementations.values())
+        console.log(`${implementationId(lib.formats.get(impl.id) ?? DRAFT_FORMAT, impl)}  ${impl.id}`);
       if (problems.length) {
         console.error(`\n${problems.length} problem(s):\n` + problems.map((p) => `  ${p}`).join("\n"));
         return 1;

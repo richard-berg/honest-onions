@@ -9,7 +9,7 @@ import {
   type Node,
   type Pin,
   cmp,
-  contentId,
+  implementationId,
   convertQuantity,
   displayQuantity,
   parseQuantity,
@@ -41,8 +41,8 @@ describe("fixtures", () => {
   });
 
   it("hash identically to the independent Python canonicalizer (cross-implementation check)", () => {
-    expect(contentId(lib.implementations.get("chocolate-pots-de-creme"))).toBe(
-      "sha-256:df0c8913a6220990521b5dd7f8e5cb56c064603bc10bc44a0d5632b08cbdd788",
+    expect(implementationId("recipe-graph/0-draft", lib.implementations.get("chocolate-pots-de-creme")!)).toBe(
+      "sha-256:dd2d86d42c24057bfd322f6c8ba8980d355ef88c81fe2541ea623eaea61634cb",
     );
   });
 });
@@ -532,7 +532,7 @@ describe("buttermilk composition", () => {
   });
 
   it("a version lock must match the pinned recipe's content hash", () => {
-    const mixer = contentId(lib.implementations.get("whipped-cream-electric-mixer"));
+    const mixer = implementationId("recipe-graph/0-draft", lib.implementations.get("whipped-cream-electric-mixer")!);
     const pots = lib.implementations.get("chocolate-pots-de-creme")!;
     const lock = (version: string) => ({
       ...pots,

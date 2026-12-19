@@ -19,6 +19,7 @@ Engines import `@honestonions/recipe-schema` by name and their own folders by re
 | Parse a fixture file (strict JSON: no duplicate keys, no floats) | `parseStrictJson()`, then `Bundle.parse()` | `recipe-schema/src/json.ts`, `schema.ts` |
 | Canonical-form problems in raw JSON (NFC, safe integers, no null) | `canonicalProblems()` | `recipe-schema/src/canonical.ts` |
 | A content address (`sha-256:<hex>` over JCS) | `contentId()`, `canonicalJson()` | same |
+| A recipe's content id (what a version lock names) and its canonical form | `implementationId()`, `canonicalForm()` | same |
 | Parse / write a quantity string | `parseQuantity()`, `formatQuantity()`, `isCanonicalQuantity()` | `recipe-schema/src/quantity.ts` |
 | A rate ("1 [cup_us] per {guest}") | `parseRate()`, `parsePer()`, `isCanonicalRate()` | same |
 | Scale a quantity by a factor | `scaleQuantity()` | same |

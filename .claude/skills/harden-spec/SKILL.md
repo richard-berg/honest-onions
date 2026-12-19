@@ -27,6 +27,7 @@ Still assume the builder:
 | **Full** | `format-change`; anything touching `canonical.ts`, `schema.ts`, `contentId()`, or the quantity grammar (hashes can't be fixed later without a migration); any fixture or `packages/reference-data/` change; licensing or third-party content; or the operator asks. | Steps 2–6 in full: the scout, contracts, steps, traps, exact text for every protected edit, and tests proven against a stub. A reference build only when the operator asks. |
 
 ## 1. Gate
+- An issue that edits `packages/recipe-schema/src/canonical.ts` or `schema.ts` is Executor = Pair, not Agent: Pi's guard refuses those files unattended, whatever the brief says (#15). Switch it and leave it to the driver or the operator.
 - `pwsh scripts/agent-queue.ps1 -Blocked`, `gh issue view <n>` (the body), and `gh issue view <n> --comments` (comments only: nothing at all when there are none). Brief only issues that are Ready, Executor = Agent, and **have every blocker closed**. If blockers are open, say so and skip the issue.
 - Skip `external` issues, and anything `type:decision` or mostly fixture authoring: say why.
 - If it already has `agent-brief`, check whether `main` has moved under the brief; refresh the brief or leave it.
