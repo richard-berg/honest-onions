@@ -6,6 +6,7 @@ import type { AppDeps, AppEnv } from "./context.ts";
 import { openApiDocument } from "./openapi.ts";
 import { problem, ProblemSchema, toValidationErrors, type ProblemSlug } from "./problems.ts";
 import { registerHealth } from "./routes/health.ts";
+import { registerHousehold } from "./routes/household.ts";
 import { registerMe } from "./routes/me.ts";
 
 /** 1 MiB, applied before any parsing. */
@@ -56,6 +57,7 @@ export function createApp(deps: AppDeps): OpenAPIHono<AppEnv> {
     };
     app.use("/api/v1/*", requireSession);
     registerMe(app);
+    if (deps.db !== undefined) registerHousehold(app, deps.db);
   }
 
   app.notFound((c) => problem(c, "not-found"));
