@@ -95,11 +95,7 @@ describe("fromRecipeSage", () => {
 
   test("skips and reports a recipe it can't convert, and keeps the rest", () => {
     const result = fromRecipeSage(
-      [
-        entry({ name: "No Steps", recipeInstructions: [] }),
-        entry(),
-        entry({ name: undefined, recipeIngredient: [] }),
-      ],
+      [entry({ name: "No Steps", recipeInstructions: [] }), entry(), entry({ name: undefined, recipeIngredient: [] })],
       source,
     );
     expect(names(result.bundles)).toEqual(["Cinnamon Toast"]);
