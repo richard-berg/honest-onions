@@ -10,6 +10,7 @@
   "scripts": {
     "test": "vitest run",
     "build": "turbo run build",
+    "db:seed": "pnpm --filter @honestonions/api seed",
     "typecheck": "tsc -p packages/recipe-schema && tsc -p packages/engines && tsc -p packages/converters && tsc -p packages/db && tsc -p apps/api && tsc -p apps/web && tsc -p .",
     "lint": "node tooling/eslint/node_modules/eslint/bin/eslint.js --config tooling/eslint/eslint.config.js --max-warnings 0 .",
     "format": "prettier --write .",
