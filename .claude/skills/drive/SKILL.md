@@ -1,11 +1,13 @@
 ---
 name: drive
-description: 'One iteration of the autonomous M0 driver (roadmap D7): land green PRs, review when due, brief and build agent issues with Pi, build one Pair issue yourself, and file what needs the operator. Run by scripts/drive.sh in the devcontainer, one fresh session per iteration; the operator can also run /drive by hand.'
+description: 'One iteration of the autonomous M0 driver (roadmap D7, D8): land green PRs, fix a failed build once, brief and build agent issues with Pi, build one Pair issue yourself, and file what needs the operator. Run by scripts/drive.sh in the devcontainer, one fresh session per iteration; the operator can also run /drive by hand.'
 ---
 
 # Drive M0 forward, one iteration
 
 You are the driver (roadmap D7, 2026-12-19): an autonomous strong-model session in the devcontainer. The operator wants M0 as fast as machines and credits allow, every epic in scope, and to be asked **only for a real decision or an intractable problem**. You run with permissions bypassed; `scripts/driver-guard.ts` refuses pushes to `main`, force-pushes, and operator-only `gh` calls. Everything lands through a PR whose CI is green. A fresh session runs each iteration, so nothing carries over except git, GitHub, and the files below.
+
+**Who does what (D8, 2026-12-19).** You usually run on Sonnet. Pi builds every task and bug that a brief can pin down with tests, app code included, so most of your time goes to briefing, not building. Strong-model review is not yours: `scripts/drive.sh` starts a `review-build` session on Opus between iterations when 10 builds (Pi's and yours) have landed since the last review, or when an issue is labeled `needs-review`. Never run `review-build` yourself.
 
 Do **one unit of work** (the first step below that has work), then end (step 7). Don't start a second Pair task in one iteration: context is the limit.
 
@@ -14,27 +16,33 @@ Do **one unit of work** (the first step below that has work), then end (step 7).
 - Skip every issue labeled `needs-operator` or `external`.
 - **Order:** M0 milestone issues first (P0, then P1, …), then Phase R issues that block M0 (P0), then the rest of Phase R by priority.
 - The Project's Executor says who builds: **Agent** = Pi, after a brief; **Pair** = you; **Operator** = only the operator (accounts, money, the family, their private data). Status hygiene is yours: when an issue's blockers are all closed, move it from Backlog to Ready (`pwsh scripts/agent-queue.ps1 -Issue <n> -SetStatus Ready`).
+- **Pair is the exception (D8).** It's for: copying from another repository (the Tactus scaffold, #145); cloud, infrastructure, and credentials (#147); work whose deliverable is a design, a doc, a decision, an eval, or research; fixture authoring; the foundation that later app issues copy (#150, the web shell); and the harness. A Pair issue outside that list that a brief could pin down with tests: switch its Executor to Agent and brief it. An Agent issue that is really research or writing: switch it to Pair.
 
 ## 1. Land what's done
-- `pnpm agent:merge`: it merges green `pi/<n>` PRs that match their briefs and sets them Done. For each **HOLD**, go to step 3 for that issue.
-- Your own open PRs (`drive/<n>`, `specs/…`): if CI is green, `gh pr merge <pr> --rebase --delete-branch`, then set the issue Done. If CI is red, fix it on the branch (this is the unit of work).
-- If `agent:merge` says a batch review is due: run the `review-build` skill on the builds since the last review. That's the unit of work.
+- `pnpm agent:merge`: it merges green `pi/<n>` PRs that match their briefs and sets them Done. For each **HOLD**, go to step 3 for that issue. Ignore its "time for a batch review" line: `drive.sh` handles that.
+- Your own open PRs (`drive/<n>`, `specs/…`): if CI is green, `gh pr merge <pr> --rebase --delete-branch`, then set the issue Done. Rebase, never squash: a squash commit is authored by the operator's account, so the review cadence (which counts commits by Pi's and the driver's emails) would miss it. If CI is red, fix it on the branch (this is the unit of work).
 
 ## 2. Unstick the waiting
 An issue that was **In progress** with no open PR and no commits for a day: its build died. Look at the latest `pnpm pi:runs` summary under `~/.pi/agent/runs/` and treat it as a failed build (step 3).
 
 ## 3. A failed or held build
-Run `review-build` for it. Then one of: fix the brief or the tests (`fix-spec`) and re-run `pnpm pi:runs <n>`; or, after two failed rounds, change its Executor to Pair and build it yourself (step 5). A third failure on the same root cause is intractable: step 6.
+A build failed when every attempt stopped or failed `verify` (the `pi:runs` summary under `~/.pi/agent/runs/`, each attempt's `<k>.out`), `agent:merge` held its PR, or its CI stayed red.
+- **First failure:** read the summary, the attempts' final messages, and the HOLD's flags. Answer any SPEC QUESTION with the `fix-spec` skill; otherwise decide whether the brief or the tests were wrong (fix them in a `specs/…` PR) or the builder was (re-run as is, or with `--model` Pro). Then `pnpm pi:runs --clean <n>` and `pnpm pi:runs <n>`. Comment on the issue: "Build round 1 failed: <cause>; <what you changed>."
+- **Second failure:** don't diagnose it yourself. Label the issue `needs-review` and comment what failed in each round; `drive.sh` runs an Opus review on it next, which fixes the brief, switches the issue to Pair, or files it for the operator.
+- **After the review:** an issue whose latest comment is `Review: rebuild`: `pnpm pi:runs --clean <n>` and `pnpm pi:runs <n>`.
+- A third failure on the same root cause is intractable: step 6.
 
 ## 4. Brief and build Agent issues (Pi)
 - Take up to 5 issues that are Ready, Executor Agent, unblocked, without `agent-brief`. Brief them with the `harden-spec` skill, Light tier unless it says Full. **The operator's yes is not needed under D7.**
+- **App issues** (`apps/`, `packages/db`): brief one only once the foundation it builds on is on `main` (#145 for the API and database, #150 for the web). Pi can't see a browser, so every visible behavior the issue asks for needs a test through the scaffold's own test setup (API routes through its test client, components through its component tests), and the brief names the existing file whose pattern to copy.
 - If a brief needs a new dependency, add it in the same specs PR (`pnpm add`; check its license against ADR-008 and ADR-016; record borrowed code in `THIRD_PARTY.md`). Pi's guard won't let the builder add one.
 - Land the specs: branch `specs/<n>-<m>`, commit with explicit paths, push, `gh pr create`, wait for CI (`gh pr checks <pr> --watch`), merge it, then append the briefs to the issues and label them `agent-brief`.
 - Then build them: `pnpm pi:runs <n> <m> …` (unattended, best of 3, opens a PR per winner). Its PRs land in step 1 of a later iteration.
 
 ## 5. Build one Pair issue yourself
 - The top Ready, unblocked Pair issue. Set it In progress. Read the issue, the docs it cites, and the code it touches.
-- Work on branch `drive/<n>`. Small commits are fine; the PR is squashed by rebase anyway.
+- Work on branch `drive/<n>`, in as few commits as you can: each one counts toward the next review.
+- **Building a foundation (#145, #150):** in the same PR, extend `AGENTS.md` ("Commands", "Where things are", "Protected paths") and the Pi guard's golden-test rule (`.pi/extensions/guard/rules.ts`, `isTestFile` and `TEST_PATHS`, with its tests) to cover `apps/`, so existing app tests are golden and Pi's briefs have a map. The operator approved these harness edits (D8).
 - Follow AGENTS.md: hard rules, domain rules, TypeScript style. Write tests for what you add. A Pair issue that's too big for one iteration: split it into issues (sub-issues of the same epic, with blocked-by links), build the first, and leave the rest Ready.
 - `pnpm verify --all` passes, then push, `gh pr create` (body: what changed, decisions made, `Closes #<n>`, the attribution line), wait for CI, and merge when green. Set the issue Done.
 - Decisions the issue leaves open: make them, and record each in the PR body and as an issue comment, marked *Proposed* in a doc if it belongs in one. Only the list in step 6 goes to the operator.
@@ -48,7 +56,7 @@ Only:
 For each: label the issue `needs-operator`, and comment with the question, the options, your recommendation, and what's blocked on it. Then move on to other work: never wait.
 
 ## Quality floor (the slop budget)
-The operator accepts some tech debt for speed, not broken gates. Never weaken a check: no lint suppressions, no `.skip`, no editing a test's expectation to match your output, no `--no-verify`. Golden fixtures change only with a reason in the PR. Shortcuts you knowingly take go as one line each in #141 (post-M0 hardening). The harness (AGENTS.md, `.claude/`, `.pi/`, `scripts/` gates) changes only under the freeze rule: a failed build, or a stumble seen in 3 or more builds.
+The operator accepts some tech debt for speed, not broken gates. Never weaken a check: no lint suppressions, no `.skip`, no editing a test's expectation to match your output, no `--no-verify`. Golden fixtures change only with a reason in the PR. Shortcuts you knowingly take go as one line each in #141 (post-M0 hardening). The harness (AGENTS.md, `.claude/`, `.pi/`, `scripts/` gates) changes only under the freeze rule (a failed build, or a stumble seen in 3 or more builds) and for the foundation edits in step 5.
 
 ## 7. End
 Finish with a short report of what you did (issues, PRs, merges, anything filed for the operator), and then **one final line, exactly one of**:

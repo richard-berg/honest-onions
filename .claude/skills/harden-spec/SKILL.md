@@ -1,6 +1,6 @@
 ---
 name: harden-spec
-description: 'Turn a Ready Honest Onions engine or schema issue into an Agent brief that a cheap model (DeepSeek via Pi) can build: a Light brief (goal, files, canonical functions, and acceptance tests run once on main) by default, or a Full brief, with every contract verified and the tests proven against a stub, for format, fixture, and licensing work. Use when the operator says "harden #N", "brief #N", or "prepare the next issues for Pi".'
+description: 'Turn a Ready Honest Onions task or bug (engines, schema, converters, API, database, web) into an Agent brief that a cheap model (DeepSeek via Pi) can build: a Light brief (goal, files, canonical functions, and acceptance tests run once on main) by default, or a Full brief, with every contract verified and the tests proven against a stub, for format, fixture, and licensing work. Use when the operator says "harden #N", "brief #N", or "prepare the next issues for Pi".'
 argument-hint: <issue number> [more issue numbers]
 ---
 
@@ -15,7 +15,7 @@ Still assume the builder:
 
 **The economics (operator, 2026-11-28).** Don't build the issue yourself, and don't write its fix into the brief: #137's and #138's briefs held the exact fix text, so Opus wrote the code and DeepSeek pasted it, for about $2 of Opus per 10 lines. A test bug that reaches the builder costs one `/fix-spec` round (Sonnet). Hand fact gathering to the `spec-scout` agent (Sonnet) only for a Full brief.
 
-**Scope (operator, 2026-11-27):** cheap builders take engine and schema `type:task` and `type:bug` issues only. Fixture authoring, decisions, and research stay with strong models and the operator. If an issue needs new or changed fixtures, you author them here (`docs/fixture-authoring.md`, operator review), and the brief carries them as exact text (Full tier).
+**Scope (operator, 2026-11-27; widened 2026-12-19, roadmap D8):** cheap builders take any `type:task` or `type:bug` whose behavior the brief's tests can pin down: engines, schema, converters, the API, the database, and the web client. Fixture authoring, decisions, research, writing, cloud and credentials, and copying from another repository stay with strong models and the operator. For app work, every visible behavior the issue asks for needs a test through the scaffold's own test setup (the builder can't see a browser), and the brief names the existing file whose pattern to copy. If an issue needs new or changed fixtures, you author them here (`docs/fixture-authoring.md`, operator review), and the brief carries them as exact text (Full tier).
 
 **Batch it.** Brief several Light issues in one session, show the operator all of them at once, and land them with one OK (step 7). A Light brief should take minutes, not an hour.
 
@@ -23,7 +23,7 @@ Still assume the builder:
 
 | Tier | When | What it holds |
 |---|---|---|
-| **Light** (default) | Any engine or schema `type:task` or `type:bug` that isn't Full. | The Light template (step 6): goal, files, the canonical functions, the signatures the tests import, and acceptance tests run once on `main`. No steps, no fix text, no traps, no scout, no stub. |
+| **Light** (default) | Any `type:task` or `type:bug` in scope that isn't Full. | The Light template (step 6): goal, files, the canonical functions, the signatures the tests import, and acceptance tests run once on `main`. No steps, no fix text, no traps, no scout, no stub. |
 | **Full** | `format-change`; anything touching `canonical.ts`, `schema.ts`, `contentId()`, or the quantity grammar (hashes can't be fixed later without a migration); any fixture or `packages/reference-data/` change; licensing or third-party content; or the operator asks. | Steps 2–6 in full: the scout, contracts, steps, traps, exact text for every protected edit, and tests proven against a stub. A reference build only when the operator asks. |
 
 ## 1. Gate
@@ -56,7 +56,7 @@ Then check what the scout can't judge:
 - **Find the doc lines the change makes wrong.** For each doc the brief edits, and each decision you record, read the whole section (and grep the doc for the terms the decision changes), and put every line it contradicts in the brief's **Docs** with exact text. #23 recorded "no `units` folder for now" in ADR-004 but left that section's `units` package bullet and its `core ← units ← scale` edge saying the opposite. The builder rightly flagged them instead of guessing, which left them stale on `main`.
 - **Don't hand the builder a test whose premise you haven't seen.** Every premise a test relies on (what a fixture expands to, which issues it already reports, a timeline's task order) is in the scout's sheet from a run, or you probe it yourself with a throwaway test or `pnpm hon …`, then delete the probe.
 - **Protected paths** the work must touch (`docs/`, `schema.ts`, `canonical.ts`, `package.json`, fixtures): give the builder the exact text, in fenced blocks. The guard auto-approves an edit whose old and new text both appear verbatim in the brief's fenced blocks, so exact text also saves the operator a prompt (`.pi/extensions/guard/brief.ts`).
-- A new dependency is the operator's call before you brief it; ask now.
+- A new dependency is the operator's call before you brief it; ask now. (The driver adds one itself, in the specs PR, under D7: `.claude/skills/drive`, step 4.)
 - Anything that's the operator's to do (editing other issues, a private generator such as `gen_complex.py`, accounts) goes in an "Operator, after landing" line, never in the builder's steps.
 - **A harness line the change makes stale or needs** (a skill under `.agents/skills/`, an `AGENTS.md` command row) goes in the brief's **Docs** with exact text, like any other doc. #17 put "add a `pnpm schema` line to the schema skill" under "Operator, after landing"; the operator handed it back to the builder, which wrote its own wording in a second commit after another round trip.
 
