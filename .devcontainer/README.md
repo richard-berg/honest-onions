@@ -52,7 +52,7 @@ docker volume rm honest-onions-agent-workspace
 Don't `/login` inside the container: a saved key (`~/.pi/agent/auth.json`) takes precedence over `OPENROUTER_API_KEY`, and usage would land on that key instead. Pi on the host keeps its own `/login` key for ad-hoc work.
 
 ## Driving M0 (roadmap D7)
-An autonomous Claude Code session, the **driver**, works through the M0 issues without you: it briefs Agent issues and runs Pi on them (`pnpm pi:runs`), builds the Pair issues itself, merges green PRs (`pnpm agent:merge` and its own), and files what needs you. Each iteration is a fresh `claude -p "/drive"` session (`.claude/skills/drive`), so context never fills up. The driver runs on Sonnet; the reviews run on Opus in sessions of their own (roadmap D8).
+An autonomous Claude Code session, the **driver**, works through the M0 issues without you: it briefs Agent issues and runs Pi on them (`pnpm pi:runs`), builds the Pair issues itself, merges green PRs (`pnpm agent:merge` and its own), and files what needs you. Each iteration is a fresh `claude -p "/drive"` session (`.claude/skills/drive`), so context never fills up. The driver runs on Sonnet; the reviews run on Opus in sessions of their own (roadmap D8). To watch it and find what needs you: [driving.md](driving.md).
 
 **Once:** rebuild the container (it installs Claude Code and adds the `honest-onions-claude-home` volume), then run `claude` in a container terminal and `/login` with your Claude account. The login lives on the volume, so it survives rebuilds.
 
