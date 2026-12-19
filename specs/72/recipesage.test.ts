@@ -29,6 +29,13 @@ function firstBundle(exported: unknown): Bundle {
   return bundle;
 }
 
+/** The bundle's one source; `sources` is optional in the schema. */
+function sourceOf(bundle: Bundle) {
+  const found = bundle.sources?.[0];
+  if (!found) throw new Error("no source");
+  return found;
+}
+
 const names = (bundles: readonly Bundle[]) => bundles.map((b) => b.implementations[0]?.name);
 
 describe("fromRecipeSage", () => {
@@ -59,15 +66,15 @@ describe("fromRecipeSage", () => {
 
   test("records isBasedOn as the source url and creditText as the publisher", () => {
     const bundle = firstBundle([entry({ isBasedOn: "https://example.com/toast", creditText: "Example Kitchen" })]);
-    expect(bundle.sources[0]).toMatchObject({ url: "https://example.com/toast", publisher: "Example Kitchen" });
+    expect(sourceOf(bundle)).toMatchObject({ url: "https://example.com/toast", publisher: "Example Kitchen" });
   });
 
   test("leaves url and publisher out when the fields are empty, and a stated publisher wins over creditText", () => {
     const empty = firstBundle([entry({ isBasedOn: "  ", creditText: "" })]);
-    expect(empty.sources[0]).not.toHaveProperty("url");
-    expect(empty.sources[0]).not.toHaveProperty("publisher");
+    expect(sourceOf(empty)).not.toHaveProperty("url");
+    expect(sourceOf(empty)).not.toHaveProperty("publisher");
     const both = firstBundle([entry({ publisher: { name: "Stated Press" }, creditText: "Example Kitchen" })]);
-    expect(both.sources[0]).toMatchObject({ publisher: "Stated Press" });
+    expect(sourceOf(both)).toMatchObject({ publisher: "Stated Press" });
   });
 
   test("keeps each comment's text as notes, after the time notes, one per line", () => {
