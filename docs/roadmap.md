@@ -90,6 +90,9 @@ The Project is a copy of the Tactus project layout.
   - Hosting: Cloud Run, as in Tactus (its ADR-014), in its own GCP project under the billing account Tactus will share; Postgres on Neon's free plan, as Tactus's testbed plans, until usage outgrows it. A home server is the fallback. The OpenTofu is written to be copied into Tactus.
   - The conversion model is chosen by an eval on a gold set from the operator's Paprika library (#99), not up front.
   - Format work that changes stored hashes (#15, #18) lands before the app stores Versions.
+- **D8 [settled 2026-12-19] Pi builds app work too; Sonnet drives; Opus reviews in batches:**
+  - Cheap builders take any task or bug a brief can pin down with tests, app code included (ADR-017's scope, widened). Pair is kept for copying from another repo, cloud and credentials, designs, docs, decisions, evals, research, fixtures, the harness, and the foundations later app issues copy (#145, #150).
+  - The driver runs on Sonnet (`DRIVE_MODEL`). `scripts/drive.sh` runs `review-build` on Opus (`DRIVE_REVIEW_MODEL`) in its own session between iterations: when 10 builds by Pi or the driver have landed since the last review, and for any build that failed twice (label `needs-review`). The driver's own builds and briefs are reviewed too.
 - **Backlog moved to GitHub [2026-10-23]:** the R/H task lists in this file became issues in the Project. Concrete todos no longer live in the docs.
 
 ## Working mode

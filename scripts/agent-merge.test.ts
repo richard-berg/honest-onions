@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { branchIssue, ciState, holds, verdict } from "./agent-merge.ts";
+import { branchIssue, ciState, holds, REVIEW_EVERY, reviewDue, verdict } from "./agent-merge.ts";
 
 test("only a builder's pi/<n> branch is an agent PR", () => {
   expect(branchIssue("pi/41")).toBe(41);
@@ -40,4 +40,10 @@ test("merges a green, mergeable PR with no holding flags; holds anything else, s
   expect(verdict("pending", "MERGEABLE", [])).toEqual({ merge: false, why: "CI is pending" });
   expect(verdict("green", "CONFLICTING", []).merge).toBe(false);
   expect(verdict("green", "MERGEABLE", [flag])).toEqual({ merge: false, why: "1 flag(s) from review-check" });
+});
+
+test("a review is due at the cadence, from the last review or the start", () => {
+  expect(reviewDue(REVIEW_EVERY - 1, "abc123")).toBe("");
+  expect(reviewDue(REVIEW_EVERY, "abc123")).toBe("abc123");
+  expect(reviewDue(REVIEW_EVERY + 5, "")).toBe("start");
 });

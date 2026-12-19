@@ -3,13 +3,21 @@
 // Each open PR from a builder's branch (pi/<issue>) is checked against its brief (scripts/review-check.ts, before
 // merge) and merged, in PR order, when its CI is green, it doesn't conflict, and nothing in the check holds it.
 // A "Spec adaptations:" note doesn't hold a PR; it's listed for the sampled review. Merged issues are set to Done.
-// Last, it says how many agent builds have landed since the last strong-model review (review-build's cadence).
+// Last, it says how many builds (Pi's and the driver's) have landed since the last strong-model review (review-build's
+// cadence). `--review-due` prints only that: the last review's sha (or "start") when a review is due, else nothing.
+// scripts/drive.sh uses it to start an Opus review session between driver iterations (roadmap D8).
 import { execFileSync } from "node:child_process";
 import { checkCommit, type Finding } from "./review-check.ts";
 
-/** Agent builds between strong-model reviews (.claude/skills/review-build, "When to review"). */
+/** Builds between strong-model reviews (.claude/skills/review-build, "When to review"). */
 export const REVIEW_EVERY = 10;
-const AGENT_EMAIL = "agent@users.noreply.github.com";
+/** Who builds: Pi (scripts/pi-runs.ts, the container's clone) and the driver (scripts/drive.sh). */
+export const BUILDER_EMAILS = ["agent@users.noreply.github.com", "driver@users.noreply.github.com"] as const;
+
+/** What `--review-due` prints: the last review's sha, or "start", when `builds` reached the cadence; else "". */
+export function reviewDue(builds: number, last: string): string {
+  return builds >= REVIEW_EVERY ? last || "start" : "";
+}
 
 export interface Check {
   status?: string | null;
@@ -61,9 +69,23 @@ interface Pr {
 const run = (cmd: string, args: string[]) =>
   execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 }).trim();
 
+/** Builds on origin/main since the last review commit (its Reviewed-through: trailer), and that commit. */
+function sinceReview(): { builds: number; last: string } {
+  const last = run("git", ["log", "-1", "--format=%H", "--grep=^Reviewed-through:", "origin/main"]);
+  const range = last ? `${last}..origin/main` : "origin/main";
+  const authors = BUILDER_EMAILS.map((e) => `--author=${e}`);
+  return { builds: Number(run("git", ["rev-list", "--count", ...authors, range])), last };
+}
+
 function main(): number {
   const dryRun = process.argv.includes("--dry-run");
   run("git", ["fetch", "-q", "origin"]);
+  if (process.argv.includes("--review-due")) {
+    const { builds, last } = sinceReview();
+    const due = reviewDue(builds, last);
+    if (due) process.stdout.write(`${due}\n`);
+    return 0;
+  }
   const prs = (
     JSON.parse(
       run("gh", [
@@ -107,14 +129,12 @@ function main(): number {
       process.stdout.write(`      ${holds(f) ? "FLAG" : "NOTE"}  ${f.what.split("\n")[0] ?? ""}\n`);
   }
 
-  // The review cadence: count agent commits on main since the last review commit (its Reviewed-through: trailer).
+  // The review cadence. In the container, scripts/drive.sh starts the review itself.
   run("git", ["fetch", "-q", "origin"]);
-  const last = run("git", ["log", "-1", "--format=%H", "--grep=^Reviewed-through:", "origin/main"]);
-  const range = last ? `${last}..origin/main` : "origin/main";
-  const builds = Number(run("git", ["rev-list", "--count", `--author=${AGENT_EMAIL}`, range]));
+  const { builds, last } = sinceReview();
   process.stdout.write(
-    `\n${String(builds)} agent build(s) on main since the last review${last ? ` (${last.slice(0, 7)})` : ""}.` +
-      (builds >= REVIEW_EVERY
+    `\n${String(builds)} build(s) by Pi or the driver on main since the last review${last ? ` (${last.slice(0, 7)})` : ""}.` +
+      (reviewDue(builds, last)
         ? ` Time for a batch review: in Claude Code, "review the builds since ${last ? last.slice(0, 7) : "the start"}".\n`
         : ` The next batch review is due at ${String(REVIEW_EVERY)}.\n`),
   );

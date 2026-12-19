@@ -6,7 +6,7 @@ These instructions are the same for every session. Follow them exactly. When som
 
 ## How work happens
 
-- **Cheap-model builders (Pi) build only issues that `pwsh scripts/agent-queue.ps1 -Briefed` lists:** Ready, Executor = Agent, no open blockers, and an **Agent brief** at the end of the body (label `agent-brief`). In Pi, run `/issue <n>`. That means engine and schema tasks and bugs; never fixture authoring, decisions (`type:decision`), research, or operator work.
+- **Cheap-model builders (Pi) build only issues that `pwsh scripts/agent-queue.ps1 -Briefed` lists:** Ready, Executor = Agent, no open blockers, and an **Agent brief** at the end of the body (label `agent-brief`). In Pi, run `/issue <n>`. That means any task or bug a brief can pin down with tests: engines, schema, converters, the API, the database, and the web client. Never fixture authoring, decisions (`type:decision`), research, writing, or operator work.
 - The Agent brief is the spec. It lists what to read, the exact files, contracts, steps, and tests. Don't read the big design docs unless the brief points you to a section.
 - **Provided tests** (`specs/<issue>/*.test.ts`) are the contract. `git mv` them into place, make them pass, and never weaken, skip, or delete them.
 - **Builds land as PRs.** A builder works on branch `pi/<n>`, pushes only that branch, and opens a PR. Never push `main`, and never merge: the operator merges green PRs in batches (`pnpm agent:merge`).
