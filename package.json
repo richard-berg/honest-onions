@@ -9,7 +9,7 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p packages/recipe-schema && tsc -p packages/engines && tsc -p .",
+    "typecheck": "tsc -p packages/recipe-schema && tsc -p packages/engines && tsc -p packages/converters && tsc -p .",
     "lint": "node tooling/eslint/node_modules/eslint/bin/eslint.js --config tooling/eslint/eslint.config.js --max-warnings 0 .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

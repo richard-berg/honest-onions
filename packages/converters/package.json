@@ -1,0 +1,14 @@
+{
+  "name": "@honestonions/converters",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Converters between other recipe formats and the recipe graph format.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@honestonions/recipe-schema": "workspace:*"
+  }
+}
