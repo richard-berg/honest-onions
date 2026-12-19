@@ -1,14 +1,18 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
-import type { Context } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import type { AppDeps, AppEnv } from "./context.ts";
 import { openApiDocument } from "./openapi.ts";
 import { problem, ProblemSchema, toValidationErrors, type ProblemSlug } from "./problems.ts";
 import { registerHealth } from "./routes/health.ts";
+import { registerMe } from "./routes/me.ts";
 
 /** 1 MiB, applied before any parsing. */
 export const MAX_BODY_BYTES = 1_048_576;
+
+/** The `/api/v1` routes that answer without a session. */
+const OPEN_PATHS: ReadonlySet<string> = new Set(["/api/v1/health", "/api/v1/openapi.json"]);
 
 /** Problems that Hono's own middleware raises as HTTPExceptions. */
 const FROM_HTTP_EXCEPTION: Readonly<Record<number, ProblemSlug>> = {
@@ -37,6 +41,22 @@ export function createApp(deps: AppDeps): OpenAPIHono<AppEnv> {
     c.res.headers.set("X-Request-Id", requestId);
   });
   app.use(bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c: Context<AppEnv>) => problem(c, "payload-too-large") }));
+
+  if (deps.auth !== undefined) {
+    const auth = deps.auth;
+    // Better Auth owns its own routes, sign-up included, under the base path it defaults to.
+    app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
+    const requireSession: MiddlewareHandler<AppEnv> = async (c, next) => {
+      if (OPEN_PATHS.has(c.req.path)) return next();
+      const session = await auth.api.getSession({ headers: c.req.raw.headers });
+      if (session === null) return problem(c, "unauthorized");
+      const { id, email, name } = session.user;
+      c.set("ctx", { ...c.var.ctx, user: { id, email, name } });
+      return next();
+    };
+    app.use("/api/v1/*", requireSession);
+    registerMe(app);
+  }
 
   app.notFound((c) => problem(c, "not-found"));
   app.onError((err, c) => {

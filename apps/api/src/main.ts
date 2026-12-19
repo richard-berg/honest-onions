@@ -1,6 +1,8 @@
 // The composition root: the only place the environment is read and the real logger is made.
 import { serve } from "@hono/node-server";
+import { drizzle } from "drizzle-orm/node-postgres";
 import { createApp } from "./app.ts";
+import { createAuth } from "./auth.ts";
 import { parsePort } from "./server.ts";
 
 const logger = {
@@ -9,7 +11,20 @@ const logger = {
   },
 };
 
-const server = serve({ fetch: createApp({ logger }).fetch, port: parsePort(process.env["PORT"]) }, ({ port }) => {
+/** A required environment variable, named in the error when it is missing. */
+function required(name: string): string {
+  const value = process.env[name];
+  if (value === undefined || value === "") throw new Error(`${name} must be set`);
+  return value;
+}
+
+const auth = createAuth({
+  db: drizzle(required("DATABASE_URL")),
+  secret: required("BETTER_AUTH_SECRET"),
+  baseURL: required("BASE_URL"),
+});
+
+const server = serve({ fetch: createApp({ logger, auth }).fetch, port: parsePort(process.env["PORT"]) }, ({ port }) => {
   process.stdout.write(`${JSON.stringify({ level: "info", msg: "listening", port })}\n`);
 });
 
