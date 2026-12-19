@@ -16,7 +16,16 @@ import { cleanText, slugOf, textPieces } from "./text.ts";
 export interface SchemaOrgSource {
   readonly retrieved: string;
   readonly url?: string;
+  /** What the import says it is, in the source's `via`; schema.org JSON-LD by default. */
+  readonly via?: string;
+  /** The implementation's unparsed-provenance note; the schema.org one by default. */
+  readonly note?: string;
+  /** The id stem of the product, implementation, and source; the slug of the name by default. */
+  readonly slug?: string;
 }
+
+/** The name an import gets when it states none, and with it the id stem `untitled-recipe`. */
+const UNTITLED = "Untitled recipe";
 
 /** What the import says it is, for the implementation's provenance note. */
 const VIA = "schema.org JSON-LD";
@@ -64,6 +73,11 @@ export function nameOf(value: unknown): string | undefined {
     return undefined;
   }
   return isRecord(value) ? nameOf(value.name) : undefined;
+}
+
+/** The id stem a recipe of this name gets: the slug of the name, or of "Untitled recipe" when it has none. */
+export function idStemOf(name: string | undefined): string {
+  return slugOf(name ?? UNTITLED);
 }
 
 /** The unparsed ingredient lines: the string items, cleaned, without empty ones. */
@@ -143,7 +157,7 @@ function sourceOf(
     id: sourceId,
     title,
     retrieved: source.retrieved,
-    via: VIA,
+    via: source.via ?? VIA,
     license_status: "private-source",
   };
   if (url !== undefined) record.url = url;
@@ -151,12 +165,21 @@ function sourceOf(
   return record;
 }
 
+/** The bundle with extra notes after the converter's own, as an import's other facts are kept. */
+export function withNotes(bundle: Bundle, notes: readonly string[]): Bundle {
+  const [implementation, ...rest] = bundle.implementations;
+  if (notes.length === 0 || implementation === undefined) return bundle;
+  const merged = { ...implementation, notes: [...(implementation.notes ?? []), ...notes] };
+  return { ...bundle, implementations: [merged, ...rest] };
+}
+
 /** A parsed schema.org JSON-LD document as a canonical L0 bundle, with private-source provenance. */
 export function fromSchemaOrg(jsonld: unknown, source: SchemaOrgSource): Bundle {
   const recipe = findRecipe(jsonld);
   if (!recipe) throw new Error("no schema.org Recipe found");
-  const name = nameOf(recipe.name) ?? "Untitled recipe";
-  const slug = slugOf(name);
+  const recipeName = nameOf(recipe.name);
+  const name = recipeName ?? UNTITLED;
+  const slug = source.slug ?? idStemOf(recipeName);
   const rawIngredients = ingredientLines(recipe.recipeIngredient);
   if (rawIngredients.length === 0) throw new Error("recipe has no ingredients");
   const steps = instructionTexts(recipe.recipeInstructions);
@@ -182,7 +205,7 @@ export function fromSchemaOrg(jsonld: unknown, source: SchemaOrgSource): Bundle 
     provenance: {
       status: "private-source",
       hadPrimarySource: [{ ref: sourceId }],
-      note: UNPARSED_NOTE,
+      note: source.note ?? UNPARSED_NOTE,
     },
     ...(notes.length === 0 ? {} : { notes }),
     nodes,
