@@ -67,6 +67,10 @@ The Project is a copy of the Tactus project layout.
     - Cooklang adopts explicit edges and typed intermediates;
     - RecipeSage's maintainer wants a graph-based recipe model *and* relaxes the no-AI-code policy;
     - an open-source app ships reusable shared sub-recipes.
+  - **Revisited 2026-12-19 ([#144](https://github.com/richard-berg/honest-onions/issues/144)): confirmed.** No trigger has fired since 2026-10-11:
+    - **Cooklang:** not adopted. [Proposal 0027](https://github.com/cooklang/spec/pull/165) (named intermediate products, so explicit edges, without types) has been an open, unmerged PR since 2026-11-14 ✅. Watch it.
+    - **RecipeSage:** its [README](https://github.com/julianpoy/RecipeSage#contributions-with-ai-content) still refuses any AI-assisted code ✅, and we found no plan there for a graph model.
+    - **Sub-recipes:** nothing new. Read literally, this one was already true when D4 was settled: Mealie has shipped "recipe as ingredient" since [v3.5.0](https://github.com/mealie-recipes/mealie/releases/tag/v3.5.0) (2025-11-14) ✅, Tandoor lets a step be another recipe ✅, and Cooklang references recipes by path. We read the trigger as meaning what none of them has: a dependency on an abstract Product that interchangeable, versioned recipes satisfy.
 - **D5 [settled 2026-10-11, revised the same day] License for each public surface** (ADR-008 table):
   - MIT for the spec and converters;
   - **MPL-2.0 for engines**;
