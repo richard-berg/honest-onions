@@ -29,7 +29,7 @@ export function goldenChanges(changes: readonly { status: string; file: string }
         file.startsWith("fixtures/") ||
         file.startsWith("packages/reference-data/") ||
         // An existing test's assertions; new test files (status A or untracked) are ordinary work.
-        (status !== "A" && status !== "?" && /^packages\/[^/]+\/test\//.test(file)),
+        (status !== "A" && status !== "?" && /^(packages|apps)\/[^/]+\/test\//.test(file)),
     )
     .map(({ status, file }) => `${status} ${file}`);
 }
@@ -88,6 +88,7 @@ if (import.meta.main) {
     ["lint", "pnpm run --silent lint"],
     ["test", "pnpm exec vitest run --reporter=dot"],
     ["fixtures (hon check)", "pnpm run --silent hon check"],
+    ["build (apps)", "pnpm run --silent build"],
     ["format", "pnpm exec prettier --check --log-level warn ."],
     ["action pins", "node scripts/check-action-pins.ts"],
   ];

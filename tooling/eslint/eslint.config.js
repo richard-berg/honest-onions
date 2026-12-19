@@ -10,9 +10,9 @@ import tseslint from "typescript-eslint";
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
 export default tseslint.config(
-  { ignores: ["**/node_modules/", "specs/", "fixtures/", ".pi/extensions/guard/index.ts"] },
+  { ignores: ["**/node_modules/", "**/dist/", "specs/", "fixtures/", ".pi/extensions/guard/index.ts"] },
   {
-    files: ["**/*.ts"],
+    files: ["**/*.{ts,tsx}"],
     extends: [js.configs.recommended, ...tseslint.configs.strictTypeChecked],
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: root },
@@ -41,7 +41,7 @@ export default tseslint.config(
     rules: { "no-console": "off" },
   },
   {
-    files: ["**/test/**", "**/*.test.ts"],
+    files: ["**/test/**", "**/*.test.{ts,tsx}"],
     // Vitest's asymmetric matchers (expect.any, expect.arrayContaining) are typed any.
     rules: { "@typescript-eslint/no-non-null-assertion": "off", "@typescript-eslint/no-unsafe-assignment": "off" },
   },

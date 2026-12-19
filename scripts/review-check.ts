@@ -158,7 +158,7 @@ export function review(input: ReviewInput): Finding[] {
     const golden =
       c.path.startsWith("fixtures/") ||
       c.path.startsWith("packages/reference-data/") ||
-      (/^packages\/[\w-]+\/test\//.test(c.path) && c.from?.startsWith(specDir) !== true && c.status !== "A");
+      (/^(packages|apps)\/[\w-]+\/test\//.test(c.path) && c.from?.startsWith(specDir) !== true && c.status !== "A");
     if (golden)
       flag(
         named.has(c.path),

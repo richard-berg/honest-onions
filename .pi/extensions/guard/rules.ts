@@ -124,7 +124,7 @@ const HARMLESS_REDIRECTS = /\d*>>?\s*&\d|\d*>>?\s*\/dev\/null/g;
  * message, isn't a write (every #140 and #28 build was refused for one, and #28's reworded its message to dodge it).
  */
 const QUOTED = /<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\2(?=\n|$)|'[^']*'|"(?:[^"\\]|\\.)*"/g;
-const TEST_PATHS = /packages\/[\w-]+\/test\/[\w./-]+\.ts/g;
+const TEST_PATHS = /(?:packages|apps)\/[\w-]+\/test\/[\w./-]+\.tsx?/g;
 
 export function isOperatorPath(path: string): boolean {
   const base = path.split("/").pop() ?? path;
@@ -133,7 +133,7 @@ export function isOperatorPath(path: string): boolean {
 }
 
 /** An existing test file: its assertions are the golden contract too. New test files are ordinary work. */
-const isTestFile = (path: string) => /^packages\/[\w-]+\/test\//.test(path);
+const isTestFile = (path: string) => /^(?:packages|apps)\/[\w-]+\/test\//.test(path);
 
 /**
  * Decides one tool call. `isLanded(path)` says whether the file exists on origin/main.

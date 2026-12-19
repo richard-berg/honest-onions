@@ -44,6 +44,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm test
+      - run: pnpm build
 
   fixtures:
     runs-on: ubuntu-latest
