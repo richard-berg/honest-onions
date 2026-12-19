@@ -1,9 +1,12 @@
-/** The whole client until the web shell (#150) replaces this placeholder. */
-export function App() {
+import { RouterProvider, type RouterProviderProps } from "react-router";
+import type { ApiClient } from "./api/client.ts";
+import { ApiContext } from "./api/context.ts";
+
+/** The client, given its API client and router, so a test can supply a fake API and a memory router. */
+export function App({ api, router }: { api: ApiClient; router: RouterProviderProps["router"] }) {
   return (
-    <main>
-      <h1>Honest Onions</h1>
-      <p>Recipes as code. The app is being built.</p>
-    </main>
+    <ApiContext value={api}>
+      <RouterProvider router={router} />
+    </ApiContext>
   );
 }

@@ -1,0 +1,12 @@
+{
+  "name": "@honestonions/openapi-client",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Generates the web client's API types from the OpenAPI document. It has its own TypeScript 5 because openapi-typescript needs the compiler API that TypeScript 7 lacks.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^5.9.3"
+  }
+}

@@ -21,6 +21,8 @@ export interface AppDeps {
   readonly auth?: Auth;
   /** The database, when the app has one; with `auth`, it enables the household routes. */
   readonly db?: NodePgDatabase;
+  /** The built web client's folder (`apps/web/dist`), when this process also serves it. */
+  readonly webRoot?: string;
 }
 
 /** The Hono environment of every route. */
