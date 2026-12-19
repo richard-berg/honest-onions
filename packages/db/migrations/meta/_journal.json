@@ -15,6 +15,13 @@
       "when": 1797721101801,
       "tag": "0001_job_enqueue",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797721413979,
+      "tag": "0002_auth_and_llm",
+      "breakpoints": true
     }
   ]
 }
