@@ -31,7 +31,8 @@ These instructions are the same for every session. Follow them exactly. When som
 | `pnpm exec vitest run <file> -t "<name>"` | A fast loop on one test. |
 | `pnpm --filter @honestonions/api start` | The API on `PORT` (default 8080). |
 | `pnpm --filter @honestonions/web dev` | The web client's dev server; it proxies `/api` to the API. |
-| `pnpm build` | Builds the apps (`pnpm verify` runs it too). |
+| `pnpm build` | Builds the apps through Turborepo (`pnpm verify` runs it too). |
+| `pnpm --filter @honestonions/db db:generate` | A new migration from `packages/db/src/schema` (add `--custom` for hand-written SQL). |
 | `pnpm hon check` | Validates every fixture (schema, canonical form, graph, equipment, recipe lint). |
 | `pnpm hon show \| expand \| review \| deps \| schedule …` | Inspect a recipe; `pnpm hon help` lists the options. |
 
@@ -77,6 +78,7 @@ Read `.agents/skills/honest-onions-domain/SKILL.md` before touching any code. Ev
 | `packages/recipe-schema` (MIT) | Zod schemas, quantity grammar, units, rationals, strict JSON, canonical form, content ids |
 | `packages/engines` (MPL-2.0) | `src/core`, `scale`, `schedule`, `lint`, `render` (subpath exports), and `src/cli.ts` (`pnpm hon`) |
 | `packages/reference-data` (CC0) | Equipment types and sample kitchens, as JSON |
+| `packages/db` (AGPL-3.0) | Drizzle + Postgres: tables in `src/schema`, migrations, `withNamespace()` and `tenantPolicy()` (row-level security), graphile-worker jobs. Tests get Postgres from `startTestServer()` (`@honestonions/db/testing`, no Docker); copy `test/database.test.ts` |
 | `apps/api` (AGPL-3.0) | Hono + zod-openapi: `createApp(deps)` in `src/app.ts`, problem+json in `src/problems.ts`, one file per route group in `src/routes/` (copy `health.ts`); `test/app.test.ts` is the test pattern |
 | `apps/web` (AGPL-3.0) | React + Vite SPA (`src/app.tsx`); tests in `test/*.test.tsx` |
 | `fixtures/recipes/` | Golden fixtures: the contract the engines are tested against |

@@ -1,0 +1,25 @@
+{
+  "name": "@honestonions/db",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Honest Onions database: Postgres with Drizzle, row-level security, and graphile-worker.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "db:generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "graphile-worker": "^0.18.1",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "embedded-postgres": "18.7.0-beta.19"
+  }
+}

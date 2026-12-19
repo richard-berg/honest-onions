@@ -8,3 +8,5 @@ packages/reference-data/
 eslint-suppressions.json
 # Fixtures a brief carries for the builder to move into fixtures/ (hand-laid-out, like fixtures/).
 specs/**/*.json
+# Written by Drizzle Kit.
+packages/db/migrations/meta/
