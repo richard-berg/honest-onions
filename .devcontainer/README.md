@@ -51,6 +51,21 @@ docker volume rm honest-onions-agent-workspace
 
 Don't `/login` inside the container: a saved key (`~/.pi/agent/auth.json`) takes precedence over `OPENROUTER_API_KEY`, and usage would land on that key instead. Pi on the host keeps its own `/login` key for ad-hoc work.
 
+## Driving M0 (roadmap D7)
+An autonomous Claude Code session, the **driver**, works through the M0 issues without you: it briefs Agent issues and runs Pi on them (`pnpm pi:runs`), builds the Pair issues itself, merges green PRs (`pnpm agent:merge` and its own), and runs the sampled reviews. Each iteration is a fresh `claude -p "/drive"` session (`.claude/skills/drive`), so context never fills up.
+
+**Once:** rebuild the container (it installs Claude Code and adds the `honest-onions-claude-home` volume), then run `claude` in a container terminal and `/login` with your Claude account. The login lives on the volume, so it survives rebuilds.
+
+**Run it** in a VS Code terminal attached to the container (git and gh borrow VS Code's forwarded credentials, so the window must stay open):
+```
+pnpm drive                          # DRIVE_MODEL=sonnet pnpm drive to spend less per iteration
+touch ~/.claude/drive-logs/STOP     # stop after the current iteration
+```
+- Logs: `~/.claude/drive-logs/drive.log` (one line per iteration) and one `.jsonl` transcript per iteration.
+- It runs with permissions bypassed: the container is the sandbox, and `scripts/driver-guard.ts` refuses pushes to `main`, force-pushes, operator-only `gh` calls, and other repositories. Your general `gh` token still reaches your other repos for reads.
+- **What it asks you:** issues labeled `needs-operator` (`gh issue list --label needs-operator`), each with a question, options, and a recommendation, plus the Operator-executor issues (`pwsh scripts/agent-queue.ps1 -Executor Operator`). It never waits on them; it works on something else.
+- When your usage limit is reached it sleeps an hour and tries again; when nothing is workable it sleeps 30 minutes.
+
 ## Model setup (first run, inside the container)
 
 Pi is a **managed install** (pi.dev's installer: the latest release, with its dependencies pinned), on the `honest-onions-pi-home` volume. The first create installs it; after that, upgrade with `pi update`, and the upgrade survives rebuilds. The guard extension's API was checked against 1.6.1 and 1.7.0. After an upgrade, check that the guard still refuses a harmless command, such as `cat fixtures/recipes/plated.json`. A one-shot run does it without saving a session:

@@ -153,7 +153,16 @@ function runPi(
     ];
     const child = spawn("pi", args, {
       cwd: a.dir,
-      env: { ...process.env, HON_BRIEF_FILE: briefFile },
+      // Pi's commits are agent builds whoever runs this: the driver (scripts/drive.sh) exports its own git
+      // identity, and agent:merge counts builds by this email for the review cadence.
+      env: {
+        ...process.env,
+        HON_BRIEF_FILE: briefFile,
+        GIT_AUTHOR_NAME: "Honest Onions agent (Pi)",
+        GIT_AUTHOR_EMAIL: "agent@users.noreply.github.com",
+        GIT_COMMITTER_NAME: "Honest Onions agent (Pi)",
+        GIT_COMMITTER_EMAIL: "agent@users.noreply.github.com",
+      },
       stdio: ["ignore", "pipe", "pipe"],
       timeout: timeoutMin * 60_000,
     });

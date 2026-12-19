@@ -6,6 +6,8 @@
 #   -Blocked                      also lists Ready agent issues that still have open blockers.
 #   -Briefed                      lists only issues labeled agent-brief (safe for cheap models; AGENTS.md).
 #   -Json                         emits JSON instead of a table.
+#   -Executor <name>              Agent (default), Pair, Operator, or Any; the driver lists its own work with Pair.
+#   -Status <name>                Ready (default); the driver finds Backlog issues to promote with -Status Backlog.
 [CmdletBinding(PositionalBinding = $false)]
 param(
     [string]$Owner = 'richard-berg',
@@ -15,7 +17,9 @@ param(
     [string]$SetStatus,
     [switch]$Blocked,
     [switch]$Briefed,
-    [switch]$Json
+    [switch]$Json,
+    [string]$Executor = 'Agent',
+    [string]$Status = 'Ready'
 )
 $ErrorActionPreference = 'Stop'
 
@@ -93,7 +97,7 @@ do {
 $ready = @{}
 foreach ($it in $items) {
     $n = [int]$it.content.number
-    if ($it.content.state -eq 'OPEN' -and $it.status.name -eq 'Ready' -and $it.executor.name -eq 'Agent' -and $issues[$n]) {
+    if ($it.content.state -eq 'OPEN' -and $it.status.name -eq $Status -and ($Executor -eq 'Any' -or $it.executor.name -eq $Executor) -and $issues[$n]) {
         $ready[$n] = $it
     }
 }
