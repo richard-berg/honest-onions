@@ -37,26 +37,21 @@ function typeList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
+/** Every Recipe in the document, its arrays, its `@graph`, or a wrapper property, in document order. */
+export function findRecipes(value: unknown): Record<string, unknown>[] {
+  if (Array.isArray(value)) return value.flatMap((item) => findRecipes(item));
+  if (!isRecord(value)) return [];
+  if (typeList(value["@type"]).includes("Recipe")) return [value];
+  return Object.values(value).flatMap((item) => findRecipes(item));
+}
+
 /** The first Recipe in the document, its arrays, or its `@graph`. */
 function findRecipe(value: unknown): Record<string, unknown> | undefined {
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      const found = findRecipe(item);
-      if (found) return found;
-    }
-    return undefined;
-  }
-  if (!isRecord(value)) return undefined;
-  if (typeList(value["@type"]).includes("Recipe")) return value;
-  for (const item of Object.values(value)) {
-    const found = findRecipe(item);
-    if (found) return found;
-  }
-  return undefined;
+  return findRecipes(value)[0];
 }
 
 /** A name from a string, an object's `name`, or the first named item of an array. */
-function nameOf(value: unknown): string | undefined {
+export function nameOf(value: unknown): string | undefined {
   if (typeof value === "string") {
     const name = cleanText(value);
     return name === "" ? undefined : name;
