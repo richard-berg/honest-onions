@@ -80,6 +80,7 @@ export function createAuth(options: { db: NodePgDatabase; secret: string; baseUR
     secret,
     baseURL,
     emailAndPassword: { enabled: true },
+    session: { expiresIn: 60 * 60 * 24 * 90 },
     user: {
       validateUserInfo: async (_data, context) => {
         const token = inviteOf(context);
