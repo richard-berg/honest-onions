@@ -87,7 +87,7 @@ The Project is a copy of the Tactus project layout.
 - **D7 [settled 2026-12-19] Start M0 now, autonomously:**
   - M0 starts now instead of after the Tactus cutover, in parallel with Tactus. Every M0 epic stays in scope, including the editor (#100) and the sync protocol (#97).
   - A Claude Code session in the devcontainer drives the work (`.claude/skills/drive`): it briefs issues, runs the cheap builders, builds the strong-model ("Pair") tasks itself, and merges green PRs. It stops for the operator only for a real decision (product direction, spend, accounts and credentials, reversing a *Settled* doc) or an intractable problem.
-  - Hosting: Cloud Run and Cloud SQL, as in Tactus (its ADR-014); a home server is the fallback.
+  - Hosting: Cloud Run, as in Tactus (its ADR-014), in its own GCP project under the billing account Tactus will share; Postgres on Neon's free plan, as Tactus's testbed plans, until usage outgrows it. A home server is the fallback. The OpenTofu is written to be copied into Tactus.
   - The conversion model is chosen by an eval on a gold set from the operator's Paprika library (#99), not up front.
   - Format work that changes stored hashes (#15, #18) lands before the app stores Versions.
 - **Backlog moved to GitHub [2026-10-23]:** the R/H task lists in this file became issues in the Project. Concrete todos no longer live in the docs.
