@@ -121,6 +121,13 @@ test("the golden contract needs a yes: fixtures, reference data, and existing te
   expect(bash(`rm ${LANDED_TEST}`)).toBe("ask");
 });
 
+test("an app's existing tests are golden too", () => {
+  const landed = (path: string) => path === "apps/web/test/app.test.tsx";
+  expect(decide({ toolName: "write", path: "apps/web/test/app.test.tsx" }, landed).action).toBe("ask");
+  expect(decide({ toolName: "bash", command: "rm apps/web/test/app.test.tsx" }, landed).action).toBe("ask");
+  expect(decide({ toolName: "write", path: "apps/web/test/new.test.tsx" }, landed).action).toBe("allow");
+});
+
 test("big fixtures are read in ranges, not whole", () => {
   expect(read("fixtures/recipes/plated.json")).toBe("block");
   expect(read("fixtures/recipes/plated.json", 2000)).toBe("block");

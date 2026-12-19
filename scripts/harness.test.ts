@@ -19,7 +19,7 @@ test("AGENTS.md lists exactly the paths the guard protects", () => {
     .filter((line) => line.startsWith("- "))
     .flatMap((line) => [...line.matchAll(/`([^`]+)`/g)].map((m) => m[1] ?? ""))
     // Existing tests are protected by a rule (landed on origin/main), not by a path.
-    .filter((p) => p !== "packages/*/test/");
+    .filter((p) => p !== "packages/*/test/" && p !== "apps/*/test/");
   expect([...listed].sort()).toEqual([...OPERATOR_PATHS].sort());
 });
 

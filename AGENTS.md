@@ -1,6 +1,6 @@
 # Honest Onions: agent instructions
 
-Honest Onions (`hon` in code, `@honestonions/*` on npm, honestonions.org) is a FOSS (AGPL) recipe app built on **recipes as code**: recipes are versioned, composable, typed DAGs. A parent depends on an abstract **Product** ("whipped cream, soft peaks"), and interchangeable **Implementations** (recipes) produce it. Today the repo holds design docs, golden fixtures, and pure-engine prototypes in a pnpm workspace (TypeScript 7, Vitest). Status and phases: `README.md` and `docs/roadmap.md`.
+Honest Onions (`hon` in code, `@honestonions/*` on npm, honestonions.org) is a FOSS (AGPL) recipe app built on **recipes as code**: recipes are versioned, composable, typed DAGs. A parent depends on an abstract **Product** ("whipped cream, soft peaks"), and interchangeable **Implementations** (recipes) produce it. Today the repo holds design docs, golden fixtures, and pure-engine prototypes, and the start of the app (`apps/`) in a pnpm workspace (TypeScript 7, Vitest). Status and phases: `README.md` and `docs/roadmap.md`.
 
 These instructions are the same for every session. Follow them exactly. When something here conflicts with an issue, this file wins; stop and say so.
 
@@ -29,6 +29,9 @@ These instructions are the same for every session. Follow them exactly. When som
 | `pnpm verify` | **The** check. It formats your changed files, then runs typecheck, lint, tests, `hon check`, and the format check, printing only failures. It lists changed golden files first. Run it after every step. |
 | `pnpm verify --all` | Exactly what CI runs, writing nothing. Run it before you push. |
 | `pnpm exec vitest run <file> -t "<name>"` | A fast loop on one test. |
+| `pnpm --filter @honestonions/api start` | The API on `PORT` (default 8080). |
+| `pnpm --filter @honestonions/web dev` | The web client's dev server; it proxies `/api` to the API. |
+| `pnpm build` | Builds the apps (`pnpm verify` runs it too). |
 | `pnpm hon check` | Validates every fixture (schema, canonical form, graph, equipment, recipe lint). |
 | `pnpm hon show \| expand \| review \| deps \| schedule …` | Inspect a recipe; `pnpm hon help` lists the options. |
 
@@ -74,6 +77,8 @@ Read `.agents/skills/honest-onions-domain/SKILL.md` before touching any code. Ev
 | `packages/recipe-schema` (MIT) | Zod schemas, quantity grammar, units, rationals, strict JSON, canonical form, content ids |
 | `packages/engines` (MPL-2.0) | `src/core`, `scale`, `schedule`, `lint`, `render` (subpath exports), and `src/cli.ts` (`pnpm hon`) |
 | `packages/reference-data` (CC0) | Equipment types and sample kitchens, as JSON |
+| `apps/api` (AGPL-3.0) | Hono + zod-openapi: `createApp(deps)` in `src/app.ts`, problem+json in `src/problems.ts`, one file per route group in `src/routes/` (copy `health.ts`); `test/app.test.ts` is the test pattern |
+| `apps/web` (AGPL-3.0) | React + Vite SPA (`src/app.tsx`); tests in `test/*.test.tsx` |
 | `fixtures/recipes/` | Golden fixtures: the contract the engines are tested against |
 | `specs/<issue>/` | Tests a strong model wrote for an issue, waiting to be moved into place |
 | `scripts/` | `verify`, the architecture gates, the guard's tests, the queue script |
@@ -96,7 +101,7 @@ Change these only with the operator's explicit yes. Pi's guard asks the operator
 - The harness and gates: `AGENTS.md`, `.agents/`, `.claude/`, `.pi/`, `.devcontainer/`, `.github/`, `scripts/`, `tooling/`, `eslint-suppressions.json`, `vitest.config.ts`, `tsconfig.json`, `tsconfig.base.json`, `.prettierrc.json`, `.prettierignore`, `pnpm-workspace.yaml`
 - Dependencies and licenses, in any package: `package.json`, `LICENSE`, `THIRD_PARTY.md`
 - Design docs: `docs/`
-- The golden contract: `fixtures/`, `packages/reference-data/`, and every existing file in `packages/*/test/`
+- The golden contract: `fixtures/`, `packages/reference-data/`, and every existing file in `packages/*/test/` or `apps/*/test/`
 - The format: `packages/recipe-schema/src/canonical.ts`, `packages/recipe-schema/src/schema.ts`
 
 When the brief lists a doc in its **Docs** line and gives the text, add it, copying the brief's fenced text byte for byte: the guard lets exact brief text through to `docs/`, fixtures, reference data, skills, and existing tests, and asks the operator about anything else. You may also fix nearby lines in that section that your change makes wrong; name each one in self-review.

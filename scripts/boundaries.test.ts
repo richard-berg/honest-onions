@@ -21,14 +21,16 @@ interface Pkg {
   dependencies: string[];
 }
 
-const packages: Pkg[] = readdirSync("packages").map((dir) => {
-  const json = JSON.parse(readFileSync(join("packages", dir, "package.json"), "utf8")) as {
+const WORKSPACE_DIRS = ["apps", "packages"].flatMap((root) => readdirSync(root).map((dir) => `${root}/${dir}`));
+
+const packages: Pkg[] = WORKSPACE_DIRS.map((dir) => {
+  const json = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
     name: string;
     license: string;
     dependencies?: Record<string, string>;
   };
   return {
-    dir: `packages/${dir}`,
+    dir,
     name: json.name,
     license: json.license,
     dependencies: Object.keys(json.dependencies ?? {}),
@@ -38,7 +40,7 @@ const packages: Pkg[] = readdirSync("packages").map((dir) => {
 function tsFiles(dir: string): string[] {
   try {
     return readdirSync(dir, { recursive: true, encoding: "utf8" })
-      .filter((name) => name.endsWith(".ts"))
+      .filter((name) => /\.tsx?$/.test(name))
       .map((name) => `${dir}/${name.split("\\").join("/")}`);
   } catch {
     return []; // a data-only package has no src/
@@ -378,10 +380,9 @@ describe("the checks themselves", () => {
 });
 
 describe("tests are never switched off", () => {
-  const files = [
-    ...readdirSync("packages").flatMap((dir) => tsFiles(`packages/${dir}/test`)),
-    ...tsFiles("scripts"),
-  ].filter((f) => f.endsWith(".test.ts") && f !== "scripts/boundaries.test.ts");
+  const files = [...WORKSPACE_DIRS.flatMap((dir) => tsFiles(`${dir}/test`)), ...tsFiles("scripts")].filter(
+    (f) => /\.test\.tsx?$/.test(f) && f !== "scripts/boundaries.test.ts",
+  );
   test.each(files)("%s has no .only, .skip, .skipIf, .runIf, .todo, or .fails", (file) => {
     expect(switchedOffTestsOf(readFileSync(file, "utf8"))).toEqual([]);
   });
