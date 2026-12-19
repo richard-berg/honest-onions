@@ -21,7 +21,7 @@ tail -f ~/.claude/drive-logs/drive.log      # one line per session
 **A session's final report** (each log line names its transcript; reviews have `-review` in the name):
 
 ```bash
-node -e 'for (const l of require("fs").readFileSync(process.argv[1], "utf8").split("\n")) { try { const j = JSON.parse(l); if (j.type === "result") console.log(j.result); } catch {} }' ~/.claude/drive-logs/<time>.jsonl
+jq -r 'select(.type == "result") | .result' ~/.claude/drive-logs/<time>.jsonl
 ```
 
 ## What needs you
