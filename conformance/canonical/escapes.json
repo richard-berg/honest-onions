@@ -1,0 +1,7 @@
+{
+  "description": "String escapes follow RFC 8785: the short forms for backspace, tab, newline, form feed, and return; lowercase \\u00xx for other controls; only quote and backslash otherwise. Solidus, U+007F, U+2028, and non-ASCII are written literally.",
+  "kind": "value",
+  "input": "{\"s\":\"\\b\\t\\n\\f\\r\\u0000\\u000B\\u001F \\\" \\\\ \\/ \\u007f \\u2028 \\u00bd \\u00b0F \\ud83e\\uddc5\"}",
+  "canonical": "{\"s\":\"\\b\\t\\n\\f\\r\\u0000\\u000b\\u001f \\\" \\\\ /    ½ °F 🧅\"}",
+  "id": "sha-256:f3e40a875a3773b63fba3990e90d028ec6ed80179bf7e52416f01617b0fd8485"
+}

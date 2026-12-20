@@ -1,0 +1,7 @@
+{
+  "description": "A Version's id covers its canonical form: the recipe canonical, an empty `meta` omitted, `parents` in authored order, and the Lock's keys sorted.",
+  "kind": "version",
+  "input": "{\"format\":\"recipe-graph/0-draft\",\"implementation\":{\"id\":\"t\",\"params\":{},\"produces\":[{\"port\":\"out\",\"product\":\"p\"}],\"nodes\":[{\"id\":\"a\",\"kind\":\"op\",\"technique\":\"mix\",\"text\":\"a\"}],\"outputs\":{\"out\":{\"from\":\"a\"}},\"tags\":[\"b\",\"a\"]},\"parents\":[\"sha-256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sha-256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"],\"lock\":{\"z\":\"sha-256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"a\":\"sha-256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"meta\":{}}",
+  "canonical": "{\"format\":\"recipe-graph/0-draft\",\"implementation\":{\"id\":\"t\",\"nodes\":[{\"id\":\"a\",\"kind\":\"op\",\"technique\":\"mix\",\"text\":\"a\"}],\"outputs\":{\"out\":{\"from\":\"a\"}},\"params\":{},\"produces\":[{\"port\":\"out\",\"product\":\"p\"}],\"tags\":[\"a\",\"b\"]},\"lock\":{\"a\":\"sha-256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"z\":\"sha-256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"parents\":[\"sha-256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sha-256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"]}",
+  "id": "sha-256:6a760babf61ca1a94d7a95f5bcdcadae18ce643723f9213025f4d85b31f66148"
+}

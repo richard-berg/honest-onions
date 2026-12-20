@@ -1,0 +1,6 @@
+{
+  "description": "An integer beyond 2^53 - 1 is rejected.",
+  "kind": "value",
+  "input": "{\"n\":9007199254740992}",
+  "reject": "unsafe-integer"
+}

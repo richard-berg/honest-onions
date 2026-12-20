@@ -1,0 +1,6 @@
+{
+  "description": "A number written with a fraction or exponent is rejected even if its value is whole.",
+  "kind": "value",
+  "input": "{\"qty\":1e2}",
+  "reject": "non-integer-number"
+}

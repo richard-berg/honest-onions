@@ -1,0 +1,6 @@
+{
+  "description": "A duplicate element in a set-like array is an error, never dropped.",
+  "kind": "implementation",
+  "input": "{\"id\":\"t\",\"params\":{},\"produces\":[{\"port\":\"out\",\"product\":\"p\"}],\"nodes\":[{\"id\":\"a\",\"kind\":\"op\",\"technique\":\"mix\",\"text\":\"a\"}],\"outputs\":{\"out\":{\"from\":\"a\"}},\"tags\":[\"a\",\"a\"]}",
+  "reject": "duplicate-set-element"
+}

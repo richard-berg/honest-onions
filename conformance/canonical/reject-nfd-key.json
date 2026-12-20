@@ -1,0 +1,6 @@
+{
+  "description": "Keys must be NFC too.",
+  "kind": "value",
+  "input": "{\"cre\\u0300me\":1}",
+  "reject": "not-nfc"
+}

@@ -1,0 +1,6 @@
+{
+  "description": "Duplicate keys are rejected before parsing.",
+  "kind": "value",
+  "input": "{\"a\":1,\"a\":2}",
+  "reject": "duplicate-key"
+}
