@@ -2,6 +2,7 @@
 // belongs to a namespace uses `namespaceId()` and `tenantPolicy()` from ../tenancy.ts, and its migration also
 // FORCEs row-level security.
 export * from "./auth.ts";
+export * from "./conversions.ts";
 export * from "./cooks.ts";
 export * from "./grocery.ts";
 export * from "./household.ts";

@@ -532,7 +532,8 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
   app.get("/api/v1/library", async (c) => {
     const householdId = await householdOf(c, db);
     if (typeof householdId !== "string") return householdId;
-    const held = await listRefs(db, householdId);
+    // A draft waits for the reviewer on `draft/<ref>`, so the library leaves those refs out.
+    const held = (await listRefs(db, householdId)).filter(({ ref }) => !ref.name.startsWith("draft/"));
     return c.json({
       recipes: held.map(({ ref, version, updatedAt }) => ({
         ref: ref.name,
