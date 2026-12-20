@@ -33,6 +33,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 - **Known divergences:** listed in ADR-004, ADR-005, ADR-006 (possibly Python in the import path), ADR-010, ADR-011, ADR-013 (public packages under non-AGPL licenses), and ADR-017 (the agent harness).
   - Tactus is an org-tenant SaaS (`org_id` leads every key). Honest Onions instead has **namespaces** (user, household, org, canonical) plus a **public commons**.
   - Treat a household namespace like a Tactus tenant: RLS plus app checks. Commons reads are public.
+  - **The M0 scaffold** (*Proposed* by the driver, #145, #192): a trimmed copy of Tactus's, with no command layer, clock, redacting logger, or Swagger UI. Tests get Postgres from `embedded-postgres` (MIT, dev-only), not Testcontainers, so neither the devcontainer nor CI needs Docker: one server per test file, and a fresh database per test cloned from a migrated template. `namespace_id` is a `uuid`. Two database roles: `hon_app`, subject to RLS, which enqueues jobs only through `hon_enqueue_job()`, and `hon_migrator`, which owns the schema and runs the worker. Turborepo runs `build` only.
 
 ## ADR-002 Canonical format: our own JSON format, Zod-defined, MIT-licensed (Settled; revised 2026-10-11 after R4a)
 - **Adopt nothing wholesale** (R4a, [schema-adoption](research/schema-adoption.md)).
