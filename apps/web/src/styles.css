@@ -116,6 +116,28 @@ pre {
   font-weight: 700;
 }
 
+/* Timers, read at a glance from across the kitchen: each row is the step, what's left, and Stop. */
+.cook-timer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+}
+
+.cook-timer-step {
+  flex: 1 1 auto;
+}
+
+.cook-timer-status {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.cook-timer-start {
+  min-height: 3rem;
+  margin-top: 0.5rem;
+}
+
 :focus-visible {
   outline: 3px solid Highlight;
   outline-offset: 2px;
