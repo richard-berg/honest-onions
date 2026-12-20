@@ -25,21 +25,24 @@ Do **one unit of work** (the first step below that has work), then end (step 7).
 ## 2. Unstick the waiting
 A Pair issue **In progress** with a `drive/<n>` branch (`git branch --list 'drive/*'`) and no open PR: a session ran out mid-build. Switch to that branch and carry on from its last commit (step 5).
 
-An issue that was **In progress** with no open PR and no commits for a day: its build died. Look at the latest `pnpm pi:runs` summary under `~/.pi/agent/runs/` and treat it as a failed build (step 3).
+An issue that was **In progress** with no open PR, no build running for it, and no commits for a day: its build died. Look at the latest `pnpm pi:runs` summary under `~/.pi/agent/runs/` and treat it as a failed build (step 3).
 
 ## 3. A failed or held build
 A build failed when every attempt stopped or failed `verify` (the `pi:runs` summary under `~/.pi/agent/runs/`, each attempt's `<k>.out`), `agent:merge` held its PR, or its CI stayed red.
-- **First failure:** read the summary, the attempts' final messages, and the HOLD's flags. Answer any SPEC QUESTION with the `fix-spec` skill; otherwise decide whether the brief or the tests were wrong (fix them in a `specs/…` PR) or the builder was (re-run as is, or with `--model` Pro). Then `pnpm pi:runs --clean <n>` and `pnpm pi:runs <n>`. Comment on the issue: "Build round 1 failed: <cause>; <what you changed>."
+- **First failure:** read the summary, the attempts' final messages, and the HOLD's flags. Answer any SPEC QUESTION with the `fix-spec` skill; otherwise decide whether the brief or the tests were wrong (fix them in a `specs/…` PR) or the builder was (re-run as is, or with `--model` Pro). Then `pnpm pi:runs --clean <n>` and start a build (step 4). Comment on the issue: "Build round 1 failed: <cause>; <what you changed>."
 - **Second failure:** don't diagnose it yourself. Label the issue `needs-review` and comment what failed in each round; `drive.sh` runs an Opus review on it next, which fixes the brief, switches the issue to Pair, or files it for the operator.
-- **After the review:** an issue whose latest comment is `Review: rebuild`: `pnpm pi:runs --clean <n>` and `pnpm pi:runs <n>`.
+- **After the review:** an issue whose latest comment is `Review: rebuild`: `pnpm pi:runs --clean <n>` and start a build (step 4).
 - A third failure on the same root cause is intractable: step 6.
 
 ## 4. Brief and build Agent issues (Pi)
+- **Builds run detached; never wait on one.** Start each issue's build on its own, so it outlives this session:
+  `setsid nohup pnpm pi:runs <n> > ~/.pi/agent/runs/launch-<n>.log 2>&1 < /dev/null &`. At most **two** issues build at once: `pgrep -af 'node scripts/pi-runs.ts'` lists the running ones. A building issue is In progress: leave it alone. Its PR lands in step 1 of a later iteration; if it fails, its summary under `~/.pi/agent/runs/` sends it to step 3. While builds run, carry on: brief the next issues, or end the iteration.
+- **First, start what's briefed:** Ready Agent issues labeled `agent-brief` with no open PR and no build running, up to the two-build limit.
 - Take up to 5 issues that are Ready, Executor Agent, unblocked, without `agent-brief`. Brief them with the `harden-spec` skill, Light tier unless it says Full. **The operator's yes is not needed under D7.**
 - **App issues** (`apps/`, `packages/db`): brief one only once the foundation it builds on is on `main` (#145 for the API and database, #150 for the web). Pi can't see a browser, so every visible behavior the issue asks for needs a test through the scaffold's own test setup (API routes through its test client, components through its component tests), and the brief names the existing file whose pattern to copy.
 - If a brief needs a new dependency, add it in the same specs PR (`pnpm add`; check its license against ADR-008 and ADR-016; record borrowed code in `THIRD_PARTY.md`). Pi's guard won't let the builder add one.
 - Land the specs: branch `specs/<n>-<m>`, `pnpm exec prettier --write specs/<n>` (an unformatted spec turns CI red, and the builder's move then shows as an edit: #156), commit with explicit paths, push, `gh pr create`, wait for CI (`gh pr checks <pr> --watch`), merge it, then append the briefs to the issues and label them `agent-brief`.
-- Then build them: `pnpm pi:runs <n> <m> …` (unattended, best of 3, opens a PR per winner). Its PRs land in step 1 of a later iteration.
+- Then start their builds, up to the two-build limit (unattended, best of 3, a PR per winner). The rest start in a later iteration.
 
 ## 5. Build one Pair issue yourself
 - The top Ready, unblocked Pair issue. Set it In progress. Read the issue, the docs it cites, and the code it touches.
@@ -63,6 +66,6 @@ The operator accepts some tech debt for speed, not broken gates. Never weaken a 
 ## 7. End
 Finish with a short report of what you did (issues, PRs, merges, anything filed for the operator), and then **one final line, exactly one of**:
 - `DRIVE: CONTINUE`: there is more workable now.
-- `DRIVE: IDLE`: everything left waits on the operator, on CI, or on a running build.
+- `DRIVE: IDLE`: everything left waits on the operator, on CI, or on a running build. `drive.sh` then waits up to 30 minutes, and starts the next iteration as soon as a running build finishes.
 
 `scripts/drive.sh` reads that line to decide when to start the next iteration.

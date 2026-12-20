@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { goldenChanges, trim } from "./verify.ts";
+import { fingerprint, goldenChanges, runSteps, trim } from "./verify.ts";
 
 test("keeps short output whole", () => {
   expect(trim("a\nb\nc\n", 2)).toBe("a\nb\nc");
@@ -33,4 +33,35 @@ test("golden files are fixtures, reference data, and existing tests; new tests a
     "M packages/engines/test/schedule.test.ts",
     "D packages/engines/test/lint.test.ts",
   ]);
+});
+
+test("runs steps at once and reports them in their own order, with a failure's output", async () => {
+  const slow = `node -e "setTimeout(() => console.log('slow done'), 300)"`;
+  const failing = `node -e "console.error('broken'); process.exit(2)"`;
+  const started = Date.now();
+  const results = await runSteps([
+    ["slow", slow],
+    ["slow too", slow],
+    ["failing", failing],
+  ]);
+  expect(Date.now() - started).toBeLessThan(2_000);
+  expect(results.map((r) => [r.name, r.ok])).toEqual([
+    ["slow", true],
+    ["slow too", true],
+    ["failing", false],
+  ]);
+  expect(results[0]?.output).toContain("slow done");
+  expect(results[2]?.output).toContain("broken");
+});
+
+test("a step that hangs is stopped and says so", async () => {
+  const [result] = await runSteps([["hangs", `node -e "setInterval(() => {}, 1000)"`]], 500);
+  expect(result?.ok).toBe(false);
+  expect(result?.output).toMatch(/^Timed out after/);
+});
+
+test("the fingerprint changes when any part does, including where one part ends", () => {
+  expect(fingerprint(["a", "b"])).toBe(fingerprint(["a", "b"]));
+  expect(fingerprint(["a", "b"])).not.toBe(fingerprint(["a", "c"]));
+  expect(fingerprint(["ab", ""])).not.toBe(fingerprint(["a", "b"]));
 });

@@ -11,7 +11,7 @@ tail -f ~/.claude/drive-logs/drive.log      # one line per session
 | Line | Meaning |
 |---|---|
 | `exit 0, DRIVE: CONTINUE` | Normal; the next iteration starts at once. |
-| `exit 0, DRIVE: IDLE` | Everything left waits on you, on CI, or on a Pi build. It sleeps 30 minutes. |
+| `exit 0, DRIVE: IDLE` | Everything left waits on you, on CI, or on a Pi build. It waits up to 30 minutes, less if a running build finishes first. |
 | `no DRIVE line` | The session crashed or ended early. Read its transcript (below). |
 | `usage limit or throttling; sleeping an hour` | The Claude usage window is used up. Nothing to do. |
 | `review exit …: landed` | An Opus review finished and its PR merged. |
@@ -45,7 +45,9 @@ pwsh scripts/agent-queue.ps1 -Blocked                 # what waits on what
 Pi's builds:
 
 ```bash
+pgrep -af "node scripts/pi-runs.ts"                   # builds running now (the driver starts at most two, detached)
 pgrep -af "pi -p"                                     # attempts running now
+cat ~/.pi/agent/runs/launch-<issue>.log               # a detached build's own output
 ls -t ~/.pi/agent/runs/ | head                        # latest runs
 cat ~/.pi/agent/runs/<issue>-<time>/summary.txt       # the winner, or why none; each attempt's final message is <k>.out
 ```
