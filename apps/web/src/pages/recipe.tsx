@@ -128,6 +128,9 @@ export function RecipePage() {
 
   return (
     <Page title={title}>
+      <p>
+        <Link to={`/recipes/${ref}/edit`}>Edit</Link>
+      </p>
       <Loaded load={view} failure={failureOf}>
         {(data) => (
           <>

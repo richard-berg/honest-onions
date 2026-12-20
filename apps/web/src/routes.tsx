@@ -1,5 +1,6 @@
 import { Navigate, type RouteObject } from "react-router";
 import { CookPage } from "./pages/cook.tsx";
+import { EditPage } from "./pages/edit.tsx";
 import { GroceryPage } from "./pages/grocery.tsx";
 import { ImportPage } from "./pages/import.tsx";
 import { InvitePage } from "./pages/invite.tsx";
@@ -21,6 +22,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <Navigate to="/library" replace /> },
       { path: "library", element: <LibraryPage /> },
       { path: "recipes/:recipeId", element: <RecipePage /> },
+      { path: "recipes/:recipeId/edit", element: <EditPage /> },
       { path: "cooks/:cookId", element: <CookPage /> },
       { path: "grocery", element: <GroceryPage /> },
       { path: "import", element: <ImportPage /> },

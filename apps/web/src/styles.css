@@ -202,6 +202,38 @@ pre {
   font-size: 0.75rem;
 }
 
+/* The editor: each node is its own block, with the check's findings under the boxes they came from. */
+.editor-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.editor-actions button {
+  padding: 0 1rem;
+}
+
+.editor-node {
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid GrayText;
+}
+
+.editor-node textarea {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+}
+
+.editor-product {
+  font-family: ui-monospace, monospace;
+}
+
+/* Findings read as a margin note: quieter than the boxes, since they never block a save. */
+.editor-finding {
+  margin: 0.25rem 0;
+  font-style: italic;
+}
+
 :focus-visible {
   outline: 3px solid Highlight;
   outline-offset: 2px;
