@@ -4,6 +4,15 @@ export interface CorpusStep {
   readonly text: string;
 }
 
+/** A tagged mention in a step (an r-NE entity): `tag` is the corpus's, without its B/I suffix ("F", "Ac"). */
+export interface CorpusEntity {
+  /** What `CorpusEdge` ends name. */
+  readonly id: string;
+  readonly tag: string;
+  readonly text: string;
+  readonly step: number;
+}
+
 /** An annotated dependency between two words, where a corpus has a gold flow graph. */
 export interface CorpusEdge {
   readonly from: string;
@@ -19,6 +28,7 @@ export interface CorpusRecipe {
   readonly url: string | undefined;
   readonly ingredients: readonly string[];
   readonly steps: readonly CorpusStep[];
+  readonly entities: readonly CorpusEntity[];
   readonly edges: readonly CorpusEdge[];
 }
 

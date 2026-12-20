@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { strFromU8, unzipSync } from "fflate";
 import { corpusStats, type CorpusRecipe } from "./corpus.ts";
+import { flowGraph } from "./flow.ts";
 import { indexKey, parseYamakata, parseYamakataIndex } from "./yamakata.ts";
 
 const DATA = fileURLToPath(new URL("../../../research/data/", import.meta.url));
@@ -46,10 +47,18 @@ const recipes: CorpusRecipe[] = [];
 for (const set of ["r-100", "r-200"] as const) {
   const loaded = await yamakata(set);
   await writeFile(`${DATA}normalized/yamakata-${set}.json`, JSON.stringify(loaded));
+  await writeFile(`${DATA}normalized/yamakata-${set}-graphs.json`, JSON.stringify(loaded.map(flowGraph)));
   recipes.push(...loaded);
 }
 const header = "corpus | recipes | ingredient lines | steps | with times | with temperatures";
 const lines = corpusStats(recipes).map((s) =>
   [s.corpus, s.recipes, s.ingredientLines, s.steps, s.recipesWithTimes, s.recipesWithTemperatures].join(" | "),
+);
+const edges = recipes.flatMap((recipe) => flowGraph(recipe).edges);
+const count = (test: (edge: (typeof edges)[number]) => boolean): string => String(edges.filter(test).length);
+lines.push(
+  `gold edges: ${count((e) => e.label === "data" && e.via === undefined)} direct data, ` +
+    `${count((e) => e.via === "eq")} eq, ${count((e) => e.via === "part")} part, ` +
+    `${count((e) => e.via === "set")} set, ${count((e) => e.label === "after")} after`,
 );
 process.stdout.write(`${[header, ...lines].join("\n")}\n`);
