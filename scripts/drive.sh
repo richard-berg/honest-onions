@@ -18,7 +18,7 @@ rm -f "$STOP"
 
 export HO_DRIVER=1
 # The driver's commits are told apart from Pi's; agent:merge counts both toward the review cadence.
-export GIT_AUTHOR_NAME="Honest Onions driver (Claude)" GIT_AUTHOR_EMAIL="driver@users.noreply.github.com"
+export GIT_AUTHOR_NAME="Honest Onions driver (Claude)" GIT_AUTHOR_EMAIL="driver@honestonions.org"
 export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
 
 say() { echo "$(date -u +%FT%TZ) drive: $*" | tee -a "$LOGS/drive.log"; }

@@ -177,7 +177,7 @@
           "technique": "pulse",
           "in": ["cut_in", { "from": "flour", "qty": "remainder" }],
           "uses": ["processor", "bowl"],
-          "text": "Sprinkle on {flour} and pulse until the dough is just barely broken up, about 5 short pulses. Tip it into the large bowl.",
+          "text": "Scatter {flour} over and pulse about 5 times, only until the dough breaks apart. Transfer it to the large bowl.",
           "time": { "attention": "active", "duration": "15-30 s" },
           "provenance": { "spans": ["src-dough-easy step 1"], "authored": ["time.duration"] }
         },
@@ -786,7 +786,7 @@
           "technique": "stir",
           "in": ["dry", "butter"],
           "uses": ["bowl", "fork"],
-          "text": "Add {butter}, stirring and mashing with a fork until the crumbs are evenly moistened.",
+          "text": "Mix in {butter} with a fork, pressing until all the crumbs are damp.",
           "time": { "attention": "active", "duration": "1-2 min", "endpoint": { "sensory": "evenly moistened crumbs" } },
           "provenance": { "spans": ["src-pb-pie crust step 1"], "authored": ["time.duration"] }
         },
@@ -1171,7 +1171,7 @@
           "actor": "food",
           "in": ["top"],
           "uses": ["pie_plate"],
-          "text": "Let the pie cool to room temperature, then slice and serve.",
+          "text": "Cool the pie to room temperature before slicing.",
           "time": { "attention": "passive", "duration": "2-3 h", "endpoint": { "sensory": "room temperature" } },
           "provenance": { "spans": ["src-apple-pecan step 5"], "authored": ["time.duration"] }
         }
@@ -1285,7 +1285,7 @@
           "in": ["steep"],
           "uses": ["pot", "burner", "spatula"],
           "settings": { "burner": "medium-high" },
-          "text": "Raise the heat to medium-high and cook, stirring often, until a spatula dragged across the bottom leaves a trail that closes very slowly.",
+          "text": "Turn the heat to medium-high and stir frequently until a line drawn across the pan bottom with a spatula fills in only slowly.",
           "time": { "attention": "active", "duration": "~10 min", "endpoint": { "sensory": "a trail across the bottom closes very slowly" } },
           "provenance": { "spans": ["src-apple-gooey step 2"] }
         },

@@ -1043,7 +1043,7 @@
           "technique": "simmer",
           "in": ["rinse", "water"],
           "uses": ["stockpot", "burner"],
-          "text": "Put the chickens in a clean pan with just enough cold water to cover them, bring to a simmer, and skim off the scum.",
+          "text": "Return the chickens to a clean pan, barely cover them with cold water, and bring to a simmer, skimming as it rises.",
           "time": { "attention": "intermittent", "duration": "~30 min", "endpoint": { "sensory": "simmering, skimmed" } },
           "provenance": { "spans": ["src-fd-quail § chicken bouillon"], "authored": ["time.duration"] }
         },
@@ -1073,7 +1073,7 @@
           "technique": "strain",
           "in": ["infuse"],
           "uses": ["sieve", "muslin", "container"],
-          "text": "Pass the bouillon through a fine sieve lined with several layers of damp muslin. Refrigerate or freeze until needed.",
+          "text": "Strain the bouillon through a fine sieve lined with a few layers of wet muslin, then chill or freeze it.",
           "time": { "attention": "active", "duration": "~10 min" },
           "out": { "stock": {}, "solids": {} },
           "provenance": { "spans": ["src-fd-quail § chicken bouillon"], "authored": ["time.duration"] }
@@ -1232,7 +1232,7 @@
           "technique": "brown",
           "in": ["grind", "oil", "water"],
           "uses": ["cooker", "burner"],
-          "text": "Heat a little {oil} in a large pressure cooker until very hot and fry the quail until browned, in batches, with more oil as you go; if the pan gets too hot, deglaze with a little water. Lift the quail out and drain it.",
+          "text": "Brown the quail in batches in a little {oil} in a large, very hot pressure cooker, adding oil as needed and a splash of water if the base starts to burn. Remove and drain the quail.",
           "time": { "attention": "intermittent", "duration": "~20 min", "endpoint": { "sensory": "browned" } },
           "provenance": { "spans": ["src-fd-quail § quail jelly"], "authored": ["time.duration"] }
         },
@@ -1254,7 +1254,7 @@
           "technique": "pressure-cook",
           "in": ["caramelize", "brown", "bouillon", "peppercorns", "water"],
           "uses": ["cooker", "burner"],
-          "text": "Return the quail, cover with {bouillon} (topping up with water if needed), and add {peppercorns}. Seal, bring to full pressure, and cook for 2 hours.",
+          "text": "Put the quail back with {peppercorns} and enough {bouillon} to cover, adding water if short. Lock the lid and cook at full pressure for 2 hours.",
           "time": { "attention": "passive", "duration": "2 h" },
           "provenance": { "spans": ["src-fd-quail § quail jelly"] }
         },
@@ -1274,7 +1274,7 @@
           "technique": "strain",
           "in": ["cool"],
           "uses": ["sieve", "muslin", "container"],
-          "text": "Skim off the fat and pass the stock through a fine sieve lined with a double layer of damp muslin.",
+          "text": "Skim the fat, then strain the stock through two layers of wet muslin in a fine sieve.",
           "time": { "attention": "active", "duration": "~15 min" },
           "out": { "stock": {}, "solids": {} },
           "provenance": { "spans": ["src-fd-quail § quail jelly"], "authored": ["time.duration"] }
@@ -1314,7 +1314,7 @@
           "technique": "thaw",
           "in": ["freeze.stock", "warm_water"],
           "uses": ["tray", "perforated", "catch", "fridge"],
-          "text": "Dip the tray briefly in warm water and turn the block out onto a muslin-lined perforated tray set over a large container. Let it thaw very slowly in the fridge for 24 to 36 hours; what drips through should be completely clear.",
+          "text": "Loosen the frozen block in warm water and unmold it onto a perforated tray lined with muslin, over a large container. Thaw it in the fridge for 24 to 36 hours; the liquid that collects should be perfectly clear.",
           "time": { "attention": "passive", "duration": "24-36 h", "endpoint": { "sensory": "completely clear" } },
           "out": { "stock": {}, "residue": {} },
           "provenance": { "spans": ["src-fd-quail § quail jelly"] }
@@ -1378,7 +1378,7 @@
           "technique": "soak",
           "in": ["gelatin", "soak_water"],
           "uses": ["bowl"],
-          "text": "Soften {gelatin} in cold water, then squeeze it as dry as you can.",
+          "text": "Bloom {gelatin} in cold water and wring out the excess.",
           "time": { "attention": "passive", "duration": "~5 min" },
           "provenance": { "spans": ["src-fd-quail § quail jelly"], "authored": ["time.duration"] }
         },
@@ -1398,7 +1398,7 @@
           "technique": "whisk",
           "in": ["melt", { "from": "finish.stock", "qty": "remainder" }],
           "uses": ["whisk"],
-          "text": "Whisk it into the rest of the stock and refrigerate until needed.",
+          "text": "Stir it into the remaining stock and chill.",
           "time": { "attention": "active", "duration": "~1 min" },
           "provenance": { "spans": ["src-fd-quail § quail jelly"], "authored": ["time.duration"] }
         }
@@ -1568,7 +1568,7 @@
           "in": ["wine"],
           "after": ["saute"],
           "uses": ["pan", "burner"],
-          "text": "Deglaze the pan with {wine}, bring to a simmer, flame off the alcohol, and reduce by half.",
+          "text": "Add {wine} to the hot pan, scraping up the browned bits; simmer, ignite it to burn off the alcohol, and boil down to half.",
           "time": { "attention": "intermittent", "duration": "~15 min", "endpoint": { "sensory": "reduced by half" } },
           "provenance": { "spans": ["src-fd-quail § langoustine cream"], "authored": ["time.duration"] }
         },
@@ -1659,7 +1659,7 @@
           "technique": "soak",
           "in": ["gelatin", "soak_water"],
           "uses": ["gel_bowl"],
-          "text": "Meanwhile, soften {gelatin} in cold water, then squeeze it as dry as you can.",
+          "text": "Meanwhile, bloom {gelatin} in cold water and wring out the excess.",
           "time": { "attention": "passive", "duration": "~5 min" },
           "provenance": { "spans": ["src-fd-quail § langoustine cream"], "authored": ["time.duration"] }
         },
@@ -1788,7 +1788,7 @@
           "technique": "freeze",
           "in": ["puree_again"],
           "uses": ["freezer"],
-          "text": "Pour into Pacojet beakers and freeze until completely solid.",
+          "text": "Fill Pacojet beakers and freeze them hard.",
           "time": { "attention": "passive", "duration": "~12 h", "endpoint": { "sensory": "frozen solid" } },
           "provenance": { "spans": ["src-fd-quail § pea mousse"], "authored": ["time.duration"] }
         },
@@ -2106,7 +2106,7 @@
           "in": ["sieve", "bain_marie"],
           "uses": ["oven", "bain", "terrine", "thermometer"],
           "settings": { "oven": "100 Cel" },
-          "text": "Set the terrine in the bain-marie. After 15 minutes, start checking the center; take it out when it reaches 62 to 64 °C.",
+          "text": "Cook the terrine in the bain-marie, probing the center from 15 minutes on, and remove it at 62 to 64 °C.",
           "time": { "attention": "intermittent", "duration": "15-60 min", "endpoint": { "measurable": "62-64 Cel" } },
           "provenance": {
             "spans": ["src-fd-quail § foie gras parfait"],
@@ -2374,7 +2374,7 @@
           "technique": "strain",
           "in": ["blend", "salt", "pepper"],
           "uses": ["sieve", "container"],
-          "text": "Season with {salt} and {pepper}, pass through a fine sieve into a clean container, and refrigerate until needed.",
+          "text": "Add {salt} and {pepper}, then sieve into a clean container and chill.",
           "time": { "attention": "active", "duration": "~3 min" },
           "provenance": { "spans": ["src-fd-quail § truffle and oak butter"], "authored": ["time.duration"] }
         }
@@ -2722,7 +2722,7 @@
           "technique": "chill",
           "in": ["jelly_layer"],
           "uses": ["fridge", "cups"],
-          "text": "Return to the fridge until set but not hard.",
+          "text": "Chill again until just set.",
           "time": { "attention": "passive", "duration": "~1 h", "endpoint": { "sensory": "set, not hard" } },
           "provenance": { "spans": ["src-fd-quail § to serve"], "authored": ["time.duration"] }
         },
@@ -4789,7 +4789,7 @@
           "technique": "deep-fry",
           "in": ["heat_rice_oil", "rice"],
           "uses": ["pot", "burner", "spider"],
-          "text": "Fry {rice} for about 30 seconds, until puffed and golden brown.",
+          "text": "Fry {rice} until it puffs and turns golden, about 30 seconds.",
           "time": { "attention": "active", "duration": "~30 s", "endpoint": { "sensory": "puffed, golden brown" } },
           "out": { "rice": {}, "oil": {} },
           "provenance": { "spans": ["src-alinea-venison § puffed wild rice"] }
@@ -4850,7 +4850,7 @@
           "technique": "deep-fry",
           "in": ["heat_celery_oil", "dredge_celery"],
           "uses": ["pot", "burner", "spider"],
-          "text": "Fry in small batches, turning and separating the slices so they don't stick, about 3 minutes, until very crisp but not browned.",
+          "text": "Fry a few slices at a time, keeping them apart and turning them, about 3 minutes, until fully crisp but still pale.",
           "time": { "attention": "active", "duration": { "per": "~50 g", "batch": "~3 min" }, "endpoint": { "sensory": "very crisp, not browned" } },
           "out": { "chips": {}, "oil": {} },
           "provenance": {
@@ -4906,7 +4906,7 @@
           "technique": "deep-fry",
           "in": ["heat_onion_oil", "dredge_onion"],
           "uses": ["pot2", "burner", "spider"],
-          "text": "Fry in small batches, turning and separating the slices so they don't stick, for 3 minutes, until very crisp but not browned.",
+          "text": "Fry a few slices at a time, keeping them apart and turning them, for 3 minutes, until fully crisp but still pale.",
           "time": { "attention": "active", "duration": { "per": "~50 g", "batch": "3 min" }, "endpoint": { "sensory": "very crisp, not browned" } },
           "out": { "chips": {}, "oil": {} },
           "provenance": { "spans": ["src-alinea-venison § onion chips"], "authored": ["time.duration.per"] }
@@ -4972,7 +4972,7 @@
           "technique": "mix",
           "in": ["combine", "warm_honey", "allspice", "salt", "pepper"],
           "uses": ["big_bowl", "container"],
-          "text": "Pour the honey over the oat mixture and stir to combine thoroughly. Season with {allspice}, {salt}, and {pepper}, and keep in a small container.",
+          "text": "Stir the honey through the oat mixture until evenly coated, season with {allspice}, {salt}, and {pepper}, and store in a small container.",
           "time": { "attention": "active", "duration": "~3 min" },
           "provenance": { "spans": ["src-alinea-venison § savory granola"], "authored": ["time.duration"] }
         }
@@ -5486,7 +5486,7 @@
           "technique": "plate",
           "in": ["rest", "warm_puree", "warm_sauce", "froth", "herbs"],
           "uses": ["plates", "spoon", "rings"],
-          "text": "Spoon celery root purée onto each plate and make a well in it with the spoon; fill the well with cherry sauce. Spoon oat bubbles onto the plate. Unmold a venison disk without disturbing the granola and stand it on its edge, like a wheel, in the bubbles. Garnish with sage leaves and 1 micro chive.",
+          "text": "On each plate, spoon celery root purée, hollow it with the back of the spoon, and fill the hollow with cherry sauce. Add a spoonful of oat bubbles. Unmold a venison disk, keeping its granola crust intact, and stand it upright in the bubbles like a wheel. Finish with sage leaves and 1 micro chive.",
           "time": { "attention": "active", "duration": "~10 min" },
           "storage": [{ "max": "0 s", "note": "the bubbles collapse" }],
           "provenance": { "spans": ["src-alinea-venison § to assemble and serve"], "authored": ["time.duration"] }
@@ -5528,7 +5528,7 @@
           "technique": "heat",
           "in": ["whites", "sugar"],
           "uses": ["double_boiler", "thermometer"],
-          "text": "Cook {whites} with {sugar} in a double boiler until the sugar dissolves and the mixture reaches 160 °F.",
+          "text": "Heat {whites} and {sugar} over a double boiler until the sugar has dissolved and it hits 160 °F.",
           "time": { "attention": "intermittent", "duration": "~10 min", "endpoint": { "measurable": "160 [degF]" } },
           "provenance": { "spans": ["src-wd50-smores § meringue"], "authored": ["time.duration"] }
         },
@@ -5869,7 +5869,7 @@
           "technique": "mix",
           "in": ["cream", "dry"],
           "uses": ["mixer"],
-          "text": "Add the dry ingredients in three additions, scraping down the bowl.",
+          "text": "Mix in the dry ingredients in 3 parts, scraping the bowl between them.",
           "time": { "attention": "active", "duration": "~3 min" },
           "provenance": { "spans": ["src-wd50-smores § graham crackers"], "authored": ["time.duration"] }
         },
@@ -5891,7 +5891,7 @@
           "after": ["preheat"],
           "uses": ["oven", "sheet"],
           "settings": { "oven": "350 [degF]" },
-          "text": "Move the dough to a sheet pan and bake for 10 to 20 minutes, depending on the size of the sheet.",
+          "text": "Bake the dough on a sheet pan for 10 to 20 minutes; a bigger sheet takes longer.",
           "time": { "attention": "passive", "duration": "10-20 min" },
           "provenance": { "spans": ["src-wd50-smores § graham crackers"] }
         },
@@ -5977,7 +5977,7 @@
           "in": ["water", "agar", "glucose"],
           "uses": ["saucepan", "burner", "whisk"],
           "settings": { "burner": "high" },
-          "text": "Whisk {water}, {agar}, and {glucose} together in a medium saucepan and bring to a boil over high heat, whisking constantly; then cook 1 minute more.",
+          "text": "In a medium saucepan, whisk {water}, {agar}, and {glucose} and boil over high heat, whisking all the while, for 1 minute.",
           "time": { "attention": "active", "duration": "~5 min" },
           "provenance": { "spans": ["src-wd50-smores § ganache squares"], "authored": ["time.duration"], "note": "to the boil, then the source's 1 minute" }
         },
@@ -6037,7 +6037,7 @@
           "technique": "pour",
           "in": [{ "from": "strain", "qty": "700 g" }, "prep_tray"],
           "uses": ["tray"],
-          "text": "Pour {strain} onto the tray, tap out any air bubbles, and refrigerate.",
+          "text": "Pour {strain} into the tray, knock out the bubbles, and chill.",
           "time": { "attention": "active", "duration": "~2 min" },
           "provenance": { "spans": ["src-wd50-smores § ganache squares"], "authored": ["time.duration"] }
         },
@@ -6285,7 +6285,7 @@
           "technique": "pipe",
           "in": [{ "from": "whip_fluff", "as_needed": true }],
           "uses": ["piping_bag", "demisphere"],
-          "text": "Pipe the fluff into 15 cups of a 1¼-inch demisphere mold and freeze.",
+          "text": "Fill 15 cavities of a 1¼-inch demisphere mold with the fluff and freeze.",
           "time": { "attention": "active", "duration": "~5 min" },
           "provenance": { "spans": ["src-wd50-smores § meringue ice cream “marshmallows”"], "authored": ["time.duration"] }
         },
@@ -6780,7 +6780,7 @@
           "technique": "spread",
           "in": [{ "from": "meringue", "qty": "15 g per {serving}" }],
           "uses": ["plates", "spatula", "torch"],
-          "text": "With a small offset spatula, spread 2 comet-like schmears of {meringue} on each plate, in opposite directions around the rim, and char them with a blowtorch.",
+          "text": "On each plate, swipe {meringue} into 2 comet-shaped streaks with a small offset spatula, curving opposite ways along the rim, then torch them until charred.",
           "time": { "attention": "active", "duration": "~10 min" },
           "provenance": { "spans": ["src-wd50-smores § s’mores"], "authored": ["time.duration"] }
         },
@@ -7019,7 +7019,7 @@
           "technique": "depressurize",
           "in": ["pressure"],
           "uses": ["cooker"],
-          "text": "Let the cooker cool, or run tepid water over the rim, to depressurize it.",
+          "text": "Release the pressure by letting the cooker cool or by running lukewarm water over its rim.",
           "time": { "attention": "passive", "duration": "~10 min" },
           "provenance": { "spans": ["src-mcah-corn-stock step 7"], "authored": ["time.duration"] }
         },
@@ -7152,7 +7152,7 @@
           "technique": "simmer",
           "in": ["combine"],
           "uses": ["pot", "burner", "spoon"],
-          "text": "Simmer uncovered, stirring often, until as thick and intensely flavored as a rich marinara, about 35 minutes.",
+          "text": "Cook it down uncovered for about 35 minutes, stirring frequently, until it is as thick and concentrated as a good marinara.",
           "time": { "attention": "intermittent", "duration": "~35 min", "endpoint": { "sensory": "thick as a rich marinara" } },
           "provenance": { "spans": ["src-mcah-marinara step 3"] }
         },

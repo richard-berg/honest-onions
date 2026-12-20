@@ -343,7 +343,7 @@
           "settings": { "oven": "350 [degF]" },
           "text": "Put the whole skillet in the oven beside the rice and cook until the thighs reach 170 °F inside.",
           "time": { "attention": "passive", "endpoint": { "measurable": "170 [degF]" } },
-          "provenance": { "spans": ["src-jollof step 11"], "note": "'If you time it right, you can have both the rice and chicken ready at the same time.' The source gives no time for this step." }
+          "provenance": { "spans": ["src-jollof step 11"], "note": "The source suggests timing this so the rice and chicken finish together, but gives no time for this step." }
         },
         {
           "id": "serve",

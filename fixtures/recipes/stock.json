@@ -409,7 +409,7 @@
           "in": ["heat_oil", "onion", "garlic"],
           "uses": ["cooker", "burner"],
           "settings": { "burner": "high" },
-          "text": "Add {onion} and {garlic}; cook over high heat, stirring a couple of times, until well caramelized.",
+          "text": "Add {onion} and {garlic} and brown them deeply over high heat, stirring only occasionally.",
           "time": { "attention": "intermittent", "duration": "10-15 min", "endpoint": { "sensory": "well caramelized" } },
           "provenance": { "spans": ["src-stock-beef step 2"], "authored": ["time.duration"] }
         },
@@ -625,7 +625,7 @@
             "homemade": { "product": "stock-beef", "qty": "1300 g", "measured": "after", "select": { "implementation": "stock-beef-brown-pressure-cooked" } },
             "bought": { "product": "stock-beef", "qty": "13/10 L", "measured": "after", "select": { "buy": {} } }
           },
-          "note": "The source: '0.25 recipe Beef Stock, or 1.3 L store-bought stock'.",
+          "note": "The source allows a quarter batch of Beef Stock or 1.3 L of bought stock.",
           "provenance": {
             "spans": ["src-demi ing 1", "src-demi step 2"],
             "authored": ["options.homemade.qty"],
@@ -892,7 +892,7 @@
             "vegetable-bought": { "product": "stock-vegetable-low-sodium", "qty": "7/2 [cup_us]", "measured": "after", "select": { "buy": {} } },
             "vegetable-homemade": { "product": "stock-vegetable", "qty": "7/2 [cup_us]", "measured": "after", "select": { "implementation": "stock-vegetable-hearty" } }
           },
-          "note": "homemade or store-bought low-sodium chicken or vegetable stock; 28 oz, 820 g",
+          "note": "low-sodium chicken or vegetable stock, made or bought; 28 oz, 820 g",
           "provenance": { "spans": ["src-risotto-corn ing 2"] }
         },
         { "id": "corn", "kind": "input", "product": "corn-on-the-cob", "qty": "6 {ear}", "prep": "shucked", "provenance": { "spans": ["src-risotto-corn ing 3"] } },
@@ -979,7 +979,7 @@
           "technique": "reduce",
           "in": ["toast", "wine"],
           "uses": ["cooker"],
-          "text": "Pour in {wine} and cook until reduced and no raw alcohol taste remains.",
+          "text": "Add {wine} and cook it down until it no longer tastes of raw alcohol.",
           "time": { "attention": "active", "duration": "~2 min", "endpoint": { "sensory": "no raw alcohol smell" } },
           "provenance": { "spans": ["src-risotto-corn step 4"] }
         },
@@ -1128,7 +1128,7 @@
           "in": ["squash"],
           "uses": ["knife", "board"],
           "out": { "chunks": {}, "dice": {} },
-          "text": "Cut about half the squash into 1-inch chunks (about 4 cups) and the rest into 1/4-inch dice.",
+          "text": "Cut roughly half the squash into 1-inch pieces (about 4 cups) and dice the remainder 1/4 inch.",
           "time": { "attention": "active", "duration": "10-15 min" },
           "provenance": { "spans": ["src-risotto-squash step 1"], "authored": ["time.duration"] }
         },
@@ -1715,7 +1715,7 @@
           "uses": ["pot"],
           "text": "Season with more {salt} and {pepper}.",
           "time": { "attention": "active", "duration": "1 min" },
-          "storage": [{ "condition": "fridge", "max": "2 d", "note": "the source: for the best flavor, make the soup a day or two ahead" }],
+          "storage": [{ "condition": "fridge", "max": "2 d", "note": "the source: the soup tastes best made 1 to 2 days ahead" }],
           "provenance": { "spans": ["src-onion-soup step 3", "src-onion-soup headnote"], "authored": ["time.duration"] }
         },
         {
@@ -1750,7 +1750,7 @@
           "technique": "assemble",
           "in": ["season", "toast", "gruyere"],
           "uses": ["crocks", "sheet"],
-          "text": "Set the crocks on the baking sheet and fill each with about 1 3/4 cups of soup. Top each with 1 or 2 toasts, not overlapping, and sprinkle evenly with {gruyere}.",
+          "text": "Put the crocks on the baking sheet and ladle about 1 3/4 cups of soup into each. Cover with 1 or 2 toasts side by side and scatter {gruyere} over.",
           "time": { "attention": "active", "duration": "3-5 min" },
           "provenance": { "spans": ["src-onion-soup step 5"], "authored": ["time.duration"] }
         },
