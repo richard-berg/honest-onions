@@ -1,5 +1,5 @@
-import { useCallback, type SubmitEvent } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { useCallback, useState, type SubmitEvent } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import type { Schemas } from "../api/client.ts";
 import { useApi } from "../api/context.ts";
 import { useLoad } from "../api/useLoad.ts";
@@ -22,6 +22,10 @@ export function RecipePage() {
   const ref = useParams().recipeId ?? "";
   const [searchParams, setSearchParams] = useSearchParams();
   const search = searchParams.toString();
+  const navigate = useNavigate();
+  const [serveAt, setServeAt] = useState("");
+  const [starting, setStarting] = useState(false);
+  const [startMessage, setStartMessage] = useState<string>();
   // The address holds the params and choices, as `name=value` entries the API reads as they are.
   const load = useCallback(
     (signal: AbortSignal) => {
@@ -49,6 +53,46 @@ export function RecipePage() {
     setSearchParams(next);
   };
 
+  /** The address's `name=value` entries under one key, split at the first `=`, as the API reads them. */
+  const entriesOf = (key: string): Record<string, string> =>
+    Object.fromEntries(
+      searchParams.getAll(key).map((entry) => {
+        const at = entry.indexOf("=");
+        return at < 0 ? [entry, ""] : [entry.slice(0, at), entry.slice(at + 1)];
+      }),
+    );
+
+  /**
+   * Starts a Cook of this recipe at the address's scale and choices for the time chosen, then opens focus
+   * mode on it.
+   */
+  const start = async (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    // An empty field can't be read as a time, so there is nothing to start yet.
+    if (serveAt === "") return;
+    setStarting(true);
+    setStartMessage(undefined);
+    try {
+      const { data, response } = await api.POST("/api/v1/cooks", {
+        body: {
+          ref,
+          serveBy: new Date(serveAt).toISOString(),
+          params: entriesOf("param"),
+          choose: entriesOf("choose"),
+        },
+      });
+      if (response.ok && data !== undefined) {
+        void navigate(`/cooks/${data.id}`);
+        return;
+      }
+      setStartMessage("Couldn't start cooking. Try again.");
+    } catch {
+      setStartMessage("Couldn't start cooking. Try again.");
+    } finally {
+      setStarting(false);
+    }
+  };
+
   /** Puts one choice's pick into the address, keeping the scale and the other choices. */
   const pick = (path: string, option: string) => {
     const next = new URLSearchParams(searchParams);
@@ -64,6 +108,30 @@ export function RecipePage() {
       <Loaded load={view} failure={failureOf}>
         {(data) => (
           <>
+            <section>
+              <h2>Cook</h2>
+              <form
+                onSubmit={(event) => {
+                  void start(event);
+                }}
+              >
+                <label>
+                  Serve at
+                  <input
+                    type="datetime-local"
+                    required
+                    value={serveAt}
+                    onChange={(event) => {
+                      setServeAt(event.target.value);
+                    }}
+                  />
+                </label>
+                <button type="submit" disabled={starting}>
+                  Start cooking
+                </button>
+              </form>
+              {startMessage === undefined ? null : <p role="alert">{startMessage}</p>}
+            </section>
             {data.maturity === "L0" ? <p>Imported, not yet converted.</p> : null}
             {data.expanded === null ? null : (
               <section>
