@@ -196,6 +196,9 @@ importers:
       '@honestonions/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@honestonions/engines':
+        specifier: workspace:*
+        version: link:../../packages/engines
       '@honestonions/recipe-schema':
         specifier: workspace:*
         version: link:../../packages/recipe-schema
