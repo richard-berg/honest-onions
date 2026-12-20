@@ -1,8 +1,8 @@
-import { useEffect, type ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 
 /** A screen: its heading, and the document title to match. */
 export function Page({ title, children }: { title: string; children: ReactNode }) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.title = `${title} · Honest Onions`;
   }, [title]);
   return (
