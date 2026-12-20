@@ -109,6 +109,14 @@ export interface Timeline {
   readonly issues: readonly string[];
 }
 
+/** @experimental */
+export interface Progress {
+  /** Seconds relative to serving, like Task.start. */
+  readonly now: number;
+  readonly done: readonly { readonly node: string; readonly start: number; readonly end: number }[];
+  readonly running: readonly { readonly node: string; readonly start: number }[];
+}
+
 const GRID = 300;
 const WINDOW = 1200;
 const CEILING = 0.7;
@@ -1188,12 +1196,17 @@ export function validateTimeline(
   const { ops } = buildOps(exp, lib, opts, stateful, []);
   const forced = new Map<string, number>();
   buildGroups(ops, forced);
+  return validate(ops, placedOf(ops, timeline, stateful), forced, stateful);
+}
+
+/** A timeline's tasks as the scheduler's `Placed`, with each stateful need bound as the task's resources say. */
+function placedOf(ops: Map<string, Op>, timeline: Timeline, stateful: StatefulLanes): Placed[] {
   const holdsOf = (lane: string, item: number) => stateful.get(lane)?.items[item] ?? 1;
-  const placed = timeline.tasks.map((t): Placed => {
+  return timeline.tasks.map((t): Placed => {
     const op = ops.get(t.node);
     // An inferred preheat sets each stateful resource it names, with the item to itself.
     const heat: Heat[] = t.inferred
-      ? Object.entries(t.settings ?? {}).flatMap(([r, state]) => {
+      ? Object.entries(t.settings ?? {}).flatMap(([r, state]): Heat[] => {
           const lane = [...stateful.keys()].find((l) => r === l || r.startsWith(`${l} `));
           if (!lane) return [];
           const item = itemOf(lane, [r]);
@@ -1212,7 +1225,122 @@ export function validateTimeline(
         });
     return { path: t.node, start: t.start, end: t.end, load: t.load, needs: op?.needs ?? [], heat };
   });
-  return validate(ops, placed, forced, stateful);
+}
+
+/**
+ * The timeline re-placed from `progress.now`: done and running steps keep their times, and every other step,
+ * inferred preheats included, keeps its planned duration and starts at the latest of now, its planned start,
+ * the end of what it draws from or comes after, the preheat for the state it needs, and a free cook and
+ * equipment. Control edges are not re-solved: `issues` reports the ones the new times break.
+ * @experimental
+ */
+export function replan(
+  exp: Expansion,
+  lib: Library,
+  timeline: Timeline,
+  progress: Progress,
+  opts: ScheduleOptions = {},
+): Timeline {
+  const stateful = statefulLanes(opts);
+  const { ops } = buildOps(exp, lib, opts, stateful, []);
+  const forced = new Map<string, number>();
+  buildGroups(ops, forced);
+  const planned = new Map(timeline.tasks.map((t) => [t.node, t] as const));
+  const shapes = new Map(placedOf(ops, timeline, stateful).map((p) => [p.path, p] as const));
+  const heated = heatedBy(timeline);
+  const waitsFor = (node: string): readonly string[] => {
+    const op = ops.get(node);
+    const preds = op === undefined ? [] : op.preds.map((e) => e.op).filter((d) => planned.has(d));
+    return [...preds, ...(heated.get(node) ?? [])];
+  };
+  const placed = new Map<string, Placed>();
+  const fix = (node: string, start: number, end: number) => {
+    const shape = shapes.get(node);
+    if (shape !== undefined) placed.set(node, { ...shape, start, end });
+  };
+  for (const d of progress.done) fix(d.node, d.start, d.end);
+  for (const r of progress.running) {
+    const t = planned.get(r.node);
+    // A running step keeps its start and lasts its planned length, unless `now` is already past that.
+    if (t !== undefined && !placed.has(r.node))
+      fix(r.node, r.start, Math.max(progress.now, r.start + (t.end - t.start)));
+  }
+  const pending = timeline.tasks.filter((t) => !placed.has(t.node));
+  while (pending.length) {
+    const ready = pending
+      .filter((t) => waitsFor(t.node).every((d) => placed.has(d)))
+      .sort((a, b) => a.start - b.start || cmpStr(a.node, b.node));
+    const t = ready[0];
+    const shape = t === undefined ? undefined : shapes.get(t.node);
+    if (t === undefined || shape === undefined) throw new Error("replan: the timeline's steps don't come in order");
+    const dur = t.end - t.start;
+    const after = Math.max(
+      progress.now,
+      t.start,
+      ...waitsFor(t.node).flatMap((d) => {
+        const at = placed.get(d);
+        return at === undefined ? [] : [at.end];
+      }),
+    );
+    const start = firstFree([...placed.values()], after, dur, shape);
+    placed.set(t.node, { ...shape, start, end: start + dur });
+    pending.splice(pending.indexOf(t), 1);
+  }
+  const all = timeline.tasks.flatMap((t) => {
+    const p = placed.get(t.node);
+    return p === undefined ? [] : [p];
+  });
+  const ends = new Map(all.map((p) => [p.path, p.end] as const));
+  const issues = validate(ops, all, forced, stateful).map((issue) => {
+    const late = /^(.*): ends after serving$/.exec(issue);
+    const node = late?.[1];
+    const end = node === undefined ? undefined : ends.get(node);
+    return node === undefined || end === undefined ? issue : `${node}: ends ${fmt(end)} after serving`;
+  });
+  const tasks = all
+    .flatMap((p): Task[] => {
+      const t = planned.get(p.path);
+      return t === undefined ? [] : [{ ...t, start: p.start, end: p.end }];
+    })
+    .sort((a, b) => a.start - b.start || a.end - b.end || cmpStr(a.node, b.node));
+  return { mode: timeline.mode, tasks, goals: measure(ops, all), issues: [...new Set(issues)] };
+}
+
+/**
+ * Which inferred preheats each step waits for: the ones at its state on its resource that end by its planned
+ * start, taking the latest, so a run of one state waits for the preheat that heats it.
+ */
+function heatedBy(timeline: Timeline): Map<string, string[]> {
+  const preheats = timeline.tasks.filter((t) => t.inferred);
+  const out = new Map<string, string[]>();
+  for (const t of timeline.tasks) {
+    if (t.inferred) continue;
+    const heads = new Set<string>();
+    for (const [resource, state] of Object.entries(t.settings ?? {})) {
+      const at = preheats.filter((p) => p.settings?.[resource] === state && p.end <= t.start);
+      const last = at.length ? Math.max(...at.map((p) => p.end)) : undefined;
+      for (const p of at) if (p.end === last) heads.add(p.node);
+    }
+    if (heads.size) out.set(t.node, [...heads].sort(cmpStr));
+  }
+  return out;
+}
+
+/** The first time at or after `from` where the cook and the equipment have room for the whole task. */
+function firstFree(
+  placed: readonly Placed[],
+  from: number,
+  dur: number,
+  op: { readonly load: number; readonly needs: readonly Need[] },
+): number {
+  let start = from;
+  for (;;) {
+    const end = start + dur;
+    if (end <= start || free(placed, start, end, op)) return start;
+    const over = placed.filter((x) => x.start < end && x.end > start);
+    if (!over.length) return start;
+    start = Math.max(...over.map((x) => x.end));
+  }
 }
 
 // ---- helpers ----
