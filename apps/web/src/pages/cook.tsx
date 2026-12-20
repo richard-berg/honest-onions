@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 import type { Schemas } from "../api/client.ts";
 import { useApi } from "../api/context.ts";
@@ -11,6 +11,8 @@ import { useWakeLock } from "../ui/useWakeLock.ts";
 
 type Cook = Schemas["Cook"];
 type Step = Schemas["CookStep"];
+type Task = Schemas["CookTask"];
+type Replan = Schemas["CookReplan"];
 type EventType = Schemas["CookEventType"];
 
 /** The part of a recorded event a visit reads: its type, the step it names, and when it happened. */
@@ -37,6 +39,38 @@ function stepStates(steps: readonly Step[], events: readonly Recorded[]): StepSt
   return steps.map((step) => (done.has(step.node) ? "done" : started.has(step.node) ? "running" : "waiting"));
 }
 
+/**
+ * When each running step started, by its node: its earliest `step-start` or `timer-start`, unless a
+ * `step-done` names it. Events on nodes this Cook has no step for are ignored.
+ */
+function runningFrom(events: readonly Recorded[], steps: readonly Step[]): Map<string, number> {
+  const nodes = new Set(steps.map((step) => step.node));
+  const done = new Set(
+    events.filter((event) => event.type === "step-done" && event.node !== null).map((event) => event.node),
+  );
+  const started = new Map<string, number>();
+  for (const event of events) {
+    const node = event.node;
+    if (node === null || !nodes.has(node) || done.has(node)) continue;
+    if (event.type !== "step-start" && event.type !== "timer-start") continue;
+    const at = Date.parse(event.at);
+    const first = started.get(node);
+    if (first === undefined || at < first) started.set(node, at);
+  }
+  return started;
+}
+
+/** How long a step may run before it is overrunning: the longest of its timer range, else its shortest. */
+function overrunAfter(tasks: readonly Task[], node: string): number | undefined {
+  const range = rangeOf(tasks, node);
+  return range === undefined ? undefined : (range.max ?? range.min);
+}
+
+/** A moment as the cook reads it, in their own time zone. */
+function timeOf(when: Date | string): string {
+  return new Date(when).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
 /** One cook's steps, one at a time: what's now, what's running, and what's coming. */
 function Focus({ cook }: { cook: Cook }) {
   useWakeLock();
@@ -45,6 +79,10 @@ function Focus({ cook }: { cook: Cook }) {
   const [events, setEvents] = useState<readonly Recorded[]>(cook.events);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string>();
+  const [replan, setReplan] = useState<Replan>();
+  const [replanFailed, setReplanFailed] = useState(false);
+  // The steps already replanned on their own, so one that overruns asks once, not on every tick.
+  const autoReplanned = useRef(new Set<string>());
 
   const states = stepStates(cook.steps, events);
   const stepsIn = (state: StepState) => cook.steps.filter((_step, index) => states[index] === state);
@@ -77,11 +115,39 @@ function Focus({ cook }: { cook: Cook }) {
     }
   };
 
+  /** Replaces the shown timeline with the one the API replans from what has happened, or says it couldn't. */
+  const askReplan = useCallback(async () => {
+    try {
+      const { data, response } = await api.GET("/api/v1/cooks/{id}/replan", {
+        params: { path: { id: cook.id } },
+      });
+      if (!response.ok || data === undefined) {
+        setReplanFailed(true);
+        return;
+      }
+      setReplan(data);
+      setReplanFailed(false);
+    } catch {
+      setReplanFailed(true);
+    }
+  }, [api, cook.id]);
+
   // A timer runs until it's stopped, whatever the current step is; the page keeps its countdown fresh while
-  // one does.
+  // one does, and also while a step runs, so a step that overruns is noticed.
   const timers = runningTimers(cook.steps, cook.timeline.tasks, events);
-  const now = useNow(timers.length > 0);
+  const now = useNow(timers.length > 0 || running.length > 0);
   useAlarms(timers, now);
+
+  // Replans once each time a running step passes its longest time, so the cook sees the new serve time.
+  useEffect(() => {
+    for (const [node, started] of runningFrom(events, cook.steps)) {
+      const over = overrunAfter(cook.timeline.tasks, node);
+      if (over === undefined || autoReplanned.current.has(node)) continue;
+      if (now - started < over * 1000) continue;
+      autoReplanned.current.add(node);
+      void askReplan();
+    }
+  }, [now, events, cook.steps, cook.timeline.tasks, askReplan]);
   const timed = (step: Step) => rangeOf(cook.timeline.tasks, step.node) !== undefined;
   const offerTimer = (step: Step) => timed(step) && !timers.some((timer) => timer.node === step.node);
   const startTimer = (step: Step) => {
@@ -133,6 +199,15 @@ function Focus({ cook }: { cook: Cook }) {
           </>
         )}
       </section>
+      <button
+        type="button"
+        className="cook-replan"
+        onClick={() => {
+          void askReplan();
+        }}
+      >
+        Replan
+      </button>
       <Timers
         timers={timers}
         now={now}
@@ -184,6 +259,27 @@ function Focus({ cook }: { cook: Cook }) {
           </ul>
         </section>
       )}
+      {replan === undefined ? null : (
+        <section aria-label="Replanned">
+          <h2>Replanned</h2>
+          {replan.moved.length === 0 ? (
+            <p>Still on time: nothing moves.</p>
+          ) : (
+            <>
+              <p>New serve time: {timeOf(replan.serveBy)}</p>
+              <ul>
+                {replan.moved.map((move) => (
+                  <li key={move.node}>
+                    {cook.steps.find((step) => step.node === move.node)?.text ?? move.node} at{" "}
+                    {timeOf(new Date(Date.parse(cook.serveBy) + move.start * 1000))}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
+      {replanFailed ? <p role="alert">Couldn't replan. Try again.</p> : null}
       {message === undefined ? null : <p role="alert">{message}</p>}
     </>
   );

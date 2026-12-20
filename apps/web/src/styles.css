@@ -116,6 +116,12 @@ pre {
   font-weight: 700;
 }
 
+/* Replanning asks the server, so its button is a tap a knuckle can hit, beside the step's own buttons. */
+.cook-replan {
+  min-height: 3rem;
+  margin-top: 1rem;
+}
+
 /* Timers, read at a glance from across the kitchen: each row is the step, what's left, and Stop. */
 .cook-timer {
   display: flex;
