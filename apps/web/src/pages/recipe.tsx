@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import type { Schemas } from "../api/client.ts";
 import { useApi } from "../api/context.ts";
 import { useLoad } from "../api/useLoad.ts";
+import { Convert } from "../ui/convert.tsx";
 import { Loaded } from "../ui/loaded.tsx";
 import { Page } from "../ui/page.tsx";
 import { RecipeGraph } from "../ui/recipe-graph.tsx";
@@ -22,7 +23,10 @@ export function RecipePage() {
   const api = useApi();
   const ref = useParams().recipeId ?? "";
   const [searchParams, setSearchParams] = useSearchParams();
-  const search = searchParams.toString();
+  // Only the scale and choices change what the view asks for: a `conversion` entry in the address must not.
+  const query = new URLSearchParams(
+    [...searchParams].filter(([key]) => key === "param" || key === "choose"),
+  ).toString();
   const navigate = useNavigate();
   const [serveAt, setServeAt] = useState("");
   const [starting, setStarting] = useState(false);
@@ -32,13 +36,13 @@ export function RecipePage() {
   // The address holds the params and choices, as `name=value` entries the API reads as they are.
   const load = useCallback(
     (signal: AbortSignal) => {
-      const asked = new URLSearchParams(search);
+      const sent = new URLSearchParams(query);
       return api.GET("/api/v1/recipes/{ref}/view", {
-        params: { path: { ref }, query: { param: asked.getAll("param"), choose: asked.getAll("choose") } },
+        params: { path: { ref }, query: { param: sent.getAll("param"), choose: sent.getAll("choose") } },
         signal,
       });
     },
-    [api, ref, search],
+    [api, ref, query],
   );
   const view = useLoad(load);
   const title = view.state === "ready" ? view.data.title : "Recipe";
@@ -159,7 +163,10 @@ export function RecipePage() {
               {startMessage === undefined ? null : <p role="alert">{startMessage}</p>}
             </section>
             {data.maturity === "L0" ? (
-              <p>Imported, not yet converted.</p>
+              <>
+                <p>Imported, not yet converted.</p>
+                <Convert ref={ref} />
+              </>
             ) : (
               <section>
                 <h2>Groceries</h2>
