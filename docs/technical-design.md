@@ -112,11 +112,12 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 - **Why:** offline-first needs them on the device, and pure engines are the best target for unsupervised AI agents.
 - **Golden corpus:** `fixtures/recipes/`, hand-authored hard cases (see the R4 close-out epic, [#1](https://github.com/richard-berg/honest-onions/issues/1)).
 
-## ADR-005 Two sync models (Proposed; spike in R6, deferred until before v1.0 offline)
+## ADR-005 Two sync models (recipes Settled by use, 2026-12-20; household state Proposed, spike in R6)
 1. **Recipes and history:**
    - git-like sync of immutable objects: have/want negotiation, then a CAS on refs;
    - a concurrent offline ref move becomes an auto-created branch that the user merges;
-   - no CRDT is needed (*Settled*: no live co-editing).
+   - no CRDT is needed (*Settled*: no live co-editing);
+   - **Built** (#154): `POST /api/v1/sync/fetch` and `/push`, specified in [sync-protocol.md](sync-protocol.md). The client makes the branch on a conflict.
 2. **Mutable household state** (grocery list, pantry, meal plan, Cook progress later):
    - needs near-real-time multi-device sync with field-level merge (G4);
    - **Options:**
