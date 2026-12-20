@@ -80,11 +80,22 @@ function jsonOf(entry: Uint8Array): unknown {
   return JSON.parse(strFromU8(gunzipSync(entry)));
 }
 
+/** The Paprika uid an entry states: a non-blank string, else `undefined`. */
+function uidOf(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() !== "" ? value : undefined;
+}
+
 /** One L0 bundle per recipe in a Paprika `.paprikarecipes` archive, plus the entries it couldn't convert. */
 export function fromPaprika(
   bytes: Uint8Array,
-  source: { readonly retrieved: string },
-): { bundles: Bundle[]; skipped: SkippedRecipe[] } {
+  source: {
+    readonly retrieved: string;
+    /** Id stems an entry must not take, because the household already holds one. */
+    readonly takenStems?: Iterable<string>;
+    /** Paprika uids the household already holds; an entry with one is counted and left out. */
+    readonly skipUids?: Iterable<string>;
+  },
+): { bundles: Bundle[]; uids: (string | undefined)[]; skipped: SkippedRecipe[]; duplicates: number } {
   const archive = unzipSync(bytes);
   const entries = Object.entries(archive)
     .filter(([name]) => name.endsWith(ENTRY))
@@ -92,22 +103,36 @@ export function fromPaprika(
     .map(([, entry]) => entry);
   if (entries.length === 0) throw new Error("no Paprika recipe found");
   const bundles: Bundle[] = [];
+  const uids: (string | undefined)[] = [];
   const skipped: SkippedRecipe[] = [];
-  const taken = new Set<string>();
+  const taken = new Set<string>(source.takenStems ?? []);
+  const skip = new Set<string>(source.skipUids ?? []);
+  let duplicates = 0;
   for (const [index, entry] of entries.entries()) {
     let name: string | undefined;
     try {
       const held = jsonOf(entry);
       if (!isRecord(held)) throw new Error("entry holds no recipe object");
       name = nameOf(held.name);
+      const uid = uidOf(held.uid);
+      if (uid !== undefined && skip.has(uid)) {
+        duplicates += 1;
+        continue;
+      }
       const stem = nextFree(taken, idStemOf(name));
-      const bundle = fromSchemaOrg(forConversion(held), { ...source, via: VIA, note: UNPARSED_NOTE, slug: stem });
+      const bundle = fromSchemaOrg(forConversion(held), {
+        retrieved: source.retrieved,
+        via: VIA,
+        note: UNPARSED_NOTE,
+        slug: stem,
+      });
       taken.add(stem);
       bundles.push(withNotes(bundle, notesOf(held)));
+      uids.push(uid);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       skipped.push({ index, ...(name === undefined ? {} : { name }), reason });
     }
   }
-  return { bundles, skipped };
+  return { bundles, uids, skipped, duplicates };
 }

@@ -3,10 +3,12 @@ import type { Context, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import type { AppDeps, AppEnv } from "./context.ts";
+import { MAX_IMPORT_BYTES } from "./imports.ts";
 import { openApiDocument } from "./openapi.ts";
 import { problem, ProblemSchema, toValidationErrors, type ProblemSlug } from "./problems.ts";
 import { registerHealth } from "./routes/health.ts";
 import { registerHousehold } from "./routes/household.ts";
+import { registerImports } from "./routes/imports.ts";
 import { registerLibrary } from "./routes/library.ts";
 import { registerMe } from "./routes/me.ts";
 import { serveWeb } from "./web.ts";
@@ -43,7 +45,15 @@ export function createApp(deps: AppDeps): OpenAPIHono<AppEnv> {
     await next();
     c.res.headers.set("X-Request-Id", requestId);
   });
-  app.use(bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c: Context<AppEnv>) => problem(c, "payload-too-large") }));
+  // The global limit runs before any route, so an upload's larger limit is a branch here, not a second
+  // middleware inside the route: the first bodyLimit would already have refused the archive.
+  const limit = (maxSize: number) =>
+    bodyLimit({ maxSize, onError: (c: Context<AppEnv>) => problem(c, "payload-too-large") });
+  const smallBody = limit(MAX_BODY_BYTES);
+  const uploadBody = limit(MAX_IMPORT_BYTES);
+  app.use((c, next) =>
+    c.req.method === "POST" && c.req.path === "/api/v1/imports" ? uploadBody(c, next) : smallBody(c, next),
+  );
 
   if (deps.auth !== undefined) {
     const auth = deps.auth;
@@ -62,6 +72,7 @@ export function createApp(deps: AppDeps): OpenAPIHono<AppEnv> {
     if (deps.db !== undefined) {
       registerHousehold(app, deps.db);
       registerLibrary(app, deps.db);
+      registerImports(app, deps.db);
     }
   }
 

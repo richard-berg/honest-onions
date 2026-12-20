@@ -1,8 +1,10 @@
 // The composition root: the only place the environment is read and the real logger is made.
 import { serve } from "@hono/node-server";
+import { startWorker } from "@honestonions/db";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
+import { importTasks } from "./imports.ts";
 import { parsePort } from "./server.ts";
 
 const logger = {
@@ -29,6 +31,16 @@ const auth = createAuth({
 const webRoot = process.env["WEB_DIST"];
 const app = createApp({ logger, auth, db, ...(webRoot === undefined || webRoot === "" ? {} : { webRoot }) });
 
+// The worker logs in as the migrator to own graphile-worker's schema; its tasks still read and write through
+// the app's `db` inside `withNamespace`, so row-level security applies to them too.
+const workerUrl = process.env["WORKER_DATABASE_URL"];
+const worker = workerUrl === undefined || workerUrl === "" ? undefined : await startWorker(workerUrl, importTasks(db));
+if (worker === undefined) {
+  process.stdout.write(
+    `${JSON.stringify({ level: "info", msg: "WORKER_DATABASE_URL is not set: imports will queue and not run" })}\n`,
+  );
+}
+
 const server = serve({ fetch: app.fetch, port: parsePort(process.env["PORT"]) }, ({ port }) => {
   process.stdout.write(`${JSON.stringify({ level: "info", msg: "listening", port })}\n`);
 });
@@ -36,5 +48,6 @@ const server = serve({ fetch: app.fetch, port: parsePort(process.env["PORT"]) },
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
     server.close();
+    if (worker !== undefined) void worker.stop();
   });
 }
