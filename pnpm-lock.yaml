@@ -233,6 +233,9 @@ importers:
       '@dagrejs/dagre':
         specifier: ^3.1.5
         version: 3.1.5
+      '@honestonions/recipe-schema':
+        specifier: workspace:*
+        version: link:../../packages/recipe-schema
       openapi-fetch:
         specifier: ^0.17.0
         version: 0.17.0
