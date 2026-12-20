@@ -2,7 +2,7 @@
 // (`step sentence word token POS tag`) and a `.flow` of labeled edges between them. Its license is unstated
 // and its text is Allrecipes': local use only.
 import { z } from "zod";
-import type { CorpusEdge, CorpusRecipe, CorpusStep } from "./corpus.ts";
+import type { CorpusEdge, CorpusEntity, CorpusRecipe, CorpusStep } from "./corpus.ts";
 
 const indexSchema = z.array(z.object({ title: z.string(), url: z.string(), file: z.string().optional() }));
 
@@ -47,6 +47,26 @@ function nodeId(fields: readonly (string | undefined)[]): string {
   return fields.join("-");
 }
 
+/** The mentions in a `.list`'s rows: each B-tagged word, joined with the I-tagged words after it. */
+function mentions(list: readonly string[][]): CorpusEntity[] {
+  const found: { id: string; tag: string; text: string; step: number }[] = [];
+  let open: (typeof found)[number] | undefined;
+  for (const fields of list) {
+    const [step = "", sentence, position, word = ""] = fields;
+    // The tag is the last column: a few lines carry an extra one before it.
+    const [, tag, bi] = /^(.+)-([BI])$/.exec(fields.at(-1) ?? "") ?? [];
+    if (tag === undefined) {
+      open = undefined;
+    } else if (bi === "I" && open?.tag === tag) {
+      open.text += ` ${word}`;
+    } else {
+      open = { id: nodeId([step, sentence, position]), tag, text: word, step: Number(step) };
+      found.push(open);
+    }
+  }
+  return found;
+}
+
 /** One corpus recipe from its `.list` and `.flow` files. */
 export function parseYamakata(
   source: { corpus: string; id: string; entry: IndexEntry | undefined },
@@ -54,7 +74,8 @@ export function parseYamakata(
   flow: string,
 ): CorpusRecipe {
   const words = new Map<number, string[]>();
-  for (const fields of rows(list)) {
+  const tagged = rows(list);
+  for (const fields of tagged) {
     const [step, , , word] = fields;
     if (step === undefined || word === undefined) throw new Error(`${source.id}: bad list line`);
     const number = Number(step);
@@ -75,6 +96,7 @@ export function parseYamakata(
     title: readable(source.entry?.title ?? source.id),
     ingredients: [],
     steps,
+    entities: mentions(tagged),
     edges,
   };
 }
