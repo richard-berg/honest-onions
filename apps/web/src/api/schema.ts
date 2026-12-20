@@ -160,6 +160,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recipes/{ref}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One recipe, as a cook sees it
+         * @description A recipe's head: the card as written, the expansion at the given params and choices, and its shopping list. `param` and `choose` are repeatable, each `name=value` or `path=option`.
+         */
+        get: operations["viewRecipe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/imports": {
         parameters: {
             query?: never;
@@ -307,6 +327,41 @@ export interface components {
                 id: string;
                 version: components["schemas"]["RecipeVersion"];
             }[];
+        };
+        /** @description A recipe's head: the card, the expansion at chosen params and choices, and the shopping list. */
+        RecipeView: {
+            ref: string;
+            target: string;
+            /** @description The Implementation's name, or its id without one. */
+            title: string;
+            /** @enum {string|null} */
+            maturity: "L0" | "L1" | "L2" | "L3" | null;
+            params: {
+                name: string;
+                /** @description The schema's param kind: state, quantity, or scale. */
+                kind: string;
+                default: string;
+                /** @description The query's value for the param, else its default. */
+                value: string;
+            }[];
+            choices: {
+                path: string;
+                options: string[];
+                option: string;
+                /** @description Who resolved it: parent, cook, preference, or default. */
+                by: string;
+            }[];
+            /** @description The recipe as written. */
+            card: string;
+            /** @description The expansion at the params and choices, or null for L0. */
+            expanded: string | null;
+            shopping: {
+                product: string;
+                name: string;
+                totals: string[];
+                unquantified: string[];
+            }[];
+            issues: string[];
         };
         /** @description A queued import's id. */
         CreatedImport: {
@@ -653,6 +708,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecipeHistory"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    viewRecipe: {
+        parameters: {
+            query?: {
+                param?: string[];
+                choose?: string[];
+            };
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recipe's view. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeView"];
                 };
             };
             /** @description Client error */
