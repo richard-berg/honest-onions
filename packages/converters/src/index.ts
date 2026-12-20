@@ -1,4 +1,4 @@
 export { isoDurationToQuantity } from "./duration.ts";
-export { fromPaprika } from "./paprika.ts";
+export { fromPaprika, nextFree } from "./paprika.ts";
 export { fromRecipeSage, type SkippedRecipe } from "./recipesage.ts";
-export { fromSchemaOrg, type SchemaOrgSource } from "./schema-org.ts";
+export { findRecipes, fromSchemaOrg, idStemOf, nameOf, type SchemaOrgSource } from "./schema-org.ts";
