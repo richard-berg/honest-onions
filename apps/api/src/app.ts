@@ -6,6 +6,7 @@ import type { AppDeps, AppEnv } from "./context.ts";
 import { MAX_IMPORT_BYTES } from "./imports.ts";
 import { openApiDocument } from "./openapi.ts";
 import { problem, ProblemSchema, toValidationErrors, type ProblemSlug } from "./problems.ts";
+import { registerCooks } from "./routes/cooks.ts";
 import { registerHealth } from "./routes/health.ts";
 import { registerHousehold } from "./routes/household.ts";
 import { registerImports } from "./routes/imports.ts";
@@ -72,6 +73,7 @@ export function createApp(deps: AppDeps): OpenAPIHono<AppEnv> {
     if (deps.db !== undefined) {
       registerHousehold(app, deps.db);
       registerLibrary(app, deps.db);
+      registerCooks(app, deps.db);
       registerImports(app, deps.db);
     }
   }

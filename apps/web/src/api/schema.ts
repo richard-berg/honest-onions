@@ -180,6 +180,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a Cook
+         * @description Starts cooking a recipe's current Version at the given params and choices, for a serve-by time.
+         */
+        post: operations["createCook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cooks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One Cook
+         * @description A Cook's recipe, its deadline, its timeline as computed at creation, and the events recorded since.
+         */
+        get: operations["getCook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cooks/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a Cook event
+         * @description Records a step starting or finishing, a timer, a note, or a deviation, at a time or now.
+         */
+        post: operations["addCookEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/imports": {
         parameters: {
             query?: never;
@@ -383,6 +443,123 @@ export interface components {
                 id: string;
                 version: components["schemas"]["RecipeVersion"];
             }[];
+        };
+        /** @description A started Cook's id. */
+        CreatedCook: {
+            id: string;
+        };
+        /** @description A Cook to start: which recipe, for when, and at what params, choices, and mode. */
+        NewCook: {
+            ref: string;
+            /**
+             * Format: date-time
+             * @description When the cook serves, as an ISO date-time.
+             */
+            serveBy: string;
+            /** @description A root param's value as canonical text. */
+            params?: {
+                [key: string]: string;
+            };
+            /** @description The cook's pick among a choice's options, by path. */
+            choose?: {
+                [key: string]: string;
+            };
+            mode?: components["schemas"]["CookMode"];
+        };
+        /**
+         * @description How a Cook works back from its serve-by time.
+         * @enum {string}
+         */
+        CookMode: "jit" | "relaxed";
+        /** @description One Cook: the recipe, its deadline, its timeline, and what happened. */
+        Cook: {
+            id: string;
+            ref: string;
+            /** @description The Version the Cook started from, whatever its ref names now. */
+            version: string;
+            /** @description The stored Version's name, or its id without one. */
+            title: string;
+            params: {
+                [key: string]: string;
+            };
+            choose: {
+                [key: string]: string;
+            };
+            /** @description When the cook serves, as an ISO date-time. */
+            serveBy: string;
+            mode: components["schemas"]["CookMode"];
+            kitchen: string;
+            timeline: components["schemas"]["CookTimeline"];
+            /** @description In time order. */
+            events: components["schemas"]["CookEvent"][];
+        };
+        /** @description A Cook's timeline: its tasks in time order, its goals, and its issues. */
+        CookTimeline: {
+            mode: components["schemas"]["CookMode"];
+            tasks: components["schemas"]["CookTask"][];
+            goals: {
+                F: number;
+                S: number;
+                O: number;
+            };
+            issues: string[];
+        };
+        /** @description One step of a Cook, when it starts and ends, and what it occupies. */
+        CookTask: {
+            /** @description The expanded node path. */
+            node: string;
+            /** @description Seconds relative to serving; before it is negative. */
+            start: number;
+            end: number;
+            /** @description Share of the cook's attention, 0–100. */
+            load: number;
+            /** @description `cook`, and each equipment type the task uses. */
+            resources: string[];
+            range: {
+                min: number;
+                max?: number;
+            };
+            settings?: {
+                [key: string]: string;
+            };
+            /**
+             * @description A preheat or temperature change the scheduler added.
+             * @enum {boolean}
+             */
+            inferred?: true;
+            imputedKeep?: number;
+        };
+        /** @description One thing that happened during a Cook. */
+        CookEvent: {
+            id: string;
+            type: components["schemas"]["CookEventType"];
+            /** @description The task, or an L0 recipe's op, the event names. */
+            node: string | null;
+            text: string | null;
+            /** @description When it happened, as an ISO date-time. */
+            at: string;
+        };
+        /**
+         * @description What a cook recorded.
+         * @enum {string}
+         */
+        CookEventType: "step-start" | "step-done" | "timer-start" | "timer-stop" | "note" | "deviation";
+        /** @description A recorded event's id. */
+        CreatedCookEvent: {
+            id: string;
+        };
+        /** @description A Cook event to record. */
+        NewCookEvent: {
+            type: components["schemas"]["CookEventType"];
+            /** @description The task, or an L0 recipe's op, the event names. */
+            node?: string;
+            /** @description A note's or a deviation's words. */
+            text?: string;
+            /**
+             * Format: date-time
+             * @description When it happened; now when absent.
+             */
+            at?: string;
         };
         /** @description A queued import's id. */
         CreatedImport: {
@@ -781,6 +958,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecipeHistory"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createCook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCook"];
+            };
+        };
+        responses: {
+            /** @description The started Cook. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedCook"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getCook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Cook. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cook"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    addCookEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCookEvent"];
+            };
+        };
+        responses: {
+            /** @description The recorded event. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedCookEvent"];
                 };
             };
             /** @description Client error */

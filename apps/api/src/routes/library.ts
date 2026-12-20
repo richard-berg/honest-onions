@@ -6,7 +6,14 @@ import { schema, withNamespace } from "@honestonions/db";
 import { expand, productName } from "@honestonions/engines/core";
 import { renderExpansion, renderImplementation } from "@honestonions/engines/render";
 import { shoppingList } from "@honestonions/engines/scale";
-import { MaturityLevel, Ref, Version, parseQuantity, versionId } from "@honestonions/recipe-schema";
+import {
+  type Implementation,
+  MaturityLevel,
+  Ref,
+  Version,
+  parseQuantity,
+  versionId,
+} from "@honestonions/recipe-schema";
 import { and, eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Context } from "hono";
@@ -225,6 +232,22 @@ export async function householdOf(c: Context<AppEnv>, db: NodePgDatabase): Promi
   return membership.householdId;
 }
 
+/**
+ * Whether `name` is one of the Implementation's params and `value` is text it takes: any text for a state
+ * param, and a quantity `parseQuantity()` reads for a quantity or scale one.
+ */
+export function paramFits(impl: Implementation, name: string, value: string): boolean {
+  const spec = Object.hasOwn(impl.params, name) ? impl.params[name] : undefined;
+  if (spec === undefined) return false;
+  if (spec.kind !== "quantity" && spec.kind !== "scale") return true;
+  try {
+    parseQuantity(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** When the namespace's ref last moved, or `undefined` when it holds no such ref. */
 async function refUpdatedAt(db: NodePgDatabase, namespaceId: string, name: string): Promise<Date | undefined> {
   const rows = await withNamespace(db, namespaceId, (tx) =>
@@ -358,15 +381,7 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
     if (asked === undefined) return invalid("param");
     const params: Record<string, string> = {};
     for (const { name, value } of asked) {
-      const spec = Object.hasOwn(impl.params, name) ? impl.params[name] : undefined;
-      if (spec === undefined) return invalid("param");
-      if (spec.kind === "quantity" || spec.kind === "scale") {
-        try {
-          parseQuantity(value);
-        } catch {
-          return invalid("param");
-        }
-      }
+      if (!paramFits(impl, name, value)) return invalid("param");
       params[name] = value;
     }
 
