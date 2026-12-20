@@ -1,0 +1,1 @@
+ALTER TABLE "grocery_items" FORCE ROW LEVEL SECURITY;
