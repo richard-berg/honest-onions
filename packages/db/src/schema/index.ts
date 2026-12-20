@@ -4,3 +4,4 @@
 export * from "./auth.ts";
 export * from "./household.ts";
 export * from "./llm.ts";
+export * from "./objects.ts";
