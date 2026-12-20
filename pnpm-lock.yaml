@@ -190,6 +190,9 @@ importers:
       '@anthropic-ai/sdk':
         specifier: ^1.23.0
         version: 1.23.0(zod@4.6.7)
+      '@honestonions/converters':
+        specifier: workspace:*
+        version: link:../../packages/converters
       '@honestonions/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -214,6 +217,10 @@ importers:
       zod:
         specifier: ^4.6.5
         version: 4.6.7
+    devDependencies:
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
 
   apps/web:
     dependencies:
