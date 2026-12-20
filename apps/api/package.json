@@ -18,6 +18,7 @@
     "@honestonions/db": "workspace:*",
     "@honestonions/engines": "workspace:*",
     "@honestonions/recipe-schema": "workspace:*",
+    "@honestonions/reference-data": "workspace:*",
     "@hono/node-server": "^2.1.13",
     "@hono/zod-openapi": "^1.6.4",
     "better-auth": "^1.7.31",
