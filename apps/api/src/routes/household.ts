@@ -62,7 +62,7 @@ export const createHouseholdInvite = createRoute({
 });
 
 /** The caller's household and role, or `undefined` when they are in no household. */
-async function membershipOf(db: NodePgDatabase, userId: string) {
+export async function membershipOf(db: NodePgDatabase, userId: string) {
   const [membership] = await db
     .select({ householdId: schema.member.householdId, role: schema.member.role })
     .from(schema.member)

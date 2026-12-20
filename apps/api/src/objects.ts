@@ -94,6 +94,35 @@ export async function moveRef(
   });
 }
 
+/** One ref the namespace holds, the Version it points at, and when it last moved. */
+export type HeldRef = { ref: Ref; version: Version; updatedAt: Date };
+
+/** Every ref the namespace holds, by name in code-unit order, each with the Version it points at. */
+export async function listRefs(db: NodePgDatabase, namespaceId: string): Promise<HeldRef[]> {
+  const rows = await withNamespace(db, namespaceId, (tx) =>
+    tx
+      .select({
+        name: schema.refs.name,
+        target: schema.refs.target,
+        seq: schema.refs.seq,
+        updatedAt: schema.refs.updatedAt,
+        body: schema.objects.body,
+      })
+      .from(schema.refs)
+      .innerJoin(
+        schema.objects,
+        and(eq(schema.objects.namespaceId, schema.refs.namespaceId), eq(schema.objects.id, schema.refs.target)),
+      )
+      .where(eq(schema.refs.namespaceId, namespaceId))
+      .orderBy(sql`${schema.refs.name} collate "C"`),
+  );
+  return rows.map((row) => ({
+    ref: Ref.parse({ name: row.name, target: row.target, seq: row.seq }),
+    version: Version.parse(row.body),
+    updatedAt: row.updatedAt,
+  }));
+}
+
 /** Reads a ref the namespace holds, or `undefined` when it doesn't. */
 export async function getRef(db: NodePgDatabase, namespaceId: string, name: string): Promise<Ref | undefined> {
   const rows = await withNamespace(db, namespaceId, (tx) =>
