@@ -1,0 +1,119 @@
+import { expand, buildLibrary, graphIssues } from "@honestonions/engines/core";
+import { formatSuggestion, lintImplementation } from "@honestonions/engines/lint";
+import {
+  Bundle,
+  DRAFT_FORMAT,
+  StrictJsonError,
+  canonicalProblems,
+  parseStrictJson,
+  type Implementation,
+} from "@honestonions/recipe-schema";
+import { sourceRef, sourceSpans, type ConversionSource } from "./source.ts";
+
+/** A draft bundle that passed every check (with lint warnings for the reviewer), or what to repair. */
+export type Validation =
+  | { readonly ok: true; readonly bundle: Bundle; readonly warnings: readonly string[] }
+  | { readonly ok: false; readonly problems: readonly string[] };
+
+/** The JSON object in a model's reply: it may wrap it in a code fence or a sentence. */
+export function jsonOf(reply: string): string {
+  const start = reply.indexOf("{");
+  const end = reply.lastIndexOf("}");
+  return start === -1 || end < start ? reply : reply.slice(start, end + 1);
+}
+
+/** Sets the fields the pipeline owns, not the model: format, ids, maturity, and the source. */
+function stamp(value: unknown, source: ConversionSource): unknown {
+  if (typeof value !== "object" || value === null || !("implementations" in value)) return value;
+  const { implementations } = value;
+  if (!Array.isArray(implementations)) return value;
+  return {
+    ...value,
+    format: DRAFT_FORMAT,
+    sources: [
+      {
+        id: sourceRef(source),
+        title: source.title,
+        ...(source.url === undefined ? {} : { url: source.url }),
+        license_status: "private-source",
+      },
+    ],
+    implementations: implementations.map((impl: unknown) =>
+      typeof impl === "object" && impl !== null ? { ...impl, id: source.id, maturity: "L2" } : impl,
+    ),
+  };
+}
+
+/** Every node cites real source spans or says it was inferred (ADR-006). */
+function provenanceProblems(impl: Implementation, source: ConversionSource): string[] {
+  const known = sourceSpans(source);
+  return impl.nodes.flatMap((node) => {
+    const spans = node.provenance?.spans ?? [];
+    const at = `${impl.id}/${node.id}`;
+    const unknown = spans.filter((span) => !known.has(span)).map((span) => `${at}: unknown span "${span}"`);
+    if (spans.length === 0 && node.provenance?.inferred !== true) {
+      return [`${at}: needs provenance.spans, or provenance.inferred true if the source doesn't say it`];
+    }
+    return unknown;
+  });
+}
+
+/** Products that nodes and outputs name but the bundle doesn't define. */
+function productProblems(bundle: Bundle): string[] {
+  const defined = new Set((bundle.products ?? []).map((product) => product.id));
+  const used = bundle.implementations.flatMap((impl) => [
+    ...impl.produces.map((port) => port.product),
+    ...impl.nodes.flatMap((node) => {
+      if (node.kind === "input" || node.kind === "use") return [node.product];
+      if (node.kind !== "choice") return [];
+      return Object.values(node.options).flatMap((option) => [
+        ...(option.product === undefined ? [] : [option.product]),
+        ...("inputs" in option ? (option.inputs ?? []).map((input) => input.product) : []),
+      ]);
+    }),
+  ]);
+  return [...new Set(used)].filter((id) => !defined.has(id)).map((id) => `products: "${id}" is used but not defined`);
+}
+
+/** Checks a model's reply as a one-recipe draft bundle: strict JSON, schema, graph, provenance, lint, expansion. */
+export function validateDraft(reply: string, source: ConversionSource): Validation {
+  let value: unknown;
+  try {
+    value = parseStrictJson(jsonOf(reply));
+  } catch (error) {
+    if (!(error instanceof StrictJsonError)) throw error;
+    return { ok: false, problems: [`JSON: ${error.message}`] };
+  }
+  const stamped = stamp(value, source);
+  const notCanonical = canonicalProblems(stamped);
+  if (notCanonical.length > 0) return { ok: false, problems: notCanonical };
+  const parsed = Bundle.safeParse(stamped);
+  if (!parsed.success) {
+    return { ok: false, problems: parsed.error.issues.map((i) => `${i.path.join("/")}: ${i.message}`) };
+  }
+  const bundle = parsed.data;
+  const [impl, ...others] = bundle.implementations;
+  if (impl === undefined || others.length > 0) {
+    return { ok: false, problems: ["implementations: exactly one Implementation"] };
+  }
+  const library = buildLibrary([bundle]);
+  const problems = [
+    ...library.issues,
+    ...productProblems(bundle),
+    ...graphIssues(impl),
+    ...provenanceProblems(impl, source),
+  ];
+  // Lint and expansion assume a sound graph.
+  if (problems.length > 0) return { ok: false, problems };
+  const findings = lintImplementation(impl, library);
+  const errors = findings.filter((f) => f.severity === "error").map((f) => formatSuggestion(f));
+  if (errors.length > 0) return { ok: false, problems: errors };
+  try {
+    const { issues } = expand(library, impl.id);
+    if (issues.length > 0) return { ok: false, problems: [...issues] };
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    return { ok: false, problems: [`expand: ${error.message}`] };
+  }
+  return { ok: true, bundle, warnings: findings.map((f) => formatSuggestion(f)) };
+}

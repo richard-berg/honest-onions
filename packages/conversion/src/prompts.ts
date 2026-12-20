@@ -1,0 +1,113 @@
+// The staged prompts (ADR-006, after Kumbhakern et al. 2025). Bump PROMPT_VERSION on any change to their
+// text: cached conversions are keyed on it.
+import { EXAMPLE_BUNDLE, EXAMPLE_SOURCE } from "./example.ts";
+import { renderSource, type ConversionSource } from "./source.ts";
+
+export const PROMPT_VERSION = "1";
+
+export interface Message {
+  readonly role: "system" | "user" | "assistant";
+  readonly content: string;
+}
+
+const SYSTEM =
+  "You convert recipes into structured data. Use only what the source says, except where a step is plainly " +
+  "implied. Reply with one JSON object and nothing else.";
+
+const FORMAT = `The reply is {"products": [...], "implementations": [exactly one]}.
+
+Ids are lowercase [a-z0-9_-].
+
+Product: {"id", "name"}. Every product that a node or output names must be listed. If anything is counted in
+{serving}, its Product also needs "conversions": [{"qty": "1 {serving}", "equals": "<quantity>"}].
+
+Quantities are strings: "<number> <unit>". Numbers are integers or reduced fractions ("3/2"), never decimals.
+A range is "5-7 min"; approximate is "~1 min"; two amounts add with " + ". Units are UCUM codes
+([cup_us] [tbs_us] [tsp_us] [foz_us] [oz_av] [lb_av] g kg mL L min h s [degF] Cel [in_i] cm) or named units in
+braces ({clove} {slice} {egg} {can} {pinch} {serving}). A count of whole items uses a named unit, never a bare number.
+
+Implementation: {"id", "name", "produces": [{"port": "out", "product", "qty"?}],
+"params": {"servings": {"kind": "scale", "default": "<the yield, in the produced qty's unit>"}}, "equipment": {"<slot>": {"type": "<kind>"}},
+"nodes": [...], "outputs": {"out": {"from": "<node id>"}}}
+
+Nodes. Node ids are unique within the recipe.
+- input (an ingredient): {"id", "kind": "input", "product", "qty"?, "prep"?, "provenance"}
+- op (a step): {"id", "kind": "op", "technique": "<one verb>", "in": [...], "after"?: [node ids], "uses"?: [slot ids],
+  "settings"?: {"<slot>": "..."}, "text", "time": {"attention": "active" | "passive" | "intermittent",
+  "duration": "<quantity>", "endpoint"?: {"sensory": "..."}}, "out"?: {"<port>": {"product", "vessel"?}}, "provenance"}
+- "in" lists what goes into the op: a node id, "node.port" for one of its "out" ports, or
+  {"from": "<node>", "qty": "<amount>" | "remainder"} for part of it. Each node's output is taken in full by
+  exactly one later node, unless it is split with "qty". "after" is for ordering that moves no food (a preheat).
+- "text" refers to what goes in as {node_id}.
+
+provenance: {"spans": ["<source id> ingredient 2", "<source id> step 1"]} citing where the node comes from, or
+{"inferred": true} for a step the source doesn't say.`;
+
+const EXAMPLE = `Example source:\n${renderSource(EXAMPLE_SOURCE)}\n\nExample reply:\n${JSON.stringify(EXAMPLE_BUNDLE)}`;
+
+/** Stage 1: atomic steps with coreference resolved, and each ingredient as a Product and a quantity. */
+export function analyzePrompt(source: ConversionSource, knownProducts: readonly string[]): Message[] {
+  return [
+    { role: "system", content: SYSTEM },
+    {
+      role: "user",
+      content: `Stage 1 of 3: simplify and standardize. Reply with
+{"ingredients": [{"line": <number or 0 if only the steps mention it>, "product": "<id>", "qty": "<quantity or empty>", "prep": "..."}],
+ "steps": [{"from_step": <number>, "action": "<one verb>", "inputs": ["<product id or an earlier result's name>"], "result": "<name>", "text": "..."}]}
+Split the steps into one action each, and replace words like "it" or "the mixture" with what they refer to.
+Name Products generically. Reuse these ids where they fit: ${knownProducts.join(", ") || "(none)"}.
+
+${renderSource(source)}`,
+    },
+  ];
+}
+
+/** Stage 2: the recipe graph. */
+export function buildPrompt(source: ConversionSource, analysis: string): Message[] {
+  return [
+    { role: "system", content: SYSTEM },
+    {
+      role: "user",
+      content: `Stage 2 of 3: build the recipe graph.
+
+${FORMAT}
+
+${EXAMPLE}
+
+Source:
+${renderSource(source)}
+
+Stage 1 analysis:
+${analysis}`,
+    },
+  ];
+}
+
+/** Stage 3: the steps the source leaves out. */
+export function inferPrompt(source: ConversionSource, draft: string): Message[] {
+  return [
+    { role: "system", content: SYSTEM },
+    {
+      role: "user",
+      content: `Stage 3 of 3: recover implicit steps. Add only what a cook must do that the source doesn't say
+(preheating, a needed transfer, draining, cleaning equipment before reuse), each with provenance
+{"inferred": true}. Change nothing else. If nothing is missing, repeat the draft unchanged.
+
+${FORMAT}
+
+Source:
+${renderSource(source)}
+
+Draft:
+${draft}`,
+    },
+  ];
+}
+
+/** The follow-up after a reply failed the checks. */
+export function repairMessage(problems: readonly string[]): Message {
+  return {
+    role: "user",
+    content: `That failed these checks:\n${problems.slice(0, 20).join("\n")}\nReply with the whole corrected JSON object.`,
+  };
+}

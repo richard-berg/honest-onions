@@ -1,0 +1,19 @@
+{
+  "name": "@honestonions/conversion",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The staged LLM pipeline that converts recipe text to draft L2 recipe graphs (ADR-006).",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "start": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@honestonions/engines": "workspace:*",
+    "@honestonions/recipe-schema": "workspace:*",
+    "zod": "^4.6.5"
+  }
+}
