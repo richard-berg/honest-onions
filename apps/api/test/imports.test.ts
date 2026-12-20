@@ -85,7 +85,8 @@ async function setup() {
     await work();
     return (await get(`/imports/${id}`, session)).json();
   };
-  const library = async (session = mine.session) => ((await (await get("/library", session)).json()) as Library).recipes;
+  const library = async (session = mine.session) =>
+    ((await (await get("/library", session)).json()) as Library).recipes;
   return { app, database, mine, theirs, get, post, upload, work, imported, library };
 }
 
@@ -268,11 +269,7 @@ describe("import API", () => {
   test("an upload without a session, a multipart body, or a file is refused", async () => {
     const { post, upload } = await setup();
     await problemOf(await upload(two(), ""), 401, "unauthorized");
-    await problemOf(
-      await post("{}", undefined, { "Content-Type": "application/json" }),
-      415,
-      "unsupported-media-type",
-    );
+    await problemOf(await post("{}", undefined, { "Content-Type": "application/json" }), 415, "unsupported-media-type");
     const form = new FormData();
     form.set("other", "value");
     const body = await problemOf(await post(form), 422, "validation-failed");

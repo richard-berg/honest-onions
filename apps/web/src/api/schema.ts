@@ -160,6 +160,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a Paprika archive
+         * @description Queues a Paprika export for import, one L0 recipe per entry, and returns the import's id.
+         */
+        post: operations["createImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An import's progress
+         * @description What an import has done so far: its status, totals, and each recipe it couldn't convert.
+         */
+        get: operations["getImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -267,6 +307,44 @@ export interface components {
                 id: string;
                 version: components["schemas"]["RecipeVersion"];
             }[];
+        };
+        /** @description A queued import's id. */
+        CreatedImport: {
+            id: string;
+        };
+        ImportUpload: {
+            /**
+             * Format: binary
+             * @description A Paprika `.paprikarecipes` archive.
+             */
+            file: string;
+        };
+        /** @description One upload and what the job did with it. */
+        Import: {
+            id: string;
+            status: components["schemas"]["ImportStatus"];
+            /** @description How many recipes the archive held. */
+            total: number | null;
+            imported: number;
+            /** @description Recipes already held, and so not imported again. */
+            duplicates: number;
+            failures: components["schemas"]["ImportFailure"][];
+            /** @description Why the whole import failed, when it did. */
+            error: string | null;
+        };
+        /**
+         * @description What an import is doing.
+         * @enum {string}
+         */
+        ImportStatus: "queued" | "running" | "done" | "failed";
+        /** @description One recipe an import couldn't convert. */
+        ImportFailure: {
+            /** @description The recipe's place among the archive's entries. */
+            index: number;
+            /** @description The recipe's name, when the archive gave one. */
+            name?: string;
+            /** @description Why the recipe couldn't be converted. */
+            reason: string;
         };
         Health: {
             /** @enum {string} */
@@ -575,6 +653,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecipeHistory"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ImportUpload"];
+            };
+        };
+        responses: {
+            /** @description The queued import. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedImport"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The import. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Import"];
                 };
             };
             /** @description Client error */

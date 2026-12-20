@@ -140,7 +140,7 @@ export const getRecipeHistory = createRoute({
 });
 
 /** The caller's household id, or the problem response that answers instead. */
-async function householdOf(c: Context<AppEnv>, db: NodePgDatabase): Promise<string | Response> {
+export async function householdOf(c: Context<AppEnv>, db: NodePgDatabase): Promise<string | Response> {
   const user = c.var.ctx.user;
   if (user === undefined) return problem(c, "unauthorized");
   const membership = await membershipOf(db, user.id);
