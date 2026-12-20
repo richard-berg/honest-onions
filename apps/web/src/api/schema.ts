@@ -524,6 +524,25 @@ export interface components {
                 unquantified: string[];
             }[];
             issues: string[];
+            /** @description The expansion's recipe graph; null for an L0 recipe. */
+            graph: {
+                nodes: {
+                    path: string;
+                    /** @enum {string} */
+                    kind: "input" | "choice" | "op" | "discard" | "use";
+                    /** @description A step's words, a Product's name, an option key, or the path. */
+                    label: string;
+                    /** @description The sub-recipe the node belongs to, by its first path segment. */
+                    group: {
+                        path: string;
+                        name: string;
+                    } | null;
+                }[];
+                edges: {
+                    from: string;
+                    to: string;
+                }[];
+            } | null;
         };
         /** @description A recipe's Version chain from the head along `parents[0]`. */
         RecipeHistory: {

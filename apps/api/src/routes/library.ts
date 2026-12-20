@@ -3,8 +3,8 @@
 // params and choices. Every read runs inside `withNamespace`, so a household sees only its own refs and objects.
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { schema, withNamespace } from "@honestonions/db";
-import { expand, productName } from "@honestonions/engines/core";
-import { renderExpansion, renderImplementation } from "@honestonions/engines/render";
+import { expand, nodeOfRef, productName, type Expansion, type Library, type XNode } from "@honestonions/engines/core";
+import { renderExpansion, renderImplementation, stepText } from "@honestonions/engines/render";
 import { shoppingList } from "@honestonions/engines/scale";
 import {
   type Implementation,
@@ -102,6 +102,23 @@ export const RecipeViewSchema = z
       }),
     ),
     issues: z.array(z.string()),
+    graph: z
+      .object({
+        nodes: z.array(
+          z.object({
+            path: z.string(),
+            kind: z.enum(["input", "choice", "op", "discard", "use"]),
+            label: z.string().openapi({ description: "A step's words, a Product's name, an option key, or the path." }),
+            group: z
+              .object({ path: z.string(), name: z.string() })
+              .nullable()
+              .openapi({ description: "The sub-recipe the node belongs to, by its first path segment." }),
+          }),
+        ),
+        edges: z.array(z.object({ from: z.string(), to: z.string() })),
+      })
+      .nullable()
+      .openapi({ description: "The expansion's recipe graph; null for an L0 recipe." }),
   })
   .openapi("RecipeView", {
     description:
@@ -260,6 +277,56 @@ async function refUpdatedAt(db: NodePgDatabase, namespaceId: string, name: strin
   return rows[0]?.updatedAt;
 }
 
+/** The name of the Implementation `expansion` uses at `path` (a batch's or a selection's), else its id. */
+function groupName(expansion: Expansion, library: Library, path: string): string | undefined {
+  const impl =
+    expansion.batches.find((batch) => batch.path === path)?.impl ??
+    expansion.selections.find((selection) => selection.at === path)?.impl;
+  return impl === undefined ? undefined : (library.implementations.get(impl)?.name ?? impl);
+}
+
+/** One expanded node's label: a step's words, a discard, a Product's name, an option key, or its path. */
+function labelOf(expansion: Expansion, library: Library, node: XNode, byPath: ReadonlyMap<string, XNode>): string {
+  if (node.node.kind === "op") return stepText(node, expansion, library);
+  if (node.node.kind === "discard") return "Discard";
+  const product =
+    node.product ?? node.inputs.map((edge) => byPath.get(nodeOfRef(edge.from))?.product).find((id) => id !== undefined);
+  if (product !== undefined) return productName(library, product);
+  return node.option ?? node.path;
+}
+
+/** The expansion's recipe graph: a node per expanded node in order, and an edge for each input and `after`. */
+function graphOf(
+  expansion: Expansion,
+  library: Library,
+): {
+  nodes: { path: string; kind: XNode["node"]["kind"]; label: string; group: { path: string; name: string } | null }[];
+  edges: { from: string; to: string }[];
+} {
+  const byPath = new Map(expansion.nodes.map((node) => [node.path, node] as const));
+  const nodes = expansion.nodes.map((node) => {
+    const at = node.path.indexOf("/");
+    const head = at < 0 ? undefined : node.path.slice(0, at);
+    return {
+      path: node.path,
+      kind: node.node.kind,
+      label: labelOf(expansion, library, node, byPath),
+      group: head === undefined ? null : { path: head, name: groupName(expansion, library, head) ?? head },
+    };
+  });
+  const present = new Set(nodes.map((node) => node.path));
+  const seen = new Set<string>();
+  const edges: { from: string; to: string }[] = [];
+  for (const node of expansion.nodes)
+    for (const from of [...node.inputs.map((edge) => nodeOfRef(edge.from)), ...node.after]) {
+      const key = `${from} ${node.path}`;
+      if (from === node.path || !present.has(from) || seen.has(key)) continue;
+      seen.add(key);
+      edges.push({ from, to: node.path });
+    }
+  return { nodes, edges };
+}
+
 /**
  * Adds the six library routes and their operations. The paths are registered rather than passed to
  * `app.openapi` because a problem response is a plain `Response`, which the typed handler there refuses.
@@ -405,7 +472,7 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
     };
     // An L0 recipe has no graph to expand: the card's raw lines are all there is to show.
     if (impl.maturity === "L0")
-      return c.json({ ...head, choices: [], expanded: null, shopping: [], issues: [...loaded.issues] });
+      return c.json({ ...head, choices: [], expanded: null, shopping: [], issues: [...loaded.issues], graph: null });
 
     const expansion = expand(loaded.library, loaded.root, { params, choose });
     const shopping = shoppingList(expansion, loaded.library).lines.map((line) => ({
@@ -425,6 +492,7 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
       expanded: renderExpansion(expansion, loaded.library),
       shopping,
       issues: [...loaded.issues, ...expansion.issues],
+      graph: graphOf(expansion, loaded.library),
     });
   });
 
