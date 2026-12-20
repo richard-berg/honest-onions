@@ -57,3 +57,17 @@ test("operator-only GitHub actions and other repositories are refused", () => {
   ])
     expect(act(command), command).toBe("block");
 });
+
+test("a merge runs on its own, after checks read whole (#156)", () => {
+  for (const command of ["cd /workspaces/honest-onions && gh pr merge 12 --rebase --delete-branch", "gh pr checks 12"])
+    expect(act(command), command).toBe("allow");
+  for (const command of [
+    "sleep 8; gh pr checks --watch 2>&1 | tail -5; gh pr merge --rebase --delete-branch",
+    "gh pr checks 12 --watch && gh pr merge 12 --rebase",
+    "cd /workspaces/honest-onions && gh pr checks 12 --watch && gh pr merge 12",
+    "gh issue edit 156 --add-label agent-brief && gh pr merge 212 --rebase --delete-branch",
+    "gh pr checks 12 | grep fail",
+    "gh pr checks 12 --watch 2>&1 | tail -5",
+  ])
+    expect(act(command), command).toBe("block");
+});

@@ -33,6 +33,16 @@ const REFUSED: readonly [RegExp, string][] = [
     /\bgh\s+api\b[^\n]*\b(admin|collaborators|hooks|keys|actions\/secrets|branches\/[^\s]+\/protection)\b/,
     "repository settings are the operator's",
   ],
+  // #156: `gh pr checks --watch 2>&1 | tail -5; gh pr merge` merged #212 and #213 with CI red. The `;` ran the merge
+  // whatever CI said, and the tail cut the failing check, which gh lists first.
+  [
+    /(?:;|\|\|?|\n|(?<!^\s*cd\s+[^\s;&|]+\s*)&&)\s*gh\s+pr\s+merge\b/,
+    "run `gh pr merge` as a command on its own, after you've read every line of `gh pr checks <n> --watch`: merge only when all pass",
+  ],
+  [
+    /\bgh\s+pr\s+checks\b(?:[^\n;|&]|&(?!&))*\|/,
+    "read `gh pr checks` whole: a failing check is listed first, so a pipe can hide it",
+  ],
   [/\brm\s+-[a-zA-Z]*[rf][a-zA-Z]*\s+(\/|~|\$HOME)(\s|$|\/\s|\/\*)/, "never delete the root or the home directory"],
 ];
 

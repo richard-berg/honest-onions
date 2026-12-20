@@ -38,7 +38,7 @@ A build failed when every attempt stopped or failed `verify` (the `pi:runs` summ
 - Take up to 5 issues that are Ready, Executor Agent, unblocked, without `agent-brief`. Brief them with the `harden-spec` skill, Light tier unless it says Full. **The operator's yes is not needed under D7.**
 - **App issues** (`apps/`, `packages/db`): brief one only once the foundation it builds on is on `main` (#145 for the API and database, #150 for the web). Pi can't see a browser, so every visible behavior the issue asks for needs a test through the scaffold's own test setup (API routes through its test client, components through its component tests), and the brief names the existing file whose pattern to copy.
 - If a brief needs a new dependency, add it in the same specs PR (`pnpm add`; check its license against ADR-008 and ADR-016; record borrowed code in `THIRD_PARTY.md`). Pi's guard won't let the builder add one.
-- Land the specs: branch `specs/<n>-<m>`, commit with explicit paths, push, `gh pr create`, wait for CI (`gh pr checks <pr> --watch`), merge it, then append the briefs to the issues and label them `agent-brief`.
+- Land the specs: branch `specs/<n>-<m>`, `pnpm exec prettier --write specs/<n>` (an unformatted spec turns CI red, and the builder's move then shows as an edit: #156), commit with explicit paths, push, `gh pr create`, wait for CI (`gh pr checks <pr> --watch`), merge it, then append the briefs to the issues and label them `agent-brief`.
 - Then build them: `pnpm pi:runs <n> <m> …` (unattended, best of 3, opens a PR per winner). Its PRs land in step 1 of a later iteration.
 
 ## 5. Build one Pair issue yourself
