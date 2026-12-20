@@ -1,7 +1,7 @@
 // The mechanical half of reviewing a cheap-model build (.claude/skills/review-build, technical-design
 // ADR-017): checks one commit against its issue's Agent brief, so the strong-model reviewer spends its
 // time on the adversarial half. Each line is PASS or FLAG; a FLAG is something to look at, not
-// necessarily a bug (a Contracts line Prettier rewrapped is a FLAG).
+// necessarily a bug (a Docs line Prettier rewrapped is a FLAG; Contracts lines ignore whitespace and notes).
 //   node scripts/review-check.ts <issue> <sha>
 // Run it on the host after `git fetch origin`: it reads git and GitHub, and writes nothing.
 import { execFileSync } from "node:child_process";
@@ -129,6 +129,27 @@ export function mentions(paths: ReadonlySet<string>, path: string): boolean {
 
 const normalize = (s: string) => s.replace(/\r\n/g, "\n");
 
+/**
+ * A Contracts line with its notes taken out: "" for a comment or TSDoc line, else the code before a trailing
+ * `// …`. Notes explain a contract; the builder may reword them or move them into TSDoc (#218, #157).
+ */
+export function contractLine(line: string): string {
+  const l = line.trim();
+  if (/^(\/\/|\/\*|\*)/.test(l)) return "";
+  return l.replace(/\s+\/\/\s.*$/, "");
+}
+
+/**
+ * Code as Prettier can't change it: no whitespace, no trailing commas, no `async` before `function`. A Contracts
+ * signature on one line matches the same signature Prettier wrapped (#218, #157).
+ */
+export function compact(code: string): string {
+  return code
+    .replace(/\basync\s+(?=function\b)/g, "")
+    .replace(/\s+/g, "")
+    .replace(/,(?=[)\]}>])/g, "");
+}
+
 /** Checks one commit against its brief. */
 export function review(input: ReviewInput): Finding[] {
   const { issue, brief, message, changes, contentAt, specsBefore } = input;
@@ -172,6 +193,8 @@ export function review(input: ReviewInput): Finding[] {
     return t === undefined ? [] : [{ path: c.path, text: normalize(t) }];
   });
   const where = (needle: string) => texts.filter((t) => t.text.includes(needle)).map((t) => t.path);
+  const compactTexts = texts.map((t) => ({ path: t.path, text: compact(t.text) }));
+  const compactWhere = (line: string) => compactTexts.filter((t) => t.text.includes(compact(line))).map((t) => t.path);
   const replacements = fencedBlocks(brief)
     .filter((b) => expectation(b) !== "absent")
     .map((b) => normalize(b.text));
@@ -184,8 +207,8 @@ export function review(input: ReviewInput): Finding[] {
       const missing = text
         .split("\n")
         // A Contracts signature ends in ";" where the implementation opens a body.
-        .map((l) => l.trim().replace(/\s*[;{]$/, ""))
-        .filter((l) => l && !l.startsWith("//") && where(l).length === 0);
+        .map((l) => contractLine(l).replace(/\s*[;{]$/, ""))
+        .filter((l) => l && compactWhere(l).length === 0);
       flag(
         missing.length === 0,
         missing.length === 0
