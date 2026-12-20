@@ -330,23 +330,9 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
       continue;
     }
     if (n.node.kind !== "op" && n.node.kind !== "discard") continue;
-    const impl = lib.implementations.get(n.impl)!;
-    const where = n.path.includes("/") ? `[${impl.name ?? impl.id}] ` : "";
-    const prefix = n.path.slice(0, n.path.lastIndexOf("/") + 1);
-    const amountOf = (id: string) => {
-      const e = n.inputs.find((x) => x.from === prefix + id || x.from.startsWith(`${prefix}${id}/`));
-      if (e?.qty) return e.qty === "remainder" ? "the rest of the" : `${displayQuantity(e.qty)} of the`;
-      const src = exp.nodes.find((x) => x.path === prefix + id);
-      return src?.qty && (src.node.kind === "input" || src.node.kind === "choice")
-        ? displayQuantity(src.qty)
-        : undefined;
-    };
-    const optionOf = (id: string) => exp.decisions.find((d) => d.path === prefix + id)?.option;
-    const text =
-      n.node.kind === "op"
-        ? fillText(n.node.text, impl, lib, n.state, amountOf, optionOf)
-        : `discard ${n.inputs.map((e) => e.from).join(", ")}`;
-    L.push(`  ${String(++i).padStart(2)}. ${where}${text}${timeText(n.node, n.state)}`);
+    const name = lib.implementations.get(n.impl)?.name ?? n.impl;
+    const where = n.path.includes("/") ? `[${name}] ` : "";
+    L.push(`  ${String(++i).padStart(2)}. ${where}${stepText(n, exp, lib)}${timeText(n.node, n.state)}`);
     const ins = n.inputs.map((e) => edgeText(e, exp)).join(", ");
     if (ins) L.push(`      ← ${ins}`);
     for (const c of controlText(n.control)) L.push(`      ${c}`);
@@ -355,6 +341,24 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
   if (skipped.length) L.push("", "skipped by state: " + skipped.map((d) => d.path).join(", "));
   if (exp.issues.length) L.push("", "issues:", ...exp.issues.map((s) => `  ! ${s}`));
   return L.join("\n");
+}
+
+/**
+ * What one expanded step says, at the cook's params and choices: its words, with Product names and amounts.
+ * @experimental
+ */
+export function stepText(n: XNode, exp: Expansion, lib: Library): string {
+  if (n.node.kind !== "op") return `discard ${n.inputs.map((e) => e.from).join(", ")}`;
+  const impl = lib.implementations.get(n.impl)!;
+  const prefix = n.path.slice(0, n.path.lastIndexOf("/") + 1);
+  const amountOf = (id: string) => {
+    const e = n.inputs.find((x) => x.from === prefix + id || x.from.startsWith(`${prefix}${id}/`));
+    if (e?.qty) return e.qty === "remainder" ? "the rest of the" : `${displayQuantity(e.qty)} of the`;
+    const src = exp.nodes.find((x) => x.path === prefix + id);
+    return src?.qty && (src.node.kind === "input" || src.node.kind === "choice") ? displayQuantity(src.qty) : undefined;
+  };
+  const optionOf = (id: string) => exp.decisions.find((d) => d.path === prefix + id)?.option;
+  return fillText(n.node.text, impl, lib, n.state, amountOf, optionOf);
 }
 
 /** A use's share taken out of a split batch before the rest goes on to a later state: a step for the cook. */

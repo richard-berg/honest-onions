@@ -578,6 +578,8 @@ export interface components {
             mode: components["schemas"]["CookMode"];
             kitchen: string;
             timeline: components["schemas"]["CookTimeline"];
+            /** @description One per timeline task, in the timeline's order. */
+            steps: components["schemas"]["CookStep"][];
             /** @description In time order. */
             events: components["schemas"]["CookEvent"][];
         };
@@ -616,6 +618,22 @@ export interface components {
              */
             inferred?: true;
             imputedKeep?: number;
+        };
+        /** @description One step of a Cook, as the cook reads it. */
+        CookStep: {
+            /** @description The expanded node path, as the timeline names it. */
+            node: string;
+            /** @description What the cook reads for this step. */
+            text: string;
+            ingredients: components["schemas"]["CookStepIngredient"][];
+            /** @description The sub-recipe the step belongs to, if any. */
+            recipe: string | null;
+        };
+        /** @description What a step takes from the pantry, and how much. */
+        CookStepIngredient: {
+            name: string;
+            /** @description As the cook reads it, or null when the recipe gives none. */
+            amount: string | null;
         };
         /** @description One thing that happened during a Cook. */
         CookEvent: {

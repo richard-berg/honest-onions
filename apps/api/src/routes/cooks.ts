@@ -5,16 +5,31 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { schema, withNamespace } from "@honestonions/db";
-import { buildEquipmentRegistry, expand, resolveEquipment } from "@honestonions/engines/core";
-import { schedule } from "@honestonions/engines/schedule";
-import { EquipmentSnapshot, EquipmentTypes, type Implementation, Ref } from "@honestonions/recipe-schema";
+import {
+  type Expansion,
+  type Library,
+  type XNode,
+  buildEquipmentRegistry,
+  expand,
+  productName,
+  resolveEquipment,
+} from "@honestonions/engines/core";
+import { fillText, stepText } from "@honestonions/engines/render";
+import { schedule, setting } from "@honestonions/engines/schedule";
+import {
+  EquipmentSnapshot,
+  EquipmentTypes,
+  type Implementation,
+  Ref,
+  displayQuantity,
+} from "@honestonions/recipe-schema";
 import { and, eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Context } from "hono";
 import type { AppEnv } from "../context.ts";
 import { getRef, getVersion } from "../objects.ts";
 import { problem, problemResponses, toValidationErrors } from "../problems.ts";
-import { loadRecipe } from "../recipes.ts";
+import { type LoadedRecipe, loadRecipe } from "../recipes.ts";
 import { householdOf, paramFits } from "./library.ts";
 
 // The sample kitchen every cook uses until households have their own (#110). A JSON `import` doesn't typecheck
@@ -63,6 +78,22 @@ export const CookTimelineSchema = z
   })
   .openapi("CookTimeline", { description: "A Cook's timeline: its tasks in time order, its goals, and its issues." });
 
+export const CookStepIngredientSchema = z
+  .object({
+    name: z.string(),
+    amount: z.string().nullable().openapi({ description: "As the cook reads it, or null when the recipe gives none." }),
+  })
+  .openapi("CookStepIngredient", { description: "What a step takes from the pantry, and how much." });
+
+export const CookStepSchema = z
+  .object({
+    node: z.string().openapi({ description: "The expanded node path, as the timeline names it." }),
+    text: z.string().openapi({ description: "What the cook reads for this step." }),
+    ingredients: z.array(CookStepIngredientSchema),
+    recipe: z.string().nullable().openapi({ description: "The sub-recipe the step belongs to, if any." }),
+  })
+  .openapi("CookStep", { description: "One step of a Cook, as the cook reads it." });
+
 export const CookEventSchema = z
   .object({
     id: z.string(),
@@ -85,6 +116,7 @@ export const CookSchema = z
     mode: CookModeSchema,
     kitchen: z.string(),
     timeline: CookTimelineSchema,
+    steps: z.array(CookStepSchema).openapi({ description: "One per timeline task, in the timeline's order." }),
     events: z.array(CookEventSchema).openapi({ description: "In time order." }),
   })
   .openapi("Cook", { description: "One Cook: the recipe, its deadline, its timeline, and what happened." });
@@ -190,6 +222,80 @@ function invalidField(c: Context<AppEnv>, field: string): Response {
   return problem(c, "validation-failed", { errors: [{ pointer: `/body/${field}`, code: "custom" }] });
 }
 
+/** What a preheat the scheduler added says: the equipment type and the state it heats to. */
+function preheatStep(task: z.infer<typeof CookTaskSchema>): z.infer<typeof CookStepSchema> {
+  const name = task.node.replace(/^preheat@/, "").replace(/#\d+$/, "");
+  const settings = task.settings ?? {};
+  const state = settings[name] ?? Object.values(settings)[0];
+  const to = state === undefined ? "" : ` to ${setting(state)}`;
+  return { node: task.node, text: `Set the ${name.replace(/-/g, " ")}${to}.`, ingredients: [], recipe: null };
+}
+
+/** What the cook fetches for a step: an input or choice node, or a use pinned to a purchase; never another op's output. */
+function isFetched(src: XNode): boolean {
+  if (src.node.kind === "input") return src.boundFrom === undefined;
+  if (src.node.kind === "choice") return true;
+  return src.node.kind === "use" && src.bought === true;
+}
+
+/** The step's ingredients: one entry per input edge whose source the cook fetches, with its amount. */
+function stepIngredients(n: XNode, exp: Expansion, lib: Library): z.infer<typeof CookStepIngredientSchema>[] {
+  const out: z.infer<typeof CookStepIngredientSchema>[] = [];
+  for (const edge of n.inputs) {
+    const src = exp.nodes.find((x) => x.path === edge.from);
+    if (src === undefined || !isFetched(src)) continue;
+    const product = src.product ?? (src.node.kind === "input" ? src.node.product : undefined);
+    if (product === undefined) continue;
+    const amount =
+      edge.qty === "remainder"
+        ? "the rest"
+        : edge.qty !== undefined
+          ? displayQuantity(edge.qty)
+          : src.qty !== undefined
+            ? displayQuantity(src.qty)
+            : null;
+    out.push({ name: productName(lib, product), amount });
+  }
+  return out;
+}
+
+/**
+ * What the cook reads for each timeline task, and an L0 recipe's ops in the order written when it has none.
+ * The stored timeline is not recomputed; the words come from expanding the stored Version as it was stored.
+ */
+function cookSteps(
+  loaded: LoadedRecipe | undefined,
+  timeline: z.infer<typeof CookTimelineSchema>,
+  params: Record<string, string>,
+  choose: Record<string, string>,
+): z.infer<typeof CookStepSchema>[] {
+  if (loaded === undefined) return [];
+  const impl = loaded.version.implementation;
+  if (impl.maturity === "L0")
+    return impl.nodes
+      .filter((node) => node.kind === "op")
+      .map((node) => ({
+        node: node.id,
+        text: fillText(node.text, impl, loaded.library),
+        ingredients: [],
+        recipe: null,
+      }));
+  const expansion = expand(loaded.library, loaded.root, { params, choose });
+  const at = new Map(expansion.nodes.map((node) => [node.path, node]));
+  return timeline.tasks.map((task): z.infer<typeof CookStepSchema> => {
+    if (task.inferred) return preheatStep(task);
+    const node = at.get(task.node);
+    if (node === undefined) return { node: task.node, text: "", ingredients: [], recipe: null };
+    const recipe = node.path.includes("/") ? (loaded.library.implementations.get(node.impl)?.name ?? node.impl) : null;
+    return {
+      node: task.node,
+      text: stepText(node, expansion, loaded.library),
+      ingredients: stepIngredients(node, expansion, loaded.library),
+      recipe,
+    };
+  });
+}
+
 /**
  * Adds the three cook routes and their operations. The paths are registered rather than passed to
  * `app.openapi` because a problem response is a plain `Response`, which the typed handler there refuses.
@@ -284,6 +390,8 @@ export function registerCooks(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): voi
     if (cook === undefined) return problem(c, "not-found");
 
     const version = await getVersion(db, householdId, cook.version);
+    const loaded = await loadRecipe(db, householdId, cook.version);
+    const timeline = CookTimelineSchema.parse(cook.timeline);
     const events = await withNamespace(db, householdId, (tx) =>
       tx
         .select({
@@ -307,7 +415,8 @@ export function registerCooks(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): voi
       serveBy: cook.serveBy.toISOString(),
       mode: cook.mode,
       kitchen: cook.kitchen,
-      timeline: CookTimelineSchema.parse(cook.timeline),
+      timeline,
+      steps: cookSteps(loaded, timeline, cook.params, cook.choose),
       events: events.map((event) => ({
         id: event.id,
         type: event.type,
