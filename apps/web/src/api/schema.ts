@@ -488,6 +488,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sync/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch refs and missing objects
+         * @description Every ref, and up to 100 objects reachable from `want` but not from `have`, dependencies first.
+         */
+        post: operations["syncFetch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Push objects and move refs
+         * @description Stores every object or none, then moves each ref by compare-and-swap on its own.
+         */
+        post: operations["syncPush"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -952,6 +992,60 @@ export interface components {
             ref: string;
             /** @description The recipe's title. */
             title: string;
+        };
+        /** @description Every ref, and a batch of objects the client lacks. */
+        SyncFetched: {
+            refs: components["schemas"]["SyncRef"][];
+            objects: {
+                id: string;
+                body: {
+                    [key: string]: unknown;
+                };
+            }[];
+            /** @description Fetch again, adding these ids to `have`. */
+            more: boolean;
+        };
+        /** @description A ref, its target, and its display counter. */
+        SyncRef: {
+            name: string;
+            target: string;
+            seq: number;
+        };
+        /** @description What the client wants and what it has. */
+        SyncFetchBody: {
+            /** @description The objects to reach from; every ref's target when omitted. */
+            want?: string[];
+            /** @description Objects the client holds, along with everything they need. */
+            have: string[];
+        };
+        /** @description What happened to each ref move, in the request's order. */
+        SyncPushed: {
+            refs: {
+                name: string;
+                /** @enum {string} */
+                status: "moved" | "conflict" | "missing-object";
+                /** @description The ref's new seq, when it moved. */
+                seq?: number;
+                /** @description The ref's target, on a conflict; null when there's no such ref. */
+                current?: string | null;
+            }[];
+        };
+        /** @description Objects to store and refs to move. */
+        SyncPushBody: {
+            /** @description Versions to store, each under its content id. */
+            objects: {
+                id: string;
+                body: {
+                    [key: string]: unknown;
+                };
+            }[];
+            /** @description Compare-and-swap ref moves, tried in order after the objects are stored. */
+            refs: {
+                name: string;
+                /** @description The target now; null to create the ref. */
+                expected: string | null;
+                target: string;
+            }[];
         };
         Health: {
             /** @enum {string} */
@@ -2009,6 +2103,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Import"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    syncFetch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncFetchBody"];
+            };
+        };
+        responses: {
+            /** @description The refs and a batch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncFetched"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    syncPush: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncPushBody"];
+            };
+        };
+        responses: {
+            /** @description What happened to each ref move. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncPushed"];
                 };
             };
             /** @description Client error */
