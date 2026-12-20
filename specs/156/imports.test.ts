@@ -172,6 +172,13 @@ describe("import API", () => {
     expect(await library()).toEqual(before);
   });
 
+  test("a uid that repeats within one archive is imported once", async () => {
+    const { imported, library } = await setup();
+    const bytes = archive(recipe("Toast", "u1"), recipe("Toast again", "u1"));
+    expect(await imported(bytes)).toMatchObject({ status: "done", total: 2, imported: 1, duplicates: 1 });
+    expect((await library()).map((r) => r.ref)).toEqual(["toast"]);
+  });
+
   test("a recipe edited in Paprika does not overwrite the one already imported", async () => {
     const { imported, library } = await setup();
     await imported(archive(recipe("Toast", "u1")));
