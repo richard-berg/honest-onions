@@ -1,5 +1,14 @@
 import { expect, test } from "vitest";
-import { briefOf, briefPaths, expectation, fencedBlocks, mentions, review } from "./review-check.ts";
+import {
+  briefOf,
+  briefPaths,
+  compact,
+  contractLine,
+  expectation,
+  fencedBlocks,
+  mentions,
+  review,
+} from "./review-check.ts";
 
 const brief = [
   "## Agent brief",
@@ -180,4 +189,52 @@ test("old text that its replacement keeps (a line added after it) isn't flagged"
   expect(findings.map((f) => f.what)).toContain(
     'Fix block "readonly output?: boolean;" (old text) is kept inside its replacement',
   );
+});
+
+test("Contracts lines match through Prettier's wrapping and the builder's notes (#218, #157)", () => {
+  const contracts = [
+    "## Agent brief",
+    "**Files**",
+    "- create: `apps/api/src/recipes.ts`",
+    "",
+    "**Contracts:**",
+    "```ts",
+    "export interface LoadedRecipe {",
+    "  library: Library; // from buildLibrary",
+    "}",
+    "/** undefined when the household doesn't hold `versionId`. */",
+    "export function loadRecipe(db: NodePgDatabase, versionId: string): Promise<LoadedRecipe | undefined>;",
+    "export function createPageFetcher(deps?: {",
+    "```",
+  ].join("\n");
+  const built = [
+    "export interface LoadedRecipe {",
+    "  /** The household's Products. */",
+    "  library: Library;",
+    "}",
+    "/** `undefined` when the household doesn't hold the Version. */",
+    "export async function loadRecipe(",
+    "  db: NodePgDatabase,",
+    "  versionId: string,",
+    "): Promise<LoadedRecipe | undefined> {",
+    "export function createPageFetcher(",
+    "  deps: {",
+  ].join("\n");
+  const flags = review({
+    ...good,
+    brief: contracts,
+    specsBefore: [],
+    changes: [{ status: "A", path: "apps/api/src/recipes.ts" }],
+    contentAt: () => built,
+  })
+    .filter((f) => !f.ok)
+    .map((f) => f.what);
+  // `deps?:` became `deps: … = {}`: equivalent for callers, but a change the reviewer must judge.
+  expect(flags[0]).toBe(
+    'Contracts block "export interface LoadedRecipe {": 1 line(s) not in any changed file (rewrapped, or changed?):\n      export function createPageFetcher(deps?:',
+  );
+  expect(contractLine("  library: Library; // from buildLibrary")).toBe("library: Library;");
+  expect(contractLine(' url: "https://x"; // a note')).toBe('url: "https://x";');
+  expect(contractLine("/** a note */")).toBe("");
+  expect(compact("async function f(\n  a: A,\n): B")).toBe(compact("function f(a: A): B"));
 });
