@@ -1291,7 +1291,7 @@
           "technique": "plate",
           "in": ["portion", "roasted", "strain_beets.beets", "melt", "duck.crumble", "blush", "spinach"],
           "uses": ["plates", "scissors"],
-          "text": "On warm plates, lay one slice of duck on each. Arrange {roasted} and the pickled beets around it. Snip the end of the piping bag and pipe a little chocolate on each side of the duck, dust the duck with the skin crumble, and lay {blush} and {spinach} along the breast.",
+          "text": "Put a slice of duck on each warm plate with {roasted} and the pickled beets around it. Cut the tip off the piping bag, pipe small dots of chocolate beside the duck, scatter the skin crumble over it, and line {blush} and {spinach} up along the breast.",
           "time": { "attention": "active", "duration": "~5 min" },
           "provenance": {
             "spans": ["src-duck-plate step 9", "src-duck-plate step 10", "src-duck-plate step 11", "src-duck-plate step 12", "src-duck-plate step 13"],

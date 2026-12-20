@@ -12,7 +12,13 @@ import { checkCommit, type Finding } from "./review-check.ts";
 /** Builds between strong-model reviews (.claude/skills/review-build, "When to review"). */
 export const REVIEW_EVERY = 10;
 /** Who builds: Pi (scripts/pi-runs.ts, the container's clone) and the driver (scripts/drive.sh). */
-export const BUILDER_EMAILS = ["agent@users.noreply.github.com", "driver@users.noreply.github.com"] as const;
+// The noreply.github.com pair are the identities before 2026-12-20; they belong to unrelated GitHub accounts, so only history uses them.
+export const BUILDER_EMAILS = [
+  "agent@honestonions.org",
+  "driver@honestonions.org",
+  "agent@users.noreply.github.com",
+  "driver@users.noreply.github.com",
+] as const;
 
 /** What `--review-due` prints: the last review's sha, or "start", when `builds` reached the cadence; else "". */
 export function reviewDue(builds: number, last: string): string {

@@ -175,7 +175,7 @@
           "technique": "boil",
           "in": ["heat_water", "spaghetti", "salt"],
           "uses": ["pot", "burner_b"],
-          "text": "Add {spaghetti} and {salt} to the boiling water and cook, stirring often, until al dente.",
+          "text": "Boil {spaghetti} with {salt}, stirring now and then, until al dente.",
           "time": {
             "attention": { "class": "intermittent", "poll_every": "1 min" },
             "duration": "9-12 min",

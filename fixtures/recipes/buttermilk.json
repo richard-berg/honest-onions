@@ -783,7 +783,7 @@
           "technique": "fold",
           "in": ["shape"],
           "uses": ["counter", "pin", "scraper"],
-          "text": "Roll into a 12 x 9-inch rectangle, short side toward you. Fold in thirds like a letter, freeing it with the scraper; press to seal and turn 90 degrees clockwise. Do this 5 times in all, then roll into an 8 1/2-inch square about 1 inch thick.",
+          "text": "Roll the dough to 12 x 9 inches, a short edge toward you; fold it into thirds, using the scraper to lift it, press the edges shut, and rotate it a quarter turn clockwise. After 5 folds in all, roll it out to a square 8 1/2 inches across and about 1 inch thick.",
           "time": { "attention": "active", "duration": "10-15 min", "endpoint": { "sensory": "smooth by the last fold" } },
           "provenance": { "spans": ["src-biscuits step 3", "src-biscuits headnote"], "authored": ["time.duration"], "note": "a loop (5 sets of folds) kept as one op" }
         },
@@ -807,7 +807,7 @@
           "uses": ["oven"],
           "settings": { "oven": "400 [degF]", "rack": "upper-middle" },
           "effects": { "oven": "400 [degF]" },
-          "text": "Set a rack in the upper-middle position and heat the oven to 400 °F.",
+          "text": "Heat the oven to 400 °F with a rack just above the middle.",
           "time": { "attention": "passive", "duration": "15-20 min" },
           "provenance": { "spans": ["src-biscuits step 3"], "authored": ["time.duration"] }
         },
@@ -1104,7 +1104,7 @@
             "vegetable-bought": { "product": "stock-vegetable-low-sodium", "qty": "3/2 [qt_us]", "measured": "after", "select": { "buy": {} } },
             "vegetable-homemade": { "product": "stock-vegetable", "qty": "3/2 [qt_us]", "measured": "after", "select": { "implementation": "stock-vegetable-hearty" } }
           },
-          "note": "homemade or store-bought low-sodium chicken or vegetable stock",
+          "note": "low-sodium chicken or vegetable stock, made or bought",
           "provenance": { "spans": ["src-soup ing 8"] }
         },
         { "id": "salt", "kind": "input", "product": "salt-kosher", "provenance": { "spans": ["src-soup ing 9"] } },

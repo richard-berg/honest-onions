@@ -3,21 +3,22 @@
 How agents and the operator write and change the golden fixtures in `fixtures/recipes/`. These rules were the shared "rules for every handoff" in the R4b/R4c roadmap. Issues that touch fixtures link here instead of repeating them.
 
 ## Sources
-- **Paprika export:** `C:\Users\passp\OneDrive\Backup\Cloud\Paprika 2026-10-11.paprikarecipes` is a zip of gzipped JSON, one recipe per entry, with keys `name`, `source`, `source_url`, `servings`, `ingredients`, `directions`, `notes`.
+- **Private sources** stay outside the repo, in the operator's private folder (written `<private>` below) and Paprika export. Ask the operator for their paths.
+- **Paprika export:** the `.paprikarecipes` file (2026-10-11) is a zip of gzipped JSON, one recipe per entry, with keys `name`, `source`, `source_url`, `servings`, `ingredients`, `directions`, `notes`.
   - Read it in place. Never copy it, or any recipe text, into the repo.
-  - Throwaway readers may live in `%TEMP%\gy-paprika\`: `dump.py <title words>` prints whole recipes, and `titles.py <regex> [ingredient-regex]` lists titles. Durable copies of these and the other helpers below (plus the book-scan `extract.py`, `render.py`, and `TRANSCRIBE-SPEC.txt`) are in `C:\Users\passp\honest-onions-private\tools\`; copy them back if `%TEMP%` was cleaned.
+  - Throwaway readers may live in `%TEMP%\gy-paprika\`: `dump.py <title words>` prints whole recipes, and `titles.py <regex> [ingredient-regex]` lists titles. Durable copies of these and the other helpers below (plus the book-scan `extract.py`, `render.py`, and `TRANSCRIBE-SPEC.txt`) are in `<private>\tools\`; copy them back if `%TEMP%` was cleaned.
   - An `audit.py <fixtures dir>` reader there flags durations, oven temperatures, interjections, and input quantities whose numbers don't appear in the cited source text and aren't in `provenance.authored`. Expect false positives (a preheat in an earlier step, "an hour", a sum like 1 + 2 min); each hit needs a look. It can't catch a made-up number that happens to appear elsewhere in the step.
   - `audit.py` reads three kinds of source, chosen by `via`: `paprika-export`; `Internet Archive capture <timestamp>` with a chefsteps.com `url` (the saved copy below); and `book-scan <slug>` (that folder's `transcript.txt`). Their shared readers are in `cslib.py`.
 - **ChefSteps pages missing from Paprika:** chefsteps.com now hides recipe content from anonymous visitors (`isContentLimited`). The Wayback Machine's 2013–2015 snapshots embed the full activity JSON in the HTML, and a few `api/v0/activities/<slug>` JSONs are archived too.
-  - Saved copies live in `C:\Users\passp\honest-onions-private\web-sources\chefsteps\`. Cite the Wayback URL with its timestamp, since that version may differ from today's page.
+  - Saved copies live in `<private>\web-sources\chefsteps\`. Cite the Wayback URL with its timestamp, since that version may differ from today's page.
   - `%TEMP%\gy-paprika\csdump.py [slug words]` prints them in the same shape as `dump.py`, with steps numbered for `step N` spans.
 - **Confirm the sources with the operator** before drafting a new fixture.
 - Book recipes (private library) are paraphrased only, with provenance `private-source`.
-  - Page extracts live in `C:\Users\passp\honest-onions-private\book-scans\`: one folder per dish with a page-range PDF, per-page PNGs, and a text-layer dump where the PDF has one. `manifest.json` gives the book, ISBN, source PDF, and PDF and printed pages. Never copy them into the repo.
+  - Page extracts live in `<private>\book-scans\`: one folder per dish with a page-range PDF, per-page PNGs, and a text-layer dump where the PDF has one. `manifest.json` gives the book, ISBN, source PDF, and PDF and printed pages. Never copy them into the repo.
   - Each folder also has a `transcript.txt`: a verbatim, private transcription with `[page: …]` markers, `## component` sections, uncertain readings flagged `[?]`, and closing TRANSCRIBER NOTES (cross-references outside the packet, oddities). The operator has the physical books and resolves the `[?]` flags.
   - *Proposed:* a book source is `{ "via": "book-scan <slug>", "license_status": "private-source" }`, with publisher, ISBN, and printed pages. A node cites a section as `"<source id> § <component heading>"`, since books don't number their steps.
     - A book that does number its steps (Modernist Cuisine at Home) is cited by them, `"<source id> step N"` (#126). When one packet holds several recipes, each gets its own source, and `audit.py` narrows the transcript to the `# ` block whose title matches the source's.
-  - The full books are PDFs in the operator's Calibre library under `\\zecora\Media\media\books\library\`. Extract with PyMuPDF; most pages are image scans, so read the PNGs. `%TEMP%\gy-books\crop.py <slug> <pdf-page> x0 y0 x1 y1 [width]` renders a zoomed region.
+  - The operator makes the page extracts. Most pages are image scans, so read the PNGs. `%TEMP%\gy-books\crop.py <slug> <pdf-page> x0 y0 x1 y1 [width]` renders a zoomed region.
 
 ## Fixture conventions
 Copy the shape of `fixtures/recipes/buttermilk.json`.
