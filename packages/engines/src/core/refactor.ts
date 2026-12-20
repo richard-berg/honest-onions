@@ -59,6 +59,13 @@ function renameControl(edge: ControlEdge, id: (s: string) => string): ControlEdg
   return edge.type === "start-when" ? { ...edge, from: id(edge.from) } : { ...edge, with: id(edge.with) };
 }
 
+/** A node's binds with each `from` renamed, keeping its port and everything else. */
+function renameBind(bind: NonNullable<UseNode["bind"]>, id: (s: string) => string): NonNullable<UseNode["bind"]> {
+  return Object.fromEntries(
+    Object.entries(bind).map(([path, b]) => [path, b.from === undefined ? b : { ...b, from: renameText(b.from, id) }]),
+  );
+}
+
 /** The node with its id, its node references, and its slot names renamed; every other field kept. */
 function renameNode(node: Node, id: (s: string) => string, slot: (s: string) => string): Node {
   switch (node.kind) {
@@ -73,9 +80,20 @@ function renameNode(node: Node, id: (s: string) => string, slot: (s: string) => 
       };
     case "discard":
       return { ...node, id: id(node.id), in: node.in.map((item) => renameRef(item, id)) };
-    case "input":
     case "use":
+      return { ...node, id: id(node.id), ...(node.bind === undefined ? {} : { bind: renameBind(node.bind, id) }) };
     case "choice":
+      return {
+        ...node,
+        id: id(node.id),
+        options: Object.fromEntries(
+          Object.entries(node.options).map(([name, option]) => [
+            name,
+            "bind" in option && option.bind !== undefined ? { ...option, bind: renameBind(option.bind, id) } : option,
+          ]),
+        ),
+      };
+    case "input":
       return { ...node, id: id(node.id) };
   }
 }
