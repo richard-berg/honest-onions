@@ -213,9 +213,24 @@ pre {
   padding: 0 1rem;
 }
 
+/* Extracting steps: the new recipe's name and the button sit above the nodes they move. */
+.editor-extract {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: end;
+  margin-bottom: 1rem;
+}
+
 .editor-node {
   padding-bottom: 0.5rem;
   border-bottom: 1px solid GrayText;
+}
+
+.editor-select {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
 }
 
 .editor-node textarea {
