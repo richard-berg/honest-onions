@@ -30,10 +30,14 @@ export interface DraftNode {
   readonly label: string;
 }
 
-/** One dependency as the editor draws the draft: the node it comes from and the node it feeds. */
+/**
+ * One dependency as the editor draws the draft: the node it comes from, the node it feeds, and, in review, whether
+ * it carries the same food on or shares it.
+ */
 export interface DraftEdge {
   readonly from: string;
   readonly to: string;
+  readonly identity?: boolean;
 }
 
 /** Where dagre puts each node, and the curve it draws between two. */
@@ -274,9 +278,10 @@ export function DraftGraph(props: {
         {edges.map((edge) => (
           <path
             key={`${edge.from} ${edge.to}`}
-            className="recipe-graph-edge"
+            className={edge.identity === true ? "recipe-graph-edge recipe-graph-edge-identity" : "recipe-graph-edge"}
             data-from={edge.from}
             data-to={edge.to}
+            data-identity={edge.identity === true ? "true" : undefined}
             d={placed.pathOf(edge.from, edge.to)}
           />
         ))}

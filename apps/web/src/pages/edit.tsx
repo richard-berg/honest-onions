@@ -1,4 +1,4 @@
-import { dependencies, graphIssues } from "@honestonions/engines/core";
+import { dependencies, graphIssues, nodeOfRef, refOf } from "@honestonions/engines/core";
 import { Version, type Node } from "@honestonions/recipe-schema";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
@@ -24,7 +24,7 @@ import {
 } from "../ui/draft.ts";
 import { Loaded } from "../ui/loaded.tsx";
 import { Page } from "../ui/page.tsx";
-import { DraftGraph } from "../ui/recipe-graph.tsx";
+import { DraftGraph, type DraftEdge } from "../ui/recipe-graph.tsx";
 
 type Checked = Schemas["CheckedDraft"];
 type Match = Schemas["ProductMatch"];
@@ -32,6 +32,15 @@ type Recipe = Schemas["Recipe"];
 
 /** The search key for the new ingredient's Product; no node id has a space. */
 const NEW_INGREDIENT = "new ingredient";
+
+/** What a draft that can't be rejected says, whether the request failed or no response came. */
+const REJECT_FAILED = "Couldn't reject the draft. Try again.";
+
+/** What the review screen adds to the editor: the node whose source lines show, and accept and reject in place of save. */
+export interface Review {
+  readonly selected: string | undefined;
+  readonly onSelect: (id: string) => void;
+}
 
 /** The words for a recipe that can't be opened; anything else keeps `Loaded`'s default. */
 function failureOf(status: number): string | undefined {
@@ -46,17 +55,30 @@ function failedMessage(status: number): string {
     : "Couldn't save. Try again.";
 }
 
-/** The draft's edges: one per dependency it has a node for, in node order, without duplicates. */
-function edgesOf(nodes: readonly Node[]): { from: string; to: string }[] {
-  const known = new Set(nodes.map((node) => node.id));
+/** The ids a node draws its data from: its `in`, not its `after` or control edges. */
+function inputsOf(node: Node): string[] {
+  return "in" in node && node.in !== undefined ? node.in.map((item) => nodeOfRef(refOf(item))) : [];
+}
+
+/**
+ * The draft's edges: one per dependency it has a node for, in node order, without duplicates. In review, an edge
+ * that carries the same food on or shares it is marked as identity: a data edge from a step, or from an ingredient
+ * two or more nodes draw on.
+ */
+function edgesOf(nodes: readonly Node[], identity: boolean): DraftEdge[] {
+  const known = new Map(nodes.map((node) => [node.id, node]));
+  const drawnBy = new Map<string, number>();
+  for (const node of nodes) for (const from of new Set(inputsOf(node))) drawnBy.set(from, (drawnBy.get(from) ?? 0) + 1);
   const seen = new Set<string>();
-  const edges: { from: string; to: string }[] = [];
+  const edges: DraftEdge[] = [];
   for (const node of nodes) {
+    const data = new Set(inputsOf(node));
     for (const from of dependencies(node)) {
       const key = `${from} ${node.id}`;
       if (!known.has(from) || seen.has(key)) continue;
       seen.add(key);
-      edges.push({ from, to: node.id });
+      const same = data.has(from) && (known.get(from)?.kind === "op" || (drawnBy.get(from) ?? 0) >= 2);
+      edges.push(identity && same ? { from, to: node.id, identity: true } : { from, to: node.id });
     }
   }
   return edges;
@@ -88,8 +110,13 @@ export function EditPage() {
  * One recipe's draft, its check, and its save. Boxes are uncontrolled, so a half-typed amount stays in its
  * box: an edit commits when the box loses focus, and `settled` remounts every box from the draft on undo.
  */
-function Editor(props: { readonly head: Version; readonly target: string; readonly recipeRef: string }) {
-  const { head, target, recipeRef } = props;
+export function Editor(props: {
+  readonly head: Version;
+  readonly target: string;
+  readonly recipeRef: string;
+  readonly review?: Review | undefined;
+}) {
+  const { head, target, recipeRef, review } = props;
   const api = useApi();
   const navigate = useNavigate();
   const [draft, setDraft] = useState(() => draftOn(head, target));
@@ -230,6 +257,26 @@ function Editor(props: { readonly head: Version; readonly target: string; readon
     }
   };
 
+  /** Discards the draft the review was opened on, then shows the recipe it left. */
+  const reject = async () => {
+    setSaving(true);
+    setMessage(undefined);
+    try {
+      const { response } = await api.DELETE("/api/v1/recipes/{ref}/draft", {
+        params: { path: { ref: recipeRef } },
+      });
+      if (response.status === 204) {
+        void navigate(`/recipes/${recipeRef}`);
+        return;
+      }
+      setMessage(REJECT_FAILED);
+    } catch {
+      setMessage(REJECT_FAILED);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   /** Ticks or unticks one node to move into a new recipe. */
   const toggle = (id: string) => {
     const next = new Set(ticked);
@@ -299,6 +346,8 @@ function Editor(props: { readonly head: Version; readonly target: string; readon
   const findingsOf = (id: string) => findings.filter((finding) => findingAt(finding, impl.id, id));
   const busy = saving || working;
   const extractDisabled = ticked.size === 0 || newName.trim() === "" || past.length > 0 || busy;
+  // A review accepts the draft as it stands, so no edits of the reviewer's own are needed to save it.
+  const saveDisabled = anyBad || saving || blocking || (review === undefined && past.length === 0);
 
   return (
     <>
@@ -308,13 +357,24 @@ function Editor(props: { readonly head: Version; readonly target: string; readon
         </button>
         <button
           type="button"
-          disabled={past.length === 0 || anyBad || saving || blocking}
+          disabled={saveDisabled}
           onClick={() => {
             void save();
           }}
         >
-          Save
+          {review === undefined ? "Save" : "Accept"}
         </button>
+        {review === undefined ? null : (
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => {
+              void reject();
+            }}
+          >
+            Reject
+          </button>
+        )}
       </div>
       {message === undefined ? null : <p role="alert">{message}</p>}
       <div className="editor-add">
@@ -342,30 +402,32 @@ function Editor(props: { readonly head: Version; readonly target: string; readon
           </button>
         ))}
       </div>
-      <div className="editor-extract">
-        <label>
-          {"Name of the new recipe"}
-          <input
-            type="text"
-            value={newName}
-            onChange={(event) => {
-              setNewName(event.target.value);
+      {review === undefined ? (
+        <div className="editor-extract">
+          <label>
+            {"Name of the new recipe"}
+            <input
+              type="text"
+              value={newName}
+              onChange={(event) => {
+                setNewName(event.target.value);
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            disabled={extractDisabled}
+            onClick={() => {
+              void extract();
             }}
-          />
-        </label>
-        <button
-          type="button"
-          disabled={extractDisabled}
-          onClick={() => {
-            void extract();
-          }}
-        >
-          Extract
-        </button>
-      </div>
+          >
+            Extract
+          </button>
+        </div>
+      ) : null}
       <DraftGraph
         nodes={nodes.map((node) => ({ id: node.id, label: labelOf(node) }))}
-        edges={edgesOf(nodes)}
+        edges={edgesOf(nodes, review !== undefined)}
         onConnect={connect}
       />
       {nodes.map((node) => {
@@ -373,16 +435,31 @@ function Editor(props: { readonly head: Version; readonly target: string; readon
         const product = productOf(node);
         return (
           <section key={node.id} aria-label={node.id} className="editor-node">
-            <label className="editor-select">
-              <input
-                type="checkbox"
-                checked={ticked.has(node.id)}
-                onChange={() => {
-                  toggle(node.id);
+            {review === undefined ? (
+              <label className="editor-select">
+                <input
+                  type="checkbox"
+                  checked={ticked.has(node.id)}
+                  onChange={() => {
+                    toggle(node.id);
+                  }}
+                />
+                {`Select ${node.id}`}
+              </label>
+            ) : (
+              <button
+                type="button"
+                aria-pressed={review.selected === node.id}
+                onClick={() => {
+                  review.onSelect(node.id);
                 }}
-              />
-              {`Select ${node.id}`}
-            </label>
+              >
+                {`Show source for ${node.id}`}
+              </button>
+            )}
+            {review !== undefined && node.provenance?.inferred === true ? (
+              <p className="review-inferred">Added by the conversion</p>
+            ) : null}
             {node.kind === "op" ? (
               <label>
                 {`Step ${node.id}`}
@@ -434,7 +511,7 @@ function Editor(props: { readonly head: Version; readonly target: string; readon
                 ))}
               </>
             )}
-            {node.kind === "use" && "implementation" in node.select ? (
+            {review === undefined && node.kind === "use" && "implementation" in node.select ? (
               <button
                 type="button"
                 disabled={past.length > 0 || busy}
