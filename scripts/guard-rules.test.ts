@@ -109,6 +109,26 @@ test("quoted text and heredoc bodies aren't writes: a node read or a commit mess
     expect(bash(command), command).toBe("ask");
 });
 
+test("a heredoc body may name a protected path the write doesn't touch", () => {
+  for (const command of [
+    // #166: a probe script written to /tmp reads a fixture.
+    'cat > /tmp/dump.ts <<\'EOF\'\nconst b = readFileSync("fixtures/recipes/pie-dough.json", "utf8");\nEOF\npnpm exec tsx /tmp/dump.ts',
+    // #166: a commit message written to a file names THIRD_PARTY.md.
+    "cat > /tmp/msg.txt <<'EOF'\napps: x (#166)\n\n- apps/web/THIRD_PARTY.md already records it\nEOF",
+    // #148: a scratch file's body mentions tooling/.
+    "cat > apps/api/src/zzscratch.ts <<'EOF'\n// see tooling/eslint\nEOF",
+    `cat > /tmp/t.ts <<'EOF'\nimport "../${LANDED_TEST}";\nEOF`,
+  ])
+    expect(bash(command), command).toBe("allow");
+  for (const command of [
+    "cat > fixtures/recipes/menu.json <<'EOF'\n{}\nEOF",
+    "tee docs/notes.md <<EOF\nhi\nEOF",
+    `cat > ${LANDED_TEST} <<'EOF'\nx\nEOF`,
+    "cat > /tmp/x <<'EOF'\nhi\nEOF\ncp /tmp/x .pi/prompts/issue.md",
+  ])
+    expect(bash(command), command).not.toBe("allow");
+});
+
 test("the golden contract needs a yes: fixtures, reference data, and existing tests", () => {
   expect(write("fixtures/recipes/menu.json")).toBe("ask");
   expect(decide({ toolName: "edit", path: "fixtures/recipes/complex.json" }, isLanded).action).toBe("ask");

@@ -124,6 +124,12 @@ const HARMLESS_REDIRECTS = /\d*>>?\s*&\d|\d*>>?\s*\/dev\/null/g;
  * message, isn't a write (every #140 and #28 build was refused for one, and #28's reworded its message to dodge it).
  */
 const QUOTED = /<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\2(?=\n|$)|'[^']*'|"(?:[^"\\]|\\.)*"/g;
+/**
+ * Heredoc bodies alone: a script written to /tmp may read a protected path without writing it, so the path a write
+ * names is looked for outside them (#166's three attempts, #15, #148, #153, #218, and #227 were refused for one).
+ * Quoted text still counts there, since `> "docs/x.md"` is a write to it.
+ */
+const HEREDOC = /<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\2(?=\n|$)/g;
 const TEST_PATHS = /(?:packages|apps)\/[\w-]+\/test\/[\w./-]+\.tsx?/g;
 
 export function isOperatorPath(path: string): boolean {
@@ -169,10 +175,11 @@ export function decide(call: ToolCall, isLanded: (path: string) => boolean): Dec
     }
     for (const [pattern, what] of BASH_ASK) if (pattern.test(command)) return { action: "ask", what };
     if (BASH_WRITES.test(command.replace(QUOTED, "''").replace(HARMLESS_REDIRECTS, ""))) {
-      const named = OPERATOR_PATHS.find((p) => command.includes(p));
+      const shell = command.replace(HEREDOC, "");
+      const named = OPERATOR_PATHS.find((p) => shell.includes(p));
       if (named) return { action: "ask", what: `${named} (via bash)` };
       // A provided test moved into place (`git mv specs/<n>/… packages/…`) is new on main, so it isn't landed.
-      const test = (command.match(TEST_PATHS) ?? []).find(isLanded);
+      const test = (shell.match(TEST_PATHS) ?? []).find(isLanded);
       if (test) return { action: "ask", what: `${test} (an existing test, via bash)` };
     }
   }
