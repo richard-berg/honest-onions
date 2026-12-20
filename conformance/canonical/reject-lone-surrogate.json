@@ -1,0 +1,6 @@
+{
+  "description": "A lone surrogate has no UTF-8 form.",
+  "kind": "value",
+  "input": "{\"s\":\"\\ud800\"}",
+  "reject": "lone-surrogate"
+}

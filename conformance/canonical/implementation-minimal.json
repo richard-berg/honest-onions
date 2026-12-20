@@ -1,0 +1,7 @@
+{
+  "description": "A recipe is hashed inside the envelope {format, implementation}, so the format id is part of the content id.",
+  "kind": "implementation",
+  "input": "{\"id\":\"t\",\"params\":{},\"produces\":[{\"port\":\"out\",\"product\":\"p\"}],\"nodes\":[{\"id\":\"a\",\"kind\":\"op\",\"technique\":\"mix\",\"text\":\"a\"}],\"outputs\":{\"out\":{\"from\":\"a\"}}}",
+  "canonical": "{\"format\":\"recipe-graph/0-draft\",\"implementation\":{\"id\":\"t\",\"nodes\":[{\"id\":\"a\",\"kind\":\"op\",\"technique\":\"mix\",\"text\":\"a\"}],\"outputs\":{\"out\":{\"from\":\"a\"}},\"params\":{},\"produces\":[{\"port\":\"out\",\"product\":\"p\"}]}}",
+  "id": "sha-256:43576afe2fc79a6d0bc713e1e34c2c88b30c3f2b007f46bec7b666bfb9328f92"
+}

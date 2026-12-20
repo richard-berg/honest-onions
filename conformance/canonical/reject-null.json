@@ -1,0 +1,6 @@
+{
+  "description": "null is rejected: an absent field is omitted.",
+  "kind": "value",
+  "input": "{\"a\":[1,null]}",
+  "reject": "null"
+}

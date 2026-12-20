@@ -1,0 +1,7 @@
+{
+  "description": "An NFC (precomposed) string hashes as its UTF-8 bytes. Compare reject-nfd-string.",
+  "kind": "value",
+  "input": "{\"name\":\"cr\\u00e8me br\\u00fbl\\u00e9e\"}",
+  "canonical": "{\"name\":\"crème brûlée\"}",
+  "id": "sha-256:0d1f73ba529e415913af7d25e2e120ba019dd1810b40a0c634abe5961cba12ff"
+}

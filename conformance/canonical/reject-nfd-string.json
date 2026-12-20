@@ -1,0 +1,6 @@
+{
+  "description": "A string that is not NFC is rejected, not normalized: the writer normalizes before hashing.",
+  "kind": "value",
+  "input": "{\"name\":\"cre\\u0300me\"}",
+  "reject": "not-nfc"
+}

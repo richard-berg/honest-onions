@@ -1,0 +1,6 @@
+{
+  "description": "Keys are compared after unescaping.",
+  "kind": "value",
+  "input": "{\"a\":1,\"\\u0061\":2}",
+  "reject": "duplicate-key"
+}

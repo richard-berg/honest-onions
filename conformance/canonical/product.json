@@ -1,0 +1,7 @@
+{
+  "description": "A Product has no envelope: it is put in canonical form and hashed as it is. Its sets sort, a false `progressive` is omitted, and a state's `values` keep their order.",
+  "kind": "product",
+  "input": "{\"id\":\"cream\",\"name\":\"cream\",\"is_a\":[\"dairy\",\"base\"],\"aliases\":[\"whipping cream\",\"heavy cream\"],\"allergens\":[\"milk\"],\"purchase_units\":[\"[qt_us]\",\"[pt_us]\"],\"state\":{\"peak\":{\"values\":[\"soft\",\"stiff\"],\"progressive\":false}}}",
+  "canonical": "{\"aliases\":[\"heavy cream\",\"whipping cream\"],\"allergens\":[\"milk\"],\"id\":\"cream\",\"is_a\":[\"base\",\"dairy\"],\"name\":\"cream\",\"purchase_units\":[\"[pt_us]\",\"[qt_us]\"],\"state\":{\"peak\":{\"values\":[\"soft\",\"stiff\"]}}}",
+  "id": "sha-256:cbe0b0f6bbc78e6975ac33caa99fa80401726dbfa5b513a026f210b7f0009a56"
+}

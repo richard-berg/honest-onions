@@ -1,0 +1,7 @@
+{
+  "description": "Object keys sort by UTF-16 code units, at every depth: U+1F600 (a surrogate pair from U+D83D) comes before U+E000, unlike code point order. Array order is kept.",
+  "kind": "value",
+  "input": "{\"\\ue000\":1,\"\\ud83d\\ude00\":2,\"é\":3,\"z\":4,\"a\":{\"b\":[3,1,2],\"B\":true,\"aa\":false},\"A\":5,\"10\":6,\"9\":7,\"\":8}",
+  "canonical": "{\"\":8,\"10\":6,\"9\":7,\"A\":5,\"a\":{\"B\":true,\"aa\":false,\"b\":[3,1,2]},\"z\":4,\"é\":3,\"😀\":2,\"\":1}",
+  "id": "sha-256:2974dc323ffb73483de7c7b8348b202c37f7d8dff64606c67879702daeade2ba"
+}

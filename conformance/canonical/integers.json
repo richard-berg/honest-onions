@@ -1,0 +1,7 @@
+{
+  "description": "Integers up to plus or minus 2^53 - 1 are exact; -0 is written 0. Insignificant whitespace goes.",
+  "kind": "value",
+  "input": "{ \"max\": 9007199254740991, \"min\": -9007199254740991, \"zero\": -0, \"list\": [ 0, 1, -1 ] }",
+  "canonical": "{\"list\":[0,1,-1],\"max\":9007199254740991,\"min\":-9007199254740991,\"zero\":0}",
+  "id": "sha-256:53177ae21d6fa87a330217efed747c369b0982ba65636f45adc70b862702484f"
+}

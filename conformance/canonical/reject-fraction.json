@@ -1,0 +1,6 @@
+{
+  "description": "Non-integer numbers are rejected: quantities are strings.",
+  "kind": "value",
+  "input": "{\"qty\":1.5}",
+  "reject": "non-integer-number"
+}
