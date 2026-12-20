@@ -1,3 +1,4 @@
+import { dependencies, graphIssues } from "@honestonions/engines/core";
 import { Version, type Node } from "@honestonions/recipe-schema";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
@@ -6,20 +7,31 @@ import { useApi } from "../api/context.ts";
 import { useLoad } from "../api/useLoad.ts";
 import {
   amountOf,
+  canConnect,
   draftOn,
   findingAt,
+  labelOf,
+  nextId,
   productOf,
   takesAmount,
   withAmount,
+  withEdge,
+  withNode,
   withProduct,
   withStep,
+  withoutEdge,
+  withoutNode,
 } from "../ui/draft.ts";
 import { Loaded } from "../ui/loaded.tsx";
 import { Page } from "../ui/page.tsx";
+import { DraftGraph } from "../ui/recipe-graph.tsx";
 
 type Checked = Schemas["CheckedDraft"];
 type Match = Schemas["ProductMatch"];
 type Recipe = Schemas["Recipe"];
+
+/** The search key for the new ingredient's Product; no node id has a space. */
+const NEW_INGREDIENT = "new ingredient";
 
 /** The words for a recipe that can't be opened; anything else keeps `Loaded`'s default. */
 function failureOf(status: number): string | undefined {
@@ -32,6 +44,22 @@ function failedMessage(status: number): string {
   return status === 409
     ? "This recipe changed since you opened it. Reload to edit the new version."
     : "Couldn't save. Try again.";
+}
+
+/** The draft's edges: one per dependency it has a node for, in node order, without duplicates. */
+function edgesOf(nodes: readonly Node[]): { from: string; to: string }[] {
+  const known = new Set(nodes.map((node) => node.id));
+  const seen = new Set<string>();
+  const edges: { from: string; to: string }[] = [];
+  for (const node of nodes) {
+    for (const from of dependencies(node)) {
+      const key = `${from} ${node.id}`;
+      if (!known.has(from) || seen.has(key)) continue;
+      seen.add(key);
+      edges.push({ from, to: node.id });
+    }
+  }
+  return edges;
 }
 
 /** The editor for a recipe's head: its steps' words, its ingredients' amounts and Products, undo, and save. */
@@ -78,6 +106,8 @@ function Editor(props: { readonly head: Version; readonly target: string; readon
   const [newName, setNewName] = useState("");
   // Each node's latest search, so a response that arrives after a newer one is dropped.
   const asked = useRef<Readonly<Record<string, number>>>({});
+  // The graph problems the head already had: the draft only blocks a save with ones of its own.
+  const [headIssues] = useState(() => new Set(graphIssues(head.implementation)));
 
   // The check runs on the loaded draft and again after every change to it; only the latest answer lands.
   useEffect(() => {
@@ -150,6 +180,33 @@ function Editor(props: { readonly head: Version; readonly target: string; readon
     } catch {
       // A search that fails shows nothing; typing once more asks again.
     }
+  };
+
+  /** Adds a step with the first free `step` id, as one undo step. */
+  const addStep = () => {
+    commit(withNode(draft, { id: nextId(draft, "step"), kind: "op", technique: "combine", text: "New step" }));
+  };
+
+  /** Adds an ingredient for a Product from the search, its id the Product's, as one undo step. */
+  const addIngredient = (product: Match) => {
+    setMatches((results) => ({ ...results, [NEW_INGREDIENT]: [] }));
+    commit(withNode(draft, { id: nextId(draft, product.id), kind: "input", product: product.id, qty: "1" }));
+  };
+
+  /** Feeds one node into another when the format allows it, as one undo step. */
+  const connect = (from: string, to: string) => {
+    if (!canConnect(draft, from, to)) return;
+    commit(withEdge(draft, from, to));
+  };
+
+  /** Drops the edge from one node into another, as one undo step. */
+  const disconnect = (from: string, to: string) => {
+    commit(withoutEdge(draft, from, to));
+  };
+
+  /** Takes a node out of the draft, and every edge, bind, and lock entry that named it, as one undo step. */
+  const drop = (id: string) => {
+    commit(withoutNode(draft, id));
   };
 
   /** Stores the draft as a new Version on top of the head, then shows the recipe it became. */
@@ -234,7 +291,11 @@ function Editor(props: { readonly head: Version; readonly target: string; readon
   const findings = checked?.findings ?? [];
   const otherFindings = findings.filter((finding) => !nodes.some((node) => findingAt(finding, impl.id, node.id)));
   const issues = checked?.issues ?? [];
-  const anyBad = Object.values(bad).some((flag) => flag);
+  // The graph is checked here too, so a change to it shows its problems before the server answers.
+  const live = graphIssues(impl);
+  const problems = [...new Set([...issues, ...live])];
+  const blocking = live.some((issue) => !headIssues.has(issue));
+  const anyBad = nodes.some((node) => bad[node.id] === true);
   const findingsOf = (id: string) => findings.filter((finding) => findingAt(finding, impl.id, id));
   const busy = saving || working;
   const extractDisabled = ticked.size === 0 || newName.trim() === "" || past.length > 0 || busy;
@@ -247,7 +308,7 @@ function Editor(props: { readonly head: Version; readonly target: string; readon
         </button>
         <button
           type="button"
-          disabled={past.length === 0 || anyBad || saving}
+          disabled={past.length === 0 || anyBad || saving || blocking}
           onClick={() => {
             void save();
           }}
@@ -256,6 +317,31 @@ function Editor(props: { readonly head: Version; readonly target: string; readon
         </button>
       </div>
       {message === undefined ? null : <p role="alert">{message}</p>}
+      <div className="editor-add">
+        <button type="button" onClick={addStep}>
+          Add a step
+        </button>
+        <label>
+          {"New ingredient"}
+          <input
+            type="text"
+            onChange={(event) => {
+              void search(NEW_INGREDIENT, event.target.value);
+            }}
+          />
+        </label>
+        {(matches[NEW_INGREDIENT] ?? []).map((match) => (
+          <button
+            key={match.id}
+            type="button"
+            onClick={() => {
+              addIngredient(match);
+            }}
+          >
+            {`Add ${match.name}`}
+          </button>
+        ))}
+      </div>
       <div className="editor-extract">
         <label>
           {"Name of the new recipe"}
@@ -277,6 +363,11 @@ function Editor(props: { readonly head: Version; readonly target: string; readon
           Extract
         </button>
       </div>
+      <DraftGraph
+        nodes={nodes.map((node) => ({ id: node.id, label: labelOf(node) }))}
+        edges={edgesOf(nodes)}
+        onConnect={connect}
+      />
       {nodes.map((node) => {
         const amount = amountOf(node);
         const product = productOf(node);
@@ -354,6 +445,47 @@ function Editor(props: { readonly head: Version; readonly target: string; readon
                 {`Inline ${node.id}`}
               </button>
             ) : null}
+            <div className="editor-node-actions">
+              <button
+                type="button"
+                onClick={() => {
+                  drop(node.id);
+                }}
+              >
+                {`Delete ${node.id}`}
+              </button>
+              {dependencies(node).map((from) => (
+                <button
+                  key={from}
+                  type="button"
+                  onClick={() => {
+                    disconnect(from, node.id);
+                  }}
+                >
+                  {`Remove ${from} from ${node.id}`}
+                </button>
+              ))}
+            </div>
+            {node.kind === "op" || node.kind === "discard" ? (
+              <label>
+                {`Add an input to ${node.id}`}
+                <select
+                  value=""
+                  onChange={(event) => {
+                    connect(event.target.value, node.id);
+                  }}
+                >
+                  <option value="">Choose a node</option>
+                  {nodes
+                    .filter((other) => other.id !== node.id && !dependencies(node).includes(other.id))
+                    .map((other) => (
+                      <option key={other.id} value={other.id}>
+                        {labelOf(other)}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            ) : null}
             {findingsOf(node.id).map((finding) => (
               <p key={`${finding.rule}:${finding.at}:${finding.message}`} className="editor-finding">
                 {finding.message}
@@ -362,11 +494,11 @@ function Editor(props: { readonly head: Version; readonly target: string; readon
           </section>
         );
       })}
-      {issues.length === 0 && otherFindings.length === 0 ? null : (
+      {problems.length === 0 && otherFindings.length === 0 ? null : (
         <section aria-label="Problems">
           <h2>Problems</h2>
           <ul>
-            {issues.map((issue) => (
+            {problems.map((issue) => (
               <li key={issue}>{issue}</li>
             ))}
             {otherFindings.map((finding) => (
