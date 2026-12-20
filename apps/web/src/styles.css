@@ -138,6 +138,29 @@ pre {
   margin-top: 0.5rem;
 }
 
+/* Shopping from a phone: each item is a full row, and its box is big enough to tick with a thumb. */
+.grocery {
+  padding: 0;
+  list-style: none;
+}
+
+.grocery-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+}
+
+.grocery-item input {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.grocery-item.checked {
+  color: GrayText;
+  text-decoration: line-through;
+}
+
 :focus-visible {
   outline: 3px solid Highlight;
   outline-offset: 2px;
