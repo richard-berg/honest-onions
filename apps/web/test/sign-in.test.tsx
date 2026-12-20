@@ -8,7 +8,10 @@ const heading = (name: string) => screen.findByRole("heading", { level: 1, name 
 const alertText = async () => (await screen.findByRole("alert")).textContent;
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
 const PASSWORD = "correct horse battery";
-const signedIn: FakeApi = { "GET /api/v1/me": () => json({ id: "u1", name: "Ada", email: "ada@example.com" }) };
+const signedIn: FakeApi = {
+  "GET /api/v1/me": () => json({ id: "u1", name: "Ada", email: "ada@example.com" }),
+  "GET /api/v1/library": () => json({ recipes: [] }),
+};
 const signedOut: FakeApi = { "GET /api/v1/me": () => json({ status: 401 }, 401) };
 
 /** A handler that keeps each request's JSON body, then answers. */
