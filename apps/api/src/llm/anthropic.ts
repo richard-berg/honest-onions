@@ -28,7 +28,8 @@ export function createAnthropicProvider(options: {
         max_tokens: 16000,
         system: request.system,
         messages: [...request.messages],
-        output_config: { format: zodOutputFormat(request.schema) },
+        // Without a schema the reply is free-form, so nothing asks Claude for structured output.
+        ...(request.schema === undefined ? {} : { output_config: { format: zodOutputFormat(request.schema) } }),
       });
 
       // A refusal carries no text, but it was still paid for.

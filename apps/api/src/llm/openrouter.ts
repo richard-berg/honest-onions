@@ -21,10 +21,15 @@ export function createOpenRouterProvider(options: { apiKey: string; fetch?: type
           model: request.model,
           max_tokens: 16000,
           messages: [{ role: "system", content: request.system }, ...request.messages],
-          response_format: {
-            type: "json_schema",
-            json_schema: { name: "output", strict: true, schema: z.toJSONSchema(request.schema) },
-          },
+          // Without a schema the reply is free-form, so nothing asks OpenRouter for structured output.
+          ...(request.schema === undefined
+            ? {}
+            : {
+                response_format: {
+                  type: "json_schema",
+                  json_schema: { name: "output", strict: true, schema: z.toJSONSchema(request.schema) },
+                },
+              }),
           usage: { include: true },
         }),
       });
