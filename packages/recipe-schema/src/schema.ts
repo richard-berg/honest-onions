@@ -130,14 +130,14 @@ const InputNode = z.strictObject({
 
 const Bind = z.strictObject({ from: z.string().optional(), product: Id.optional(), qty: EdgeQty.optional() });
 
+/** A content address: "sha-256:<64 hex>" (ADR-003). */
+const ContentId = z.string().regex(/^sha-256:[0-9a-f]{64}$/);
+
 /** What a use resolves to: a recipe (optionally locked to a version) or something bought. */
 export const Pin = z.union([
   z.strictObject({
     implementation: Id,
-    version: z
-      .string()
-      .regex(/^sha-256:[0-9a-f]{64}$/)
-      .optional(),
+    version: ContentId.optional(),
   }),
   z.strictObject({ buy: z.strictObject({ sku: z.string().optional(), note: z.string().optional() }) }),
 ]);
@@ -286,6 +286,35 @@ export const Implementation = z
     }
   });
 
+/** Who saved a Version, when (UTC), and why; all of it is hashed. */
+const VersionMeta = z.strictObject({
+  author: z.string().min(1).optional(),
+  created: z.iso.datetime().optional(),
+  message: z.string().min(1).optional(),
+});
+
+/** An immutable, content-addressed recipe in the history graph (domain model › Version). */
+export const Version = z.strictObject({
+  format: z.string().regex(/^recipe-graph\/\d+(-draft)?$/),
+  implementation: Implementation,
+  /** None for the first Version, one for an edit, two for a merge (the branch merged into comes first). */
+  parents: z
+    .array(ContentId)
+    .max(2)
+    .refine((p) => new Set(p).size === p.length, { message: "duplicate parent" }),
+  /** The Lock: each recipe-pinned `use` ("node") and choice option ("choice:option") -> the Version it resolves to. */
+  lock: z.record(z.string(), ContentId),
+  meta: VersionMeta.optional(),
+});
+
+/** A mutable branch: a name pointing at a Version. Never hashed. */
+export const Ref = z.strictObject({
+  name: z.string().regex(/^[a-z0-9][a-z0-9_-]*(\/[a-z0-9][a-z0-9_-]*)*$/, "ref names are lowercase ids joined by /"),
+  target: ContentId,
+  /** The branch's display counter ("v12"). */
+  seq: z.int().min(1).optional(),
+});
+
 export const Product = z.strictObject({
   id: Id,
   name: z.string(),
@@ -384,6 +413,8 @@ export type ControlEdge = z.infer<typeof ControlEdge>;
 export type Implementation = z.infer<typeof Implementation>;
 export type MaturityLevel = z.infer<typeof MaturityLevel>;
 export type Product = z.infer<typeof Product>;
+export type Version = z.infer<typeof Version>;
+export type Ref = z.infer<typeof Ref>;
 export type Bundle = z.infer<typeof Bundle>;
 export type OpNode = z.infer<typeof OpNode>;
 export type UseNode = z.infer<typeof UseNode>;

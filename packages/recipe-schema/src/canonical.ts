@@ -1,7 +1,7 @@
 import canonicalize from "canonicalize";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
-import { Implementation, InItem, Product } from "./schema.ts";
+import { Implementation, InItem, Product, Version } from "./schema.ts";
 
 export class CanonicalError extends Error {}
 
@@ -183,4 +183,19 @@ export function canonicalProduct(value: Product): Product {
 /** A recipe's content id: its canonical form and the format version, hashed together. */
 export function implementationId(format: string, impl: Implementation): string {
   return contentId({ format, implementation: canonicalForm(impl) });
+}
+
+const version = tidy({
+  implementation: (v) => implementation(v),
+  meta: unlessEmpty(),
+});
+
+/** The canonical form of a Version: its recipe in canonical form, an empty `meta` omitted; `parents` keep their order. */
+export function canonicalVersion(value: Version): Version {
+  return Version.parse(version(value));
+}
+
+/** A Version's content id (ADR-003): the hash of its canonical form, so it covers the format, parents, and Lock. */
+export function versionId(value: Version): string {
+  return contentId(canonicalVersion(value));
 }

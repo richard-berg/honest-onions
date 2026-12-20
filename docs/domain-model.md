@@ -103,6 +103,10 @@ erDiagram
   - provenance;
   - **the Lock**: the resolved Versions of every dependency, so the content hash covers the resolution and a version is reproducible.
 - **Human label:** a per-branch counter (v12) for display. The hash is the identity.
+- **Objects** (*Proposed*, #18; `Version` and `Ref` in `recipe-schema`):
+  - A **Version** is `{ format, implementation, parents, lock, meta? }`. It embeds the whole Implementation, so one object is the whole recipe. `parents` is ordered and holds none (the first Version), one, or two Version ids. `meta` is `{ author?, created?, message? }`, and it is hashed.
+  - The **Lock** maps each recipe-pinned `use` (`"node"`) and choice option (`"choice:option"`) to the child's Version id, whose own Lock covers the next level down. A bought use is resolved by its pin, so it has no entry. A pin's optional `version` still names the child Implementation's content id, and the locked Version must hold that recipe.
+  - A **Ref** is `{ name, target, seq? }`: a mutable branch. The display counter is its `seq`, so it is never hashed.
 - **Interface diff:**
   - Comparing a version's outputs, scaling behavior, and required inputs with its parent's classifies the change as **compatible** or **breaking**.
   - Floating dependents auto-advance only across compatible changes. Breaking changes always come in as suggestions.
@@ -381,7 +385,7 @@ erDiagram
 
 ## Invariants
 1. The recipe graph is acyclic. Loops are expressed as batched or periodic durations.
-2. Every `use`, and every option of a `choice`, in a Version is resolved in that Version's Lock. A Cook binds exactly one option per choice.
+2. Every `use`, and every option of a `choice`, in a Version is resolved in that Version's Lock (a bought one by its pin, *Proposed*, #18). A Cook binds exactly one option per choice.
 3. Node IDs are stable across edits. Refactors that mint IDs record lineage.
 4. Cross-dimension conversions go only through Product facts.
 5. Content that is public or in the commons has no verbatim third-party prose and has provenance on every node.
