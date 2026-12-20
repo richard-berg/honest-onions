@@ -1,10 +1,140 @@
+import { useCallback, type SubmitEvent } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
+import type { Schemas } from "../api/client.ts";
+import { useApi } from "../api/context.ts";
+import { useLoad } from "../api/useLoad.ts";
+import { Loaded } from "../ui/loaded.tsx";
 import { Page } from "../ui/page.tsx";
 
-/** Recipe: a placeholder until its issue builds it. */
+type View = Schemas["RecipeView"];
+type Param = View["params"][number];
+
+/** The words for a recipe that can't be shown; anything else keeps `Loaded`'s default. */
+function failureOf(status: number): string | undefined {
+  if (status === 404) return "We couldn't find that recipe.";
+  if (status === 422) return "That amount isn't one we understand.";
+  return undefined;
+}
+
+/** A recipe's card, its expansion at the chosen scale and choices, its shopping list, and its problems. */
 export function RecipePage() {
+  const api = useApi();
+  const ref = useParams().recipeId ?? "";
+  const [searchParams, setSearchParams] = useSearchParams();
+  const search = searchParams.toString();
+  // The address holds the params and choices, as `name=value` entries the API reads as they are.
+  const load = useCallback(
+    (signal: AbortSignal) => {
+      const asked = new URLSearchParams(search);
+      return api.GET("/api/v1/recipes/{ref}/view", {
+        params: { path: { ref }, query: { param: asked.getAll("param"), choose: asked.getAll("choose") } },
+        signal,
+      });
+    },
+    [api, ref, search],
+  );
+  const view = useLoad(load);
+  const title = view.state === "ready" ? view.data.title : "Recipe";
+
+  /** Puts each named param's text box into the address, keeping the choices. */
+  const updateScale = (event: SubmitEvent<HTMLFormElement>, params: readonly Param[]) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const next = new URLSearchParams(searchParams);
+    next.delete("param");
+    for (const param of params) {
+      const asked = form.get(param.name);
+      next.append("param", `${param.name}=${typeof asked === "string" ? asked : param.value}`);
+    }
+    setSearchParams(next);
+  };
+
+  /** Puts one choice's pick into the address, keeping the scale and the other choices. */
+  const pick = (path: string, option: string) => {
+    const next = new URLSearchParams(searchParams);
+    const kept = searchParams.getAll("choose").filter((entry) => !entry.startsWith(`${path}=`));
+    next.delete("choose");
+    for (const entry of kept) next.append("choose", entry);
+    next.append("choose", `${path}=${option}`);
+    setSearchParams(next);
+  };
+
   return (
-    <Page title="Recipe">
-      <p>A recipe will be shown here.</p>
+    <Page title={title}>
+      <Loaded load={view} failure={failureOf}>
+        {(data) => (
+          <>
+            {data.maturity === "L0" ? <p>Imported, not yet converted.</p> : null}
+            {data.expanded === null ? null : (
+              <section>
+                <h2>At this scale</h2>
+                {data.params.length === 0 ? null : (
+                  <form
+                    onSubmit={(event) => {
+                      updateScale(event, data.params);
+                    }}
+                  >
+                    {data.params.map((param) => (
+                      <label key={param.name}>
+                        {param.name}
+                        <input name={param.name} defaultValue={param.value} />
+                      </label>
+                    ))}
+                    <button type="submit">Update</button>
+                  </form>
+                )}
+                {data.choices.map((choice) => (
+                  <label key={choice.path}>
+                    {choice.path}
+                    <select
+                      value={choice.option}
+                      onChange={(event) => {
+                        pick(choice.path, event.target.value);
+                      }}
+                    >
+                      {choice.options.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+                <pre>{data.expanded}</pre>
+              </section>
+            )}
+            <section>
+              <h2>As written</h2>
+              <pre>{data.card}</pre>
+            </section>
+            {data.shopping.length === 0 ? null : (
+              <section>
+                <h2>Shopping list</h2>
+                <ul>
+                  {data.shopping.map((line) => (
+                    <li key={line.product}>{`${line.name}: ${[...line.totals, ...line.unquantified].join(" + ")}`}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {data.issues.length === 0 ? null : (
+              <section>
+                <h2>Problems</h2>
+                <ul>
+                  {data.issues.map((issue) => (
+                    <li key={issue}>{issue}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
+        )}
+      </Loaded>
+      {view.state === "failed" && view.status === 422 ? (
+        <p>
+          <Link to={`/recipes/${ref}`}>Reset</Link>
+        </p>
+      ) : null}
     </Page>
   );
 }

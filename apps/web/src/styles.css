@@ -96,6 +96,11 @@ form button {
   padding: 0 1rem;
 }
 
+pre {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 :focus-visible {
   outline: 3px solid Highlight;
   outline-offset: 2px;
