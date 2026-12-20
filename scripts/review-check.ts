@@ -209,8 +209,9 @@ export function review(input: ReviewInput): Finding[] {
     if (kind === "lines") {
       const missing = text
         .split("\n")
-        // A Contracts signature ends in ";" where the implementation opens a body.
-        .map((l) => contractLine(l).replace(/\s*[;{]$/, ""))
+        // A Contracts signature ends in ";" where the implementation opens a body; a last parameter's "," is gone
+        // from the file once compact() meets the ")" after it (#274, #161: both held at agent:merge).
+        .map((l) => contractLine(l).replace(/\s*[;{,]$/, ""))
         .filter((l) => l && compactWhere(l).length === 0);
       flag(
         missing.length === 0,

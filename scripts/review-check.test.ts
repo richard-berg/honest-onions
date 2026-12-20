@@ -252,6 +252,34 @@ test("Contracts lines match through Prettier's wrapping and the builder's notes 
   expect(compact("async function f(\n  a: A,\n): B")).toBe(compact("function f(a: A): B"));
 });
 
+test("a Contracts line ending in a last parameter's comma matches (#274, #161)", () => {
+  const contracts = [
+    "**Contracts**",
+    "```ts",
+    "export function queueConversion(",
+    "  db: NodePgDatabase,",
+    "  request: { ref: string; model: string },",
+    "): Promise<{ id: string }>;",
+    "```",
+  ].join("\n");
+  const built = [
+    "export function queueConversion(",
+    "  db: NodePgDatabase,",
+    "  request: { ref: string; model: string },",
+    "): Promise<{ id: string }> {",
+  ].join("\n");
+  const flags = review({
+    ...good,
+    brief: contracts,
+    specsBefore: [],
+    changes: [{ status: "A", path: "apps/api/src/conversion.ts" }],
+    contentAt: () => built,
+  }).filter((f) => f.what.startsWith("Contracts"));
+  expect(flags).toEqual([
+    { ok: true, what: `Contracts block "export function queueConversion(": every line is in the commit` },
+  ]);
+});
+
 test('"Spec adaptations: none." is no adaptation', () => {
   for (const line of ["Spec adaptations: none.", "Spec adaptations: None needed."])
     expect(review({ ...good, message: `${good.message}\n${line}\n` }).filter((f) => !f.ok)).toEqual([]);
