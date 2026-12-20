@@ -9,9 +9,11 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "start": "tsx src/cli.ts"
+    "start": "tsx src/cli.ts",
+    "eval": "tsx src/eval-cli.ts"
   },
   "dependencies": {
+    "@honestonions/corpora": "workspace:*",
     "@honestonions/engines": "workspace:*",
     "@honestonions/recipe-schema": "workspace:*",
     "zod": "^4.6.5"

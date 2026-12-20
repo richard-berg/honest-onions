@@ -282,6 +282,9 @@ importers:
 
   packages/conversion:
     dependencies:
+      '@honestonions/corpora':
+        specifier: workspace:*
+        version: link:../corpora
       '@honestonions/engines':
         specifier: workspace:*
         version: link:../engines

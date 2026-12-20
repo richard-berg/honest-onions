@@ -42,3 +42,38 @@ Over all 300 recipes: 5752 direct data edges, 1395 that need coreference (934 `e
 - Ops are the corpus's verbs, finer than our steps sometimes are. The scorer must align ops (by source step and words) before it compares edges, and compare against partial orders.
 - Ingredient quantities and Products aren't gold: r-FG has no ingredient list and no registry.
 - The importer is in `packages/corpora` (AGPL, private). ADR-013 names an r-FG converter as a public MIT surface; it can move to `packages/converters` when that package exists (#68).
+
+## Eval harness (#53)
+
+`pnpm --filter @honestonions/conversion eval` scores every cached conversion in `research/data/` and prints a table with a column per model and prompt version. Gold is the corpus's flow graphs, or with `--gold <dir>` a set of hand-converted bundles, which also scores quantities, units, and Products (r-FG has none of those). Scoring is in `packages/conversion/src/eval.ts`.
+
+How graphs are compared (*Proposed*):
+
+- **Alignment.** Each gold step goes to a converted step that cites the same source step, by its verb, else by its place there. Several gold steps may share one converted step (ours are coarser), and edges inside one are counted apart, as neither hit nor miss. Ingredients align by shared words.
+- **Inferred steps** (`provenance.inferred`, no spans) are bypassed: no gold graph can have them.
+- **Partial orders.** "Order" compares the pairs "this step comes before that one" that each graph implies, so a different but compatible sequence isn't penalized (Nevens et al. 2024).
+- Edge metrics are micro-averaged over the valid conversions; failures show in "Valid".
+
+### First results
+
+2026-12-20, the first 30 recipes of r-100 (directions only, no ingredient lines), DeepSeek V4.1 Flash through OpenRouter, prompt version 1. Total conversion spend so far: $0.27 of the $50 warning.
+
+| Metric | DeepSeek V4.1 Flash, prompt 1 |
+| --- | --- |
+| Recipes | 30 |
+| Valid (after up to 2 repairs per stage) | 100.0% |
+| Valid on the first try | 76.7% |
+| Model calls per recipe | 3.2 |
+| Cost per recipe (USD) | 0.0084 |
+| Seconds per recipe | 107 |
+| Gold steps / ingredients matched | 99.6% / 91.7% |
+| Data edge precision / recall / F1 | 79.9% / 78.1% / 79.0 |
+| Recall: direct / identity (eq) / part of | 79.0% / 78.7% / 60.7% |
+| Recall: ingredient to step / step to step | 82.9% / 73.8% |
+| Order precision / recall | 83.1% / 92.7% |
+| Plausible step times | 58.6% |
+
+- The published baselines (edge F1 71.1 with gold entities, 43.3 end to end; Yamakata 2020) aren't like for like: they score word-level r-FG edges over all labels, and this scores the projection above, with merged steps left out.
+- **Splits are the weak edge** ("part of": 60.7%), as coreference is in the literature.
+- **Times are often missing.** Many converted steps have no `duration`, which the scheduler needs; a prompt fix for #162 to measure.
+- `after` edges are too few in this sample to score.
