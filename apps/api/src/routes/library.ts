@@ -1,14 +1,26 @@
 // The household's library: its recipes by ref, the Version each head points at, saving a new Version onto
-// that head by compare-and-swap, a recipe's history along its first parents, and a recipe's view at chosen
-// params and choices. Every read runs inside `withNamespace`, so a household sees only its own refs and objects.
+// that head by compare-and-swap, a recipe's history along its first parents, a recipe's view at chosen
+// params and choices, checking a draft Version without saving it, and searching its Products. Every read runs
+// inside `withNamespace`, so a household sees only its own refs and objects.
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { schema, withNamespace } from "@honestonions/db";
-import { expand, nodeOfRef, productName, type Expansion, type Library, type XNode } from "@honestonions/engines/core";
+import {
+  compareCodeUnits,
+  expand,
+  graphIssues,
+  nodeOfRef,
+  productName,
+  type Expansion,
+  type Library,
+  type XNode,
+} from "@honestonions/engines/core";
+import { lintImplementation } from "@honestonions/engines/lint";
 import { renderExpansion, renderImplementation, stepText } from "@honestonions/engines/render";
 import { shoppingList } from "@honestonions/engines/scale";
 import {
   type Implementation,
   MaturityLevel,
+  Product,
   Ref,
   Version,
   parseQuantity,
@@ -20,7 +32,7 @@ import type { Context } from "hono";
 import type { AppEnv } from "../context.ts";
 import { getRef, getVersion, listRefs, moveRef, putVersion } from "../objects.ts";
 import { problem, problemResponses, toValidationErrors } from "../problems.ts";
-import { loadRecipe } from "../recipes.ts";
+import { loadDraft, loadRecipe } from "../recipes.ts";
 import { membershipOf } from "./household.ts";
 
 /**
@@ -63,6 +75,30 @@ export const SavedVersionSchema = z
 export const RecipeHistorySchema = z
   .object({ versions: z.array(z.object({ id: z.string(), version: RecipeVersionSchema })) })
   .openapi("RecipeHistory", { description: "A recipe's Version chain from the head along `parents[0]`." });
+
+export const CheckedDraftSchema = z
+  .object({
+    issues: z.array(z.string()),
+    findings: z.array(
+      z.object({
+        rule: z.string(),
+        severity: z.enum(["error", "warning"]),
+        at: z.string().openapi({ description: "`impl/node` or `impl/node.port`, the form fixtures record." }),
+        message: z.string(),
+      }),
+    ),
+  })
+  .openapi("CheckedDraft", {
+    description: "A draft Version's library, lock, and expansion issues, and its recipe lint findings.",
+  });
+
+export const ProductMatchSchema = z
+  .object({ id: z.string(), name: z.string() })
+  .openapi("ProductMatch", { description: "One of the household's Products." });
+
+export const ProductMatchesSchema = z
+  .object({ products: z.array(ProductMatchSchema) })
+  .openapi("ProductMatches", { description: "The household's Products that match a search, by name then id." });
 
 export const RecipeViewSchema = z
   .object({
@@ -189,6 +225,50 @@ export const saveRecipeVersion = createRoute({
     201: {
       description: "The stored Version and the ref's new seq.",
       content: { "application/json": { schema: SavedVersionSchema } },
+    },
+    ...problemResponses,
+  },
+});
+
+export const checkRecipeDraft = createRoute({
+  method: "post",
+  path: "/api/v1/recipes/{ref}/check",
+  operationId: "checkRecipeDraft",
+  tags: ["library"],
+  summary: "Check a draft Version",
+  description: "A draft Version's issues and recipe lint findings, without storing it or moving its recipe's ref.",
+  request: {
+    params: RefParams,
+    body: { required: true, content: { "application/json": { schema: RecipeVersionSchema } } },
+  },
+  responses: {
+    200: {
+      description: "The draft's issues and recipe lint findings.",
+      content: { "application/json": { schema: CheckedDraftSchema } },
+    },
+    ...problemResponses,
+  },
+});
+
+const ProductQuery = z.object({
+  q: z.string().optional().openapi({
+    description: "Text a Product's id, name, or an alias contains, ignoring case; one letter matches many.",
+  }),
+});
+
+export const searchProducts = createRoute({
+  method: "get",
+  path: "/api/v1/products",
+  operationId: "searchProducts",
+  tags: ["library"],
+  summary: "Search the household's Products",
+  description:
+    "The household's Products whose id, name, or an alias contains `q`, ignoring case, by name then id, at most 20.",
+  request: { query: ProductQuery },
+  responses: {
+    200: {
+      description: "The Products whose id, name, or an alias contains `q`.",
+      content: { "application/json": { schema: ProductMatchesSchema } },
     },
     ...problemResponses,
   },
@@ -328,7 +408,7 @@ function graphOf(
 }
 
 /**
- * Adds the six library routes and their operations. The paths are registered rather than passed to
+ * Adds the eight library routes and their operations. The paths are registered rather than passed to
  * `app.openapi` because a problem response is a plain `Response`, which the typed handler there refuses.
  */
 export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): void {
@@ -338,6 +418,8 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
   app.openAPIRegistry.registerPath(saveRecipeVersion);
   app.openAPIRegistry.registerPath(viewRecipe);
   app.openAPIRegistry.registerPath(getRecipeHistory);
+  app.openAPIRegistry.registerPath(checkRecipeDraft);
+  app.openAPIRegistry.registerPath(searchProducts);
 
   app.get("/api/v1/library", async (c) => {
     const householdId = await householdOf(c, db);
@@ -510,5 +592,71 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
       id = version.parents[0];
     }
     return c.json({ versions });
+  });
+
+  app.post("/api/v1/recipes/:ref/check", async (c) => {
+    const householdId = await householdOf(c, db);
+    if (typeof householdId !== "string") return householdId;
+    const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
+    if (type !== "application/json") return problem(c, "unsupported-media-type");
+
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return problem(c, "malformed-request");
+    }
+
+    const params = RefParams.safeParse({ ref: c.req.param("ref") });
+    if (!params.success) return problem(c, "validation-failed", { errors: toValidationErrors("param", params.error) });
+
+    const parsed = Version.safeParse(body);
+    if (!parsed.success) {
+      // One error per pointer: Zod reports a bad type and a bad length for one wrong field.
+      const errors = toValidationErrors("json", parsed.error).filter(
+        (error, index, all) => all.findIndex((other) => other.pointer === error.pointer) === index,
+      );
+      return problem(c, "validation-failed", { errors });
+    }
+    const version = parsed.data;
+
+    // A draft belongs to a recipe the household holds; checking it stores nothing and moves no ref.
+    if ((await getRef(db, householdId, params.data.ref)) === undefined) return problem(c, "not-found");
+
+    const loaded = await loadDraft(db, householdId, version);
+    const impl = version.implementation;
+    const issues = [...loaded.issues, ...graphIssues(impl)];
+    // An L0 draft has no graph to expand: its card's raw lines are all there is to check.
+    if (issues.length === 0 && impl.maturity !== "L0") issues.push(...expand(loaded.library, loaded.root).issues);
+    return c.json({
+      issues,
+      findings: lintImplementation(impl, loaded.library).map(({ rule, severity, at, message }) => ({
+        rule,
+        severity,
+        at,
+        message,
+      })),
+    });
+  });
+
+  app.get("/api/v1/products", async (c) => {
+    const householdId = await householdOf(c, db);
+    if (typeof householdId !== "string") return householdId;
+    const needle = (c.req.query("q") ?? "").toLowerCase();
+    const rows = await withNamespace(db, householdId, (tx) =>
+      tx
+        .select({ body: schema.products.body })
+        .from(schema.products)
+        .where(eq(schema.products.namespaceId, householdId)),
+    );
+    const products = rows
+      .map((row) => Product.parse(row.body))
+      .filter((product) =>
+        [product.id, product.name, ...(product.aliases ?? [])].some((text) => text.toLowerCase().includes(needle)),
+      )
+      .sort((a, b) => compareCodeUnits(a.name, b.name) || compareCodeUnits(a.id, b.id))
+      .slice(0, 20)
+      .map((product) => ({ id: product.id, name: product.name }));
+    return c.json({ products });
   });
 }
