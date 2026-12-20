@@ -240,6 +240,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/grocery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The household's grocery list
+         * @description Every item on the list, in the order it was added, with the amounts its recipes call for.
+         */
+        get: operations["getGroceryList"];
+        put?: never;
+        /**
+         * Add a manual item
+         * @description Adds a free-text item to the list; it is never merged with anything.
+         */
+        post: operations["addGroceryItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/grocery/from-recipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a recipe's shopping list
+         * @description Adds a recipe's shopping-list lines, one unchecked item per Product, merging into an unchecked item for the same Product.
+         */
+        post: operations["addRecipeToGroceryList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/grocery/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an item
+         * @description Removes one item from the list.
+         */
+        delete: operations["deleteGroceryItem"];
+        options?: never;
+        head?: never;
+        /**
+         * Tick an item off
+         * @description Marks an item as bought, or puts it back on the list.
+         */
+        patch: operations["checkGroceryItem"];
+        trace?: never;
+    };
+    "/api/v1/grocery/clear-checked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear the checked items
+         * @description Deletes every item the household has ticked off.
+         */
+        post: operations["clearCheckedGroceryItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/imports": {
         parameters: {
             query?: never;
@@ -560,6 +648,54 @@ export interface components {
              * @description When it happened; now when absent.
              */
             at?: string;
+        };
+        /** @description A household's grocery list, in the order items were added. */
+        GroceryList: {
+            items: components["schemas"]["GroceryItem"][];
+        };
+        /** @description One line of a household's grocery list, with its amounts as computed. */
+        GroceryItem: {
+            id: string;
+            /** @description The Product the item buys; null for a manual item. */
+            product: string | null;
+            /** @description What the list shows for it. */
+            text: string;
+            checked: boolean;
+            /** @description One purchase amount per measure, as `shoppingList()` gives. */
+            totals: string[];
+            /** @description The texts of amounts with no quantity, such as 'to taste'. */
+            unquantified: string[];
+            /** @description The ref of each recipe that added it, once. */
+            recipes: string[];
+        };
+        /** @description An added item's id. */
+        CreatedGroceryItem: {
+            id: string;
+        };
+        /** @description A free-text item to add to the list. */
+        NewGroceryItem: {
+            /** @description What to buy, in words. */
+            text: string;
+        };
+        /** @description The items inserted or added to. */
+        AddedGroceryItems: {
+            ids: string[];
+        };
+        /** @description A recipe to add the shopping list of, at chosen params and choices. */
+        GroceryFromRecipe: {
+            ref: string;
+            /** @description A root param's value as canonical text. */
+            params?: {
+                [key: string]: string;
+            };
+            /** @description The cook's pick among a choice's options. */
+            choose?: {
+                [key: string]: string;
+            };
+        };
+        /** @description Whether the item is ticked off. */
+        CheckGroceryItem: {
+            checked: boolean;
         };
         /** @description A queued import's id. */
         CreatedImport: {
@@ -1085,6 +1221,244 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CreatedCookEvent"];
                 };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getGroceryList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The grocery list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroceryList"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    addGroceryItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewGroceryItem"];
+            };
+        };
+        responses: {
+            /** @description The added item. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedGroceryItem"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    addRecipeToGroceryList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroceryFromRecipe"];
+            };
+        };
+        responses: {
+            /** @description The items inserted or added to. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddedGroceryItems"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteGroceryItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The item was deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    checkGroceryItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckGroceryItem"];
+            };
+        };
+        responses: {
+            /** @description The item was updated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    clearCheckedGroceryItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The checked items were deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Client error */
             "4XX": {
