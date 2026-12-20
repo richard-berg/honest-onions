@@ -175,7 +175,7 @@ describe("URL import", () => {
     "refuses %s",
     async (url) => {
       const { post } = await setup();
-      const body = await problemOf(await post({ url }), 400, "validation-failed");
+      const body = await problemOf(await post({ url }), 422, "validation-failed");
       expect(body).toMatchObject({ errors: [{ pointer: "/body/url" }] });
     },
   );
