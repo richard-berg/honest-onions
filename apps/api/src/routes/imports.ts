@@ -5,7 +5,8 @@ import { enqueueJob, schema, withNamespace } from "@honestonions/db";
 import { and, eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { AppEnv } from "../context.ts";
-import { problem, problemResponses } from "../problems.ts";
+import { pageUrl } from "../fetch-page.ts";
+import { problem, problemResponses, toValidationErrors } from "../problems.ts";
 import { householdOf } from "./library.ts";
 
 export const ImportStatusSchema = z.enum(["queued", "running", "done", "failed"]).openapi("ImportStatus", {
@@ -43,6 +44,13 @@ export const ImportUploadSchema = z
   })
   .openapi("ImportUpload");
 
+/** The URL import's one field: the public page holding the Recipe. */
+export const UrlImportSchema = z
+  .object({
+    url: z.string().openapi({ description: "A public web page whose schema.org JSON-LD holds one Recipe." }),
+  })
+  .openapi("UrlImport");
+
 export const createImport = createRoute({
   method: "post",
   path: "/api/v1/imports",
@@ -63,6 +71,25 @@ export const createImport = createRoute({
 });
 
 const ImportIdParams = z.object({ id: z.string() });
+
+export const createUrlImport = createRoute({
+  method: "post",
+  path: "/api/v1/imports/url",
+  operationId: "createUrlImport",
+  tags: ["imports"],
+  summary: "Import a recipe from a URL",
+  description: "Queues one public web page for import, as one L0 recipe, and returns the import's id.",
+  request: {
+    body: { required: true, content: { "application/json": { schema: UrlImportSchema } } },
+  },
+  responses: {
+    202: {
+      description: "The queued import.",
+      content: { "application/json": { schema: CreatedImportSchema } },
+    },
+    ...problemResponses,
+  },
+});
 
 export const getImport = createRoute({
   method: "get",
@@ -89,6 +116,7 @@ function archiveOf(file: File): Promise<string> {
  */
 export function registerImports(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): void {
   app.openAPIRegistry.registerPath(createImport);
+  app.openAPIRegistry.registerPath(createUrlImport);
   app.openAPIRegistry.registerPath(getImport);
 
   app.post("/api/v1/imports", async (c) => {
@@ -117,6 +145,37 @@ export function registerImports(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
         .returning({ id: schema.imports.id });
       if (row === undefined) throw new Error("import was not stored");
       await enqueueJob(tx, "import.paprika", { namespaceId: householdId, importId: row.id });
+      return row.id;
+    });
+    return c.json({ id }, 202);
+  });
+
+  app.post("/api/v1/imports/url", async (c) => {
+    const householdId = await householdOf(c, db);
+    if (typeof householdId !== "string") return householdId;
+
+    const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
+    if (type !== "application/json") return problem(c, "unsupported-media-type");
+
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return problem(c, "malformed-request");
+    }
+    const parsed = UrlImportSchema.safeParse(body);
+    if (!parsed.success) return problem(c, "validation-failed", { errors: toValidationErrors("json", parsed.error) });
+    const url = pageUrl(parsed.data.url);
+    if (url === undefined)
+      return problem(c, "validation-failed", { errors: [{ pointer: "/body/url", code: "custom" }] });
+
+    const id = await withNamespace(db, householdId, async (tx) => {
+      const [row] = await tx
+        .insert(schema.imports)
+        .values({ namespaceId: householdId, status: "queued" })
+        .returning({ id: schema.imports.id });
+      if (row === undefined) throw new Error("import was not stored");
+      await enqueueJob(tx, "import.url", { namespaceId: householdId, importId: row.id, url: url.href });
       return row.id;
     });
     return c.json({ id }, 202);
