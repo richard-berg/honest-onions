@@ -16,6 +16,7 @@
     "@anthropic-ai/sdk": "^1.23.0",
     "@honestonions/converters": "workspace:*",
     "@honestonions/db": "workspace:*",
+    "@honestonions/engines": "workspace:*",
     "@honestonions/recipe-schema": "workspace:*",
     "@hono/node-server": "^2.1.13",
     "@hono/zod-openapi": "^1.6.4",
