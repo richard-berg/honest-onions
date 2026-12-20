@@ -1,8 +1,8 @@
-// The Library the engines see for one stored Version: the Version, every Version its Lock names and theirs
-// (never a ref's head), and the household's Products. Reads only; every query runs inside `withNamespace`.
+// The Library the engines see for one Version, stored or a draft: the Version, every Version its Lock names and
+// theirs (never a ref's head), and the household's Products. Reads only; every query runs inside `withNamespace`.
 import { schema, withNamespace } from "@honestonions/db";
 import { type Library, buildLibrary, compareCodeUnits, lockIssues } from "@honestonions/engines/core";
-import { type Bundle, DRAFT_FORMAT, Product, type Version } from "@honestonions/recipe-schema";
+import { type Bundle, DRAFT_FORMAT, Product, type Version, versionId } from "@honestonions/recipe-schema";
 import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { getVersion } from "./objects.ts";
@@ -29,12 +29,32 @@ export async function loadRecipe(
 ): Promise<LoadedRecipe | undefined> {
   const version = await getVersion(db, namespaceId, versionId);
   if (version === undefined) return undefined;
+  return loadLibrary(db, namespaceId, version, versionId);
+}
 
+/**
+ * The same Library for `version`, which need not be stored (a draft): its Lock's Versions come from the
+ * household's objects and its Products from the household's rows.
+ */
+export async function loadDraft(db: NodePgDatabase, namespaceId: string, version: Version): Promise<LoadedRecipe> {
+  return loadLibrary(db, namespaceId, version, versionId(version));
+}
+
+/**
+ * Builds the Library around one root Version: breadth-first every Version its Lock names and theirs, never a
+ * ref's head, plus every row of the household's `products`.
+ */
+async function loadLibrary(
+  db: NodePgDatabase,
+  namespaceId: string,
+  version: Version,
+  rootId: string,
+): Promise<LoadedRecipe> {
   // Every loaded Version, keyed by id: `lockIssues` needs the children to check the locks against.
-  const versions = new Map<string, Version>([[versionId, version]]);
+  const versions = new Map<string, Version>([[rootId, version]]);
   // The one Version of each Implementation id the library gets: the first one loaded.
   const kept = new Map<string, { id: string; version: Version }>([
-    [version.implementation.id, { id: versionId, version }],
+    [version.implementation.id, { id: rootId, version }],
   ]);
   const clashes: string[] = [];
   const pending: Version[] = [version];

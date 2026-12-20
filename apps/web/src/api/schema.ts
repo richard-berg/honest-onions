@@ -180,6 +180,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recipes/{ref}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a draft Version
+         * @description A draft Version's issues and recipe lint findings, without storing it or moving its recipe's ref.
+         */
+        post: operations["checkRecipeDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the household's Products
+         * @description The household's Products whose id, name, or an alias contains `q`, ignoring case, by name then id, at most 20.
+         */
+        get: operations["searchProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cooks": {
         parameters: {
             query?: never;
@@ -570,6 +610,27 @@ export interface components {
                 id: string;
                 version: components["schemas"]["RecipeVersion"];
             }[];
+        };
+        /** @description A draft Version's library, lock, and expansion issues, and its recipe lint findings. */
+        CheckedDraft: {
+            issues: string[];
+            findings: {
+                rule: string;
+                /** @enum {string} */
+                severity: "error" | "warning";
+                /** @description `impl/node` or `impl/node.port`, the form fixtures record. */
+                at: string;
+                message: string;
+            }[];
+        };
+        /** @description The household's Products that match a search, by name then id. */
+        ProductMatches: {
+            products: components["schemas"]["ProductMatch"][];
+        };
+        /** @description One of the household's Products. */
+        ProductMatch: {
+            id: string;
+            name: string;
         };
         /** @description A started Cook's id. */
         CreatedCook: {
@@ -1179,6 +1240,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecipeHistory"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    checkRecipeDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeVersion"];
+            };
+        };
+        responses: {
+            /** @description The draft's issues and recipe lint findings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckedDraft"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    searchProducts: {
+        parameters: {
+            query?: {
+                /** @description Text a Product's id, name, or an alias contains, ignoring case; one letter matches many. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Products whose id, name, or an alias contains `q`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductMatches"];
                 };
             };
             /** @description Client error */
