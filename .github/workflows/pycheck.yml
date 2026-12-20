@@ -1,0 +1,12 @@
+name: pycheck
+on:
+  push:
+    branches: [drive/16-pycheck]
+permissions:
+  contents: read
+jobs:
+  pycheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 research/conformance/check_canonical.py
