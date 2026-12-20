@@ -64,6 +64,11 @@ export function sessionCost(jsonl: string): number {
   return total;
 }
 
+/** A commit message's first line: the PR's title, even when no blank line follows it (#176's didn't). */
+export function titleOf(message: string): string {
+  return message.split("\n")[0]?.trim() ?? "";
+}
+
 /** The final message's RESULT line, and whether it holds a SPEC QUESTION block. */
 export function readOutcome(output: string): { result: string; specQuestion: boolean } {
   const result = /^RESULT: .*$/m.exec(output)?.[0] ?? "(no RESULT line)";
@@ -203,7 +208,7 @@ function land(issue: number, winner: Attempt, runDir: string): string {
   const head = `pi/${String(issue)}`;
   try {
     sh("git", ["push", "origin", `${winner.branch}:refs/heads/${head}`]);
-    const title = sh("git", ["log", "-1", "--format=%s", winner.branch]);
+    const title = titleOf(sh("git", ["log", "-1", "--format=%B", winner.branch]));
     const report = readFileSync(join(runDir, `${String(winner.k)}.out`), "utf8").slice(-6000);
     const body = `Unattended build (\`pnpm pi:runs\`), attempt ${String(winner.k)}.\n\n${report}\n\nCloses #${String(issue)}\n`;
     const url = sh("gh", ["pr", "create", "--base", "main", "--head", head, "--title", title, "--body", body]);

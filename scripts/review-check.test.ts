@@ -130,7 +130,7 @@ test("a build that matches its brief has no flags", () => {
 test("flags an edited spec, stray and forbidden files, an unnamed golden file, and missing exact text", () => {
   const flags = review({
     ...good,
-    message: "scale: practical rounding\n\nSpec adaptations: none needed.\n",
+    message: "scale: practical rounding\n\nSpec adaptations: the brief's path was wrong.\n",
     changes: [
       { status: "M", path: "packages/engines/src/lint/index.ts" },
       { status: "R091", path: "packages/engines/test/rounding.test.ts", from: "specs/41/rounding.test.ts" },
@@ -250,4 +250,9 @@ test("Contracts lines match through Prettier's wrapping and the builder's notes 
   expect(contractLine(' url: "https://x"; // a note')).toBe('url: "https://x";');
   expect(contractLine("/** a note */")).toBe("");
   expect(compact("async function f(\n  a: A,\n): B")).toBe(compact("function f(a: A): B"));
+});
+
+test('"Spec adaptations: none." is no adaptation', () => {
+  for (const line of ["Spec adaptations: none.", "Spec adaptations: None needed."])
+    expect(review({ ...good, message: `${good.message}\n${line}\n` }).filter((f) => !f.ok)).toEqual([]);
 });

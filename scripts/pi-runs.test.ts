@@ -1,6 +1,16 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { type Attempt, changedLines, pick, promptFor, readOutcome, sessionCost, summary, issuesIn } from "./pi-runs.ts";
+import {
+  type Attempt,
+  changedLines,
+  pick,
+  promptFor,
+  readOutcome,
+  sessionCost,
+  titleOf,
+  summary,
+  issuesIn,
+} from "./pi-runs.ts";
 
 const attempt = (k: number, over: Partial<Attempt> = {}): Attempt => ({
   k,
@@ -81,4 +91,9 @@ test("the summary names the winner and how to land it, or what to do when none q
 test("reads the issue numbers, skipping options and their values", () => {
   expect(issuesIn(["140", "141", "--attempts", "2", "--model", "x", "142", "--no-push"])).toEqual([140, 141, 142]);
   expect(issuesIn(["--dry-run"])).toEqual([]);
+});
+
+test("a PR's title is the commit message's first line, even with no blank line after it", () => {
+  expect(titleOf("apps: web grocery list (#176)\n- a bullet\n  wrapped\n")).toBe("apps: web grocery list (#176)");
+  expect(titleOf("apps: x (#1)\n\n- a bullet\n")).toBe("apps: x (#1)");
 });

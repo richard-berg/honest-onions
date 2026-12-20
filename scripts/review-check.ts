@@ -247,7 +247,9 @@ export function review(input: ReviewInput): Finding[] {
   flag(title.endsWith(`(#${String(issue)})`), `title ends with (#${String(issue)}): "${title}"`);
   flag(new RegExp(`^Closes #${String(issue)}\\b`, "m").test(message), `message says "Closes #${String(issue)}"`);
   flag(/^Co-authored-by: Pi <noreply@pi\.dev>$/im.test(message), "Pi's Co-authored-by trailer");
-  if (/^Spec adaptations:/m.test(message)) flag(false, 'message has "Spec adaptations:": each one is a brief gap');
+  // "Spec adaptations: none." is no adaptation; every build in #175…#176's batch wrote it.
+  if (/^Spec adaptations:(?!\s*none\b)/im.test(message))
+    flag(false, 'message has "Spec adaptations:": each one is a brief gap');
   return findings;
 }
 
