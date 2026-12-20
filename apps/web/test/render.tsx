@@ -1,6 +1,6 @@
 // Renders the whole client at a path, against a fake API. The pattern for every screen's test; the test
 // file needs `// @vitest-environment jsdom` on its first line.
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, configure, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter } from "react-router";
 import { afterEach } from "vitest";
@@ -9,6 +9,10 @@ import { App } from "../src/app.tsx";
 import { routes } from "../src/routes.tsx";
 
 afterEach(cleanup);
+
+// `findBy*` and `waitFor` wait 5 s, not 1 s: under a full parallel run (verify, or pi:runs attempts side by side) a
+// screen can sit on "Loading…" past 1 s, and #168, #154, and #165 each saw a test time out there.
+configure({ asyncUtilTimeout: 5000 });
 
 /** Responses by "METHOD /path"; anything else is a 404. */
 export type FakeApi = Readonly<Record<string, (request: Request) => Response | Promise<Response>>>;
