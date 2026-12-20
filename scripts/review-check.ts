@@ -113,16 +113,19 @@ export function briefPaths(brief: string): BriefPaths {
       if (/^[\w.-]+(\/[\w.*-]+)+\/?$/.test(token) || /^[\w-]+\.(md|json|ts|yaml|yml)$/.test(token)) into.add(token);
     }
   }
+  // `db:generate` writes a migration, its snapshot, and the journal under names the brief can't know (#175).
+  if (/\bdb:generate\b/.test(brief)) named.add("packages/db/migrations/");
   return { named, forbidden };
 }
 
 /**
- * Whether `path` is one of `paths`: exactly, under a named folder ("packages/recipe-schema/"), or by a short
+ * Whether `path` is one of `paths`: exactly, under a named folder ("packages/recipe-schema/", with or without its
+ * slash, since #175), or by a short
  * form a brief uses after a full path ("core/expand.ts" for "packages/engines/src/core/expand.ts").
  */
 export function mentions(paths: ReadonlySet<string>, path: string): boolean {
   for (const p of paths) {
-    if (p === path || (p.endsWith("/") && path.startsWith(p)) || path.endsWith(`/${p}`)) return true;
+    if (p === path || path.startsWith(p.endsWith("/") ? p : `${p}/`) || path.endsWith(`/${p}`)) return true;
   }
   return false;
 }

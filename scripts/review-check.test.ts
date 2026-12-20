@@ -86,6 +86,19 @@ test("reads the paths a brief allows and the ones it forbids, with folders and s
   expect(mentions(new Set(["core/expand.ts"]), "packages/engines/src/core/unexpand.ts")).toBe(false);
 });
 
+test("a folder named without its slash, or a db:generate step, covers the files under it (#175)", () => {
+  const migrations = new Set(["packages/db/migrations"]);
+  expect(mentions(migrations, "packages/db/migrations/meta/_journal.json")).toBe(true);
+  expect(mentions(migrations, "packages/db/migrations-old/0001.sql")).toBe(false);
+  const { named } = briefPaths(
+    "- modify: `packages/db/src/schema/imports.ts`; then `pnpm --filter @honestonions/db db:generate`.",
+  );
+  expect(mentions(named, "packages/db/migrations/0009_x.sql")).toBe(true);
+  expect(mentions(briefPaths("- modify: `apps/api/src/app.ts`").named, "packages/db/migrations/0009_x.sql")).toBe(
+    false,
+  );
+});
+
 const files: Record<string, string> = {
   "packages/engines/src/lint/index.ts":
     "export function formatSuggestion(s: Suggestion, expected = false): string {\n  return '';\n}\n",
