@@ -23,6 +23,8 @@ Do **one unit of work** (the first step below that has work), then end (step 7).
 - Your own open PRs (`drive/<n>`, `specs/…`): if CI is green, `gh pr merge <pr> --rebase --delete-branch`, then set the issue Done. Rebase, never squash: a squash commit is authored by the operator's account, so the review cadence (which counts commits by Pi's and the driver's emails) would miss it. If CI is red, fix it on the branch (this is the unit of work).
 
 ## 2. Unstick the waiting
+A Pair issue **In progress** with a `drive/<n>` branch (`git branch --list 'drive/*'`) and no open PR: a session ran out mid-build. Switch to that branch and carry on from its last commit (step 5).
+
 An issue that was **In progress** with no open PR and no commits for a day: its build died. Look at the latest `pnpm pi:runs` summary under `~/.pi/agent/runs/` and treat it as a failed build (step 3).
 
 ## 3. A failed or held build
@@ -41,7 +43,7 @@ A build failed when every attempt stopped or failed `verify` (the `pi:runs` summ
 
 ## 5. Build one Pair issue yourself
 - The top Ready, unblocked Pair issue. Set it In progress. Read the issue, the docs it cites, and the code it touches.
-- Work on branch `drive/<n>`, in as few commits as you can: each one counts toward the next review.
+- **Before your first edit, `git switch -c drive/<n>`** (or `git switch drive/<n>` if it exists); never edit on `main`. Commit on the branch as soon as something works. A session can end at any moment (the usage limit ended #18's four minutes in, mid-edit, on `main`), and `drive.sh` stashes anything uncommitted before the next iteration, which starts from `main`: only commits on the branch carry over. Squash nothing; fewer commits is better, since each counts toward the next review.
 - **Building a foundation (#145, #150):** in the same PR, extend `AGENTS.md` ("Commands", "Where things are", "Protected paths") and the Pi guard's golden-test rule (`.pi/extensions/guard/rules.ts`, `isTestFile` and `TEST_PATHS`, with its tests) to cover `apps/`, so existing app tests are golden and Pi's briefs have a map. The operator approved these harness edits (D8).
 - Follow AGENTS.md: hard rules, domain rules, TypeScript style. Write tests for what you add. A Pair issue that's too big for one iteration: split it into issues (sub-issues of the same epic, with blocked-by links), build the first, and leave the rest Ready.
 - `pnpm verify --all` passes, then push, `gh pr create` (body: what changed, decisions made, `Closes #<n>`, the attribution line), wait for CI, and merge when green. Set the issue Done.
