@@ -1,0 +1,73 @@
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { DRAFT_FORMAT, Ref, Version, canonicalVersion, implementationId, versionId } from "../src/index.ts";
+
+const A = `sha-256:${"a".repeat(64)}`;
+const B = `sha-256:${"b".repeat(64)}`;
+
+const version = (extra: Record<string, unknown> = {}) =>
+  Version.parse({
+    format: DRAFT_FORMAT,
+    implementation: { id: "t", params: {}, produces: [{ port: "out", product: "p" }], nodes: [], outputs: {} },
+    parents: [],
+    lock: {},
+    ...extra,
+  });
+
+describe("Version", () => {
+  it("hashes the JCS text of its canonical form", () => {
+    const text =
+      `{"format":"recipe-graph/0-draft","implementation":{"id":"t","nodes":[],"outputs":{},"params":{},` +
+      `"produces":[{"port":"out","product":"p"}]},"lock":{},"parents":[]}`;
+    expect(versionId(version())).toBe(`sha-256:${createHash("sha256").update(text).digest("hex")}`);
+  });
+
+  it("is not the recipe's own content id", () => {
+    const v = version();
+    expect(versionId(v)).not.toBe(implementationId(v.format, v.implementation));
+  });
+
+  it("omits an empty meta and puts the recipe in canonical form", () => {
+    const v = version({ meta: {} });
+    v.implementation.tags = ["b", "a"];
+    expect(canonicalVersion(v)).not.toHaveProperty("meta");
+    expect(canonicalVersion(v).implementation.tags).toEqual(["a", "b"]);
+    expect(versionId(version({ meta: {} }))).toBe(versionId(version()));
+  });
+
+  it("covers the parents (in order), the Lock, and meta", () => {
+    const ids = [
+      version(),
+      version({ parents: [A] }),
+      version({ parents: [A, B] }),
+      version({ parents: [B, A] }),
+      version({ lock: { x: A } }),
+      version({ meta: { message: "less sugar" } }),
+    ].map(versionId);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it.each([
+    ["three parents", { parents: [A, B, `sha-256:${"c".repeat(64)}`] }],
+    ["a repeated parent", { parents: [A, A] }],
+    ["a lock entry that isn't a content id", { lock: { x: "v1" } }],
+    ["a time that isn't UTC", { meta: { created: "2026-12-20T10:00:00+01:00" } }],
+    ["a display counter", { seq: 1 }],
+  ])("rejects %s", (_name, extra) => {
+    expect(() => version(extra)).toThrow();
+  });
+});
+
+describe("Ref", () => {
+  it.each(["main", "stock/main", "try_less-salt"])("accepts the name %s", (name) => {
+    expect(Ref.parse({ name, target: A, seq: 12 }).name).toBe(name);
+  });
+
+  it.each([
+    ["an upper-case name", { name: "Main", target: A }],
+    ["an empty path segment", { name: "a//b", target: A }],
+    ["a zero counter", { name: "main", target: A, seq: 0 }],
+  ])("rejects %s", (_name, ref) => {
+    expect(Ref.safeParse(ref).success).toBe(false);
+  });
+});
