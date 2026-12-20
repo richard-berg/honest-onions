@@ -20,7 +20,34 @@ export const ConformanceExpansionExpect = z
     issues: z.array(Str).optional(),
     /** The Product selections, in order; `demand` is the displayed quantity. */
     selections: z
-      .array(z.object({ at: Str, product: Str, impl: Str, demand: Str, override: z.boolean().optional() }).strict())
+      .array(
+        z
+          .object({
+            at: Str,
+            product: Str,
+            impl: Str,
+            demand: Str,
+            /** The choice option taken at a choice node (`homemade`, `bought`, ...). */
+            option: Str.optional(),
+            override: z.boolean().optional(),
+          })
+          .strict(),
+      )
+      .optional(),
+    /** Choice path -> the option taken and who decided it (`default`, `parent`, `cook`, ...). */
+    decisions: z.record(Str, z.object({ option: Str, by: Str }).strict()).optional(),
+    /** Output name -> the path of the node that produces it. */
+    outputs: z.record(Str, Str).optional(),
+    /** Shared batches, in order: the batch path and its members' demands. */
+    batches: z
+      .array(
+        z
+          .object({
+            path: Str,
+            members: z.array(z.object({ at: Str, demand: Str }).strict()),
+          })
+          .strict(),
+      )
       .optional(),
     /** Node path -> displayed quantity. */
     quantities: z.record(Str, Str).optional(),

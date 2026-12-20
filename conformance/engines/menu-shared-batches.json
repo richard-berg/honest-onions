@@ -1,0 +1,42 @@
+{
+  "description": "Dishes that pin the same recipe share one batch at exactly the summed demand (stock and whipped cream)",
+  "op": "expand",
+  "implementation": "menu-fall-dinner",
+  "expect": {
+    "issues": [],
+    "batches": [
+      {
+        "path": "batch:stock-chicken-brown-pressure-cooked",
+        "members": [
+          {
+            "at": "soup/stock",
+            "demand": "about ⅞ qt"
+          },
+          {
+            "at": "main/stock",
+            "demand": "1½ qt"
+          }
+        ]
+      },
+      {
+        "path": "batch:whipped-cream-electric-mixer",
+        "members": [
+          {
+            "at": "main/cream",
+            "demand": "1⅛ cups"
+          },
+          {
+            "at": "cream",
+            "demand": "12 tbsp"
+          }
+        ]
+      }
+    ],
+    "decisions": {
+      "batch:stock-chicken-brown-pressure-cooked": {
+        "option": "together",
+        "by": "default"
+      }
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "description": "A homemade pick converts the parent's quarts into the stock recipe's grams through the Product's density",
+  "op": "expand",
+  "implementation": "soup-roasted-broccoli-buttermilk",
+  "options": {
+    "choose": {
+      "stock": "chicken-homemade"
+    }
+  },
+  "expect": {
+    "issues": [],
+    "selections": [
+      {
+        "at": "buttermilk",
+        "product": "buttermilk",
+        "impl": "buy",
+        "demand": "1½ cups"
+      },
+      {
+        "at": "stock",
+        "product": "stock-chicken",
+        "impl": "stock-chicken-brown-pressure-cooked",
+        "demand": "1½ qt",
+        "option": "chicken-homemade",
+        "override": false
+      }
+    ],
+    "quantities": {
+      "stock/bones": "about 1 kg",
+      "stock/onion": "about 336 g"
+    },
+    "shopping": {
+      "stock-chicken-low-sodium": null
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "description": "A choice option can be a pinned use: the demi-glace makes its brown beef stock at home by default",
+  "op": "expand",
+  "implementation": "demi-glace-beef",
+  "expect": {
+    "issues": [],
+    "selections": [
+      {
+        "at": "stock",
+        "product": "stock-beef",
+        "impl": "stock-beef-brown-pressure-cooked",
+        "demand": "1300 g",
+        "option": "homemade"
+      }
+    ],
+    "decisions": {
+      "stock": {
+        "option": "homemade",
+        "by": "default"
+      }
+    },
+    "shopping": {
+      "beef-ground": "390 g",
+      "stock-beef": null
+    }
+  }
+}
