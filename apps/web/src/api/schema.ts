@@ -488,6 +488,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/conversions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Convert a recipe to a draft
+         * @description Queues converting one of the household's L0 recipes into a draft L2 Version on `draft/<ref>`, for review.
+         */
+        post: operations["createConversion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A conversion's progress
+         * @description What a conversion has done so far: its status, the draft it stored, and what failed its checks.
+         */
+        get: operations["getConversion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sync/fetch": {
         parameters: {
             query?: never;
@@ -992,6 +1032,39 @@ export interface components {
             ref: string;
             /** @description The recipe's title. */
             title: string;
+        };
+        /** @description A queued conversion's id. */
+        CreatedConversion: {
+            id: string;
+        };
+        /** @description One conversion of an L0 recipe, and what the job did with it. */
+        Conversion: {
+            id: string;
+            /** @description The recipe ref the conversion reads. */
+            ref: string;
+            /** @description The `provider:model` id the conversion asks. */
+            model: string;
+            /**
+             * @description What the conversion is doing.
+             * @enum {string}
+             */
+            status: "queued" | "running" | "done" | "failed";
+            /** @description The draft Version's id, once the job stored one. */
+            draft: string | null;
+            /** @description Why the conversion stopped, when it did. */
+            error: string | null;
+            /** @description What the recipe lint said about the draft. */
+            warnings: string[];
+            /** @description Each reply that failed the checks. */
+            failures: {
+                /**
+                 * @description The pipeline stage whose reply failed the checks.
+                 * @enum {string}
+                 */
+                stage: "build" | "infer";
+                /** @description What about the reply did not match the checks. */
+                problems: string[];
+            }[];
         };
         /** @description Every ref, and a batch of objects the client lacks. */
         SyncFetched: {
@@ -2103,6 +2176,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Import"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createConversion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The ref that names the household's L0 recipe. */
+                    ref: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The queued conversion. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedConversion"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getConversion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversion. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversion"];
                 };
             };
             /** @description Client error */

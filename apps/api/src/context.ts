@@ -23,6 +23,8 @@ export interface AppDeps {
   readonly db?: NodePgDatabase;
   /** The built web client's folder (`apps/web/dist`), when this process also serves it. */
   readonly webRoot?: string;
+  /** The `provider:model` id conversions are queued on; without it, none can be queued. */
+  readonly conversionModel?: string;
 }
 
 /** The Hono environment of every route. */
