@@ -5,6 +5,7 @@ import { useApi } from "../api/context.ts";
 import { useLoad } from "../api/useLoad.ts";
 import { Loaded } from "../ui/loaded.tsx";
 import { Page } from "../ui/page.tsx";
+import { RecipeGraph } from "../ui/recipe-graph.tsx";
 
 type View = Schemas["RecipeView"];
 type Param = View["params"][number];
@@ -213,6 +214,7 @@ export function RecipePage() {
                 <pre>{data.expanded}</pre>
               </section>
             )}
+            {data.graph ? <RecipeGraph graph={data.graph} /> : null}
             <section>
               <h2>As written</h2>
               <pre>{data.card}</pre>

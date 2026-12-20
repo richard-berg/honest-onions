@@ -167,6 +167,41 @@ pre {
   text-decoration: line-through;
 }
 
+/* The recipe graph: a drawn node is a button, so its fill and text follow the page's colors. */
+.recipe-graph-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.recipe-graph {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.recipe-graph-edge {
+  fill: none;
+  stroke: GrayText;
+  stroke-width: 1.5;
+}
+
+.recipe-graph-node rect {
+  fill: Canvas;
+  stroke: GrayText;
+}
+
+.recipe-graph-node[aria-pressed="true"] rect {
+  stroke: Highlight;
+  stroke-width: 3;
+}
+
+.recipe-graph-node text {
+  fill: CanvasText;
+  font-size: 0.75rem;
+}
+
 :focus-visible {
   outline: 3px solid Highlight;
   outline-offset: 2px;
