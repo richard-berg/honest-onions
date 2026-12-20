@@ -26,6 +26,8 @@ export function RecipePage() {
   const [serveAt, setServeAt] = useState("");
   const [starting, setStarting] = useState(false);
   const [startMessage, setStartMessage] = useState<string>();
+  const [addingToGrocery, setAddingToGrocery] = useState(false);
+  const [grocery, setGrocery] = useState<{ readonly text: string; readonly failed: boolean }>();
   // The address holds the params and choices, as `name=value` entries the API reads as they are.
   const load = useCallback(
     (signal: AbortSignal) => {
@@ -93,6 +95,26 @@ export function RecipePage() {
     }
   };
 
+  /** Adds this recipe's shopping list, at the address's scale and choices, to the household's grocery list. */
+  const addToGrocery = async () => {
+    setAddingToGrocery(true);
+    setGrocery(undefined);
+    try {
+      const { response } = await api.POST("/api/v1/grocery/from-recipe", {
+        body: { ref, params: entriesOf("param"), choose: entriesOf("choose") },
+      });
+      setGrocery(
+        response.ok
+          ? { text: "Added to your grocery list.", failed: false }
+          : { text: "Couldn't add to your grocery list. Try again.", failed: true },
+      );
+    } catch {
+      setGrocery({ text: "Couldn't add to your grocery list. Try again.", failed: true });
+    } finally {
+      setAddingToGrocery(false);
+    }
+  };
+
   /** Puts one choice's pick into the address, keeping the scale and the other choices. */
   const pick = (path: string, option: string) => {
     const next = new URLSearchParams(searchParams);
@@ -132,7 +154,27 @@ export function RecipePage() {
               </form>
               {startMessage === undefined ? null : <p role="alert">{startMessage}</p>}
             </section>
-            {data.maturity === "L0" ? <p>Imported, not yet converted.</p> : null}
+            {data.maturity === "L0" ? (
+              <p>Imported, not yet converted.</p>
+            ) : (
+              <section>
+                <h2>Groceries</h2>
+                <button
+                  type="button"
+                  disabled={addingToGrocery}
+                  onClick={() => {
+                    void addToGrocery();
+                  }}
+                >
+                  Add to grocery list
+                </button>
+                {grocery === undefined ? null : grocery.failed ? (
+                  <p role="alert">{grocery.text}</p>
+                ) : (
+                  <p>{grocery.text}</p>
+                )}
+              </section>
+            )}
             {data.expanded === null ? null : (
               <section>
                 <h2>At this scale</h2>
