@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
+    "@honestonions/conversion": "workspace:*",
     "@honestonions/converters": "workspace:*",
     "@honestonions/db": "workspace:*",
     "@honestonions/engines": "workspace:*",
