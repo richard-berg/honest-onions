@@ -37,10 +37,10 @@ describe("fromPaprika with what a library already holds", () => {
     expect(result.skipped).toEqual([]);
   });
 
-  test("counts a uid that repeats within the archive", () => {
+  test("leaves a uid that repeats within the archive to the caller", () => {
     const result = fromPaprika(archive(recipe("Toast", "u1"), recipe("Toast again", "u1")), source);
-    expect(ids(result)).toEqual(["toast-l0"]);
-    expect(result.duplicates).toBe(1);
+    expect(ids(result)).toEqual(["toast-l0", "toast-again-l0"]);
+    expect(result.duplicates).toBe(0);
   });
 
   test("keeps off the id stems already taken", () => {
