@@ -37,11 +37,20 @@ session() {
   tail_text=$(tail -c 6000 "$log")
 }
 
-# Out of credits or throttled: wait an hour for the window to reset. Returns 1 when that wasn't the problem.
+# Out of credits or throttled: sleep until the reset time the message gives ("resets 2:40am (UTC)"), plus a minute,
+# or an hour when it gives none. Returns 1 when that wasn't the problem.
 limited() {
-  grep -qiE 'usage limit|rate.?limit|overloaded|credit balance' <<<"$tail_text" || return 1
-  say "usage limit or throttling; sleeping an hour"
-  sleep 3600
+  grep -qiE 'usage.?limit|rate.?limit|hit your [^ ]+ limit|overloaded|credit balance' <<<"$tail_text" || return 1
+  local reset at now wait=3600
+  reset=$(grep -oE 'resets [0-9]{1,2}(:[0-9]{2})?[ap]m \(UTC\)' <<<"$tail_text" | tail -1 | sed -E 's/^resets (.*) \(UTC\)$/\1/')
+  if [ -n "$reset" ] && at=$(date -u -d "$reset" +%s 2>/dev/null); then
+    now=$(date -u +%s)
+    # Just past (a clock a little off): try again in a minute. Long past: it means that time tomorrow.
+    if [ "$at" -le "$now" ] && [ $((now - at)) -lt 3600 ]; then at=$now; elif [ "$at" -le "$now" ]; then at=$((at + 86400)); fi
+    wait=$((at - now + 60))
+  fi
+  say "usage limit or throttling; sleeping $((wait / 60)) min"
+  sleep "$wait"
 }
 
 # What a review must cover now: a due batch ("the builds since <sha>") and the issues labeled needs-review.
@@ -55,6 +64,12 @@ review_scope() {
 
 failed_scope="" failures=0
 while [ ! -e "$STOP" ]; do
+  # A session can end mid-edit (the usage limit ends it at any moment). Keep what it left, out of the way, so main
+  # can update; its committed work is on its drive/<n> branch, where the next session finds it.
+  if [ -n "$(git status --porcelain)" ]; then
+    git stash push -q --include-untracked -m "drive.sh: left uncommitted on $(git branch --show-current) before $(date -u +%FT%TZ)" &&
+      say "the last session left uncommitted changes: stashed (git stash list)"
+  fi
   if ! { git switch -q main && git pull -q --rebase && pnpm install --frozen-lockfile --silent; }; then
     say "couldn't update main; retrying in 10 min"
     sleep 600
