@@ -137,7 +137,7 @@ async function problemOf(res: Response, status: number, slug: string) {
 }
 
 const byProduct = (items: Item[]) =>
-  Object.fromEntries(items.map((i) => [i.product, { totals: i.totals, unquantified: i.unquantified }]));
+  Object.fromEntries(items.map((i) => [String(i.product), { totals: i.totals, unquantified: i.unquantified }]));
 const expected = (lines: ReturnType<typeof together>) =>
   Object.fromEntries(
     lines.map((l) => [l.product, { totals: [...l.totals], unquantified: l.unquantified.map((u) => u.text) }]),
