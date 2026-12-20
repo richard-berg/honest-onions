@@ -148,3 +148,20 @@ test("approves a lone git mv that the brief's Files list names", () => {
   expect(bash("git mv specs/134/tart.json fixtures/recipes/tart.json; echo")).toBeUndefined();
   expect(bash("sed -i 's/a/b/' docs/fixture-authoring.md")).toBeUndefined();
 });
+
+// #227's build stopped here: app tests are golden (rules.ts), so a brief's exact text must cover them too.
+test("approves a brief's exact edit to an existing app test", () => {
+  const appBrief = [
+    "## Agent brief",
+    "- golden: `apps/web/test/import.test.tsx`: one line.",
+    "```text",
+    "  error: null,",
+    "```",
+    "```text",
+    "  recipes: [],",
+    "```",
+  ].join("\n");
+  const call = { toolName: "edit", path: "apps/web/test/import.test.tsx" };
+  const edits = [{ oldText: "  error: null,", newText: "  error: null,\n  recipes: []," }];
+  expect(approveFromBrief({ ...call, edits }, appBrief, landed)).toBeDefined();
+});

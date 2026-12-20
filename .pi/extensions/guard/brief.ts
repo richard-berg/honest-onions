@@ -35,7 +35,7 @@ const BRIEF_EDITABLE = [
   /^fixtures\//,
   /^packages\/reference-data\//,
   /^\.agents\/skills\//,
-  /^packages\/[\w-]+\/test\//,
+  /^(?:packages|apps)\/[\w-]+\/test\//,
 ];
 
 const normalize = (s: string) => s.replace(/\r\n/g, "\n").replace(/\n+$/, "");
