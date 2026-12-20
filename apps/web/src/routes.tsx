@@ -8,6 +8,7 @@ import { LibraryPage } from "./pages/library.tsx";
 import { MembersPage } from "./pages/members.tsx";
 import { NotFoundPage } from "./pages/not-found.tsx";
 import { RecipePage } from "./pages/recipe.tsx";
+import { ReviewPage } from "./pages/review.tsx";
 import { SignInPage } from "./pages/sign-in.tsx";
 import { Layout } from "./ui/layout.tsx";
 
@@ -23,6 +24,7 @@ export const routes: RouteObject[] = [
       { path: "library", element: <LibraryPage /> },
       { path: "recipes/:recipeId", element: <RecipePage /> },
       { path: "recipes/:recipeId/edit", element: <EditPage /> },
+      { path: "recipes/:recipeId/review", element: <ReviewPage /> },
       { path: "cooks/:cookId", element: <CookPage /> },
       { path: "grocery", element: <GroceryPage /> },
       { path: "import", element: <ImportPage /> },

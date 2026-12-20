@@ -192,6 +192,12 @@ pre {
   stroke: GrayText;
 }
 
+/* The review's identity edges: the same food carried on or shared, drawn as strongly as a note in the margin. */
+.recipe-graph-edge-identity {
+  stroke: Highlight;
+  stroke-width: 2.5;
+}
+
 .recipe-graph-node[aria-pressed="true"] rect {
   stroke: Highlight;
   stroke-width: 3;
@@ -260,6 +266,24 @@ pre {
   font-family: ui-monospace, monospace;
 }
 
+/* The review: the source text beside the draft, one column on a phone and two when there is room. */
+.review {
+  display: grid;
+  gap: 1rem;
+}
+
+/* The selected node's lines read as marked, in both colors of the highlight. */
+.review-source [aria-current="true"] {
+  background: Highlight;
+  color: HighlightText;
+}
+
+/* A node the conversion added and the source does not say. */
+.review-inferred {
+  margin: 0.25rem 0;
+  font-style: italic;
+}
+
 /* Findings read as a margin note: quieter than the boxes, since they never block a save. */
 .editor-finding {
   margin: 0.25rem 0;
@@ -281,5 +305,9 @@ pre {
 
   main {
     padding-bottom: 2rem;
+  }
+
+  .review {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
