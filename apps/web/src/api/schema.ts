@@ -200,6 +200,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recipes/{ref}/extract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extract steps into a new recipe
+         * @description Moves the chosen nodes, and everything they depend on, into a new recipe's first Version, and saves a new Version of this recipe that uses it.
+         */
+        post: operations["extractSubRecipe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recipes/{ref}/inline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inline a sub-recipe
+         * @description Replaces one `use` with the nodes of the recipe it pins, and saves a new Version of this recipe with them.
+         */
+        post: operations["inlineSubRecipe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/products": {
         parameters: {
             query?: never;
@@ -622,6 +662,31 @@ export interface components {
                 at: string;
                 message: string;
             }[];
+        };
+        /** @description The new recipe and the new Version of the recipe it came from. */
+        ExtractedRecipe: {
+            /** @description The new recipe's ref. */
+            ref: string;
+            /** @description The parent's new Version. */
+            id: string;
+            /** @description The parent ref's new seq. */
+            seq: number;
+        };
+        /** @description Which steps to move into a new recipe, and what it makes. */
+        ExtractRecipeBody: {
+            /** @description The head's content id, so a stale head is refused. */
+            expected: string;
+            /** @description The ids of the nodes to move, at least one. */
+            nodes: string[];
+            /** @description The name of the Product the new recipe makes. */
+            product: string;
+        };
+        /** @description Which sub-recipe to put in place of its `use`. */
+        InlineRecipeBody: {
+            /** @description The head's content id, so a stale head is refused. */
+            expected: string;
+            /** @description The id of the `use` to replace with the recipe it pins. */
+            node: string;
         };
         /** @description The household's Products that match a search, by name then id. */
         ProductMatches: {
@@ -1284,6 +1349,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CheckedDraft"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    extractSubRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtractRecipeBody"];
+            };
+        };
+        responses: {
+            /** @description The new recipe and the parent's new Version. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractedRecipe"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    inlineSubRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InlineRecipeBody"];
+            };
+        };
+        responses: {
+            /** @description The stored Version and the ref's new seq. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedVersion"];
                 };
             };
             /** @description Client error */

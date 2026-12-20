@@ -7,7 +7,9 @@ import { schema, withNamespace } from "@honestonions/db";
 import {
   compareCodeUnits,
   expand,
+  extractSubRecipe,
   graphIssues,
+  inlineSubRecipe,
   nodeOfRef,
   productName,
   type Expansion,
@@ -250,6 +252,71 @@ export const checkRecipeDraft = createRoute({
   },
 });
 
+export const ExtractRecipeBodySchema = z
+  .object({
+    expected: z.string().openapi({ description: "The head's content id, so a stale head is refused." }),
+    nodes: z.array(z.string()).min(1).openapi({ description: "The ids of the nodes to move, at least one." }),
+    product: z.string().openapi({ description: "The name of the Product the new recipe makes." }),
+  })
+  .openapi("ExtractRecipeBody", { description: "Which steps to move into a new recipe, and what it makes." });
+
+export const InlineRecipeBodySchema = z
+  .object({
+    expected: z.string().openapi({ description: "The head's content id, so a stale head is refused." }),
+    node: z.string().openapi({ description: "The id of the `use` to replace with the recipe it pins." }),
+  })
+  .openapi("InlineRecipeBody", { description: "Which sub-recipe to put in place of its `use`." });
+
+export const ExtractedRecipeSchema = z
+  .object({
+    ref: z.string().openapi({ description: "The new recipe's ref." }),
+    id: z.string().openapi({ description: "The parent's new Version." }),
+    seq: z.number().int().openapi({ description: "The parent ref's new seq." }),
+  })
+  .openapi("ExtractedRecipe", { description: "The new recipe and the new Version of the recipe it came from." });
+
+export const extractSubRecipeRoute = createRoute({
+  method: "post",
+  path: "/api/v1/recipes/{ref}/extract",
+  operationId: "extractSubRecipe",
+  tags: ["library"],
+  summary: "Extract steps into a new recipe",
+  description:
+    "Moves the chosen nodes, and everything they depend on, into a new recipe's first Version, and saves a new Version of this recipe that uses it.",
+  request: {
+    params: RefParams,
+    body: { required: true, content: { "application/json": { schema: ExtractRecipeBodySchema } } },
+  },
+  responses: {
+    201: {
+      description: "The new recipe and the parent's new Version.",
+      content: { "application/json": { schema: ExtractedRecipeSchema } },
+    },
+    ...problemResponses,
+  },
+});
+
+export const inlineSubRecipeRoute = createRoute({
+  method: "post",
+  path: "/api/v1/recipes/{ref}/inline",
+  operationId: "inlineSubRecipe",
+  tags: ["library"],
+  summary: "Inline a sub-recipe",
+  description:
+    "Replaces one `use` with the nodes of the recipe it pins, and saves a new Version of this recipe with them.",
+  request: {
+    params: RefParams,
+    body: { required: true, content: { "application/json": { schema: InlineRecipeBodySchema } } },
+  },
+  responses: {
+    201: {
+      description: "The stored Version and the ref's new seq.",
+      content: { "application/json": { schema: SavedVersionSchema } },
+    },
+    ...problemResponses,
+  },
+});
+
 const ProductQuery = z.object({
   q: z.string().optional().openapi({
     description: "Text a Product's id, name, or an alias contains, ignoring case; one letter matches many.",
@@ -319,6 +386,45 @@ export const getRecipeHistory = createRoute({
     ...problemResponses,
   },
 });
+
+/** A Product name's id: marks dropped, lowercased, every run outside `a-z0-9` as `-`, edges trimmed. */
+function productSlugOf(name: string): string {
+  return name
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/** The node a Lock key names: the part before a `:option` suffix. */
+function lockNodeOf(key: string): string {
+  const at = key.indexOf(":");
+  return at < 0 ? key : key.slice(0, at);
+}
+
+/** The id of the household Product that is `slug` or whose name is `name`, ignoring case; else `undefined`. */
+async function productIdOf(
+  db: NodePgDatabase,
+  householdId: string,
+  slug: string,
+  name: string,
+): Promise<string | undefined> {
+  const rows = await withNamespace(db, householdId, (tx) =>
+    tx.select({ body: schema.products.body }).from(schema.products).where(eq(schema.products.namespaceId, householdId)),
+  );
+  const wanted = name.toLowerCase();
+  return rows
+    .map((row) => Product.parse(row.body))
+    .find((product) => product.id === slug || product.name.toLowerCase() === wanted)?.id;
+}
+
+/** The first free ref for `name`: the name itself, then `-2`, `-3`, and so on. */
+async function freeNameOf(db: NodePgDatabase, householdId: string, name: string): Promise<string> {
+  let candidate = name;
+  for (let n = 2; (await getRef(db, householdId, candidate)) !== undefined; n++) candidate = `${name}-${n}`;
+  return candidate;
+}
 
 /** The caller's household id, or the problem response that answers instead. */
 export async function householdOf(c: Context<AppEnv>, db: NodePgDatabase): Promise<string | Response> {
@@ -408,7 +514,7 @@ function graphOf(
 }
 
 /**
- * Adds the eight library routes and their operations. The paths are registered rather than passed to
+ * Adds the ten library routes and their operations. The paths are registered rather than passed to
  * `app.openapi` because a problem response is a plain `Response`, which the typed handler there refuses.
  */
 export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): void {
@@ -419,6 +525,8 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
   app.openAPIRegistry.registerPath(viewRecipe);
   app.openAPIRegistry.registerPath(getRecipeHistory);
   app.openAPIRegistry.registerPath(checkRecipeDraft);
+  app.openAPIRegistry.registerPath(extractSubRecipeRoute);
+  app.openAPIRegistry.registerPath(inlineSubRecipeRoute);
   app.openAPIRegistry.registerPath(searchProducts);
 
   app.get("/api/v1/library", async (c) => {
@@ -637,6 +745,143 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
         message,
       })),
     });
+  });
+
+  app.post("/api/v1/recipes/:ref/extract", async (c) => {
+    const householdId = await householdOf(c, db);
+    if (typeof householdId !== "string") return householdId;
+    const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
+    if (type !== "application/json") return problem(c, "unsupported-media-type");
+
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return problem(c, "malformed-request");
+    }
+
+    const params = RefParams.safeParse({ ref: c.req.param("ref") });
+    if (!params.success) return problem(c, "validation-failed", { errors: toValidationErrors("param", params.error) });
+
+    const parsed = ExtractRecipeBodySchema.safeParse(body);
+    if (!parsed.success) return problem(c, "validation-failed", { errors: toValidationErrors("json", parsed.error) });
+    const { expected, nodes, product } = parsed.data;
+
+    const ref = await getRef(db, householdId, params.data.ref);
+    if (ref === undefined) return problem(c, "not-found");
+    if (ref.target !== expected) return problem(c, "conflict");
+
+    const name = product.trim();
+    const slug = productSlugOf(name);
+    if (slug === "") return problem(c, "validation-failed", { errors: [{ pointer: "/body/product", code: "custom" }] });
+
+    const held = await productIdOf(db, householdId, slug, name);
+    const productId = held ?? slug;
+    const head = await getVersion(db, householdId, ref.target);
+    if (head === undefined) return problem(c, "not-found");
+
+    const childId = await freeNameOf(db, householdId, productId);
+    let made: { parent: Implementation; child: Implementation } | undefined;
+    try {
+      made = extractSubRecipe(head.implementation, nodes, productId, childId);
+    } catch {
+      return problem(c, "validation-failed", { errors: [{ pointer: "/body/nodes", code: "custom" }] });
+    }
+    const child: Implementation = { ...made.child, name };
+
+    // The child keeps the Lock entries of the nodes it took, and the parent the rest plus its new use.
+    const childNodes = new Set(child.nodes.map((node) => node.id));
+    const childLock = Object.fromEntries(Object.entries(head.lock).filter(([key]) => childNodes.has(lockNodeOf(key))));
+    const childVersion: Version = { format: head.format, implementation: child, parents: [], lock: childLock };
+    const childVersionId = versionId(childVersion);
+    const useNode = made.parent.nodes.find(
+      (node) => node.kind === "use" && "implementation" in node.select && node.select.implementation === childId,
+    );
+    if (useNode === undefined) return problem(c, "internal-error");
+    const parentLock = Object.fromEntries(
+      Object.entries(head.lock).filter(([key]) => !childNodes.has(lockNodeOf(key))),
+    );
+    const parentVersion: Version = {
+      format: head.format,
+      implementation: made.parent,
+      parents: [expected],
+      lock: { ...parentLock, [useNode.id]: childVersionId },
+    };
+    const parentId = versionId(parentVersion);
+
+    if (!(await putVersion(db, householdId, parentId, parentVersion)).ok) return problem(c, "internal-error");
+    if (!(await putVersion(db, householdId, childVersionId, childVersion)).ok) return problem(c, "internal-error");
+    const movedParent = await moveRef(db, householdId, { name: ref.name, expected, target: parentId });
+    if (!movedParent.ok)
+      return movedParent.reason === "conflict" ? problem(c, "conflict") : problem(c, "internal-error");
+    const movedChild = await moveRef(db, householdId, { name: childId, expected: null, target: childVersionId });
+    if (!movedChild.ok) return movedChild.reason === "conflict" ? problem(c, "conflict") : problem(c, "internal-error");
+
+    // A Product the household lacks is added only once both Versions and both refs are in place.
+    if (held === undefined)
+      await withNamespace(db, householdId, (tx) =>
+        tx.insert(schema.products).values({ namespaceId: householdId, id: productId, body: { id: productId, name } }),
+      );
+    return c.json({ ref: childId, id: parentId, seq: movedParent.seq }, 201);
+  });
+
+  app.post("/api/v1/recipes/:ref/inline", async (c) => {
+    const householdId = await householdOf(c, db);
+    if (typeof householdId !== "string") return householdId;
+    const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
+    if (type !== "application/json") return problem(c, "unsupported-media-type");
+
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return problem(c, "malformed-request");
+    }
+
+    const params = RefParams.safeParse({ ref: c.req.param("ref") });
+    if (!params.success) return problem(c, "validation-failed", { errors: toValidationErrors("param", params.error) });
+
+    const parsed = InlineRecipeBodySchema.safeParse(body);
+    if (!parsed.success) return problem(c, "validation-failed", { errors: toValidationErrors("json", parsed.error) });
+    const { expected, node } = parsed.data;
+
+    const ref = await getRef(db, householdId, params.data.ref);
+    if (ref === undefined) return problem(c, "not-found");
+    if (ref.target !== expected) return problem(c, "conflict");
+
+    const loaded = await loadRecipe(db, householdId, ref.target);
+    if (loaded === undefined) return problem(c, "not-found");
+    const head = loaded.version;
+
+    let inlined: Implementation | undefined;
+    try {
+      inlined = inlineSubRecipe(head.implementation, node, loaded.library);
+    } catch {
+      return problem(c, "validation-failed", { errors: [{ pointer: "/body/node", code: "custom" }] });
+    }
+
+    const heldLock = head.lock[node];
+    if (heldLock === undefined) return problem(c, "not-found");
+    const held = await getVersion(db, householdId, heldLock);
+    if (held === undefined) return problem(c, "not-found");
+
+    // The child's Lock entries move up, with a node the parent already has prefixed by the use's id.
+    const parentIds = new Set(head.implementation.nodes.filter((other) => other.id !== node).map((other) => other.id));
+    const lock: Record<string, string> = {};
+    for (const [key, id] of Object.entries(head.lock)) if (key !== node) lock[key] = id;
+    for (const [key, id] of Object.entries(held.lock)) {
+      const at = key.indexOf(":");
+      const named = at < 0 ? key : key.slice(0, at);
+      const suffix = at < 0 ? "" : key.slice(at);
+      lock[parentIds.has(named) ? `${node}_${named}${suffix}` : key] = id;
+    }
+
+    const version: Version = { format: head.format, implementation: inlined, parents: [expected], lock };
+    const id = versionId(version);
+    if (!(await putVersion(db, householdId, id, version)).ok) return problem(c, "internal-error");
+    const moved = await moveRef(db, householdId, { name: ref.name, expected, target: id });
+    if (!moved.ok) return moved.reason === "conflict" ? problem(c, "conflict") : problem(c, "internal-error");
+    return c.json({ id, seq: moved.seq }, 201);
   });
 
   app.get("/api/v1/products", async (c) => {
