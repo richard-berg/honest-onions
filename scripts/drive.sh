@@ -62,6 +62,18 @@ review_scope() {
   echo "${since:+the builds since $since}${since:+${failed:+, and }}${failed:+the failed builds of $failed}"
 }
 
+# Nothing workable: wait up to 30 minutes, but go again as soon as one of the running Pi builds finishes, since
+# its PR is new work. Builds run detached (pnpm pi:runs, .claude/skills/drive step 4), so they outlive sessions.
+idle() {
+  local before now
+  before=$(pgrep -fc 'node scripts/pi-runs.ts') || before=0
+  for _ in $(seq 60); do
+    sleep 30
+    now=$(pgrep -fc 'node scripts/pi-runs.ts') || now=0
+    [ "$now" -lt "$before" ] && return
+  done
+}
+
 failed_scope="" failures=0
 while [ ! -e "$STOP" ]; do
   # A session can end mid-edit (the usage limit ends it at any moment). Keep what it left, out of the way, so main
@@ -98,7 +110,7 @@ while [ ! -e "$STOP" ]; do
   status=$(grep -o 'DRIVE: [A-Z]*' <<<"$tail_text" | tail -1)
   say "exit $code, ${status:-no DRIVE line}"
   case "$status" in
-    "DRIVE: IDLE") sleep 1800 ;; # nothing workable: everything left waits on the operator or on CI
+    "DRIVE: IDLE") idle ;;       # nothing workable: everything left waits on the operator, CI, or a build
     "DRIVE: CONTINUE") ;;        # go again right away
     *) limited || sleep 300 ;;   # a crash or a missing DRIVE line: back off, then try again
   esac
