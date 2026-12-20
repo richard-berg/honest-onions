@@ -1,0 +1,10 @@
+{
+  "description": "A what-if can switch a made Product to bought; the override is recorded",
+  "op": "expand",
+  "implementation": "cornbread-brown-butter",
+  "options": { "select": { "buttermilk": "buy" } },
+  "expect": {
+    "selections": [{ "at": "buttermilk", "product": "buttermilk", "impl": "buy", "demand": "4 oz", "override": true }],
+    "shopping": { "buttermilk": "4 oz" }
+  }
+}

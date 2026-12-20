@@ -1,0 +1,10 @@
+{
+  "description": "The soup's 1½ cups of buttermilk scale the powder exactly; the powder is bought by the cup",
+  "op": "expand",
+  "implementation": "soup-roasted-broccoli-buttermilk",
+  "options": { "select": { "buttermilk": "buttermilk-from-powder" } },
+  "expect": {
+    "quantities": { "buttermilk/powder": "⅜ cup" },
+    "shopping": { "buttermilk-powder": "1 cup (need ⅜)" }
+  }
+}

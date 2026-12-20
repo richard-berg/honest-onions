@@ -1,0 +1,6 @@
+{
+  "description": "A buy pin keeps the parent's units",
+  "op": "expand",
+  "implementation": "waffles-whole-wheat-blender",
+  "expect": { "shopping": { "buttermilk": "575 g", "buttermilk-powder": null } }
+}

@@ -1,0 +1,12 @@
+{
+  "description": "A double crust takes both pieces of one batch through one use",
+  "op": "expand",
+  "implementation": "apple-pie-gooey",
+  "expect": {
+    "issues": [],
+    "selections": [
+      { "at": "dough", "product": "pie-dough", "impl": "pie-dough-easy", "demand": "2 crusts", "override": false }
+    ],
+    "shopping": { "butter-unsalted": "3 sticks (need 2½)" }
+  }
+}

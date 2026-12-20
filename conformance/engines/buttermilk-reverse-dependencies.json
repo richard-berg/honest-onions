@@ -1,0 +1,13 @@
+{
+  "description": "Direct dependents of buttermilk and the pin each carries. Powder can't stand in for buttermilk, so the powder-based pancakes are absent",
+  "op": "dependents",
+  "product": "buttermilk",
+  "expect": {
+    "biscuits-flaky-buttermilk": "buy",
+    "cornbread-brown-butter": "buttermilk-from-powder",
+    "pancakes-dairy-free": "buttermilk-dairy-free",
+    "soup-roasted-broccoli-buttermilk": "buy",
+    "tortillas-buttermilk-bacon-fat": "buy",
+    "waffles-whole-wheat-blender": "buy"
+  }
+}

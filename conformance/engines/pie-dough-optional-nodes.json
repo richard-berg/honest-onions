@@ -1,0 +1,6 @@
+{
+  "description": "Optional nodes drop out of the plan but are listed: the serving cream and its sugar",
+  "op": "expand",
+  "implementation": "lemon-chiffon-pie",
+  "expect": { "optional": ["whipped-cream", "sugar-granulated"] }
+}

@@ -1,0 +1,17 @@
+{
+  "description": "A mass demand converts through the Product's density and is marked approximate",
+  "op": "expand",
+  "implementation": "cornbread-brown-butter",
+  "expect": {
+    "selections": [
+      {
+        "at": "buttermilk",
+        "product": "buttermilk",
+        "impl": "buttermilk-from-powder",
+        "demand": "4 oz",
+        "override": false
+      }
+    ],
+    "quantities": { "buttermilk/water": "about ½ cup", "buttermilk/powder": "about ⅛ cup" }
+  }
+}
