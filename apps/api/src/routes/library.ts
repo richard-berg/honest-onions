@@ -1,15 +1,19 @@
 // The household's library: its recipes by ref, the Version each head points at, saving a new Version onto
-// that head by compare-and-swap, and a recipe's history along its first parents. Every read runs inside
-// `withNamespace`, so a household sees only its own refs and objects.
+// that head by compare-and-swap, a recipe's history along its first parents, and a recipe's view at chosen
+// params and choices. Every read runs inside `withNamespace`, so a household sees only its own refs and objects.
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { schema, withNamespace } from "@honestonions/db";
-import { MaturityLevel, Ref, Version, versionId } from "@honestonions/recipe-schema";
+import { expand, productName } from "@honestonions/engines/core";
+import { renderExpansion, renderImplementation } from "@honestonions/engines/render";
+import { shoppingList } from "@honestonions/engines/scale";
+import { MaturityLevel, Ref, Version, parseQuantity, versionId } from "@honestonions/recipe-schema";
 import { and, eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Context } from "hono";
 import type { AppEnv } from "../context.ts";
 import { getRef, getVersion, listRefs, moveRef, putVersion } from "../objects.ts";
 import { problem, problemResponses, toValidationErrors } from "../problems.ts";
+import { loadRecipe } from "../recipes.ts";
 import { membershipOf } from "./household.ts";
 
 /**
@@ -52,6 +56,50 @@ export const SavedVersionSchema = z
 export const RecipeHistorySchema = z
   .object({ versions: z.array(z.object({ id: z.string(), version: RecipeVersionSchema })) })
   .openapi("RecipeHistory", { description: "A recipe's Version chain from the head along `parents[0]`." });
+
+export const RecipeViewSchema = z
+  .object({
+    ref: z.string(),
+    target: z.string(),
+    title: z.string(),
+    maturity: MaturityLevel.nullable(),
+    params: z.array(
+      z.object({
+        name: z.string(),
+        kind: z.enum(["state", "quantity", "scale"]),
+        default: z.string().openapi({ description: "The recipe's default, as canonical text." }),
+        value: z.string().openapi({ description: "The cook's value, else the default." }),
+      }),
+    ),
+    choices: z.array(
+      z.object({
+        path: z.string(),
+        options: z.array(z.string()),
+        option: z.string(),
+        by: z.enum(["parent", "cook", "preference", "default"]),
+      }),
+    ),
+    card: z.string().openapi({ description: "The recipe as written, at any scale." }),
+    expanded: z
+      .string()
+      .nullable()
+      .openapi({ description: "The expansion at the chosen params and choices; null for an L0 recipe." }),
+    shopping: z.array(
+      z.object({
+        product: z.string(),
+        name: z.string(),
+        totals: z.array(z.string()),
+        unquantified: z
+          .array(z.string())
+          .openapi({ description: "The texts of amounts with no quantity, such as 'to taste'." }),
+      }),
+    ),
+    issues: z.array(z.string()),
+  })
+  .openapi("RecipeView", {
+    description:
+      "A recipe's head with its card, the expansion at the chosen params and choices, and the shopping list.",
+  });
 
 // The ref rule comes from the schema, so an invalid name is refused with a pointer to `/path/ref`.
 const RefParams = z.object({ ref: Ref.shape.name });
@@ -122,6 +170,35 @@ export const saveRecipeVersion = createRoute({
   },
 });
 
+const ViewQuery = z.object({
+  param: z
+    .array(z.string())
+    .optional()
+    .openapi({ description: "A root param as `name=value`, repeated for each (`param=pies%3D2%20%7Bpie%7D`)." }),
+  choose: z
+    .array(z.string())
+    .optional()
+    .openapi({ description: "The cook's pick among a choice's options as `path=option`, repeated for each." }),
+});
+
+export const viewRecipe = createRoute({
+  method: "get",
+  path: "/api/v1/recipes/{ref}/view",
+  operationId: "viewRecipe",
+  tags: ["library"],
+  summary: "A recipe at chosen params and choices",
+  description:
+    "A recipe's head: the card as written, the expansion at the chosen params and choices, and the shopping list.",
+  request: { params: RefParams, query: ViewQuery },
+  responses: {
+    200: {
+      description: "The recipe's card, expansion, and shopping list.",
+      content: { "application/json": { schema: RecipeViewSchema } },
+    },
+    ...problemResponses,
+  },
+});
+
 export const getRecipeHistory = createRoute({
   method: "get",
   path: "/api/v1/recipes/{ref}/history",
@@ -161,7 +238,7 @@ async function refUpdatedAt(db: NodePgDatabase, namespaceId: string, name: strin
 }
 
 /**
- * Adds the five library routes and their operations. The paths are registered rather than passed to
+ * Adds the six library routes and their operations. The paths are registered rather than passed to
  * `app.openapi` because a problem response is a plain `Response`, which the typed handler there refuses.
  */
 export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): void {
@@ -169,6 +246,7 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
   app.openAPIRegistry.registerPath(getRecipe);
   app.openAPIRegistry.registerPath(getObject);
   app.openAPIRegistry.registerPath(saveRecipeVersion);
+  app.openAPIRegistry.registerPath(viewRecipe);
   app.openAPIRegistry.registerPath(getRecipeHistory);
 
   app.get("/api/v1/library", async (c) => {
@@ -252,6 +330,87 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
     });
     if (!moved.ok) return moved.reason === "conflict" ? problem(c, "conflict") : problem(c, "internal-error");
     return c.json({ id, seq: moved.seq }, 201);
+  });
+
+  app.get("/api/v1/recipes/:ref/view", async (c) => {
+    const householdId = await householdOf(c, db);
+    if (typeof householdId !== "string") return householdId;
+    const ref = await getRef(db, householdId, c.req.param("ref"));
+    if (ref === undefined) return problem(c, "not-found");
+    const loaded = await loadRecipe(db, householdId, ref.target);
+    if (loaded === undefined) return problem(c, "not-found");
+
+    const impl = loaded.version.implementation;
+    const invalid = (key: "param" | "choose") =>
+      problem(c, "validation-failed", { errors: [{ pointer: `/query/${key}`, code: "custom" }] });
+    // Each entry is `name=value`, split at the first `=`, so a value may hold one.
+    const entries = (key: "param" | "choose") => {
+      const out: { name: string; value: string }[] = [];
+      for (const entry of c.req.queries()[key] ?? []) {
+        const at = entry.indexOf("=");
+        if (at < 0) return undefined;
+        out.push({ name: entry.slice(0, at), value: entry.slice(at + 1) });
+      }
+      return out;
+    };
+
+    const asked = entries("param");
+    if (asked === undefined) return invalid("param");
+    const params: Record<string, string> = {};
+    for (const { name, value } of asked) {
+      const spec = Object.hasOwn(impl.params, name) ? impl.params[name] : undefined;
+      if (spec === undefined) return invalid("param");
+      if (spec.kind === "quantity" || spec.kind === "scale") {
+        try {
+          parseQuantity(value);
+        } catch {
+          return invalid("param");
+        }
+      }
+      params[name] = value;
+    }
+
+    const picks = entries("choose");
+    if (picks === undefined) return invalid("choose");
+    const choose: Record<string, string> = {};
+    for (const { name, value } of picks) choose[name] = value;
+
+    const head = {
+      ref: ref.name,
+      target: ref.target,
+      title: impl.name ?? impl.id,
+      maturity: impl.maturity ?? null,
+      params: Object.entries(impl.params).map(([name, spec]) => ({
+        name,
+        kind: spec.kind,
+        default: spec.default,
+        value: params[name] ?? spec.default,
+      })),
+      card: renderImplementation(impl, loaded.library),
+    };
+    // An L0 recipe has no graph to expand: the card's raw lines are all there is to show.
+    if (impl.maturity === "L0")
+      return c.json({ ...head, choices: [], expanded: null, shopping: [], issues: [...loaded.issues] });
+
+    const expansion = expand(loaded.library, loaded.root, { params, choose });
+    const shopping = shoppingList(expansion, loaded.library).lines.map((line) => ({
+      product: line.product,
+      name: productName(loaded.library, line.product),
+      totals: [...line.totals],
+      unquantified: line.unquantified.map((part) => part.text),
+    }));
+    return c.json({
+      ...head,
+      choices: expansion.decisions.map((d) => ({
+        path: d.path,
+        options: [...d.options],
+        option: d.option,
+        by: d.by,
+      })),
+      expanded: renderExpansion(expansion, loaded.library),
+      shopping,
+      issues: [...loaded.issues, ...expansion.issues],
+    });
   });
 
   app.get("/api/v1/recipes/:ref/history", async (c) => {
