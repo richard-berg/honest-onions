@@ -528,6 +528,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recipes/{ref}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The draft awaiting review
+         * @description The draft Version waiting on `draft/<ref>` for the recipe's head, and the source text it converts.
+         */
+        get: operations["getRecipeDraft"];
+        put?: never;
+        post?: never;
+        /**
+         * Reject the draft awaiting review
+         * @description Removes the draft waiting on `draft/<ref>`, leaving the recipe's head where it is; the draft Version stays stored.
+         */
+        delete: operations["rejectRecipeDraft"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sync/fetch": {
         parameters: {
             query?: never;
@@ -1065,6 +1089,26 @@ export interface components {
                 /** @description What about the reply did not match the checks. */
                 problems: string[];
             }[];
+        };
+        /** @description The draft Version waiting for review, and the source text it converts. */
+        RecipeDraft: {
+            /** @description The recipe the draft waits on. */
+            ref: string;
+            /** @description The recipe's head id, which the draft's first parent is. */
+            target: string;
+            /** @description The draft Version's id. */
+            draft: string;
+            version: components["schemas"]["RecipeVersion"];
+            source: {
+                /** @description The household's source row for the recipe, `src-…`. */
+                id: string;
+                /** @description The URL the source came from, when it states one. */
+                url: string | null;
+                /** @description The source's ingredient lines as written. */
+                ingredients: string[];
+                /** @description The source's directions as written. */
+                directions: string[];
+            };
         };
         /** @description Every ref, and a batch of objects the client lacks. */
         SyncFetched: {
@@ -2262,6 +2306,84 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Conversion"];
                 };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getRecipeDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pending draft and the source text it converts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeDraft"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rejectRecipeDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft was rejected. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Client error */
             "4XX": {

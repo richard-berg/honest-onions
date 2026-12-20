@@ -8,6 +8,7 @@ import { openApiDocument } from "./openapi.ts";
 import { problem, ProblemSchema, toValidationErrors, type ProblemSlug } from "./problems.ts";
 import { registerConversions } from "./routes/conversions.ts";
 import { registerCooks } from "./routes/cooks.ts";
+import { registerDrafts } from "./routes/drafts.ts";
 import { registerGrocery } from "./routes/grocery.ts";
 import { registerHealth } from "./routes/health.ts";
 import { registerHousehold } from "./routes/household.ts";
@@ -80,6 +81,7 @@ export function createApp(deps: AppDeps): OpenAPIHono<AppEnv> {
       registerGrocery(app, deps.db);
       registerImports(app, deps.db);
       registerConversions(app, deps.db, deps.conversionModel);
+      registerDrafts(app, deps.db);
       registerSync(app, deps.db);
     }
   }
