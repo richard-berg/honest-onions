@@ -1,0 +1,285 @@
+import {
+  type ControlEdge,
+  type Implementation,
+  type InItem,
+  type Node,
+  type Rational,
+  type UseNode,
+  canonicalJson,
+  eq,
+  formatQuantity,
+  ONE,
+  parseQuantity,
+  parseRate,
+  quantityRatio,
+  scaleQuantity,
+} from "@honestonions/recipe-schema";
+import { dependencies, graphIssues, nodeOfRef, refOf } from "./graph.ts";
+import type { Library } from "./library.ts";
+
+/** One entry of an Implementation's `outputs` (the schema exports no name for it). */
+type Output = Implementation["outputs"][string];
+
+/** The raw references one node makes to other nodes, port suffix and all. */
+function rawRefs(node: Node): string[] {
+  const refs: string[] = [];
+  if ("in" in node && node.in) refs.push(...node.in.map(refOf));
+  const binds =
+    node.kind === "use"
+      ? [node.bind]
+      : node.kind === "choice"
+        ? Object.values(node.options).map((o) => ("bind" in o ? o.bind : undefined))
+        : [];
+  for (const bind of binds) for (const b of Object.values(bind ?? {})) if (b.from) refs.push(b.from);
+  return refs;
+}
+
+/** The slots named by a recipe's ops, in source order of first use. */
+function slotsOf(nodes: readonly Node[]): Set<string> {
+  const slots = new Set<string>();
+  for (const node of nodes) if (node.kind === "op") for (const slot of node.uses ?? []) slots.add(slot);
+  return slots;
+}
+
+/** "a.b" -> "renamed(a).b". */
+function renameText(ref: string, id: (s: string) => string): string {
+  const node = nodeOfRef(ref);
+  const renamed = id(node);
+  return renamed === node ? ref : renamed + ref.slice(node.length);
+}
+
+/** An `in` item with its node reference renamed, keeping the port and everything else. */
+function renameRef(item: InItem, id: (s: string) => string): InItem {
+  if (typeof item === "string") return renameText(item, id);
+  return { ...item, from: renameText(item.from, id) };
+}
+
+/** A control edge with its target renamed. */
+function renameControl(edge: ControlEdge, id: (s: string) => string): ControlEdge {
+  return edge.type === "start-when" ? { ...edge, from: id(edge.from) } : { ...edge, with: id(edge.with) };
+}
+
+/** The node with its id, its node references, and its slot names renamed; every other field kept. */
+function renameNode(node: Node, id: (s: string) => string, slot: (s: string) => string): Node {
+  switch (node.kind) {
+    case "op":
+      return {
+        ...node,
+        id: id(node.id),
+        ...(node.in ? { in: node.in.map((item) => renameRef(item, id)) } : {}),
+        ...(node.after ? { after: node.after.map(id) } : {}),
+        ...(node.control ? { control: node.control.map((edge) => renameControl(edge, id)) } : {}),
+        ...(node.uses ? { uses: node.uses.map(slot) } : {}),
+      };
+    case "discard":
+      return { ...node, id: id(node.id), in: node.in.map((item) => renameRef(item, id)) };
+    case "input":
+    case "use":
+    case "choice":
+      return { ...node, id: id(node.id) };
+  }
+}
+
+/** One `in` edge with its amount scaled, leaving "remainder" and a `%` share as they are. */
+function scaleEdge(item: InItem, amount: (s: string) => string): InItem {
+  if (typeof item === "string" || item.qty === undefined) return item;
+  if (item.qty === "remainder") return item;
+  if (parseRate(item.qty) === undefined && parseQuantity(item.qty).terms.some((t) => t.unit === "%")) return item;
+  return { ...item, qty: amount(item.qty) };
+}
+
+/**
+ * One node with its amounts multiplied: an input's `qty` (unless fixed), a use's `qty`, and an
+ * `in` edge's `qty`. A choice, a rate, or a `$param` amount cannot be scaled.
+ */
+function scaleNode(node: Node, factor: Rational): Node {
+  const amount = (s: string): string => {
+    if (s.startsWith("$")) throw new Error(`inline: ${s} is a param, not an amount to scale`);
+    if (parseRate(s)) throw new Error(`inline: ${s} is a rate, not an amount to scale`);
+    return formatQuantity(scaleQuantity(parseQuantity(s), factor));
+  };
+  switch (node.kind) {
+    case "choice":
+      throw new Error(`inline: ${node.id} is a choice and cannot be scaled`);
+    case "input":
+      if (node.scaling === "fixed" || node.qty === undefined) return node;
+      return { ...node, qty: amount(node.qty) };
+    case "use":
+      return { ...node, qty: amount(node.qty) };
+    case "op":
+      return { ...node, ...(node.in ? { in: node.in.map((item) => scaleEdge(item, amount)) } : {}) };
+    case "discard":
+      return { ...node, in: node.in.map((item) => scaleEdge(item, amount)) };
+  }
+}
+
+/**
+ * Moves the chosen nodes, and everything they depend on, into a new Implementation that the given
+ * one draws through one `use`. Refuses when the branch has no single exit, or either recipe would
+ * be structurally broken.
+ * @experimental
+ */
+export function extractSubRecipe(
+  impl: Implementation,
+  nodeIds: readonly string[],
+  product: string,
+  childId: string = product,
+): { parent: Implementation; child: Implementation } {
+  const nodes = impl.nodes;
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  if (nodeIds.length === 0) throw new Error("extract: choose at least one node");
+  const unknown = nodeIds.find((id) => !byId.has(id));
+  if (unknown !== undefined) throw new Error(`extract: unknown node ${JSON.stringify(unknown)}`);
+  // The moved nodes: the chosen ones plus everything they depend on, transitively.
+  const moved = new Set<string>();
+  const queue = [...nodeIds];
+  for (let i = 0; i < queue.length; i++) {
+    const id = queue[i];
+    if (id === undefined || moved.has(id)) continue;
+    const node = byId.get(id);
+    if (node === undefined) throw new Error(`extract: unknown dependency ${JSON.stringify(id)}`);
+    moved.add(id);
+    queue.push(...dependencies(node));
+  }
+  const stays = nodes.filter((n) => !moved.has(n.id));
+  const outputs = Object.values(impl.outputs);
+  const drawn = (id: string) =>
+    stays.some((n) => dependencies(n).includes(id)) || outputs.some((o) => nodeOfRef(o.from) === id);
+  const results = nodes.filter((n) => moved.has(n.id) && drawn(n.id)).map((n) => n.id);
+  const [result, ...others] = results;
+  if (result === undefined) throw new Error("extract: nothing outside the sub-recipe draws the chosen nodes");
+  if (others.length > 0) throw new Error(`extract: ${results.join(", ")} are all drawn outside the sub-recipe`);
+  // The use that replaces the branch has one port, so nothing may ask for a port of the result.
+  for (const ref of [...stays.flatMap((n) => rawRefs(n)), ...outputs.map((o) => o.from)])
+    if (nodeOfRef(ref) === result && ref !== result) throw new Error(`extract: ${ref} draws the result through a port`);
+  const slots = slotsOf(nodes.filter((n) => moved.has(n.id)));
+  const equipment = Object.fromEntries(Object.entries(impl.equipment ?? {}).filter(([slot]) => slots.has(slot)));
+  const child: Implementation = {
+    id: childId,
+    ...(impl.maturity === undefined ? {} : { maturity: impl.maturity }),
+    produces: [{ port: "out", product }],
+    params: { batch: { kind: "scale", default: "1 {recipe}" } },
+    ...(Object.keys(equipment).length ? { equipment } : {}),
+    nodes: nodes.filter((n) => moved.has(n.id)),
+    outputs: { out: { from: result } },
+  };
+  const childIssues = graphIssues(child);
+  if (childIssues.length) throw new Error(`extract: the sub-recipe is not a recipe: ${childIssues.join("; ")}`);
+  const keep = nodes.filter((n) => !moved.has(n.id));
+  const stillUsed = slotsOf(keep);
+  const parentEquipment = Object.fromEntries(
+    Object.entries(impl.equipment ?? {}).filter(([slot]) => !(slots.has(slot) && !stillUsed.has(slot))),
+  );
+  const use: UseNode = {
+    id: result,
+    kind: "use",
+    product,
+    qty: "1 {recipe}",
+    measured: "after",
+    select: { implementation: childId },
+  };
+  const at = nodes.findIndex((n) => n.id === result);
+  const before = nodes.slice(0, at < 0 ? 0 : at).filter((n) => !moved.has(n.id)).length;
+  const parent: Implementation = {
+    ...impl,
+    nodes: [...keep.slice(0, before), use, ...keep.slice(before)],
+    outputs: impl.outputs,
+  };
+  if (Object.keys(parentEquipment).length) parent.equipment = parentEquipment;
+  else delete parent.equipment;
+  const parentIssues = graphIssues(parent);
+  if (parentIssues.length) throw new Error(`extract: the parent would be broken: ${parentIssues.join("; ")}`);
+  return { parent, child };
+}
+
+/**
+ * Replaces one `use` with the nodes of the recipe it pins in `lib`, scaled to what the use asked
+ * for, renaming what collides with the parent. Refuses a use it cannot reproduce or scale.
+ * @experimental
+ */
+export function inlineSubRecipe(impl: Implementation, useNodeId: string, lib: Library): Implementation {
+  const found = impl.nodes.find((n) => n.id === useNodeId);
+  if (found === undefined) throw new Error(`inline: unknown node ${JSON.stringify(useNodeId)}`);
+  if (found.kind !== "use") throw new Error(`inline: ${useNodeId} is not a use`);
+  const use: UseNode = found;
+  if (use.optional) throw new Error(`inline: ${useNodeId} is optional`);
+  if (use.state) throw new Error(`inline: ${useNodeId} asks for a state`);
+  if (use.bind) throw new Error(`inline: ${useNodeId} binds the child's inputs`);
+  if (use.choose) throw new Error(`inline: ${useNodeId} fixes choices`);
+  if (use.hold) throw new Error(`inline: ${useNodeId} holds the child`);
+  if (use.step) throw new Error(`inline: ${useNodeId} is made in whole batches`);
+  if (use.measured !== "after") throw new Error(`inline: ${useNodeId} is measured before`);
+  if (!("implementation" in use.select)) throw new Error(`inline: ${useNodeId} is bought, not a recipe`);
+  const child = lib.implementations.get(use.select.implementation);
+  if (child === undefined) throw new Error(`inline: no implementation ${JSON.stringify(use.select.implementation)}`);
+  const [produced] = child.produces;
+  if (produced === undefined || child.produces.length > 1)
+    throw new Error(`inline: ${child.id} produces ${child.produces.length} ports; inline needs one`);
+  const params = Object.entries(child.params);
+  const [scale] = params;
+  if (params.length !== 1 || scale === undefined || scale[1].kind !== "scale")
+    throw new Error(`inline: ${child.id} needs exactly one scale param`);
+  if (scale[1].step !== undefined) throw new Error(`inline: ${child.id} is made in whole batches`);
+  const out = child.outputs[produced.port];
+  if (out === undefined) throw new Error(`inline: ${child.id} has no output ${produced.port}`);
+  if (nodeOfRef(out.from) !== out.from)
+    throw new Error(`inline: ${child.id} draws its output through a port (${out.from})`);
+  if (!child.nodes.some((n) => n.id === out.from)) throw new Error(`inline: ${child.id} has no node ${out.from}`);
+  const qty = use.qty;
+  if (qty.startsWith("$")) throw new Error(`inline: ${qty} is a param, not an amount to scale by`);
+  if (parseRate(qty)) throw new Error(`inline: ${qty} is a rate, not an amount to scale by`);
+  const factor = quantityRatio(parseQuantity(qty), parseQuantity(scale[1].default));
+  if (factor === undefined)
+    throw new Error(`inline: ${qty} is not comparable with ${child.id}'s ${scale[0]} (${scale[1].default})`);
+  // A child id the parent already has takes the use's name as a prefix; so does a slot it differs on.
+  const parentIds = new Set(impl.nodes.filter((n) => n.id !== useNodeId).map((n) => n.id));
+  const renames = new Map<string, string>();
+  for (const node of child.nodes) if (parentIds.has(node.id)) renames.set(node.id, `${useNodeId}_${node.id}`);
+  const renameId = (id: string) => renames.get(id) ?? id;
+  const resultId = renameId(out.from);
+  // A parent reference to a port of the use cannot move to one node of the child.
+  for (const node of impl.nodes)
+    if (node.id !== useNodeId)
+      for (const ref of rawRefs(node))
+        if (nodeOfRef(ref) === useNodeId && ref !== useNodeId)
+          throw new Error(`inline: ${node.id} draws ${ref}, a port of the use`);
+  const outputs: Record<string, Output> = {};
+  for (const [port, o] of Object.entries(impl.outputs)) {
+    if (nodeOfRef(o.from) === useNodeId && o.from !== useNodeId)
+      throw new Error(`inline: output ${port} draws ${o.from}, a port of the use`);
+    outputs[port] = nodeOfRef(o.from) === useNodeId ? { ...o, from: resultId } : o;
+  }
+  const parentSlots = impl.equipment ?? {};
+  const equipment = { ...parentSlots };
+  const slotRenames = new Map<string, string>();
+  for (const [slot, spec] of Object.entries(child.equipment ?? {})) {
+    const existing = parentSlots[slot];
+    if (existing === undefined) equipment[slot] = spec;
+    else if (canonicalJson(existing) !== canonicalJson(spec)) {
+      slotRenames.set(slot, `${useNodeId}_${slot}`);
+      equipment[`${useNodeId}_${slot}`] = spec;
+    }
+  }
+  const childNodes = (eq(factor, ONE) ? child.nodes : child.nodes.map((n) => scaleNode(n, factor))).map((n) =>
+    renameNode(n, renameId, (slot) => slotRenames.get(slot) ?? slot),
+  );
+  const kept = impl.nodes
+    .filter((n) => n.id !== useNodeId)
+    .map((n) =>
+      renameNode(
+        n,
+        (id) => (id === useNodeId ? resultId : id),
+        (slot) => slot,
+      ),
+    );
+  const at = impl.nodes.findIndex((n) => n.id === useNodeId);
+  const before = impl.nodes.slice(0, at).filter((n) => n.id !== useNodeId).length;
+  const back: Implementation = {
+    ...impl,
+    nodes: [...kept.slice(0, before), ...childNodes, ...kept.slice(before)],
+    outputs,
+  };
+  if (Object.keys(equipment).length) back.equipment = equipment;
+  else delete back.equipment;
+  return back;
+}
