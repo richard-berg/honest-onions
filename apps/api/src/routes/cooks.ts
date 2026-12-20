@@ -15,7 +15,7 @@ import {
   resolveEquipment,
 } from "@honestonions/engines/core";
 import { fillText, stepText } from "@honestonions/engines/render";
-import { schedule, setting } from "@honestonions/engines/schedule";
+import { type Progress, type Timeline, replan, schedule, setting } from "@honestonions/engines/schedule";
 import {
   EquipmentSnapshot,
   EquipmentTypes,
@@ -121,6 +121,29 @@ export const CookSchema = z
   })
   .openapi("Cook", { description: "One Cook: the recipe, its deadline, its timeline, and what happened." });
 
+export const CookMoveSchema = z
+  .object({
+    node: z.string(),
+    start: z.number().int(),
+    end: z.number().int(),
+    wasStart: z.number().int(),
+    wasEnd: z.number().int(),
+  })
+  .openapi("CookMove", { description: "A step whose times the replan moved, and where it was." });
+
+export const CookReplanSchema = z
+  .object({
+    serveBy: z
+      .string()
+      .openapi({ description: "The new serve-by time: the stored one plus how much later the last task ends." }),
+    tasks: z.array(CookTaskSchema).openapi({ description: "The timeline replanned from what has happened." }),
+    moved: z
+      .array(CookMoveSchema)
+      .openapi({ description: "The steps whose start or end differs from the stored timeline." }),
+    issues: z.array(z.string()).openapi({ description: "The hard constraints the new times break." }),
+  })
+  .openapi("CookReplan", { description: "A Cook's timeline re-placed from what has happened, and what moved." });
+
 export const CreatedCookSchema = z
   .object({ id: z.string() })
   .openapi("CreatedCook", { description: "A started Cook's id." });
@@ -159,6 +182,13 @@ export const NewCookEventSchema = z
 
 const IdParams = z.object({ id: z.string() });
 
+const ReplanQuery = z.object({
+  at: z.iso
+    .datetime()
+    .optional()
+    .openapi({ description: "When to replan from, as an ISO date-time; now when absent." }),
+});
+
 export const createCook = createRoute({
   method: "post",
   path: "/api/v1/cooks",
@@ -183,6 +213,21 @@ export const getCook = createRoute({
   request: { params: IdParams },
   responses: {
     200: { description: "The Cook.", content: { "application/json": { schema: CookSchema } } },
+    ...problemResponses,
+  },
+});
+
+export const replanCook = createRoute({
+  method: "get",
+  path: "/api/v1/cooks/{id}/replan",
+  operationId: "replanCook",
+  tags: ["cooks"],
+  summary: "Replan a Cook",
+  description:
+    "Re-places a Cook's stored timeline from what has happened by `at`, and says what moved and the new serve time.",
+  request: { params: IdParams, query: ReplanQuery },
+  responses: {
+    200: { description: "The replanned timeline.", content: { "application/json": { schema: CookReplanSchema } } },
     ...problemResponses,
   },
 });
@@ -296,13 +341,74 @@ function cookSteps(
   });
 }
 
+/** A stored timeline as the engines read it: a task's `range.max` and other optional fields are absent, not undefined. */
+function timelineOf(stored: z.infer<typeof CookTimelineSchema>): Timeline {
+  return {
+    mode: stored.mode,
+    goals: stored.goals,
+    issues: stored.issues,
+    tasks: stored.tasks.map((task) => ({
+      node: task.node,
+      start: task.start,
+      end: task.end,
+      load: task.load,
+      resources: task.resources,
+      range: task.range.max === undefined ? { min: task.range.min } : { min: task.range.min, max: task.range.max },
+      ...(task.settings === undefined ? {} : { settings: task.settings }),
+      ...(task.inferred === undefined ? {} : { inferred: task.inferred }),
+      ...(task.imputedKeep === undefined ? {} : { imputedKeep: task.imputedKeep }),
+    })),
+  };
+}
+
 /**
- * Adds the three cook routes and their operations. The paths are registered rather than passed to
+ * What has happened to each of the stored timeline's tasks, read from the Cook's events: a task with a
+ * `step-done` is done, from its first start or timer (else its planned length) to that time, and one with a
+ * start or timer and no `step-done` is running from the first of them. Events on other nodes are ignored.
+ */
+function progressOf(
+  timeline: Timeline,
+  serveBy: Date,
+  at: Date,
+  events: readonly { type: string; node: string | null; at: Date }[],
+): Progress {
+  const planned = new Map(timeline.tasks.map((task) => [task.node, task]));
+  const secondsFrom = (when: Date) => Math.round((when.getTime() - serveBy.getTime()) / 1000);
+  const starts = new Map<string, number>();
+  const ends = new Map<string, number>();
+  const earliest = (seen: Map<string, number>, node: string, when: number) => {
+    const first = seen.get(node);
+    if (first === undefined || when < first) seen.set(node, when);
+  };
+  for (const event of events) {
+    const node = event.node;
+    if (node === null || !planned.has(node)) continue;
+    const when = secondsFrom(event.at);
+    if (event.type === "step-start" || event.type === "timer-start") earliest(starts, node, when);
+    if (event.type === "step-done") earliest(ends, node, when);
+  }
+  const done: { node: string; start: number; end: number }[] = [];
+  const running: { node: string; start: number }[] = [];
+  for (const task of timeline.tasks) {
+    const end = ends.get(task.node);
+    if (end !== undefined) {
+      done.push({ node: task.node, start: starts.get(task.node) ?? end - (task.end - task.start), end });
+      continue;
+    }
+    const start = starts.get(task.node);
+    if (start !== undefined) running.push({ node: task.node, start });
+  }
+  return { now: secondsFrom(at), done, running };
+}
+
+/**
+ * Adds the four cook routes and their operations. The paths are registered rather than passed to
  * `app.openapi` because a problem response is a plain `Response`, which the typed handler there refuses.
  */
 export function registerCooks(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): void {
   app.openAPIRegistry.registerPath(createCook);
   app.openAPIRegistry.registerPath(getCook);
+  app.openAPIRegistry.registerPath(replanCook);
   app.openAPIRegistry.registerPath(addCookEvent);
 
   app.post("/api/v1/cooks", async (c) => {
@@ -424,6 +530,65 @@ export function registerCooks(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): voi
         text: event.text,
         at: event.at.toISOString(),
       })),
+    });
+  });
+
+  app.get("/api/v1/cooks/:id/replan", async (c) => {
+    const householdId = await householdOf(c, db);
+    if (typeof householdId !== "string") return householdId;
+
+    const queried = ReplanQuery.safeParse({ at: c.req.query("at") });
+    if (!queried.success)
+      return problem(c, "validation-failed", { errors: toValidationErrors("query", queried.error) });
+    const at = queried.data.at === undefined ? new Date() : new Date(queried.data.at);
+
+    const id = c.req.param("id");
+    // A non-uuid id never reaches Postgres, where it would be a type error rather than a missing row.
+    if (!z.uuid().safeParse(id).success) return problem(c, "not-found");
+    const [cook] = await withNamespace(db, householdId, (tx) =>
+      tx
+        .select({
+          version: schema.cooks.version,
+          params: schema.cooks.params,
+          choose: schema.cooks.choose,
+          serveBy: schema.cooks.serveBy,
+          mode: schema.cooks.mode,
+          timeline: schema.cooks.timeline,
+        })
+        .from(schema.cooks)
+        .where(and(eq(schema.cooks.namespaceId, householdId), eq(schema.cooks.id, id)))
+        .limit(1),
+    );
+    if (cook === undefined) return problem(c, "not-found");
+
+    const loaded = await loadRecipe(db, householdId, cook.version);
+    if (loaded === undefined) return problem(c, "not-found");
+    const timeline = timelineOf(CookTimelineSchema.parse(cook.timeline));
+    const events = await withNamespace(db, householdId, (tx) =>
+      tx
+        .select({ type: schema.cookEvents.type, node: schema.cookEvents.node, at: schema.cookEvents.at })
+        .from(schema.cookEvents)
+        .where(and(eq(schema.cookEvents.namespaceId, householdId), eq(schema.cookEvents.cookId, id))),
+    );
+
+    const expansion = expand(loaded.library, loaded.root, { params: cook.params, choose: cook.choose });
+    const next = replan(expansion, loaded.library, timeline, progressOf(timeline, cook.serveBy, at, events), {
+      mode: cook.mode,
+      equipment: { kitchen, registry },
+    });
+    const planned = new Map(timeline.tasks.map((task) => [task.node, task]));
+    const moved = next.tasks.flatMap((task) => {
+      const before = planned.get(task.node);
+      if (before === undefined || (before.start === task.start && before.end === task.end)) return [];
+      return [{ node: task.node, start: task.start, end: task.end, wasStart: before.start, wasEnd: before.end }];
+    });
+    // The new serve time is the stored one moved by how much later the timeline now ends.
+    const late = Math.max(0, ...next.tasks.map((task) => task.end));
+    return c.json({
+      serveBy: new Date(cook.serveBy.getTime() + late * 1000).toISOString(),
+      tasks: next.tasks,
+      moved,
+      issues: next.issues,
     });
   });
 

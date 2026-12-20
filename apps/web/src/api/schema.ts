@@ -220,6 +220,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cooks/{id}/replan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Replan a Cook
+         * @description Re-places a Cook's stored timeline from what has happened by `at`, and says what moved and the new serve time.
+         */
+        get: operations["replanCook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cooks/{id}/events": {
         parameters: {
             query?: never;
@@ -650,6 +670,25 @@ export interface components {
          * @enum {string}
          */
         CookEventType: "step-start" | "step-done" | "timer-start" | "timer-stop" | "note" | "deviation";
+        /** @description A Cook's timeline re-placed from what has happened, and what moved. */
+        CookReplan: {
+            /** @description The new serve-by time: the stored one plus how much later the last task ends. */
+            serveBy: string;
+            /** @description The timeline replanned from what has happened. */
+            tasks: components["schemas"]["CookTask"][];
+            /** @description The steps whose start or end differs from the stored timeline. */
+            moved: components["schemas"]["CookMove"][];
+            /** @description The hard constraints the new times break. */
+            issues: string[];
+        };
+        /** @description A step whose times the replan moved, and where it was. */
+        CookMove: {
+            node: string;
+            start: number;
+            end: number;
+            wasStart: number;
+            wasEnd: number;
+        };
         /** @description A recorded event's id. */
         CreatedCookEvent: {
             id: string;
@@ -1203,6 +1242,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Cook"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    replanCook: {
+        parameters: {
+            query?: {
+                /** @description When to replan from, as an ISO date-time; now when absent. */
+                at?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The replanned timeline. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CookReplan"];
                 };
             };
             /** @description Client error */
