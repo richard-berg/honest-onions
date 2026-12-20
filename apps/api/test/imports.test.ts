@@ -110,6 +110,7 @@ describe("import API", () => {
       imported: 0,
       duplicates: 0,
       failures: [],
+      recipes: [],
       error: null,
     });
     await work();
@@ -120,6 +121,10 @@ describe("import API", () => {
       imported: 2,
       duplicates: 0,
       failures: [],
+      recipes: [
+        { ref: "toast", title: "Toast" },
+        { ref: "jam", title: "Jam" },
+      ],
       error: null,
     });
   });

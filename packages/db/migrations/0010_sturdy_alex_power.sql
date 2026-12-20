@@ -1,0 +1,1 @@
+ALTER TABLE "imports" ADD COLUMN "recipes" jsonb DEFAULT '[]'::jsonb NOT NULL;

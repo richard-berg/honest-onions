@@ -68,6 +68,18 @@ function Progress({ id }: { id: string }) {
         <p>
           {outcome(value.imported, value.duplicates)} <Link to="/library">See your library</Link>
         </p>
+        {value.recipes.length === 0 ? null : (
+          <>
+            <h2>Added</h2>
+            <ul>
+              {value.recipes.map((recipe) => (
+                <li key={recipe.ref}>
+                  <Link to={`/recipes/${recipe.ref}`}>{recipe.title}</Link>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         {value.failures.length === 0 ? null : (
           <>
             <h2>Couldn't import</h2>

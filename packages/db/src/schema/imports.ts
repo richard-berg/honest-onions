@@ -17,6 +17,12 @@ export interface ImportFailure {
   readonly reason: string;
 }
 
+/** One recipe an import added: the ref that now names it, and its title. */
+export interface ImportRecipe {
+  readonly ref: string;
+  readonly title: string;
+}
+
 /** A Product an import made, keyed by its id; the body is the bundle's Product. */
 export const products = pgTable(
   "products",
@@ -63,6 +69,10 @@ export const imports = pgTable(
     duplicates: integer("duplicates").notNull().default(0),
     failures: jsonb("failures")
       .$type<ImportFailure[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    recipes: jsonb("recipes")
+      .$type<ImportRecipe[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
     error: text("error"),
