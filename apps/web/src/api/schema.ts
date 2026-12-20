@@ -140,6 +140,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recipes/{ref}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A recipe at chosen params and choices
+         * @description A recipe's head: the card as written, the expansion at the chosen params and choices, and the shopping list.
+         */
+        get: operations["viewRecipe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recipes/{ref}/history": {
         parameters: {
             query?: never;
@@ -300,6 +320,42 @@ export interface components {
         SavedVersion: {
             id: string;
             seq: number;
+        };
+        /** @description A recipe's head with its card, the expansion at the chosen params and choices, and the shopping list. */
+        RecipeView: {
+            ref: string;
+            target: string;
+            title: string;
+            /** @enum {string|null} */
+            maturity: "L0" | "L1" | "L2" | "L3" | null;
+            params: {
+                name: string;
+                /** @enum {string} */
+                kind: "state" | "quantity" | "scale";
+                /** @description The recipe's default, as canonical text. */
+                default: string;
+                /** @description The cook's value, else the default. */
+                value: string;
+            }[];
+            choices: {
+                path: string;
+                options: string[];
+                option: string;
+                /** @enum {string} */
+                by: "parent" | "cook" | "preference" | "default";
+            }[];
+            /** @description The recipe as written, at any scale. */
+            card: string;
+            /** @description The expansion at the chosen params and choices; null for an L0 recipe. */
+            expanded: string | null;
+            shopping: {
+                product: string;
+                name: string;
+                totals: string[];
+                /** @description The texts of amounts with no quantity, such as 'to taste'. */
+                unquantified: string[];
+            }[];
+            issues: string[];
         };
         /** @description A recipe's Version chain from the head along `parents[0]`. */
         RecipeHistory: {
@@ -613,6 +669,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedVersion"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    viewRecipe: {
+        parameters: {
+            query?: {
+                /** @description A root param as `name=value`, repeated for each (`param=pies%3D2%20%7Bpie%7D`). */
+                param?: string[];
+                /** @description The cook's pick among a choice's options as `path=option`, repeated for each. */
+                choose?: string[];
+            };
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recipe's card, expansion, and shopping list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeView"];
                 };
             };
             /** @description Client error */
