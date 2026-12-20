@@ -45,7 +45,7 @@ A build failed when every attempt stopped or failed `verify` (the `pi:runs` summ
 - **Building a foundation (#145, #150):** in the same PR, extend `AGENTS.md` ("Commands", "Where things are", "Protected paths") and the Pi guard's golden-test rule (`.pi/extensions/guard/rules.ts`, `isTestFile` and `TEST_PATHS`, with its tests) to cover `apps/`, so existing app tests are golden and Pi's briefs have a map. The operator approved these harness edits (D8).
 - Follow AGENTS.md: hard rules, domain rules, TypeScript style. Write tests for what you add. A Pair issue that's too big for one iteration: split it into issues (sub-issues of the same epic, with blocked-by links), build the first, and leave the rest Ready.
 - `pnpm verify --all` passes, then push, `gh pr create` (body: what changed, decisions made, `Closes #<n>`, the attribution line), wait for CI, and merge when green. Set the issue Done.
-- Decisions the issue leaves open: make them, and record each in the PR body and as an issue comment, marked *Proposed* in a doc if it belongs in one. Only the list in step 6 goes to the operator.
+- Decisions the issue leaves open: make them, and record each in the PR body and as an issue comment, marked *Proposed* in a doc if it belongs in one: a divergence from Tactus in technical-design ADR-001, an engine rule in `docs/domain-model.md`. #15, #145, and #192 left theirs only in the PR body. Only the list in step 6 goes to the operator.
 
 ## 6. What goes to the operator
 Only:
