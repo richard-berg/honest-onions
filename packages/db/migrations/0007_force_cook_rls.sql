@@ -1,0 +1,2 @@
+ALTER TABLE "cooks" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "cook_events" FORCE ROW LEVEL SECURITY;

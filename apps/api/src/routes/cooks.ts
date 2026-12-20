@@ -1,0 +1,373 @@
+// The cook routes: starting a Cook of a recipe's current Version at chosen params and choices for a serve-by
+// time, reading it back with `schedule()`'s timeline, and recording what happened as events. Every read and
+// write runs inside `withNamespace`, so a household sees only its own cooks.
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
+import { schema, withNamespace } from "@honestonions/db";
+import { buildEquipmentRegistry, expand, resolveEquipment } from "@honestonions/engines/core";
+import { schedule } from "@honestonions/engines/schedule";
+import { EquipmentSnapshot, EquipmentTypes, type Implementation, Ref } from "@honestonions/recipe-schema";
+import { and, eq } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { Context } from "hono";
+import type { AppEnv } from "../context.ts";
+import { getRef, getVersion } from "../objects.ts";
+import { problem, problemResponses, toValidationErrors } from "../problems.ts";
+import { loadRecipe } from "../recipes.ts";
+import { householdOf, paramFits } from "./library.ts";
+
+// The sample kitchen every cook uses until households have their own (#110). A JSON `import` doesn't typecheck
+// here, so the files are read from the package by path.
+const require = createRequire(import.meta.url);
+const readReference = (path: string): unknown =>
+  JSON.parse(readFileSync(require.resolve(`@honestonions/reference-data/${path}`), "utf8"));
+const registry = buildEquipmentRegistry(EquipmentTypes.parse(readReference("equipment-types.json")).equipment_types);
+const kitchen = resolveEquipment(
+  EquipmentSnapshot.parse(readReference("kitchens/typical-us-apartment.json")),
+  registry,
+);
+
+export const CookModeSchema = z
+  .enum(["jit", "relaxed"])
+  .openapi("CookMode", { description: "How a Cook works back from its serve-by time." });
+
+export const CookEventTypeSchema = z
+  .enum(["step-start", "step-done", "timer-start", "timer-stop", "note", "deviation"])
+  .openapi("CookEventType", { description: "What a cook recorded." });
+
+export const CookTaskSchema = z
+  .object({
+    node: z.string().openapi({ description: "The expanded node path." }),
+    start: z.number().int().openapi({ description: "Seconds relative to serving; before it is negative." }),
+    end: z.number().int(),
+    load: z.number().openapi({ description: "Share of the cook's attention, 0–100." }),
+    resources: z.array(z.string()).openapi({ description: "`cook`, and each equipment type the task uses." }),
+    range: z.object({ min: z.number().int(), max: z.number().int().optional() }),
+    settings: z.record(z.string(), z.string()).optional(),
+    inferred: z
+      .literal(true)
+      .optional()
+      .openapi({ description: "A preheat or temperature change the scheduler added." }),
+    imputedKeep: z.number().int().optional(),
+  })
+  .openapi("CookTask", { description: "One step of a Cook, when it starts and ends, and what it occupies." });
+
+/** `schedule()`'s timeline as stored at creation: its mode, tasks, goals, and every issue the cook should know. */
+export const CookTimelineSchema = z
+  .object({
+    mode: CookModeSchema,
+    tasks: z.array(CookTaskSchema),
+    goals: z.object({ F: z.number(), S: z.number().int(), O: z.number().int() }),
+    issues: z.array(z.string()),
+  })
+  .openapi("CookTimeline", { description: "A Cook's timeline: its tasks in time order, its goals, and its issues." });
+
+export const CookEventSchema = z
+  .object({
+    id: z.string(),
+    type: CookEventTypeSchema,
+    node: z.string().nullable().openapi({ description: "The task, or an L0 recipe's op, the event names." }),
+    text: z.string().nullable(),
+    at: z.string().openapi({ description: "When it happened, as an ISO date-time." }),
+  })
+  .openapi("CookEvent", { description: "One thing that happened during a Cook." });
+
+export const CookSchema = z
+  .object({
+    id: z.string(),
+    ref: z.string(),
+    version: z.string().openapi({ description: "The Version the Cook started from, whatever its ref names now." }),
+    title: z.string().openapi({ description: "The stored Version's name, or its id without one." }),
+    params: z.record(z.string(), z.string()),
+    choose: z.record(z.string(), z.string()),
+    serveBy: z.string().openapi({ description: "When the cook serves, as an ISO date-time." }),
+    mode: CookModeSchema,
+    kitchen: z.string(),
+    timeline: CookTimelineSchema,
+    events: z.array(CookEventSchema).openapi({ description: "In time order." }),
+  })
+  .openapi("Cook", { description: "One Cook: the recipe, its deadline, its timeline, and what happened." });
+
+export const CreatedCookSchema = z
+  .object({ id: z.string() })
+  .openapi("CreatedCook", { description: "A started Cook's id." });
+
+export const CreatedCookEventSchema = z
+  .object({ id: z.string() })
+  .openapi("CreatedCookEvent", { description: "A recorded event's id." });
+
+export const NewCookSchema = z
+  .object({
+    // The ref rule comes from the schema, so an invalid name is refused with a pointer to `/body/ref`.
+    ref: Ref.shape.name,
+    serveBy: z.iso.datetime().openapi({ description: "When the cook serves, as an ISO date-time." }),
+    params: z
+      .record(z.string(), z.string())
+      .optional()
+      .openapi({ description: "A root param's value as canonical text." }),
+    choose: z
+      .record(z.string(), z.string())
+      .optional()
+      .openapi({ description: "The cook's pick among a choice's options, by path." }),
+    mode: CookModeSchema.optional(),
+  })
+  .openapi("NewCook", {
+    description: "A Cook to start: which recipe, for when, and at what params, choices, and mode.",
+  });
+
+export const NewCookEventSchema = z
+  .object({
+    type: CookEventTypeSchema,
+    node: z.string().optional().openapi({ description: "The task, or an L0 recipe's op, the event names." }),
+    text: z.string().optional().openapi({ description: "A note's or a deviation's words." }),
+    at: z.iso.datetime().optional().openapi({ description: "When it happened; now when absent." }),
+  })
+  .openapi("NewCookEvent", { description: "A Cook event to record." });
+
+const IdParams = z.object({ id: z.string() });
+
+export const createCook = createRoute({
+  method: "post",
+  path: "/api/v1/cooks",
+  operationId: "createCook",
+  tags: ["cooks"],
+  summary: "Start a Cook",
+  description: "Starts cooking a recipe's current Version at the given params and choices, for a serve-by time.",
+  request: { body: { required: true, content: { "application/json": { schema: NewCookSchema } } } },
+  responses: {
+    201: { description: "The started Cook.", content: { "application/json": { schema: CreatedCookSchema } } },
+    ...problemResponses,
+  },
+});
+
+export const getCook = createRoute({
+  method: "get",
+  path: "/api/v1/cooks/{id}",
+  operationId: "getCook",
+  tags: ["cooks"],
+  summary: "One Cook",
+  description: "A Cook's recipe, its deadline, its timeline as computed at creation, and the events recorded since.",
+  request: { params: IdParams },
+  responses: {
+    200: { description: "The Cook.", content: { "application/json": { schema: CookSchema } } },
+    ...problemResponses,
+  },
+});
+
+export const addCookEvent = createRoute({
+  method: "post",
+  path: "/api/v1/cooks/{id}/events",
+  operationId: "addCookEvent",
+  tags: ["cooks"],
+  summary: "Record a Cook event",
+  description: "Records a step starting or finishing, a timer, a note, or a deviation, at a time or now.",
+  request: {
+    params: IdParams,
+    body: { required: true, content: { "application/json": { schema: NewCookEventSchema } } },
+  },
+  responses: {
+    201: { description: "The recorded event.", content: { "application/json": { schema: CreatedCookEventSchema } } },
+    ...problemResponses,
+  },
+});
+
+/** The event types that name the step or timer they are about. */
+const ON_A_NODE: ReadonlySet<string> = new Set(["step-start", "step-done", "timer-start", "timer-stop"]);
+
+/** The event types that are words rather than a step or a timer. */
+const WITH_TEXT: ReadonlySet<string> = new Set(["note", "deviation"]);
+
+/** The node ids an event may name: each timeline task's, and an L0 recipe's ops, whose steps have no tasks. */
+function eventNodes(timeline: z.infer<typeof CookTimelineSchema>, impl: Implementation | undefined): Set<string> {
+  const nodes = new Set(timeline.tasks.map((task) => task.node));
+  if (impl?.maturity === "L0") for (const node of impl.nodes) if (node.kind === "op") nodes.add(node.id);
+  return nodes;
+}
+
+/** A 422 naming one body field, in the shape a Zod failure would have. */
+function invalidField(c: Context<AppEnv>, field: string): Response {
+  return problem(c, "validation-failed", { errors: [{ pointer: `/body/${field}`, code: "custom" }] });
+}
+
+/**
+ * Adds the three cook routes and their operations. The paths are registered rather than passed to
+ * `app.openapi` because a problem response is a plain `Response`, which the typed handler there refuses.
+ */
+export function registerCooks(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): void {
+  app.openAPIRegistry.registerPath(createCook);
+  app.openAPIRegistry.registerPath(getCook);
+  app.openAPIRegistry.registerPath(addCookEvent);
+
+  app.post("/api/v1/cooks", async (c) => {
+    const householdId = await householdOf(c, db);
+    if (typeof householdId !== "string") return householdId;
+
+    const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
+    if (type !== "application/json") return problem(c, "unsupported-media-type");
+
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return problem(c, "malformed-request");
+    }
+    const parsed = NewCookSchema.safeParse(body);
+    if (!parsed.success) return problem(c, "validation-failed", { errors: toValidationErrors("json", parsed.error) });
+
+    const params = parsed.data.params ?? {};
+    const choose = parsed.data.choose ?? {};
+    const mode = parsed.data.mode ?? "jit";
+    const ref = await getRef(db, householdId, parsed.data.ref);
+    if (ref === undefined) return problem(c, "not-found");
+    const loaded = await loadRecipe(db, householdId, ref.target);
+    if (loaded === undefined) return problem(c, "not-found");
+
+    const impl = loaded.version.implementation;
+    for (const [name, value] of Object.entries(params))
+      if (!paramFits(impl, name, value)) return invalidField(c, "params");
+
+    const expansion = expand(loaded.library, loaded.root, { params, choose });
+    const timeline = schedule(expansion, loaded.library, { mode, equipment: { kitchen, registry } });
+    const stored = {
+      mode: timeline.mode,
+      tasks: timeline.tasks,
+      goals: timeline.goals,
+      issues: [...loaded.issues, ...expansion.issues, ...kitchen.issues, ...timeline.issues],
+    };
+
+    const id = await withNamespace(db, householdId, async (tx) => {
+      const [row] = await tx
+        .insert(schema.cooks)
+        .values({
+          namespaceId: householdId,
+          ref: ref.name,
+          version: ref.target,
+          params,
+          choose,
+          serveBy: new Date(parsed.data.serveBy),
+          mode,
+          kitchen: kitchen.id,
+          timeline: stored,
+        })
+        .returning({ id: schema.cooks.id });
+      if (row === undefined) throw new Error("cook was not stored");
+      return row.id;
+    });
+    return c.json({ id }, 201);
+  });
+
+  app.get("/api/v1/cooks/:id", async (c) => {
+    const householdId = await householdOf(c, db);
+    if (typeof householdId !== "string") return householdId;
+    const id = c.req.param("id");
+    // A non-uuid id never reaches Postgres, where it would be a type error rather than a missing row.
+    if (!z.uuid().safeParse(id).success) return problem(c, "not-found");
+
+    const [cook] = await withNamespace(db, householdId, (tx) =>
+      tx
+        .select({
+          id: schema.cooks.id,
+          ref: schema.cooks.ref,
+          version: schema.cooks.version,
+          params: schema.cooks.params,
+          choose: schema.cooks.choose,
+          serveBy: schema.cooks.serveBy,
+          mode: schema.cooks.mode,
+          kitchen: schema.cooks.kitchen,
+          timeline: schema.cooks.timeline,
+        })
+        .from(schema.cooks)
+        .where(and(eq(schema.cooks.namespaceId, householdId), eq(schema.cooks.id, id)))
+        .limit(1),
+    );
+    if (cook === undefined) return problem(c, "not-found");
+
+    const version = await getVersion(db, householdId, cook.version);
+    const events = await withNamespace(db, householdId, (tx) =>
+      tx
+        .select({
+          id: schema.cookEvents.id,
+          type: schema.cookEvents.type,
+          node: schema.cookEvents.node,
+          text: schema.cookEvents.text,
+          at: schema.cookEvents.at,
+        })
+        .from(schema.cookEvents)
+        .where(and(eq(schema.cookEvents.namespaceId, householdId), eq(schema.cookEvents.cookId, id)))
+        .orderBy(schema.cookEvents.at, schema.cookEvents.createdAt, schema.cookEvents.id),
+    );
+    return c.json({
+      id: cook.id,
+      ref: cook.ref,
+      version: cook.version,
+      title: version?.implementation.name ?? cook.version,
+      params: cook.params,
+      choose: cook.choose,
+      serveBy: cook.serveBy.toISOString(),
+      mode: cook.mode,
+      kitchen: cook.kitchen,
+      timeline: CookTimelineSchema.parse(cook.timeline),
+      events: events.map((event) => ({
+        id: event.id,
+        type: event.type,
+        node: event.node,
+        text: event.text,
+        at: event.at.toISOString(),
+      })),
+    });
+  });
+
+  app.post("/api/v1/cooks/:id/events", async (c) => {
+    const householdId = await householdOf(c, db);
+    if (typeof householdId !== "string") return householdId;
+
+    const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
+    if (type !== "application/json") return problem(c, "unsupported-media-type");
+
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return problem(c, "malformed-request");
+    }
+    const parsed = NewCookEventSchema.safeParse(body);
+    if (!parsed.success) return problem(c, "validation-failed", { errors: toValidationErrors("json", parsed.error) });
+
+    const id = c.req.param("id");
+    if (!z.uuid().safeParse(id).success) return problem(c, "not-found");
+    const [cook] = await withNamespace(db, householdId, (tx) =>
+      tx
+        .select({ version: schema.cooks.version, timeline: schema.cooks.timeline })
+        .from(schema.cooks)
+        .where(and(eq(schema.cooks.namespaceId, householdId), eq(schema.cooks.id, id)))
+        .limit(1),
+    );
+    if (cook === undefined) return problem(c, "not-found");
+
+    const event = parsed.data;
+    const version = await getVersion(db, householdId, cook.version);
+    const nodes = eventNodes(CookTimelineSchema.parse(cook.timeline), version?.implementation);
+    if (ON_A_NODE.has(event.type) && event.node === undefined) return invalidField(c, "node");
+    if (event.node !== undefined && !nodes.has(event.node)) return invalidField(c, "node");
+    if (WITH_TEXT.has(event.type) && (event.text === undefined || event.text.trim() === ""))
+      return invalidField(c, "text");
+
+    const eventId = await withNamespace(db, householdId, async (tx) => {
+      const [row] = await tx
+        .insert(schema.cookEvents)
+        .values({
+          namespaceId: householdId,
+          cookId: id,
+          type: event.type,
+          node: event.node ?? null,
+          text: event.text ?? null,
+          at: event.at === undefined ? new Date() : new Date(event.at),
+        })
+        .returning({ id: schema.cookEvents.id });
+      if (row === undefined) throw new Error("cook event was not stored");
+      return row.id;
+    });
+    return c.json({ id: eventId }, 201);
+  });
+}
