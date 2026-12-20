@@ -222,6 +222,23 @@ pre {
   margin-bottom: 1rem;
 }
 
+/* Adding to the draft: a new step, or a new ingredient found by name. */
+.editor-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: end;
+  margin-bottom: 1rem;
+}
+
+/* A node's own buttons: delete it, or take one of its inputs away. */
+.editor-node-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
 .editor-node {
   padding-bottom: 0.5rem;
   border-bottom: 1px solid GrayText;
