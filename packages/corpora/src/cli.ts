@@ -1,0 +1,55 @@
+// `pnpm --filter @honestonions/corpora start`: fetches each public corpus into research/data/ (git-ignored),
+// caches it as normalized JSON, and prints the stats. Recipe text stays on this machine (ADR-016).
+import { existsSync } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { strFromU8, unzipSync } from "fflate";
+import { corpusStats, type CorpusRecipe } from "./corpus.ts";
+import { indexKey, parseYamakata, parseYamakataIndex } from "./yamakata.ts";
+
+const DATA = fileURLToPath(new URL("../../../research/data/", import.meta.url));
+// Pinned, so the stats and every later eval read the same text.
+const YAMAKATA = "https://raw.githubusercontent.com/yamakata/recipe_dataset/6ce54d6cde1d272eb33f218491ab7296c9e776a0/";
+
+async function cached(url: string, name: string): Promise<Uint8Array> {
+  const path = `${DATA}raw/${name}`;
+  if (existsSync(path)) return readFile(path);
+  const response = await fetch(url, { headers: { "user-agent": "HonestOnions/0.1 (+https://honestonions.org)" } });
+  if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  await writeFile(path, bytes);
+  return bytes;
+}
+
+async function yamakata(set: "r-100" | "r-200"): Promise<CorpusRecipe[]> {
+  const index = parseYamakataIndex(strFromU8(await cached(`${YAMAKATA}${set}.json`, `${set}.json`)));
+  const files = unzipSync(await cached(`${YAMAKATA}${set}.zip`, `${set}.zip`));
+  const stems = Object.keys(files)
+    .filter((path) => path.endsWith(".list") && !path.startsWith("__MACOSX"))
+    .sort();
+  return stems.map((path) => {
+    const flow = files[path.replace(/list$/, "flow")];
+    const list = files[path];
+    if (list === undefined || flow === undefined) throw new Error(`${path}: no flow file`);
+    const id = path.slice(path.lastIndexOf("/") + 1, -".list".length);
+    return parseYamakata(
+      { corpus: `yamakata-${set}`, id, entry: index.get(indexKey(id)) },
+      strFromU8(list),
+      strFromU8(flow),
+    );
+  });
+}
+
+await mkdir(`${DATA}raw`, { recursive: true });
+await mkdir(`${DATA}normalized`, { recursive: true });
+const recipes: CorpusRecipe[] = [];
+for (const set of ["r-100", "r-200"] as const) {
+  const loaded = await yamakata(set);
+  await writeFile(`${DATA}normalized/yamakata-${set}.json`, JSON.stringify(loaded));
+  recipes.push(...loaded);
+}
+const header = "corpus | recipes | ingredient lines | steps | with times | with temperatures";
+const lines = corpusStats(recipes).map((s) =>
+  [s.corpus, s.recipes, s.ingredientLines, s.steps, s.recipesWithTimes, s.recipesWithTemperatures].join(" | "),
+);
+process.stdout.write(`${[header, ...lines].join("\n")}\n`);

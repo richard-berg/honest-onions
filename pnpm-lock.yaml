@@ -286,6 +286,15 @@ importers:
         specifier: ^0.8.4
         version: 0.8.4
 
+  packages/corpora:
+    dependencies:
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.7
+
   packages/db:
     dependencies:
       drizzle-orm:

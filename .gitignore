@@ -4,3 +4,6 @@ coverage/
 *.tsbuildinfo
 .mypy_cache/
 .turbo/
+
+# Local-only corpora and recipe text (ADR-016): never committed.
+research/data/
