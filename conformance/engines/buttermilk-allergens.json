@@ -1,0 +1,12 @@
+{
+  "description": "Allergens come from bought leaves, never claimed absent",
+  "op": "expand",
+  "implementation": "biscuits-flaky-buttermilk",
+  "expect": {
+    "allergens": {
+      "dairy": ["butter-unsalted", "buttermilk"],
+      "gluten": ["flour-all-purpose"],
+      "wheat": ["flour-all-purpose"]
+    }
+  }
+}

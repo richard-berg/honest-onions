@@ -1,0 +1,10 @@
+{
+  "description": "Direct dependents of pie-dough, with the pin each carries (a menu that reaches it through another recipe is not direct)",
+  "op": "dependents",
+  "product": "pie-dough",
+  "expect": {
+    "apple-pie-gooey": "pie-dough-easy",
+    "apple-pie-pecan-bourbon-caramel": "pie-dough-easy",
+    "pie-shell-blind-baked": "pie-dough-old-fashioned"
+  }
+}

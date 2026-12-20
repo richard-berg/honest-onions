@@ -1,0 +1,14 @@
+{
+  "description": "Three levels: a crumb-crust pie re-pinned to the blind-baked shell pulls half the flaky dough",
+  "op": "expand",
+  "implementation": "lemon-chiffon-pie",
+  "options": { "select": { "pie-shell-baked": "pie-shell-blind-baked" } },
+  "expect": {
+    "issues": [],
+    "selections": [
+      { "at": "shell", "product": "pie-shell-baked", "impl": "pie-shell-blind-baked", "demand": "1 shell" },
+      { "at": "shell/dough", "product": "pie-dough", "impl": "pie-dough-old-fashioned", "demand": "1 crust" }
+    ],
+    "shopping": { "flour-all-purpose": "4 oz", "graham-crackers": null }
+  }
+}

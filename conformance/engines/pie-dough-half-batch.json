@@ -1,0 +1,6 @@
+{
+  "description": "A single crust is half a batch: 1¼ cups of flour in the dough plus 2 tbsp in the filling, bought as 2 cups",
+  "op": "expand",
+  "implementation": "apple-pie-pecan-bourbon-caramel",
+  "expect": { "shopping": { "flour-all-purpose": "2 cups (need 1⅜)" } }
+}

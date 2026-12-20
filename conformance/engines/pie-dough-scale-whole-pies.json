@@ -1,0 +1,12 @@
+{
+  "description": "Scaling in whole pies scales the dough in crusts, and the butter by whole sticks",
+  "op": "expand",
+  "implementation": "apple-pie-gooey",
+  "options": { "params": { "pies": "2 {pie}" } },
+  "expect": {
+    "selections": [
+      { "at": "dough", "product": "pie-dough", "impl": "pie-dough-easy", "demand": "4 crusts", "override": false }
+    ],
+    "shopping": { "butter-unsalted": "5 sticks" }
+  }
+}

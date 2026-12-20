@@ -1,0 +1,18 @@
+# Engine conformance cases
+
+Inputs and expected outputs for the engines (technical-design ADR-013), as data, so another implementation can run the same cases. MIT, like `@honestonions/recipe-schema`, whose `ConformanceCase` Zod schema (`packages/recipe-schema/src/conformance.ts`) defines the format.
+
+Every case runs against the golden fixtures in `fixtures/recipes/` (all bundles loaded into one library). Each `*.json` file is one case, in one of two forms, chosen by `op`:
+
+| `op` | Inputs | `expect` |
+|---|---|---|
+| `expand` | `implementation`, and `options` (`params`, `select`, `choose`, `includeOptional`) | Any of: `issues`, `selections`, `quantities`, `shopping`, `optional`, `allergens` |
+| `dependents` | `product` | Direct dependents (one hop): Implementation id → the Implementation it pins |
+
+For `expand`, a case checks only the keys it names. `selections` are compared in full, in order; `override` is compared only where the case states it. `quantities` maps a node path to its displayed quantity. `shopping` maps a Product to its line's totals joined with ` + `, or `null` for no such line. `allergens` maps an allergen to the bought Products that carry it. Quantities are the canonical display text.
+
+`notes` is free text for what no engine produces yet (the schedule, lint). It is never checked.
+
+## Checking ours
+
+`pnpm verify` runs `packages/engines/test/conformance.test.ts` over every case. A case changes only where the engines' settled rules change; a new rule adds a case.

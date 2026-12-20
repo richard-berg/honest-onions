@@ -1,0 +1,29 @@
+{
+  "description": "Product units survive a what-if re-pin: the gluten-free dough is asked for the same 2 crusts",
+  "op": "expand",
+  "implementation": "apple-pie-gooey",
+  "options": {
+    "select": {
+      "pie-dough": "pie-dough-gluten-free"
+    }
+  },
+  "expect": {
+    "issues": [],
+    "selections": [
+      {
+        "at": "dough",
+        "product": "pie-dough",
+        "impl": "pie-dough-gluten-free",
+        "demand": "2 crusts",
+        "override": true
+      }
+    ],
+    "shopping": {
+      "white-rice-flour": "4 oz"
+    },
+    "allergens": {
+      "dairy": ["butter-unsalted"],
+      "egg": ["egg-white"]
+    }
+  }
+}
