@@ -189,7 +189,7 @@ describe("the recipe view", () => {
     ["choose", "syrup"],
   ])("refuses ?%s=%s", async (key, value) => {
     const { view } = await setup();
-    const body = await problemOf(await view(`?${key}=${encodeURIComponent(value)}`), 400, "validation-failed");
+    const body = await problemOf(await view(`?${key}=${encodeURIComponent(value)}`), 422, "validation-failed");
     expect(body).toMatchObject({ errors: [{ pointer: `/query/${key}`, code: "custom" }] });
   });
 
