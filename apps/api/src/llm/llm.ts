@@ -11,12 +11,12 @@ export interface LlmMessage {
   content: string;
 }
 
-/** What a provider is asked for: a reply that should be JSON matching `schema`. */
+/** What a provider is asked for: a reply that should be JSON matching `schema`, or a free-form one when absent. */
 export interface ProviderRequest {
   model: string;
   system: string;
   messages: readonly LlmMessage[];
-  schema: z.ZodType;
+  schema?: z.ZodType;
 }
 
 /** What a provider returns: the reply text, its tokens, and what it cost in millionths of a US dollar. */
@@ -41,7 +41,7 @@ export class LlmOutputError extends Error {}
 /** The model id names a provider that is not configured. */
 export class LlmUnknownModelError extends Error {}
 
-/** What the pipeline calls: one method, one provider call or two, one schema-validated result. */
+/** What the pipeline calls: a schema-validated result, or the reply as the model wrote it. */
 export interface Llm {
   complete<S extends z.ZodType>(request: {
     namespace: string;
@@ -50,6 +50,13 @@ export interface Llm {
     messages: readonly LlmMessage[];
     schema: S;
   }): Promise<z.output<S>>;
+  /** One call, no parsing: a provider that is never asked for structured output. */
+  text(request: {
+    namespace: string;
+    model: string;
+    system: string;
+    messages: readonly LlmMessage[];
+  }): Promise<{ text: string; costMicroUsd: number }>;
 }
 
 /** The first instant of the UTC month `at` falls in, the window a monthly cap counts from. */
@@ -118,6 +125,35 @@ export function createLlm(options: {
     });
   }
 
+  /** One priced and logged provider call, refused when the cap is already spent; it asks for structured output only when the request carries a schema. */
+  async function ask(
+    target: { provider: LlmProvider; model: string },
+    request: { namespace: string; model: string; system: string; schema?: z.ZodType },
+    messages: readonly LlmMessage[],
+  ): Promise<ProviderResponse> {
+    const at = options.now();
+    if ((await spentMicroUsd(request.namespace, at)) >= options.monthlyCapMicroUsd) {
+      throw new LlmCapExceededError(`namespace ${request.namespace} has spent its monthly cap`);
+    }
+    const response = await target.provider.complete({
+      model: target.model,
+      system: request.system,
+      messages,
+      ...(request.schema === undefined ? {} : { schema: request.schema }),
+    });
+    await withNamespace(options.db, request.namespace, async (tx) => {
+      await tx.insert(schema.llmCalls).values({
+        namespaceId: request.namespace,
+        model: request.model,
+        inputTokens: response.inputTokens,
+        outputTokens: response.outputTokens,
+        costMicroUsd: response.costMicroUsd,
+        createdAt: at,
+      });
+    });
+    return response;
+  }
+
   return {
     async complete<S extends z.ZodType>(request: {
       namespace: string;
@@ -128,36 +164,28 @@ export function createLlm(options: {
     }): Promise<z.output<S>> {
       const target = route(options.providers, request.model);
       if (target === undefined) throw new LlmUnknownModelError(`no provider is configured for model ${request.model}`);
-      const { provider, model } = target;
 
-      /** One priced and logged provider call, refused when the cap is already spent. */
-      async function ask(messages: readonly LlmMessage[]): Promise<ProviderResponse> {
-        const at = options.now();
-        if ((await spentMicroUsd(request.namespace, at)) >= options.monthlyCapMicroUsd) {
-          throw new LlmCapExceededError(`namespace ${request.namespace} has spent its monthly cap`);
-        }
-        const response = await provider.complete({ model, system: request.system, messages, schema: request.schema });
-        await withNamespace(options.db, request.namespace, async (tx) => {
-          await tx.insert(schema.llmCalls).values({
-            namespaceId: request.namespace,
-            model: request.model,
-            inputTokens: response.inputTokens,
-            outputTokens: response.outputTokens,
-            costMicroUsd: response.costMicroUsd,
-            createdAt: at,
-          });
-        });
-        return response;
-      }
-
-      const first = await ask(request.messages);
+      const first = await ask(target, request, request.messages);
       const valid = parseOutput(request.schema, first.text);
       if ("value" in valid) return valid.value;
 
-      const repaired = await ask(repairMessages(request.messages, first.text, valid.issues));
+      const repaired = await ask(target, request, repairMessages(request.messages, first.text, valid.issues));
       const again = parseOutput(request.schema, repaired.text);
       if ("value" in again) return again.value;
       throw new LlmOutputError("the reply did not match the schema after one repair");
+    },
+
+    async text(request: {
+      namespace: string;
+      model: string;
+      system: string;
+      messages: readonly LlmMessage[];
+    }): Promise<{ text: string; costMicroUsd: number }> {
+      const target = route(options.providers, request.model);
+      if (target === undefined) throw new LlmUnknownModelError(`no provider is configured for model ${request.model}`);
+
+      const response = await ask(target, request, request.messages);
+      return { text: response.text, costMicroUsd: response.costMicroUsd };
     },
   };
 }
