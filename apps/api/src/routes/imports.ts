@@ -1,5 +1,6 @@
-// The import routes: an upload that queues a Paprika import, and its progress. The job is in ../imports.ts;
-// every namespaced read and write runs inside `withNamespace`, so a household sees only its own imports.
+// The import routes: an upload that queues a Paprika import, a URL that queues a page import, and their
+// progress. The jobs are in ../imports.ts; every namespaced read and write runs inside `withNamespace`, so a
+// household sees only its own imports.
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { enqueueJob, schema, withNamespace } from "@honestonions/db";
 import { and, eq } from "drizzle-orm";
@@ -43,6 +44,13 @@ export const ImportUploadSchema = z
   })
   .openapi("ImportUpload");
 
+/** A URL import's one field: the public page the household wants read. */
+export const UrlImportSchema = z
+  .object({
+    url: z.string().openapi({ format: "uri", description: "A public web page whose JSON-LD holds a Recipe." }),
+  })
+  .openapi("UrlImport");
+
 export const createImport = createRoute({
   method: "post",
   path: "/api/v1/imports",
@@ -52,6 +60,26 @@ export const createImport = createRoute({
   description: "Queues a Paprika export for import, one L0 recipe per entry, and returns the import's id.",
   request: {
     body: { required: true, content: { "multipart/form-data": { schema: ImportUploadSchema } } },
+  },
+  responses: {
+    202: {
+      description: "The queued import.",
+      content: { "application/json": { schema: CreatedImportSchema } },
+    },
+    ...problemResponses,
+  },
+});
+
+export const createUrlImport = createRoute({
+  method: "post",
+  path: "/api/v1/imports/url",
+  operationId: "createUrlImport",
+  tags: ["imports"],
+  summary: "Import a recipe from a web page",
+  description:
+    "Queues a fetch of one public web page, whose JSON-LD Recipe becomes an L0 recipe, and returns the import's id.",
+  request: {
+    body: { required: true, content: { "application/json": { schema: UrlImportSchema } } },
   },
   responses: {
     202: {
@@ -83,12 +111,27 @@ function archiveOf(file: File): Promise<string> {
   return file.arrayBuffer().then((bytes) => Buffer.from(bytes).toString("base64"));
 }
 
+/** The page's normalized URL when a household may have it read, else `undefined`. */
+function pageUrlOf(body: unknown): string | undefined {
+  const parsed = UrlImportSchema.safeParse(body);
+  if (!parsed.success) return undefined;
+  let url: URL;
+  try {
+    url = new URL(parsed.data.url);
+  } catch {
+    return undefined;
+  }
+  const page = (url.protocol === "http:" || url.protocol === "https:") && url.username === "" && url.password === "";
+  return page ? url.href : undefined;
+}
+
 /**
  * Adds the two import routes and their operations. The paths are registered rather than passed to
  * `app.openapi` because a problem response is a plain `Response`, which the typed handler there refuses.
  */
 export function registerImports(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): void {
   app.openAPIRegistry.registerPath(createImport);
+  app.openAPIRegistry.registerPath(createUrlImport);
   app.openAPIRegistry.registerPath(getImport);
 
   app.post("/api/v1/imports", async (c) => {
@@ -117,6 +160,36 @@ export function registerImports(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
         .returning({ id: schema.imports.id });
       if (row === undefined) throw new Error("import was not stored");
       await enqueueJob(tx, "import.paprika", { namespaceId: householdId, importId: row.id });
+      return row.id;
+    });
+    return c.json({ id }, 202);
+  });
+
+  app.post("/api/v1/imports/url", async (c) => {
+    const householdId = await householdOf(c, db);
+    if (typeof householdId !== "string") return householdId;
+
+    const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
+    if (type !== "application/json") return problem(c, "unsupported-media-type");
+
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return problem(c, "malformed-request");
+    }
+    const url = pageUrlOf(body);
+    if (url === undefined) {
+      return problem(c, "validation-failed", { errors: [{ pointer: "/body/url", code: "custom" }] });
+    }
+
+    const id = await withNamespace(db, householdId, async (tx) => {
+      const [row] = await tx
+        .insert(schema.imports)
+        .values({ namespaceId: householdId, status: "queued" })
+        .returning({ id: schema.imports.id });
+      if (row === undefined) throw new Error("import was not stored");
+      await enqueueJob(tx, "import.url", { namespaceId: householdId, importId: row.id, url });
       return row.id;
     });
     return c.json({ id }, 202);

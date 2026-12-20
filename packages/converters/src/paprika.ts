@@ -69,7 +69,7 @@ function notesOf(recipe: Record<string, unknown>): string[] {
 }
 
 /** The first stem no recipe has used yet: the one given, else `-2`, `-3`, … after it. */
-function nextFree(taken: ReadonlySet<string>, stem: string): string {
+export function nextFree(taken: ReadonlySet<string>, stem: string): string {
   let candidate = stem;
   for (let n = 2; taken.has(candidate); n += 1) candidate = `${stem}-${n}`;
   return candidate;

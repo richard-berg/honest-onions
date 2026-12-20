@@ -1,14 +1,16 @@
-// The Paprika import job: parse a stored archive, then store each recipe as a first Version, its Product, and
-// its private source text. Every read and write runs inside `withNamespace`, so row-level security admits only
-// the import's own household. The routes are in routes/; the worker that runs this is in main.ts.
-import { fromPaprika } from "@honestonions/converters";
+// The import jobs: a Paprika archive, and one web page's schema.org Recipe. Each stores its recipes as first
+// Versions, their Products, and their private source text. Every read and write runs inside `withNamespace`, so
+// row-level security admits only the import's own household. The routes are in routes/; the worker that runs
+// these is in main.ts.
+import { findRecipes, fromPaprika, fromSchemaOrg, idStemOf, nameOf, nextFree } from "@honestonions/converters";
 import { schema, tasks, withNamespace } from "@honestonions/db";
 import type { runDueJobs } from "@honestonions/db";
 import { versionId } from "@honestonions/recipe-schema";
-import type { Version } from "@honestonions/recipe-schema";
+import type { Bundle, Version } from "@honestonions/recipe-schema";
 import { and, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
+import { createPageFetcher, PageError, type FetchPage } from "./fetch-page.ts";
 import { listRefs, moveRef, putVersion } from "./objects.ts";
 
 /** A Paprika export's largest accepted upload: 32 MiB, far more than a household's archive. */
@@ -16,6 +18,9 @@ export const MAX_IMPORT_BYTES = 32 * 1_048_576;
 
 /** What `POST /api/v1/imports` queues: the household the archive belongs to, and the import's row. */
 const ImportPayload = z.object({ namespaceId: z.uuid(), importId: z.uuid() });
+
+/** What `POST /api/v1/imports/url` queues: the household, the import's row, and the page to read. */
+const UrlImportPayload = ImportPayload.extend({ url: z.string() });
 
 /** What an import row can be set to; `updatedAt` is always the database's clock. */
 type ImportUpdate = Partial<typeof schema.imports.$inferInsert>;
@@ -68,14 +73,81 @@ async function heldBy(db: NodePgDatabase, namespaceId: string): Promise<{ skipUi
   });
 }
 
-/** Runs one import: parse its archive, then store each recipe it holds. */
+/** The stems a new recipe must not take: every ref the household holds, and every Product id it has. */
+async function takenStemsOf(db: NodePgDatabase, namespaceId: string, productIds: readonly string[]): Promise<string[]> {
+  const held = await listRefs(db, namespaceId);
+  return [...held.map(({ ref }) => ref.name), ...productIds];
+}
+
+/** Whether the household already imported this page: one of its private sources names it. */
+async function heldUrl(db: NodePgDatabase, namespaceId: string, url: string): Promise<boolean> {
+  const rows = await withNamespace(db, namespaceId, (tx) =>
+    tx
+      .select({ id: schema.sources.id })
+      .from(schema.sources)
+      .where(sql`${schema.sources.body}->'source'->>'url' = ${url}`)
+      .limit(1),
+  );
+  return rows.length > 0;
+}
+
+/** Stores one bundle: its first Version, the ref that names it, its Product, and its private source text. */
+async function storeBundle(
+  db: NodePgDatabase,
+  namespaceId: string,
+  bundle: Bundle,
+  paprikaUid: string | null,
+): Promise<void> {
+  const [implementation] = bundle.implementations;
+  const product = bundle.products?.[0];
+  const source = bundle.sources?.[0];
+  const sourceId = source?.["id"];
+  if (implementation === undefined || product === undefined || source === undefined || typeof sourceId !== "string")
+    throw new Error("bundle is incomplete");
+  const ref = product.id;
+  const version: Version = { format: bundle.format, implementation, parents: [], lock: {} };
+  const id = versionId(version);
+  const stored = await putVersion(db, namespaceId, id, version);
+  if (!stored.ok) throw new Error("stored Version id disagrees with its body");
+  const moved = await moveRef(db, namespaceId, { name: ref, expected: null, target: stored.id });
+  if (!moved.ok) throw new Error("ref did not move");
+  const body = {
+    source,
+    ingredients: implementation.raw_ingredients ?? [],
+    directions: implementation.nodes.flatMap((node) => (node.kind === "op" ? [node.text] : [])),
+    notes: implementation.notes ?? [],
+  };
+  await withNamespace(db, namespaceId, async (tx) => {
+    await tx.insert(schema.products).values({ namespaceId, id: ref, body: product });
+    await tx.insert(schema.sources).values({ namespaceId, id: sourceId, ref, paprikaUid, body });
+  });
+}
+
+/** The JSON of every JSON-LD block on the page; a block that isn't JSON is left out. */
+function jsonLdBlocks(html: string): unknown[] {
+  const blocks: unknown[] = [];
+  const block = /<script\b[^>]*\btype\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script\s*>/gi;
+  for (const [, text] of html.matchAll(block)) {
+    if (text === undefined) continue;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      continue;
+    }
+    blocks.push(parsed);
+  }
+  return blocks;
+}
+
+/** Runs one Paprika import: parse its archive, then store each recipe it holds. */
 async function runPaprikaImport(db: NodePgDatabase, payload: unknown): Promise<void> {
   const { namespaceId, importId } = ImportPayload.parse(payload);
   const row = await startImport(db, namespaceId, importId);
   if (row === undefined) return;
 
   const held = await heldBy(db, namespaceId);
-  const takenStems = [...(await listRefs(db, namespaceId)).map(({ ref }) => ref.name), ...held.productIds];
+  const takenStems = await takenStemsOf(db, namespaceId, held.productIds);
 
   let parsed: ReturnType<typeof fromPaprika>;
   try {
@@ -107,29 +179,7 @@ async function runPaprikaImport(db: NodePgDatabase, payload: unknown): Promise<v
         duplicates += 1;
         continue;
       }
-      const [implementation] = bundle.implementations;
-      const product = bundle.products?.[0];
-      const source = bundle.sources?.[0];
-      const sourceId = source?.["id"];
-      if (implementation === undefined || product === undefined || source === undefined || typeof sourceId !== "string")
-        throw new Error("bundle is incomplete");
-      const ref = product.id;
-      const version: Version = { format: bundle.format, implementation, parents: [], lock: {} };
-      const id = versionId(version);
-      const stored = await putVersion(db, namespaceId, id, version);
-      if (!stored.ok) throw new Error("stored Version id disagrees with its body");
-      const moved = await moveRef(db, namespaceId, { name: ref, expected: null, target: stored.id });
-      if (!moved.ok) throw new Error("ref did not move");
-      const body = {
-        source,
-        ingredients: implementation.raw_ingredients ?? [],
-        directions: implementation.nodes.flatMap((node) => (node.kind === "op" ? [node.text] : [])),
-        notes: implementation.notes ?? [],
-      };
-      await withNamespace(db, namespaceId, async (tx) => {
-        await tx.insert(schema.products).values({ namespaceId, id: ref, body: product });
-        await tx.insert(schema.sources).values({ namespaceId, id: sourceId, ref, paprikaUid: uid ?? null, body });
-      });
+      await storeBundle(db, namespaceId, bundle, uid ?? null);
       if (uid !== undefined) seen.add(uid);
       imported += 1;
     }
@@ -141,10 +191,52 @@ async function runPaprikaImport(db: NodePgDatabase, payload: unknown): Promise<v
   }
 }
 
-/** `tasks` from @honestonions/db plus "import.paprika". */
-export function importTasks(db: NodePgDatabase): NonNullable<Parameters<typeof runDueJobs>[1]> {
+/** Runs one URL import: read the page's JSON-LD Recipe, then store it the way the Paprika job stores one. */
+async function runUrlImport(db: NodePgDatabase, fetchPage: FetchPage, payload: unknown): Promise<void> {
+  const { namespaceId, importId, url } = UrlImportPayload.parse(payload);
+  const row = await startImport(db, namespaceId, importId);
+  if (row === undefined) return;
+
+  if (await heldUrl(db, namespaceId, url)) {
+    await setImport(db, namespaceId, importId, { status: "done", total: 1, duplicates: 1 });
+    return;
+  }
+
+  const held = await heldBy(db, namespaceId);
+  const takenStems = await takenStemsOf(db, namespaceId, held.productIds);
+
+  let bundle: Bundle;
+  try {
+    const blocks = jsonLdBlocks(await fetchPage(url));
+    const [recipe] = findRecipes(blocks);
+    if (recipe === undefined) throw new PageError("no recipe found on the page");
+    const slug = nextFree(new Set(takenStems), idStemOf(nameOf(recipe.name)));
+    bundle = fromSchemaOrg(blocks, { retrieved: row.createdAt.toISOString().slice(0, 10), url, slug });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    await setImport(db, namespaceId, importId, { status: "failed", error: reason });
+    return;
+  }
+
+  try {
+    await setImport(db, namespaceId, importId, { total: 1 });
+    await storeBundle(db, namespaceId, bundle, null);
+    await setImport(db, namespaceId, importId, { status: "done", total: 1, imported: 1 });
+  } catch (error) {
+    await setImport(db, namespaceId, importId, { status: "failed", error: "import failed" });
+    throw error;
+  }
+}
+
+/** `tasks` from @honestonions/db plus "import.paprika" and "import.url". */
+export function importTasks(
+  db: NodePgDatabase,
+  options: { fetchPage?: FetchPage } = {},
+): NonNullable<Parameters<typeof runDueJobs>[1]> {
+  const fetchPage = options.fetchPage ?? createPageFetcher();
   return {
     ...tasks,
     "import.paprika": (payload) => runPaprikaImport(db, payload),
+    "import.url": (payload) => runUrlImport(db, fetchPage, payload),
   };
 }
