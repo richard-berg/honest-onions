@@ -12,6 +12,7 @@ const status = (over: object) => ({
   duplicates: 0,
   failures: [],
   error: null,
+  recipes: [],
   ...over,
 });
 const slow = { timeout: 5000 };

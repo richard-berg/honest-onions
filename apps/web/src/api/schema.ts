@@ -725,6 +725,8 @@ export interface components {
             /** @description Recipes already held, and so not imported again. */
             duplicates: number;
             failures: components["schemas"]["ImportFailure"][];
+            /** @description The recipes the import added. */
+            recipes: components["schemas"]["ImportRecipe"][];
             /** @description Why the whole import failed, when it did. */
             error: string | null;
         };
@@ -741,6 +743,13 @@ export interface components {
             name?: string;
             /** @description Why the recipe couldn't be converted. */
             reason: string;
+        };
+        /** @description One recipe an import added. */
+        ImportRecipe: {
+            /** @description The ref that now names the imported recipe. */
+            ref: string;
+            /** @description The recipe's title. */
+            title: string;
         };
         Health: {
             /** @enum {string} */

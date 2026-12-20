@@ -71,6 +71,13 @@
       "when": 1797760973000,
       "tag": "0009_force_grocery_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797762927518,
+      "tag": "0010_sturdy_alex_power",
+      "breakpoints": true
     }
   ]
 }

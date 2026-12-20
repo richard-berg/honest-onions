@@ -21,6 +21,13 @@ export const ImportFailureSchema = z
   })
   .openapi("ImportFailure", { description: "One recipe an import couldn't convert." });
 
+export const ImportRecipeSchema = z
+  .object({
+    ref: z.string().openapi({ description: "The ref that now names the imported recipe." }),
+    title: z.string().openapi({ description: "The recipe's title." }),
+  })
+  .openapi("ImportRecipe", { description: "One recipe an import added." });
+
 export const ImportSchema = z
   .object({
     id: z.string(),
@@ -29,6 +36,7 @@ export const ImportSchema = z
     imported: z.number().int(),
     duplicates: z.number().int().openapi({ description: "Recipes already held, and so not imported again." }),
     failures: z.array(ImportFailureSchema),
+    recipes: z.array(ImportRecipeSchema).openapi({ description: "The recipes the import added." }),
     error: z.string().nullable().openapi({ description: "Why the whole import failed, when it did." }),
   })
   .openapi("Import", { description: "One upload and what the job did with it." });
@@ -210,6 +218,7 @@ export function registerImports(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
           imported: schema.imports.imported,
           duplicates: schema.imports.duplicates,
           failures: schema.imports.failures,
+          recipes: schema.imports.recipes,
           error: schema.imports.error,
         })
         .from(schema.imports)

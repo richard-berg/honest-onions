@@ -91,13 +91,16 @@ async function heldUrl(db: NodePgDatabase, namespaceId: string, url: string): Pr
   return rows.length > 0;
 }
 
-/** Stores one bundle: its first Version, the ref that names it, its Product, and its private source text. */
+/**
+ * Stores one bundle: its first Version, the ref that names it, its Product, and its private source text. Returns
+ * the ref and title the import added, so the import can list them.
+ */
 async function storeBundle(
   db: NodePgDatabase,
   namespaceId: string,
   bundle: Bundle,
   paprikaUid: string | null,
-): Promise<void> {
+): Promise<{ ref: string; title: string }> {
   const [implementation] = bundle.implementations;
   const product = bundle.products?.[0];
   const source = bundle.sources?.[0];
@@ -121,6 +124,7 @@ async function storeBundle(
     await tx.insert(schema.products).values({ namespaceId, id: ref, body: product });
     await tx.insert(schema.sources).values({ namespaceId, id: sourceId, ref, paprikaUid, body });
   });
+  return { ref, title: implementation.name ?? implementation.id };
 }
 
 /** The JSON of every JSON-LD block on the page; a block that isn't JSON is left out. */
@@ -162,6 +166,7 @@ async function runPaprikaImport(db: NodePgDatabase, payload: unknown): Promise<v
   }
 
   const { bundles, uids, skipped } = parsed;
+  const added: { ref: string; title: string }[] = [];
   let duplicates = parsed.duplicates;
   let imported = 0;
   try {
@@ -179,12 +184,12 @@ async function runPaprikaImport(db: NodePgDatabase, payload: unknown): Promise<v
         duplicates += 1;
         continue;
       }
-      await storeBundle(db, namespaceId, bundle, uid ?? null);
+      added.push(await storeBundle(db, namespaceId, bundle, uid ?? null));
       if (uid !== undefined) seen.add(uid);
       imported += 1;
     }
 
-    await setImport(db, namespaceId, importId, { status: "done", imported, duplicates, archive: null });
+    await setImport(db, namespaceId, importId, { status: "done", imported, duplicates, recipes: added, archive: null });
   } catch (error) {
     await setImport(db, namespaceId, importId, { status: "failed", error: "import failed", archive: null });
     throw error;
@@ -220,8 +225,8 @@ async function runUrlImport(db: NodePgDatabase, fetchPage: FetchPage, payload: u
 
   try {
     await setImport(db, namespaceId, importId, { total: 1 });
-    await storeBundle(db, namespaceId, bundle, null);
-    await setImport(db, namespaceId, importId, { status: "done", total: 1, imported: 1 });
+    const added = await storeBundle(db, namespaceId, bundle, null);
+    await setImport(db, namespaceId, importId, { status: "done", total: 1, imported: 1, recipes: [added] });
   } catch (error) {
     await setImport(db, namespaceId, importId, { status: "failed", error: "import failed" });
     throw error;
