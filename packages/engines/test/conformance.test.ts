@@ -46,9 +46,29 @@ describe("engine conformance cases (conformance/engines)", () => {
             product: s.product,
             impl: s.impl,
             demand: displayQuantity(s.demand),
+            ...(want.selections?.find((w) => w.at === s.at)?.option === undefined ? {} : { option: s.option }),
             ...(want.selections?.find((w) => w.at === s.at)?.override === undefined ? {} : { override: s.override }),
           })),
         ).toEqual(want.selections);
+      }
+      if (want.decisions) {
+        expect(
+          Object.fromEntries(
+            Object.keys(want.decisions).map((path) => {
+              const d = exp.decisions.find((x) => x.path === path);
+              return [path, d && { option: d.option, by: d.by }];
+            }),
+          ),
+        ).toEqual(want.decisions);
+      }
+      if (want.outputs) expect(exp.outputs).toEqual(want.outputs);
+      if (want.batches) {
+        expect(
+          exp.batches.map((b) => ({
+            path: b.path,
+            members: b.members.map((m) => ({ at: m.path, demand: displayQuantity(m.demand) })),
+          })),
+        ).toEqual(want.batches);
       }
       const shop = shoppingList(exp);
       for (const [path, qty] of Object.entries(want.quantities ?? {})) {

@@ -1,0 +1,29 @@
+{
+  "description": "A meal has one output per dish; the soup and main pick their stock through the parent, the cream by default",
+  "op": "expand",
+  "implementation": "menu-fall-dinner",
+  "expect": {
+    "issues": [],
+    "decisions": {
+      "soup/stock": {
+        "option": "chicken-homemade",
+        "by": "parent"
+      },
+      "main/stock": {
+        "option": "homemade",
+        "by": "parent"
+      },
+      "cream": {
+        "option": "mixer",
+        "by": "default"
+      }
+    },
+    "outputs": {
+      "soup": "soup/serve",
+      "main": "main/serve",
+      "biscuits": "biscuits/cool",
+      "dessert": "plate_dessert",
+      "leftover_pie": "dessert/cool"
+    }
+  }
+}

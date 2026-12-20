@@ -6,10 +6,10 @@ Every case runs against the golden fixtures in `fixtures/recipes/` (all bundles 
 
 | `op` | Inputs | `expect` |
 |---|---|---|
-| `expand` | `implementation`, and `options` (`params`, `select`, `choose`, `includeOptional`) | Any of: `issues`, `selections`, `quantities`, `shopping`, `optional`, `allergens` |
+| `expand` | `implementation`, and `options` (`params`, `select`, `choose`, `includeOptional`) | Any of: `issues`, `selections`, `decisions`, `outputs`, `batches`, `quantities`, `shopping`, `optional`, `allergens` |
 | `dependents` | `product` | Direct dependents (one hop): Implementation id → the Implementation it pins |
 
-For `expand`, a case checks only the keys it names. `selections` are compared in full, in order; `override` is compared only where the case states it. `quantities` maps a node path to its displayed quantity. `shopping` maps a Product to its line's totals joined with ` + `, or `null` for no such line. `allergens` maps an allergen to the bought Products that carry it. Quantities are the canonical display text.
+For `expand`, a case checks only the keys it names. `selections` are compared in full, in order; `override` is compared only where the case states it. `decisions` maps a choice path to the option taken and who decided it. `outputs` is the expansion's output map, in full. `batches` lists the shared batches in order, with each member's demand. `quantities` maps a node path to its displayed quantity. `shopping` maps a Product to its line's totals joined with ` + `, or `null` for no such line. `allergens` maps an allergen to the bought Products that carry it. Quantities are the canonical display text.
 
 `notes` is free text for what no engine produces yet (the schedule, lint). It is never checked.
 

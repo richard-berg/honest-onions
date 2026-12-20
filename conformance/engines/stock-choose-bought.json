@@ -1,0 +1,31 @@
+{
+  "description": "The cook picks the other option: the stock is bought, in its own units",
+  "op": "expand",
+  "implementation": "demi-glace-beef",
+  "options": {
+    "choose": {
+      "stock": "bought"
+    }
+  },
+  "expect": {
+    "issues": [],
+    "selections": [
+      {
+        "at": "stock",
+        "product": "stock-beef",
+        "impl": "buy",
+        "demand": "about 1⅓ l",
+        "option": "bought"
+      }
+    ],
+    "decisions": {
+      "stock": {
+        "option": "bought",
+        "by": "cook"
+      }
+    },
+    "shopping": {
+      "beef-ground": null
+    }
+  }
+}

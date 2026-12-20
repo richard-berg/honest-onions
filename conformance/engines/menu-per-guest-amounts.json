@@ -1,0 +1,93 @@
+{
+  "description": "Amounts are per guest: each use's rate times the guests param, and every nested use follows",
+  "op": "expand",
+  "implementation": "menu-fall-dinner",
+  "options": {
+    "params": {
+      "guests": "10 {guest}"
+    }
+  },
+  "expect": {
+    "issues": [],
+    "selections": [
+      {
+        "at": "soup",
+        "product": "broccoli-soup",
+        "impl": "soup-roasted-broccoli-buttermilk",
+        "demand": "10 cups"
+      },
+      {
+        "at": "soup/buttermilk",
+        "product": "buttermilk",
+        "impl": "buy",
+        "demand": "1½ cups"
+      },
+      {
+        "at": "soup/stock",
+        "product": "stock-chicken",
+        "impl": "stock-chicken-brown-pressure-cooked",
+        "demand": "1½ qt"
+      },
+      {
+        "at": "main",
+        "product": "risotto-parmesan",
+        "impl": "risotto-perfect",
+        "demand": "10 servings"
+      },
+      {
+        "at": "main/stock",
+        "product": "stock-chicken",
+        "impl": "stock-chicken-brown-pressure-cooked",
+        "demand": "2½ qt"
+      },
+      {
+        "at": "main/cream",
+        "product": "whipped-cream",
+        "impl": "whipped-cream-electric-mixer",
+        "demand": "1⅞ cups"
+      },
+      {
+        "at": "biscuits",
+        "product": "biscuits",
+        "impl": "biscuits-flaky-buttermilk",
+        "demand": "20 biscuits"
+      },
+      {
+        "at": "biscuits/buttermilk",
+        "product": "buttermilk",
+        "impl": "buy",
+        "demand": "about 2¾ cups"
+      },
+      {
+        "at": "dessert",
+        "product": "apple-pie",
+        "impl": "apple-pie-pecan-bourbon-caramel",
+        "demand": "10 servings"
+      },
+      {
+        "at": "dessert/dough",
+        "product": "pie-dough",
+        "impl": "pie-dough-easy",
+        "demand": "2 crusts"
+      },
+      {
+        "at": "cream",
+        "product": "whipped-cream",
+        "impl": "whipped-cream-electric-mixer",
+        "demand": "20 tbsp"
+      },
+      {
+        "at": "batch:stock-chicken-brown-pressure-cooked",
+        "product": "stock-chicken",
+        "impl": "stock-chicken-brown-pressure-cooked",
+        "demand": "about 3840 g"
+      },
+      {
+        "at": "batch:whipped-cream-electric-mixer",
+        "product": "whipped-cream",
+        "impl": "whipped-cream-electric-mixer",
+        "demand": "3⅛ cups"
+      }
+    ]
+  }
+}
