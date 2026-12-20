@@ -3,16 +3,18 @@ import { useParams } from "react-router";
 import type { Schemas } from "../api/client.ts";
 import { useApi } from "../api/context.ts";
 import { useLoad } from "../api/useLoad.ts";
+import { armSound } from "../ui/alarm.ts";
 import { Loaded } from "../ui/loaded.tsx";
 import { Page } from "../ui/page.tsx";
+import { rangeOf, runningTimers, Timers, useAlarms, useNow } from "../ui/timers.tsx";
 import { useWakeLock } from "../ui/useWakeLock.ts";
 
 type Cook = Schemas["Cook"];
 type Step = Schemas["CookStep"];
 type EventType = Schemas["CookEventType"];
 
-/** The part of a recorded event that places a step: its type and the step it names. */
-type Recorded = Pick<Schemas["CookEvent"], "type" | "node">;
+/** The part of a recorded event a visit reads: its type, the step it names, and when it happened. */
+type Recorded = Pick<Schemas["CookEvent"], "type" | "node" | "at">;
 
 /** Where a step is, read from the events that name it. */
 type StepState = "done" | "running" | "waiting";
@@ -55,24 +57,37 @@ function Focus({ cook }: { cook: Cook }) {
   // recipe's op) is done by hand.
   const passive = (step: Step) => cook.timeline.tasks.some((task) => task.node === step.node && task.load === 0);
 
-  const record = async (type: "step-start" | "step-done", step: Step) => {
+  const record = async (type: EventType, node: string) => {
     setSaving(true);
     setMessage(undefined);
     try {
       const { response } = await api.POST("/api/v1/cooks/{id}/events", {
         params: { path: { id: cook.id } },
-        body: { type, node: step.node },
+        body: { type, node },
       });
       if (!response.ok) {
         setMessage("That didn't save. Try again.");
         return;
       }
-      setEvents((recorded) => [...recorded, { type, node: step.node }]);
+      setEvents((recorded) => [...recorded, { type, node, at: new Date().toISOString() }]);
     } catch {
       setMessage("That didn't save. Try again.");
     } finally {
       setSaving(false);
     }
+  };
+
+  // A timer runs until it's stopped, whatever the current step is; the page keeps its countdown fresh while
+  // one does.
+  const timers = runningTimers(cook.steps, cook.timeline.tasks, events);
+  const now = useNow(timers.length > 0);
+  useAlarms(timers, now);
+  const timed = (step: Step) => rangeOf(cook.timeline.tasks, step.node) !== undefined;
+  const offerTimer = (step: Step) => timed(step) && !timers.some((timer) => timer.node === step.node);
+  const startTimer = (step: Step) => {
+    // Sound is blocked until a tap, so the tap that starts the timer is also the one that readies it.
+    armSound();
+    void record("timer-start", step.node);
   };
 
   return (
@@ -98,14 +113,34 @@ function Focus({ cook }: { cook: Cook }) {
               className="cook-next"
               disabled={saving}
               onClick={() => {
-                void record(passive(current) ? "step-start" : "step-done", current);
+                void record(passive(current) ? "step-start" : "step-done", current.node);
               }}
             >
               Next
             </button>
+            {offerTimer(current) ? (
+              <button
+                type="button"
+                className="cook-timer-start"
+                disabled={saving}
+                onClick={() => {
+                  startTimer(current);
+                }}
+              >
+                Start timer
+              </button>
+            ) : null}
           </>
         )}
       </section>
+      <Timers
+        timers={timers}
+        now={now}
+        saving={saving}
+        onStop={(timer) => {
+          void record("timer-stop", timer.node);
+        }}
+      />
       {running.length === 0 ? null : (
         <section aria-label="Running">
           <h2>Running</h2>
@@ -117,11 +152,23 @@ function Focus({ cook }: { cook: Cook }) {
                   type="button"
                   disabled={saving}
                   onClick={() => {
-                    void record("step-done", step);
+                    void record("step-done", step.node);
                   }}
                 >
                   Done
                 </button>
+                {offerTimer(step) ? (
+                  <button
+                    type="button"
+                    className="cook-timer-start"
+                    disabled={saving}
+                    onClick={() => {
+                      startTimer(step);
+                    }}
+                  >
+                    Start timer
+                  </button>
+                ) : null}
               </li>
             ))}
           </ul>
