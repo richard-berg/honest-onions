@@ -149,7 +149,7 @@ export interface Dropped {
   readonly path: string;
   readonly impl: string;
   readonly node: Node;
-  readonly reason: "optional" | "unbound-open-input" | "state-guard";
+  readonly reason: "optional" | "unbound-open-input" | "state-guard" | "state-unused";
 }
 
 /** @experimental */
@@ -314,6 +314,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     if (out) dfs((outputs[port] = nodeOf(out)));
   }
   for (const n of nodes) dfs(n.path);
+  dropStateUnused();
   const ordered = topoOrder(
     seq.map((n) => ({ ...n, id: n.path })),
     (n) => depsOf(n),
@@ -331,6 +332,38 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     outputs,
     ...rounded,
   };
+
+  /**
+   * Drops an input whose only consumers are ops a state guard skipped: nothing left draws it and no
+   * output comes from it, so it isn't bought. An optional input, left out or included, is reported
+   * as state-unused rather than optional.
+   */
+  function dropStateUnused(): void {
+    const guarded = new Set<string>();
+    for (const d of dropped) {
+      if (d.reason !== "state-guard" || d.node.kind !== "op" || !d.node.in) continue;
+      const prefix = d.path.slice(0, d.path.length - d.node.id.length);
+      for (const item of d.node.in) guarded.add(prefix + refOf(item));
+    }
+    if (!guarded.size) return;
+    // What the remaining nodes still draw, and what an output comes from, keeps its input.
+    const drawn = new Set(nodes.flatMap((n) => depsOf(n)));
+    const produced = new Set(Object.values(outputs));
+    const gone = new Set<string>();
+    for (const path of guarded) {
+      if (drawn.has(nodeOfRef(path)) || produced.has(path)) continue;
+      const at = nodes.findIndex((n) => n.path === path && n.node.kind === "input");
+      const node = at < 0 ? undefined : nodes.splice(at, 1)[0];
+      if (node) {
+        dropped.push({ path, impl: node.impl, node: node.node, reason: "state-unused" });
+        gone.add(path);
+        continue;
+      }
+      const left = dropped.find((d) => d.path === path && d.reason === "optional" && d.node.kind === "input");
+      if (left) dropped[dropped.indexOf(left)] = { ...left, reason: "state-unused" };
+    }
+    if (gone.size) seq.splice(0, seq.length, ...seq.filter((n) => !gone.has(n.path)));
+  }
 
   /** The batch key of a use: same recipe, version, port, measure, state (but for one progressive state it can be split along), and resolved choices; null if it binds parent inputs. */
   function keyOf(s: Sub): string | null {
