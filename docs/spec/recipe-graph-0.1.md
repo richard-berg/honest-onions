@@ -1,6 +1,6 @@
 # recipe-graph 0.1
 
-**Status: draft.** The format identifier is still `recipe-graph/0-draft`, and anything here may change until it becomes `recipe-graph/0.1`. See [Before 0.1](#20-before-01).
+**Status: 0.1.** Canonical form and content ids are frozen within major version 0 ([Version policy](#20-version-policy)).
 
 This text is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The reference schema and library (`@honestonions/recipe-schema`) and the [conformance data](../../conformance/) are MIT.
 
@@ -36,7 +36,7 @@ There are three kinds of conforming software. A claim of conformance names which
 
 A Bundle is `{ format, products?, implementations, sources?, fixture?, expect? }`. `implementations` is REQUIRED. `sources`, `fixture`, and `expect` are free-form and carry no meaning in this format.
 
-`format` MUST match `recipe-graph/<major>` with an optional `-draft` suffix (`^recipe-graph/\d+(-draft)?$`). A Reader SHOULD reject a format whose major version it doesn't know.
+`format` MUST match `recipe-graph/<major>.<minor>`, or `recipe-graph/0-draft` for documents written before `0.1`. A Reader MUST reject a version it doesn't know. This text defines `recipe-graph/0.1`, and its Readers accept that and `recipe-graph/0-draft` (`^recipe-graph/0(\.1|-draft)$`).
 
 Unless a section says an object is **open**, a Reader MUST reject a member that this document doesn't define for it. The open objects are provenance, `endpoint`, `yield`, `loss`, the values of an op's `out`, and an equipment slot.
 
@@ -141,7 +141,7 @@ Every node has `id`, `kind`, and optionally `optional` (boolean), `note`, and `p
 | Member | Meaning |
 |---|---|
 | `product` (REQUIRED) | Product id |
-| `state` | State name → a value, or a list of accepted values |
+| `state` | State name → a value, or a list of accepted values, which MUST NOT be empty |
 | `qty` | An amount or param ref. Absent means an as-needed pool any step may draw on |
 | `measured` | `before` or `after` preparation ("1 onion, diced" vs "1 cup diced onion") |
 | `equivalent` | `{ qty, measured? }`: the source's second estimate of the same amount |
@@ -251,7 +251,7 @@ Every use and every choice option that is a use MUST resolve: there is no "any r
 
 `measured: after` asks for an amount of what the child makes, which converts to the child's output param through the child's output `conversions`, then the Product's. `measured: before` asks for an amount of the child's input, in the units of its input param, with no conversion. A demand that can't be compared with the param is an issue.
 
-`state` asks the child for a state. The child MUST have a state param for each state asked.
+`state` asks the child for a state. The child MUST have a state param for each state asked. Where a list of values is accepted, an Engine MUST make the one that comes first in the order of the Product's `state` `values`; a value the Product doesn't list comes after those it does, in UTF-16 code unit order.
 
 ### 8.3 `bind`, `choose`, `hold`, `step`
 
@@ -370,6 +370,8 @@ The canonical form is frozen within a major version: the same document MUST keep
 
 ## 18. Versions, locks, and refs
 
+`meta.created` MUST be a UTC time in whole seconds ending in `Z` (`2026-12-20T10:00:00Z`), so that one instant has one id.
+
 A **Version** is `{ format, implementation, parents, lock, meta? }`, all but `meta` REQUIRED. It embeds the whole recipe.
 
 - `parents` holds none (a first Version), one (an edit), or two distinct content ids (a merge, the branch merged into first).
@@ -386,18 +388,9 @@ An expansion's result MUST depend only on the documents and the options given: n
 
 [`conformance/engines/`](../../conformance/engines/) holds cases: inputs and the decisions, quantities, batches, and shopping lines an Engine MUST produce. Scheduling, rendering, and lint are not part of this format.
 
-## 20. Before 0.1
-
-### Version policy
+## 20. Version policy
 
 - The format is versioned on its own, not with any app or package.
-- `0-draft` may change in any way. Its ids are not promised to last.
+- `0-draft` came before `0.1`. Its documents keep their ids, since `format` is hashed.
 - From `0.1`, canonical form and content ids are frozen within a major version. A change is **breaking**, and needs a new major version, if it changes the id of an existing valid document, makes a valid document invalid, or changes what an existing document means. Adding an optional member or a new node member that older Readers reject is a new minor version.
-
-### Open items
-
-These block the `0.1` tag and are *Proposed*:
-
-1. `meta.created` MUST be spelled with whole seconds and `Z` (`2026-12-20T10:00:00Z`), so that one instant has one id. Readers don't enforce this yet.
-2. A use's `state` may list several accepted values, but which one an Engine makes isn't defined.
-3. The shape of `endpoint`, `yield`, `loss`, and equipment slots is open.
+- `endpoint`, `yield`, `loss`, and equipment slots are open objects in `0.1`, kept and hashed as written. A later minor version may give a member of one a meaning, but MUST NOT reject a document for what `0.1` accepts there.

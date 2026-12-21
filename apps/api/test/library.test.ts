@@ -1,6 +1,6 @@
 // Target: apps/api/test/library.test.ts
 import { startTestServer, type TestServer } from "@honestonions/db/testing";
-import { DRAFT_FORMAT, Version, versionId } from "@honestonions/recipe-schema";
+import { FORMAT, Version, versionId } from "@honestonions/recipe-schema";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { createApp } from "../src/app.ts";
 import { createAuth, createInvite } from "../src/auth.ts";
@@ -21,7 +21,7 @@ afterAll(async () => {
 /** A recipe's Version, distinct by `message`. */
 const version = (message: string, parents: string[] = [], implementation: Record<string, unknown> = {}) =>
   Version.parse({
-    format: DRAFT_FORMAT,
+    format: FORMAT,
     implementation: {
       id: "toast",
       params: {},

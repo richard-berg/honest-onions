@@ -42,8 +42,8 @@ export function contentId(value: unknown): string {
   return "sha-256:" + bytesToHex(sha256(utf8ToBytes(canonicalJson(value))));
 }
 
-/** The format id of the current draft. */
-export const DRAFT_FORMAT = "recipe-graph/0-draft";
+/** The format id a writer stamps on a new document. */
+export const FORMAT = "recipe-graph/0.1";
 
 // Canonical form (technical-design ADR-002). Each rule maps a field's value; undefined omits the field.
 // Only the fields named here change, so loose records (equipment, endpoint, yield, …) stay as written.

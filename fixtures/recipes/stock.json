@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/0-draft",
+  "format": "recipe-graph/0.1",
   "fixture": {
     "id": "stock",
     "status": "draft-2: R4b composition corpus, handoff H2 (stock); operator review applied 2026-10-13",

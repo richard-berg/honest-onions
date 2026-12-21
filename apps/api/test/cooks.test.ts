@@ -9,14 +9,7 @@ import {
   wrapLibrary,
 } from "@honestonions/engines/core";
 import { schedule } from "@honestonions/engines/schedule";
-import {
-  Bundle,
-  DRAFT_FORMAT,
-  EquipmentSnapshot,
-  EquipmentTypes,
-  Version,
-  versionId,
-} from "@honestonions/recipe-schema";
+import { Bundle, FORMAT, EquipmentSnapshot, EquipmentTypes, Version, versionId } from "@honestonions/recipe-schema";
 import { loadLexicon } from "@honestonions/techniques";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -126,7 +119,7 @@ const registry = buildEquipmentRegistry(EquipmentTypes.parse(reference("equipmen
 const kitchen = resolveEquipment(EquipmentSnapshot.parse(reference("kitchens/typical-us-apartment.json")), registry);
 
 const toast = Version.parse({
-  format: DRAFT_FORMAT,
+  format: FORMAT,
   implementation: {
     id: "toast-l0",
     name: "Toast",

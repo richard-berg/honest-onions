@@ -2,7 +2,7 @@
 import { schema, withNamespace } from "@honestonions/db";
 import { startTestServer, type TestServer } from "@honestonions/db/testing";
 import { buildLibrary, wrapLibrary } from "@honestonions/engines/core";
-import { Bundle, DRAFT_FORMAT, Version, versionId } from "@honestonions/recipe-schema";
+import { Bundle, FORMAT, Version, versionId } from "@honestonions/recipe-schema";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { createApp } from "../src/app.ts";
@@ -196,7 +196,7 @@ describe("the recipe view", () => {
   test("an L0 recipe shows its raw lines and nothing expanded", async () => {
     const { view, store } = await setup();
     const raw = Version.parse({
-      format: DRAFT_FORMAT,
+      format: FORMAT,
       implementation: {
         id: "toast-l0",
         name: "Toast",

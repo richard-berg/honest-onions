@@ -1,5 +1,5 @@
 import { startTestServer, type TestServer } from "@honestonions/db/testing";
-import { DRAFT_FORMAT, Version, versionId } from "@honestonions/recipe-schema";
+import { FORMAT, Version, versionId } from "@honestonions/recipe-schema";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { z } from "zod";
 import { createApp } from "../src/app.ts";
@@ -20,7 +20,7 @@ afterAll(async () => {
 /** A Version, distinct by `message`, and its content id. */
 function version(message: string, parents: string[] = [], lock: Record<string, string> = {}) {
   const body = Version.parse({
-    format: DRAFT_FORMAT,
+    format: FORMAT,
     implementation: { id: "t", params: {}, produces: [{ port: "out", product: "p" }], nodes: [], outputs: {} },
     parents,
     lock,

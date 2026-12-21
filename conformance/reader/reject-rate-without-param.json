@@ -2,7 +2,7 @@
   "description": "A rate on a unit no quantity or scale param is counted in.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/0-draft",
+    "format": "recipe-graph/0.1",
     "products": [
       {
         "id": "water",

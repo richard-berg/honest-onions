@@ -3,7 +3,7 @@ import {
   type Node,
   type Quantity,
   type StorageEntry,
-  DRAFT_FORMAT,
+  FORMAT,
   canonicalForm,
   implementationId,
   displayQuantity,
@@ -164,7 +164,7 @@ function endpointText(node: Node): string | undefined {
 export function renderImplementation(authored: Implementation, lib: Library): string {
   // The canonical form, so sets (tags, control edges, storage) print in one order.
   const impl = canonicalForm(authored);
-  const id = implementationId(lib.formats.get(impl.id) ?? DRAFT_FORMAT, impl);
+  const id = implementationId(lib.formats.get(impl.id) ?? FORMAT, impl);
   const L: string[] = [`## ${impl.name ?? impl.id}  (${impl.id})`, `   ${id}`];
   if (impl.maturity) L.push(`   maturity: ${impl.maturity}`);
   for (const p of impl.produces)

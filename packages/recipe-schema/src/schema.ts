@@ -24,7 +24,10 @@ const ParamRef = z.string().regex(/^\$[a-z_][a-z0-9_]*$/);
 const QtyField = z.union([Amount, ParamRef]);
 const EdgeQty = z.union([Amount, z.literal("remainder")]);
 const Loose = z.record(z.string(), z.unknown());
-const State = z.record(z.string(), z.union([z.string(), z.array(z.string())]));
+/** State name -> a value, or the values accepted (at least one). */
+const State = z.record(z.string(), z.union([z.string(), z.array(z.string()).min(1)]));
+/** The format ids this Reader knows: 0.1, and the drafts before it. */
+const Format = z.string().regex(/^recipe-graph\/0(\.1|-draft)$/, "unknown format version");
 const Measured = z.enum(["before", "after"]);
 
 const Provenance = z.looseObject({
@@ -301,13 +304,13 @@ export const Implementation = z
 /** Who saved a Version, when (UTC), and why; all of it is hashed. */
 const VersionMeta = z.strictObject({
   author: z.string().min(1).optional(),
-  created: z.iso.datetime().optional(),
+  created: z.iso.datetime({ precision: 0 }).optional(),
   message: z.string().min(1).optional(),
 });
 
 /** An immutable, content-addressed recipe in the history graph (domain model › Version). */
 export const Version = z.strictObject({
-  format: z.string().regex(/^recipe-graph\/\d+(-draft)?$/),
+  format: Format,
   implementation: Implementation,
   /** None for the first Version, one for an edit, two for a merge (the branch merged into comes first). */
   parents: z
@@ -362,7 +365,7 @@ export const Product = z.strictObject({
 });
 
 export const Bundle = z.strictObject({
-  format: z.string().regex(/^recipe-graph\/\d+(-draft)?$/),
+  format: Format,
   fixture: Loose.optional(),
   sources: z.array(Loose).optional(),
   products: z.array(Product).optional(),
@@ -394,7 +397,7 @@ export const EquipmentType = z.strictObject({
 });
 
 export const EquipmentTypes = z.strictObject({
-  format: z.string().regex(/^recipe-graph\/\d+(-draft)?$/),
+  format: Format,
   provenance: Provenance.optional(),
   equipment_types: z.array(EquipmentType),
 });
@@ -412,7 +415,7 @@ export const EquipmentItem = z.strictObject({
 
 /** A kitchen's equipment: a kitchen-profile template or a household's inventory; a Cook binds it resolved. */
 export const EquipmentSnapshot = z.strictObject({
-  format: z.string().regex(/^recipe-graph\/\d+(-draft)?$/),
+  format: Format,
   id: Id,
   name: z.string(),
   provenance: Provenance.optional(),

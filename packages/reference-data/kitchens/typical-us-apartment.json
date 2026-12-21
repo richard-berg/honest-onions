@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/0-draft",
+  "format": "recipe-graph/0.1",
   "id": "typical-us-apartment",
   "name": "Typical US apartment kitchen",
   "provenance": {

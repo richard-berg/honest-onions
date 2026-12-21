@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/0-draft",
+  "format": "recipe-graph/0.1",
   "fixture": {
     "id": "marinade",
     "status": "draft-3: R4c F2; operator-reviewed (#4)",

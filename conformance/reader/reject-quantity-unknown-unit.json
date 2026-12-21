@@ -2,7 +2,7 @@
   "description": "A unit outside the closed set that isn't a named unit.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/0-draft",
+    "format": "recipe-graph/0.1",
     "products": [
       {
         "id": "water",

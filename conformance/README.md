@@ -15,6 +15,7 @@ Each row quotes the spec and names the data that pins it. `packages/engines/test
 | § | The spec says | Cases |
 |---|---|---|
 | 2 | `format` MUST match | `reader/reject-format.json` |
+| 2 | A Reader MUST reject a version it doesn't know | `reader/reject-format-unknown-version.json` |
 | 2 | a Reader MUST reject a member that this document doesn't define for it | `reader/reject-unknown-member.json` |
 | 3 | A Reader MUST reject: | `canonical/reject-duplicate-key.json`, `canonical/reject-duplicate-key-escaped.json`, `canonical/reject-fraction.json`, `canonical/reject-exponent.json`, `canonical/reject-unsafe-integer.json`, `canonical/reject-lone-surrogate.json` |
 | 3 | a Hasher MUST reject `null` anywhere | `canonical/reject-null.json` |
@@ -37,6 +38,8 @@ Each row quotes the spec and names the data that pins it. `packages/engines/test
 | 8 | Every use and every choice option that is a use MUST resolve | `reader/reject-unresolved-use.json` |
 | 8 | The pinned recipe MUST produce the Product or one of its subtypes | `reader/reject-pin-supertype.json` |
 | 8 | The child MUST have a state param for each state asked | `engines/state-without-param.json` |
+| 6 | which MUST NOT be empty | `reader/reject-empty-state-list.json` |
+| 8 | an Engine MUST make the one that comes first | `engines/state-list-first-in-product-order.json` |
 | 8 | It MUST only tighten the child's storage | `reader/reject-hold-loosens.json` |
 | 9 | `default` MUST be a key of `options` | `reader/reject-default-not-an-option.json` |
 | 9 | An Engine MUST NOT invent a substitute or choose an option not offered | `engines/choice-not-offered.json` |
@@ -50,6 +53,7 @@ Each row quotes the spec and names the data that pins it. `packages/engines/test
 | 17 | A duplicate element MUST be rejected | `canonical/reject-duplicate-set-element.json` |
 | 17 | the same document MUST keep the same id | `canonical/implementation-minimal.json`, `canonical/implementation-defaults.json`, `canonical/implementation-sets.json`, `canonical/product.json`, `canonical/version.json` |
 | 17 | A Hasher MUST reproduce every `canonical` text and `id` | `canonical/*` |
+| 18 | `meta.created` MUST be a UTC time | `reader/reject-created-fraction.json` |
 | 18 | It MUST have exactly one entry for each and no others | `reader/reject-lock-missing.json`, `reader/reject-lock-extra.json`, `reader/accept-version.json` |
 | 18 | The locked Version MUST be of the pinned Implementation | `reader/reject-lock-wrong-recipe.json`, `reader/reject-lock-version-mismatch.json` |
 | 19 | An Engine MUST refuse a recipe that uses itself | `engines/refuses-self-use.json` |

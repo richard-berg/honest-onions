@@ -1,0 +1,55 @@
+{
+  "description": "A version the Reader doesn't know is refused.",
+  "kind": "bundle",
+  "bundle": {
+    "format": "recipe-graph/1.0",
+    "products": [
+      {
+        "id": "water",
+        "name": "water"
+      },
+      {
+        "id": "stock",
+        "name": "stock"
+      }
+    ],
+    "implementations": [
+      {
+        "id": "broth",
+        "params": {
+          "batch": {
+            "kind": "scale",
+            "default": "1 [cup_us]"
+          }
+        },
+        "produces": [
+          {
+            "port": "out",
+            "product": "stock"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "w",
+            "kind": "input",
+            "product": "water",
+            "qty": "1 [cup_us]"
+          },
+          {
+            "id": "boil",
+            "kind": "op",
+            "technique": "boil",
+            "text": "Boil.",
+            "in": ["w"]
+          }
+        ],
+        "outputs": {
+          "out": {
+            "from": "boil"
+          }
+        }
+      }
+    ]
+  },
+  "reject": "format"
+}

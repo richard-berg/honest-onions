@@ -2,7 +2,7 @@
   "description": "A choice's `default` is one of its option keys.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/0-draft",
+    "format": "recipe-graph/0.1",
     "products": [
       {
         "id": "water",

@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/0-draft",
+  "format": "recipe-graph/0.1",
   "fixture": {
     "id": "complex",
     "status": "draft-2: #10 (former R4b H4), ChefSteps depth and fan-in; operator review applied 2026-11-01",

@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/0-draft",
+  "format": "recipe-graph/0.1",
   "fixture": {
     "id": "pie-dough",
     "status": "draft-1: R4b composition corpus, handoff H1 (pie dough and crusts); for operator review",

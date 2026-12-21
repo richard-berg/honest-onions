@@ -43,7 +43,7 @@ describe("validateDraft", () => {
     const result = validateDraft(`\`\`\`json\n${good}\n\`\`\``, EXAMPLE_SOURCE);
     expect(result).toMatchObject({ ok: true });
     if (!result.ok) return;
-    expect(result.bundle.format).toBe("recipe-graph/0-draft");
+    expect(result.bundle.format).toBe("recipe-graph/0.1");
     expect(result.bundle.implementations[0]?.maturity).toBe("L2");
     expect(result.bundle.sources?.[0]).toMatchObject({ id: "src-garlic-toast" });
   });

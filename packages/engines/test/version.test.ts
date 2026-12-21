@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { Bundle, DRAFT_FORMAT, Implementation, implementationId, parseStrictJson } from "@honestonions/recipe-schema";
+import { Bundle, FORMAT, Implementation, implementationId, parseStrictJson } from "@honestonions/recipe-schema";
 import { describe, expect, it } from "vitest";
 import { buildLibrary, lockFor, lockIssues, usesIn, wrapLibrary } from "../src/core/index.ts";
 
@@ -28,7 +28,7 @@ const use = (id: string, implementation: string, version?: string) => ({
   select: { implementation, ...(version ? { version } : {}) },
 });
 const library = (...implementations: ReturnType<typeof recipe>[]) =>
-  buildLibrary([{ format: DRAFT_FORMAT, implementations }]);
+  buildLibrary([{ format: FORMAT, implementations }]);
 const byId = (wrapped: ReturnType<typeof wrapLibrary>) =>
   new Map([...wrapped.versions.values()].map((v) => [v.id, v.version]));
 const get = (wrapped: ReturnType<typeof wrapLibrary>, id: string) => {
@@ -111,7 +111,7 @@ describe("lockIssues", () => {
 
   it("holds the Lock to a pinned content id", () => {
     const pinned = (id: string) => ({ ...parent, implementation: recipe("parent", [use("u", "child", id)]) });
-    expect(lockIssues(pinned(implementationId(DRAFT_FORMAT, child)), versions)).toEqual([]);
+    expect(lockIssues(pinned(implementationId(FORMAT, child)), versions)).toEqual([]);
     expect(lockIssues(pinned(unknown), versions)).toEqual([`parent/u: the locked Version isn't the pinned ${unknown}`]);
   });
 });

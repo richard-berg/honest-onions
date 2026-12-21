@@ -2,7 +2,7 @@
   "description": "The Lock has an entry for each recipe-pinned use.",
   "kind": "version",
   "version": {
-    "format": "recipe-graph/0-draft",
+    "format": "recipe-graph/0.1",
     "implementation": {
       "id": "soup",
       "params": {},
@@ -42,7 +42,7 @@
   },
   "versions": [
     {
-      "format": "recipe-graph/0-draft",
+      "format": "recipe-graph/0.1",
       "implementation": {
         "id": "broth",
         "params": {
@@ -82,7 +82,7 @@
       "lock": {}
     },
     {
-      "format": "recipe-graph/0-draft",
+      "format": "recipe-graph/0.1",
       "implementation": {
         "id": "consomme",
         "params": {

@@ -1,6 +1,6 @@
 import {
   type Bundle,
-  DRAFT_FORMAT,
+  FORMAT,
   type Implementation,
   type Pin,
   type Product,
@@ -150,7 +150,7 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
         if (!child) issues.push(`${at}: unknown implementation ${n.select.implementation}`);
         else if (!portFor(lib, child, n.product)) issues.push(`${at}: ${child.id} does not produce ${n.product}`);
         else if (n.select.version) {
-          const actual = implementationId(formats.get(child.id) ?? DRAFT_FORMAT, child);
+          const actual = implementationId(formats.get(child.id) ?? FORMAT, child);
           if (n.select.version !== actual)
             issues.push(`${at}: locked to ${n.select.version} but ${child.id} is ${actual}`);
         }

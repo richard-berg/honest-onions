@@ -1,0 +1,118 @@
+{
+  "description": "Of a list of accepted states, the one made is first in the Product's order, however the list is written.",
+  "op": "expand",
+  "implementation": "soup",
+  "bundles": [
+    {
+      "format": "recipe-graph/0.1",
+      "products": [
+        {
+          "id": "water",
+          "name": "water"
+        },
+        {
+          "id": "stock",
+          "name": "stock",
+          "state": {
+            "richness": {
+              "values": ["light", "rich"]
+            }
+          }
+        },
+        {
+          "id": "soup",
+          "name": "soup"
+        }
+      ],
+      "implementations": [
+        {
+          "id": "broth",
+          "params": {
+            "batch": {
+              "kind": "scale",
+              "default": "1 [cup_us]"
+            },
+            "richness": {
+              "kind": "state",
+              "of": "stock.richness",
+              "default": "rich"
+            }
+          },
+          "produces": [
+            {
+              "port": "out",
+              "product": "stock"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "w",
+              "kind": "input",
+              "product": "water",
+              "qty": "1 [cup_us]"
+            },
+            {
+              "id": "boil",
+              "kind": "op",
+              "technique": "boil",
+              "text": "Boil.",
+              "in": ["w"]
+            }
+          ],
+          "outputs": {
+            "out": {
+              "from": "boil"
+            }
+          }
+        },
+        {
+          "id": "soup",
+          "params": {},
+          "produces": [
+            {
+              "port": "out",
+              "product": "soup"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "s",
+              "kind": "use",
+              "product": "stock",
+              "qty": "1 [cup_us]",
+              "measured": "after",
+              "select": {
+                "implementation": "broth"
+              },
+              "state": {
+                "richness": ["rich", "light"]
+              }
+            },
+            {
+              "id": "boil",
+              "kind": "op",
+              "technique": "boil",
+              "text": "Boil.",
+              "in": ["s"]
+            }
+          ],
+          "outputs": {
+            "out": {
+              "from": "boil"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "selections": [
+      {
+        "at": "s",
+        "product": "stock",
+        "impl": "broth",
+        "demand": "1 cup"
+      }
+    ]
+  }
+}

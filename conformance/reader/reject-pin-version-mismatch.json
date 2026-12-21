@@ -2,7 +2,7 @@
   "description": "A pin's `version` that isn't the held recipe's content id.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/0-draft",
+    "format": "recipe-graph/0.1",
     "products": [
       {
         "id": "water",

@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/0-draft",
+  "format": "recipe-graph/0.1",
   "provenance": {
     "status": "original",
     "note": "Authored defaults (2026-11-01, #63): types are the ones the fixtures name; holds, preheat, clean, and unattended are estimates, not measurements. Ids are slugs until opaque ids (#59)."

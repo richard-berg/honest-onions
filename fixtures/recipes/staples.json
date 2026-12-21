@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/0-draft",
+  "format": "recipe-graph/0.1",
   "fixture": {
     "id": "staples",
     "status": "draft: stub Products used across fixtures (open question Q6: where staples live)",

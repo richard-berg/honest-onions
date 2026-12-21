@@ -41,6 +41,8 @@ const REASONS: Readonly<Record<string, RegExp>> = {
   "lock-wrong-recipe": /locked to a Version of/,
   "lock-pin-mismatch": /isn't the pinned/,
   "duplicate-parent": /duplicate parent/,
+  "empty-state-list": /expected array to have/,
+  "created-not-seconds": /Invalid ISO datetime/,
   "interject-shape": /interject/,
   "interject-time": /interject at .* is past/,
 };

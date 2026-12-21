@@ -1,6 +1,6 @@
 // Target: apps/api/test/cook-additions.test.ts
 import { startTestServer, type TestServer } from "@honestonions/db/testing";
-import { DRAFT_FORMAT, Version, versionId } from "@honestonions/recipe-schema";
+import { FORMAT, Version, versionId } from "@honestonions/recipe-schema";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { createApp } from "../src/app.ts";
 import { createAuth, createInvite } from "../src/auth.ts";
@@ -45,7 +45,7 @@ const op = (id: string, duration: string, attention: string, extra: object = {})
 
 /** A soup whose pot takes stock every 5 minutes, chopped parsley at 8 minutes, and lemon juice twice. */
 const soup = Version.parse({
-  format: DRAFT_FORMAT,
+  format: FORMAT,
   implementation: {
     id: "soup",
     name: "Soup",
