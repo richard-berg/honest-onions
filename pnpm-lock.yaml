@@ -208,6 +208,9 @@ importers:
       '@honestonions/reference-data':
         specifier: workspace:*
         version: link:../../packages/reference-data
+      '@honestonions/techniques':
+        specifier: workspace:*
+        version: link:../../packages/techniques
       '@hono/node-server':
         specifier: ^2.1.13
         version: 2.1.13(hono@4.13.27)
