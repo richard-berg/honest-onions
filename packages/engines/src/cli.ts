@@ -12,6 +12,7 @@ import {
   implementationId,
   parseStrictJson,
 } from "@honestonions/recipe-schema";
+import { loadLexicon } from "@honestonions/techniques";
 import {
   type Preferences,
   allergens,
@@ -295,6 +296,7 @@ function main(argv: string[]): number {
       const tl = schedule(exp, lib, {
         mode,
         equipment: { kitchen, registry: ref.registry },
+        lexicon: loadLexicon(),
         ...(start !== undefined ? { available: [start, 0] as const } : {}),
       });
       const extra = [...exp.issues, ...kitchen.issues];
