@@ -896,7 +896,7 @@
           "provenance": { "spans": ["src-risotto-corn ing 2"] }
         },
         { "id": "corn", "kind": "input", "product": "corn-on-the-cob", "qty": "6 {ear}", "prep": "shucked", "provenance": { "spans": ["src-risotto-corn ing 3"] } },
-        { "id": "butter", "kind": "input", "product": "butter-unsalted", "qty": "6 [tbs_us]", "note": "3 oz; the source's 45 g is a typo for 85 g", "provenance": { "spans": ["src-risotto-corn ing 4"] } },
+        { "id": "butter", "kind": "input", "product": "butter-unsalted", "qty": "6 [tbs_us]", "equivalent": { "qty": "45 g" }, "note": "3 oz; the source's 45 g is a typo for 85 g", "provenance": { "spans": ["src-risotto-corn ing 4"] } },
         { "id": "shallots", "kind": "input", "product": "shallot", "state": { "size": "small" }, "qty": "2", "prep": "minced", "note": "about 2 oz; 60 g", "provenance": { "spans": ["src-risotto-corn ing 5"] } },
         { "id": "garlic", "kind": "input", "product": "garlic", "qty": "2 {clove}", "prep": "minced", "note": "about 10 g", "provenance": { "spans": ["src-risotto-corn ing 6"] } },
         { "id": "wine", "kind": "input", "product": "wine-white-dry", "qty": "3/4 [cup_us]", "note": "6 oz; 170 g", "provenance": { "spans": ["src-risotto-corn ing 7"] } },
@@ -1816,7 +1816,7 @@
       { "case": "demi-glace-beef", "then": "can be made days ahead and warmed to serve (its 'exit' step); with homemade stock the whole chain is about 4 hours" }
     ],
     "lint": [
-      { "rule": "source-unit-error", "at": "risotto-corn-pressure-cooker/butter", "suggest": "the source gives 6 tbsp as '3 ounces; 45g'; 3 oz is 85 g" },
+      { "rule": "equivalent-mismatch", "at": "risotto-corn-pressure-cooker/butter", "suggest": "the source gives 6 tbsp as '3 ounces; 45g'; 3 oz is 85 g" },
       { "rule": "source-quantity-error", "at": "demi-glace-beef/stock", "suggest": "the source's '0.25 recipe' (750 g) disagrees with its own 1.3 L and the yield; corrected to 1300 g by the author" },
       { "rule": "unconsumed-byproduct", "at": "stock-vegetable-hearty/lift.mushrooms", "suggest": "the rehydrated mushrooms are a declared byproduct; nothing in the library uses them yet" },
       { "rule": "unconsumed-port", "at": "stock-beef-brown-pressure-cooked/strain.solids", "suggest": "spent beef feet and ground beef: discard, or a byproduct? The source doesn't say" },

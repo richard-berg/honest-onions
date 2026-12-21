@@ -371,6 +371,14 @@ erDiagram
 - An output has no consumer.
 - An op has no attention class.
 
+**Which of these are lint rules** (*Proposed*, #38). `pnpm hon check` fails on an unrecorded finding, so a rule has to be something the recipe graph and the Product facts decide:
+- `oven-temperature-missing`: a step uses the oven and no step in the Implementation sets `settings.oven`.
+- **An input without a quantity** is normal ("salt", "for grating"), and no fact tells a forgotten amount from an as-you-like one. `unquantified-input` in a fixture's `expect.lint` is an author's note; a heuristic is #40.
+- **A byproduct nothing uses** is normal in a private library, and a later `produces` entry can also be a menu's second course or a plate's leftover. `unconsumed-byproduct` is an author's note too.
+- **A source's own error** is `equivalent-mismatch` when the input records the stated equivalent; `source-quantity-error` records a correction already made.
+- **A step with no time model** is reported by the scheduler (`hon schedule`), not by lint.
+- **Missing equipment:** many steps need none ("rest", "season"), so it isn't a rule.
+
 ## Change requests ("PRs")
 - **What a change request is:** a source branch, a target ref, a semantic diff, a discussion, and a merge.
 - **Merge:**

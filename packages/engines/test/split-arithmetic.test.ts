@@ -180,6 +180,7 @@ describe("split arithmetic on the fixtures", () => {
       "equivalent-mismatch warning",
       "split-overdraw warning",
       "partly-consumed warning",
+      "oven-temperature-missing warning",
     ]);
   });
 });
