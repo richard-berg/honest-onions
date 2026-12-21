@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Bundle } from "./schema.ts";
 
 const Str = z.string();
 const Notes = z.array(Str).optional();
@@ -66,6 +67,8 @@ export const ExpandCase = z
     description: Str,
     op: z.literal("expand"),
     implementation: Str,
+    /** The documents the case runs against; absent, the golden fixtures. */
+    bundles: z.array(Bundle).min(1).optional(),
     options: ConformanceOptions.optional(),
     expect: ConformanceExpansionExpect,
     /** Free text for expectations no engine produces yet (schedule, lint). Never checked. */
@@ -88,3 +91,17 @@ export const DependentsCase = z
 /** One conformance case: inputs against the golden fixtures, and the outputs another implementation must match. */
 export const ConformanceCase = z.discriminatedUnion("op", [ExpandCase, DependentsCase]);
 export type ConformanceCase = z.infer<typeof ConformanceCase>;
+
+const readerBase = {
+  description: Str,
+  /** Why a Reader must refuse the document; absent, it must accept it. */
+  reject: Str.optional(),
+};
+
+/** One Reader case: a document a Reader must accept or refuse. */
+export const ReaderCase = z.discriminatedUnion("kind", [
+  z.strictObject({ ...readerBase, kind: z.literal("bundle"), bundle: z.unknown() }),
+  /** A Version and its Lock, with the child Versions a Reader holds. */
+  z.strictObject({ ...readerBase, kind: z.literal("version"), version: z.unknown(), versions: z.array(z.unknown()) }),
+]);
+export type ReaderCase = z.infer<typeof ReaderCase>;

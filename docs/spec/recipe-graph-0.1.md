@@ -158,7 +158,7 @@ Every node has `id`, `kind`, and optionally `optional` (boolean), `note`, and `p
 | `text` (REQUIRED) | The instruction. `{name}` refers to a state param |
 | `actor` | `cook` (default), `food`, or `appliance` |
 | `in` | Data edges (6.3) |
-| `after` | Node ids that MUST finish first, with no food passed |
+| `after` | Node ids that finish first, with no food passed |
 | `control` | Control edges (6.4) |
 | `uses` | Equipment slot names |
 | `settings`, `effects` | Slot → the setting it needs, or the setting it leaves |
@@ -356,6 +356,8 @@ The hashed value is:
 
 The canonical form is frozen within a major version: the same document MUST keep the same id.
 
+[`conformance/`](../../conformance/README.md) maps each requirement in this document to its case.
+
 [`conformance/canonical/`](../../conformance/canonical/) holds golden vectors. A Hasher MUST reproduce every `canonical` text and `id`, and reject every `reject` vector.
 
 ## 18. Versions, locks, and refs
@@ -366,7 +368,7 @@ A **Version** is `{ format, implementation, parents, lock, meta? }`, all but `me
 - `lock` maps each recipe-pinned use (`<node>`) and choice option (`<choice>:<option>`) to the content id of the child's Version. It MUST have exactly one entry for each and no others; bought uses have none. The locked Version MUST be of the pinned Implementation, and match the pin's `version` if given.
 - `meta` is `{ author?, created?, message? }`. It is hashed. `created` is an ISO 8601 UTC datetime.
 
-A Version MUST NOT change once written. A **Ref** `{ name, target, seq? }` is a movable branch; `seq` is its display counter. Refs are never hashed.
+A Version is immutable: a change makes a new Version, with a new id. A **Ref** `{ name, target, seq? }` is a movable branch; `seq` is its display counter. Refs are never hashed.
 
 ## 19. Expansion
 
@@ -391,5 +393,3 @@ These block the `0.1` tag and are *Proposed*:
 1. `meta.created` MUST be spelled with whole seconds and `Z` (`2026-12-20T10:00:00Z`), so that one instant has one id. Readers don't enforce this yet.
 2. A use's `state` may list several accepted values, but which one an Engine makes isn't defined.
 3. The shape of `interject`, `endpoint`, `yield`, `loss`, and equipment slots is open.
-4. A Reader doesn't yet check that a choice's `default` is one of its options (section 9).
-5. Every MUST above needs a conformance case or golden vector. Today the vectors cover section 17 and parts of section 3, and the cases cover parts of sections 7–10 and 13.

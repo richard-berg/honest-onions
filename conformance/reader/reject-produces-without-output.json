@@ -1,0 +1,59 @@
+{
+  "description": "Every produced port has an entry in outputs.",
+  "kind": "bundle",
+  "bundle": {
+    "format": "recipe-graph/0-draft",
+    "products": [
+      {
+        "id": "water",
+        "name": "water"
+      },
+      {
+        "id": "stock",
+        "name": "stock"
+      }
+    ],
+    "implementations": [
+      {
+        "id": "broth",
+        "params": {
+          "batch": {
+            "kind": "scale",
+            "default": "1 [cup_us]"
+          }
+        },
+        "produces": [
+          {
+            "port": "out",
+            "product": "stock"
+          },
+          {
+            "port": "fat",
+            "product": "water"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "w",
+            "kind": "input",
+            "product": "water",
+            "qty": "1 [cup_us]"
+          },
+          {
+            "id": "boil",
+            "kind": "op",
+            "technique": "boil",
+            "text": "Boil.",
+            "in": ["w"]
+          }
+        ],
+        "outputs": {
+          "out": {
+            "from": "boil"
+          }
+        }
+      }
+    ]
+  },
+  "reject": "port-without-output"
+}

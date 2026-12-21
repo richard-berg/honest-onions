@@ -103,6 +103,8 @@ export function graphIssues(impl: Implementation): string[] {
   }
   for (const n of nodes) {
     for (const d of dependencies(n)) if (!ids.has(d)) at(n, `unknown dependency ${JSON.stringify(d)}`);
+    if (n.kind === "choice" && !Object.hasOwn(n.options, n.default))
+      at(n, `default ${JSON.stringify(n.default)} is not an option`);
     if (n.kind === "op") {
       for (const m of [...attentionIssues(n.time), ...storageAttentionIssues(n.storage)]) at(n, m);
       for (const s of n.uses ?? []) if (!slots.has(s)) at(n, `unknown equipment slot ${JSON.stringify(s)}`);
@@ -153,7 +155,8 @@ export function topoOrder<T extends { id: string }>(
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const done = new Set<string>();
   const order: T[] = [];
-  while (order.length < nodes.length) {
+  // Counted by id: a duplicate id is its own issue, not a cycle.
+  while (done.size < byId.size) {
     const next = nodes.find((n) => !done.has(n.id) && deps(n).every((d) => done.has(d) || !byId.has(d)));
     if (!next)
       throw new Error(

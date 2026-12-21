@@ -1,0 +1,99 @@
+{
+  "description": "A mass demand on a volume recipe, with no conversion fact, is an issue: no density is assumed.",
+  "op": "expand",
+  "implementation": "soup",
+  "bundles": [
+    {
+      "format": "recipe-graph/0-draft",
+      "products": [
+        {
+          "id": "water",
+          "name": "water"
+        },
+        {
+          "id": "stock",
+          "name": "stock",
+          "conversions": []
+        },
+        {
+          "id": "soup",
+          "name": "soup"
+        }
+      ],
+      "implementations": [
+        {
+          "id": "broth",
+          "params": {
+            "batch": {
+              "kind": "scale",
+              "default": "1 [cup_us]"
+            }
+          },
+          "produces": [
+            {
+              "port": "out",
+              "product": "stock"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "w",
+              "kind": "input",
+              "product": "water",
+              "qty": "1 [cup_us]"
+            },
+            {
+              "id": "boil",
+              "kind": "op",
+              "technique": "boil",
+              "text": "Boil.",
+              "in": ["w"]
+            }
+          ],
+          "outputs": {
+            "out": {
+              "from": "boil"
+            }
+          }
+        },
+        {
+          "id": "soup",
+          "params": {},
+          "produces": [
+            {
+              "port": "out",
+              "product": "soup"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "s",
+              "kind": "use",
+              "product": "stock",
+              "qty": "100 g",
+              "measured": "after",
+              "select": {
+                "implementation": "broth"
+              }
+            },
+            {
+              "id": "boil",
+              "kind": "op",
+              "technique": "boil",
+              "text": "Boil.",
+              "in": ["s"]
+            }
+          ],
+          "outputs": {
+            "out": {
+              "from": "boil"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "issues": ["s: broth: demand 100 g not comparable with batch 1 [cup_us]"]
+  }
+}

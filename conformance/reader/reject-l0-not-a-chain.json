@@ -1,0 +1,51 @@
+{
+  "description": "An L0 recipe's ops are chained in order by `after`.",
+  "kind": "bundle",
+  "bundle": {
+    "format": "recipe-graph/0-draft",
+    "products": [
+      {
+        "id": "water",
+        "name": "water"
+      },
+      {
+        "id": "stock",
+        "name": "stock"
+      }
+    ],
+    "implementations": [
+      {
+        "id": "broth",
+        "params": {},
+        "produces": [
+          {
+            "port": "out",
+            "product": "stock"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "boil",
+            "kind": "op",
+            "technique": "boil",
+            "text": "Boil."
+          },
+          {
+            "id": "serve",
+            "kind": "op",
+            "technique": "serve",
+            "text": "Serve."
+          }
+        ],
+        "outputs": {
+          "out": {
+            "from": "boil"
+          }
+        },
+        "maturity": "L0",
+        "raw_ingredients": ["1 cup water"]
+      }
+    ]
+  },
+  "reject": "l0-chain"
+}

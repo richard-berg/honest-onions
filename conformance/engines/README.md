@@ -2,7 +2,7 @@
 
 Inputs and expected outputs for the engines (technical-design ADR-013), as data, so another implementation can run the same cases. MIT, like `@honestonions/recipe-schema`, whose `ConformanceCase` Zod schema (`packages/recipe-schema/src/conformance.ts`) defines the format.
 
-Every case runs against the golden fixtures in `fixtures/recipes/` (all bundles loaded into one library). Each `*.json` file is one case, in one of two forms, chosen by `op`:
+A case runs against the documents in its `bundles` (an array of Bundles); without it, against the golden fixtures in `fixtures/recipes/` (all bundles loaded into one library). Each `*.json` file is one case, in one of two forms, chosen by `op`:
 
 | `op` | Inputs | `expect` |
 |---|---|---|

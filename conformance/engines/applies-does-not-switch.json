@@ -1,0 +1,111 @@
+{
+  "description": "A demand outside `applies` is an issue; the pinned recipe is still the one used.",
+  "op": "expand",
+  "implementation": "soup",
+  "bundles": [
+    {
+      "format": "recipe-graph/0-draft",
+      "products": [
+        {
+          "id": "water",
+          "name": "water"
+        },
+        {
+          "id": "stock",
+          "name": "stock"
+        },
+        {
+          "id": "soup",
+          "name": "soup"
+        }
+      ],
+      "implementations": [
+        {
+          "id": "broth",
+          "params": {
+            "batch": {
+              "kind": "scale",
+              "default": "1 [cup_us]"
+            }
+          },
+          "produces": [
+            {
+              "port": "out",
+              "product": "stock"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "w",
+              "kind": "input",
+              "product": "water",
+              "qty": "1 [cup_us]"
+            },
+            {
+              "id": "boil",
+              "kind": "op",
+              "technique": "boil",
+              "text": "Boil.",
+              "in": ["w"]
+            }
+          ],
+          "outputs": {
+            "out": {
+              "from": "boil"
+            }
+          },
+          "applies": {
+            "batch": {
+              "max": "4 [cup_us]"
+            }
+          }
+        },
+        {
+          "id": "soup",
+          "params": {},
+          "produces": [
+            {
+              "port": "out",
+              "product": "soup"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "s",
+              "kind": "use",
+              "product": "stock",
+              "qty": "8 [cup_us]",
+              "measured": "after",
+              "select": {
+                "implementation": "broth"
+              }
+            },
+            {
+              "id": "boil",
+              "kind": "op",
+              "technique": "boil",
+              "text": "Boil.",
+              "in": ["s"]
+            }
+          ],
+          "outputs": {
+            "out": {
+              "from": "boil"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "issues": ["s: broth: 8 [cup_us] is above its max 4 [cup_us]"],
+    "selections": [
+      {
+        "at": "s",
+        "product": "stock",
+        "impl": "broth",
+        "demand": "8 cups"
+      }
+    ]
+  }
+}

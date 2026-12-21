@@ -1,0 +1,98 @@
+{
+  "description": "A recipe that uses itself through another is refused.",
+  "op": "expand",
+  "implementation": "soup",
+  "bundles": [
+    {
+      "format": "recipe-graph/0-draft",
+      "products": [
+        {
+          "id": "stock",
+          "name": "stock"
+        },
+        {
+          "id": "soup",
+          "name": "soup"
+        }
+      ],
+      "implementations": [
+        {
+          "id": "broth",
+          "params": {
+            "batch": {
+              "kind": "scale",
+              "default": "1 [cup_us]"
+            }
+          },
+          "produces": [
+            {
+              "port": "out",
+              "product": "stock"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "back",
+              "kind": "use",
+              "product": "soup",
+              "qty": "1 [cup_us]",
+              "measured": "after",
+              "select": {
+                "implementation": "soup"
+              }
+            },
+            {
+              "id": "boil",
+              "kind": "op",
+              "technique": "boil",
+              "text": "Boil.",
+              "in": ["back"]
+            }
+          ],
+          "outputs": {
+            "out": {
+              "from": "boil"
+            }
+          }
+        },
+        {
+          "id": "soup",
+          "params": {},
+          "produces": [
+            {
+              "port": "out",
+              "product": "soup"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "s",
+              "kind": "use",
+              "product": "stock",
+              "qty": "1 [cup_us]",
+              "measured": "after",
+              "select": {
+                "implementation": "broth"
+              }
+            },
+            {
+              "id": "boil",
+              "kind": "op",
+              "technique": "boil",
+              "text": "Boil.",
+              "in": ["s"]
+            }
+          ],
+          "outputs": {
+            "out": {
+              "from": "boil"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "issues": ["s/back: soup: cycle"]
+  }
+}
