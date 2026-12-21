@@ -20,21 +20,27 @@
  *   "on"); ops sharing an item at once need the same state and fit its `holds` (racks). An op with
  *   `effects` changes the state itself (a `preheat` op takes the whole item, and comes before its
  *   recipe's steps at that state). Any other run of one state starts with an inferred preheat of the
- *   type's duration, with the item empty and no cook load, added after placement.
+ *   type's duration, with the item empty and no cook load, added after placement;
+ * - the cook's availability windows (#310) are the times the cook is present: a step with a cook load
+ *   lies wholly inside one window, and a passive step crosses a gap between windows only when it is
+ *   safe to leave: every kitchen type it uses is unattended-safe and its Technique isn't never
+ *   unattended. It must start and end when the cook is present, and it stretches from its typical
+ *   duration up to its range's max to reach a window when its typical end lands in a gap. A step
+ *   that placement can't fit is placed anyway, and reported.
  *
  * Algorithm: groups are placed in reverse topological order, each as late as its placed consumers,
- * the deadline, and the resources allow. The latest feasible start is always the upper bound or just
- * before a placed task starts, so those are the only candidates. Among ready groups, a priority rule
- * picks which one gets the latest slot:
+ * the deadline, and the resources allow. The latest feasible start is always the upper bound, just
+ * before a placed task starts, or against a window's edges, so those are the only candidates. Among
+ * ready groups, a priority rule picks which one gets the latest slot:
  * - `perishable`: the shortest storage limit on its outgoing edges first (short waits: F);
  * - `critical`: the longest chain of work before it first (a late first step: S);
  * - `heat`: the longest hold on a stateful item first (a 24-hour bath), then as `perishable`, so short
  *   runs at other states fit around it and runs at the same state share it (#10).
  * Ties go to the smaller node path, so the result is deterministic. Relaxed mode then looks for the
- * latest slot (in 1-minute steps, up to 12 h earlier, within storage limits and the window) that keeps
- * every 20-minute window's cook load at or under 70%, and falls back to the plain latest slot. All
- * rules run; the timeline that breaks the fewest hard constraints wins, then the better by the mode's
- * goals in order, with the settled tolerance.
+ * latest slot (in 1-minute steps, up to 12 h earlier, within storage limits and the availability
+ * windows) that keeps every 20-minute window's cook load at or under 70%, and falls back to the plain
+ * latest slot. All rules run; the timeline that breaks the fewest hard constraints wins, then the
+ * better by the mode's goals in order, with the settled tolerance.
  */
 import {
   type Implementation,
@@ -66,6 +72,12 @@ export { clock, renderTimeline } from "./text.ts";
 export type Mode = "jit" | "relaxed";
 
 /**
+ * [start, end] in seconds relative to serving; end ≤ 0.
+ * @experimental
+ */
+export type Window = readonly [number, number];
+
+/**
  * What the scheduler reads from a Technique lexicon; `Lexicon` from `@honestonions/techniques` fits.
  * @experimental
  */
@@ -73,7 +85,10 @@ export interface PollingLexicon {
   readonly contentId: string;
   readonly techniques: ReadonlyMap<
     string,
-    { readonly polling?: { readonly every: string; readonly cost: string } | undefined }
+    {
+      readonly polling?: { readonly every: string; readonly cost: string } | undefined;
+      readonly never_unattended?: true | undefined;
+    }
   >;
 }
 
@@ -82,8 +97,8 @@ export interface ScheduleOptions {
   readonly mode?: Mode;
   /** The kitchen, resolved (#63), and the registry that says which types serve which slots. Without it, equipment is unconstrained. */
   readonly equipment?: { readonly kitchen: ResolvedEquipment; readonly registry: EquipmentRegistry };
-  /** One availability window [start, 0]: no step with a cook load should start before `start`. */
-  readonly available?: readonly [number, number];
+  /** When the cook is present, as [start, end] pairs in seconds relative to serving: hands-on steps lie inside one window, and a passive step crosses a gap only when it is safe to leave. */
+  readonly available?: readonly Window[];
   /** The Technique lexicon whose polling defaults an intermittent step may take. Without it, intermittent steps are hands-off. */
   readonly lexicon?: PollingLexicon;
 }
@@ -221,6 +236,8 @@ interface Op {
   readonly poll: Poll | undefined;
   readonly needs: readonly Need[];
   heat: readonly HeatNeed[];
+  /** Safe to leave while the cook is away (see `leaveSafe()`). */
+  readonly safe: boolean;
   readonly preds: Edge[];
   readonly succs: Edge[];
   control: Control[];
@@ -241,6 +258,7 @@ interface Placed {
 /** @experimental */
 export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {}): Timeline {
   const mode = opts.mode ?? "jit";
+  const windows = windowsOf(opts.available);
   const issues: string[] = [];
   const stateful = statefulLanes(opts);
   const built = buildOps(exp, lib, opts, stateful, issues);
@@ -251,16 +269,16 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
   // A timeline that keeps its storage limits and resources beats one that doesn't; then the mode's goals decide.
   let best: { placed: Placed[]; goals: Goals; broken: number } | undefined;
   for (const rule of ["perishable", "critical", "heat"] as const) {
-    const placed = place(ops, groups, rule, mode, opts.available?.[0], stateful);
+    const placed = place(ops, groups, rule, mode, windows, stateful);
     const goals = measure(ops, placed);
-    const broken = validate(ops, [...placed, ...preheats(placed, stateful)], forced, stateful).length;
+    const broken = validate(ops, [...placed, ...preheats(placed, stateful)], forced, stateful, windows).length;
     if (!best || broken < best.broken || (broken === best.broken && compareGoals(mode, goals, best.goals) < 0))
       best = { placed, goals, broken };
   }
   const { goals } = best!;
   const placed = [...best!.placed, ...preheats(best!.placed, stateful)];
-  issues.push(...validate(ops, placed, forced, stateful));
-  const windowStart = opts.available?.[0];
+  issues.push(...validate(ops, placed, forced, stateful, windows));
+  const windowStart = windows[0]?.[0];
   const loaded = placed.filter((p) => p.load > 0 && p.end > p.start);
   if (windowStart !== undefined && loaded.length) {
     const first = Math.min(...loaded.map((p) => p.start));
@@ -490,6 +508,7 @@ function buildOps(
       poll: polling?.poll,
       needs,
       heat: [],
+      safe: leaveSafe(x, needs, heat, opts),
       preds: [],
       succs: [],
       control: [],
@@ -736,6 +755,20 @@ function needsOf(
   return { needs, heat };
 }
 
+/**
+ * Whether a cook may leave the step: every kitchen type it uses is unattended-safe, and its Technique isn't marked
+ * never unattended. Without a kitchen, equipment constrains nothing, so the Technique alone decides.
+ */
+function leaveSafe(x: XNode, needs: readonly Need[], heat: readonly RawHeat[], opts: ScheduleOptions): boolean {
+  const kitchen = opts.equipment?.kitchen;
+  const technique = x.node.kind === "op" ? opts.lexicon?.techniques.get(x.node.technique) : undefined;
+  if (technique?.never_unattended === true) return false;
+  if (kitchen === undefined) return true;
+  for (const lane of new Set([...needs.map((n) => n.lane), ...heat.map((h) => h.lane)]))
+    if (kitchen.items.some((item) => item.type === lane && !item.unattended)) return false;
+  return true;
+}
+
 function slotCount(count: unknown, impl: Implementation, x: XNode): number {
   if (typeof count !== "string") return 1;
   const per = parsePer(count);
@@ -846,7 +879,7 @@ function place(
   groups: readonly Group[],
   rule: "perishable" | "critical" | "heat",
   mode: Mode,
-  windowStart: number | undefined,
+  windows: readonly Window[],
   stateful: StatefulLanes,
 ): Placed[] {
   const groupOf = new Map<string, Group>();
@@ -913,11 +946,17 @@ function place(
       }
     }
     const all = [...placed.values()];
-    /** The group's members placed at `anchor`, each stateful need bound to the first item that takes it; undefined if anything doesn't fit. */
+    const starts = new Map(all.map((x) => [x.path, x.start] as const));
+    /** The group's members placed at `anchor`, each as long as its windows allow, each stateful need bound to the first item that takes it; undefined if anything doesn't fit. */
     const tryAt = (anchor: number): Placed[] | undefined => {
       const out: Placed[] = [];
       for (const { op, off } of members) {
-        const [start, end] = [anchor + off, anchor + off + op.dur];
+        const start = anchor + off;
+        const dur = windowSpan(windows, op, start);
+        if (dur === undefined) return undefined;
+        const end = start + dur;
+        // A step stretched to reach a window still has to finish before what draws on it.
+        if (dur !== op.dur && op.succs.some((s) => (starts.get(s.op) ?? Infinity) < end)) return undefined;
         const ctx = [...all, ...out];
         if (!free(ctx, start, end, op)) return undefined;
         const heat = bindHeat(ctx, { path: op.x.path, start, end }, op.heat, stateful);
@@ -931,6 +970,8 @@ function place(
     const earliest = Math.min(0, ...all.map((x) => x.start));
     // Before everything, with room for any member's preheat: fits unless the group's own members clash over an item.
     const first = Math.min(upper, earliest - Math.max(0, ...members.map(({ op, off }) => lead(op) + op.dur + off)));
+    // A task that has to stay inside a window, or reach one, is at its latest against an edge: try each edge for every member.
+    const edges = windows.flatMap((w) => w);
     const candidates = [
       ...new Set([
         upper,
@@ -941,6 +982,7 @@ function place(
             ...(op.heat.length && x.heat.length ? [x.start - lead(op) - op.dur - off] : []),
           ]),
         ),
+        ...members.flatMap(({ op, off }) => edges.flatMap((edge) => [edge - off, edge - off - op.dur])),
       ]),
     ]
       .filter((c) => c <= upper)
@@ -969,8 +1011,7 @@ function place(
     }
     if (pinnedFit === undefined && mode === "relaxed" && members.some((m) => m.op.load > 0)) {
       const steps = Array.from({ length: RELAXED_REACH / RELAXED_STEP + 1 }, (_, i) => upper - i * RELAXED_STEP);
-      const inWindow = (c: number) =>
-        windowStart === undefined || members.every(({ op, off }) => op.load === 0 || c + off >= windowStart);
+      const inWindow = (c: number) => members.every(({ op, off }) => windowSpan(windows, op, c + off) !== undefined);
       for (const c of [...new Set([...candidates, ...steps])]
         .filter((c) => c <= upper && c >= lower && inWindow(c))
         .sort((a, b) => b - a)) {
@@ -1211,7 +1252,7 @@ function measure(ops: Map<string, Op>, placed: readonly Placed[]): Goals {
   return { F: Math.round(F * 1000) / 1000, S, O: Math.round(O) };
 }
 
-/** Hard-constraint violations: order, waits beyond storage (or beyond what a no-wait group forces), outputs not ready by T, over-booked resources, and stateful items at the wrong state. */
+/** Hard-constraint violations: order, waits beyond storage (or beyond what a no-wait group forces), outputs not ready by T, over-booked resources, stateful items at the wrong state, and steps outside the cook's availability. */
 const IMPUTED_NOTE = " (imputed: no storage limit is written; set one on the recipe)";
 
 function validate(
@@ -1219,11 +1260,13 @@ function validate(
   placed: readonly Placed[],
   forced: ReadonlyMap<string, number>,
   stateful: StatefulLanes,
+  windows: readonly Window[],
 ): string[] {
   const at = new Map(placed.map((p) => [p.path, p]));
   const out: string[] = [];
   for (const op of ops.values()) {
     const me = at.get(op.x.path)!;
+    out.push(...windowProblem(windows, op, me));
     for (const c of op.control) {
       const partner = at.get(c.op);
       if (!partner) continue;
@@ -1269,6 +1312,60 @@ function validate(
     );
   }
   return out;
+}
+
+/**
+ * The availability-window problem of one task, if any: at most one, in the order hands-on work, a step that can't be
+ * left alone, its start, then its end. A task that takes no time isn't checked.
+ */
+function windowProblem(
+  windows: readonly Window[],
+  op: Op,
+  at: { readonly start: number; readonly end: number },
+): string[] {
+  if (!windows.length || at.end <= at.start || inside(windows, at.start, at.end)) return [];
+  const node = op.x.path;
+  if (op.load > 0) return [`${node}: needs the cook, but runs outside the availability windows`];
+  if (!op.safe) return [`${node}: can't be left unattended, but runs while the cook is away`];
+  if (!present(windows, at.start)) return [`${node}: starts while the cook is away`];
+  if (!present(windows, at.end)) return [`${node}: ends while the cook is away, and can't stretch to a window`];
+  return [];
+}
+
+/** The windows sorted and merged: ones that overlap or touch count as one. */
+function windowsOf(available: readonly Window[] | undefined): readonly Window[] {
+  const out: (readonly [number, number])[] = [];
+  for (const [start, end] of [...(available ?? [])].sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
+    const last = out[out.length - 1];
+    if (last !== undefined && start <= last[1]) out[out.length - 1] = [last[0], Math.max(last[1], end)];
+    else out.push([start, end]);
+  }
+  return out;
+}
+
+/** Whether the cook is present at `t`: in a window, both edges counted. */
+const present = (windows: readonly Window[], t: number): boolean =>
+  windows.some(([start, end]) => start <= t && t <= end);
+
+/** Whether the whole span lies inside one window. */
+const inside = (windows: readonly Window[], start: number, end: number): boolean =>
+  windows.some(([from, to]) => from <= start && end <= to);
+
+/**
+ * How long the task takes at `start`: its typical duration when the cook is present throughout, or at its start and
+ * end for a step that is safe to leave, else a safe passive step's stretch to the nearest window edge, up to its
+ * range's max. Undefined when the windows don't allow the task there.
+ */
+function windowSpan(windows: readonly Window[], op: Op, start: number): number | undefined {
+  if (!windows.length || op.dur <= 0) return op.dur;
+  const end = start + op.dur;
+  if (op.load > 0 || !op.safe) return inside(windows, start, end) ? op.dur : undefined;
+  if (present(windows, start) && present(windows, end)) return op.dur;
+  if (!present(windows, start)) return undefined;
+  const reach = windows
+    .flatMap((w) => w)
+    .filter((edge) => edge >= end && (op.range.max === undefined || edge - start <= op.range.max));
+  return reach.length ? Math.min(...reach) - start : undefined;
 }
 
 /** @experimental */
@@ -1321,7 +1418,7 @@ export function validateTimeline(
   const { ops } = buildOps(exp, lib, opts, stateful, []);
   const forced = new Map<string, number>();
   buildGroups(ops, forced);
-  return validate(ops, placedOf(ops, timeline, stateful), forced, stateful);
+  return validate(ops, placedOf(ops, timeline, stateful), forced, stateful, windowsOf(opts.available));
 }
 
 /** A timeline's tasks as the scheduler's `Placed`, with each stateful need bound as the task's resources say. */
@@ -1416,7 +1513,7 @@ export function replan(
     return p === undefined ? [] : [p];
   });
   const ends = new Map(all.map((p) => [p.path, p.end] as const));
-  const issues = validate(ops, all, forced, stateful).map((issue) => {
+  const issues = validate(ops, all, forced, stateful, windowsOf(opts.available)).map((issue) => {
     const late = /^(.*): ends after serving$/.exec(issue);
     const node = late?.[1];
     const end = node === undefined ? undefined : ends.get(node);
