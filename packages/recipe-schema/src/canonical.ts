@@ -42,7 +42,10 @@ export function contentId(value: unknown): string {
   return "sha-256:" + bytesToHex(sha256(utf8ToBytes(canonicalJson(value))));
 }
 
-/** The format id a writer stamps on a new document. */
+/**
+ * The format id a writer stamps on a new document. A writer declares the lowest version that defines what
+ * it writes (spec §2), so a document that uses a newer member says `FORMAT_0_2` instead.
+ */
 export const FORMAT = "recipe-graph/0.1";
 
 // Canonical form (technical-design ADR-002). Each rule maps a field's value; undefined omits the field.
@@ -188,6 +191,7 @@ export function implementationId(format: string, impl: Implementation): string {
 const version = tidy({
   implementation: (v) => implementation(v),
   meta: unlessEmpty(),
+  lineage: unlessEmpty(list(tidy({ renamed: unlessEmpty() }))),
 });
 
 /** The canonical form of a Version: its recipe in canonical form, an empty `meta` omitted; `parents` keep their order. */

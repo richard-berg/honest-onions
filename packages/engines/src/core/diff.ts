@@ -7,9 +7,18 @@ import {
   type Version,
   canonicalForm,
   canonicalJson,
+  type LineageRecord as FormatLineageRecord,
 } from "@honestonions/recipe-schema";
 import { nodeOfRef, refOf } from "./graph.ts";
 import { compareCodeUnits } from "./order.ts";
+
+type Frozen<T> = T extends object ? { readonly [K in keyof T]: Frozen<T[K]> } : T;
+
+/**
+ * How a refactor moved or minted node ids: the format's record (`Version.lineage`), read-only.
+ * @experimental
+ */
+export type LineageRecord = Frozen<FormatLineageRecord>;
 
 /**
  * What a diff compares of a Version: its recipe and its Lock. A Version is one.
@@ -96,26 +105,6 @@ export interface OrderChange {
   readonly to: readonly Entity[];
   readonly reordered: boolean;
 }
-
-/**
- * How a refactor moved or minted node ids (domain model › Versioning › Lineage).
- * @experimental
- */
-export type LineageRecord =
-  | {
-      readonly kind: "extract";
-      readonly from: readonly string[];
-      readonly to: readonly string[];
-      readonly child: string;
-    }
-  | {
-      readonly kind: "inline";
-      readonly from: readonly string[];
-      readonly to: readonly string[];
-      readonly child: string;
-      readonly renamed: Readonly<Record<string, string>>;
-    }
-  | { readonly kind: "split" | "merge"; readonly from: readonly string[]; readonly to: readonly string[] };
 
 /**
  * What differs between two Versions. Applying it to the first gives the second (apart from the recipe's id).
