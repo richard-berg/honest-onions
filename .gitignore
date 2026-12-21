@@ -12,3 +12,7 @@ research/data/
 **/.terraform/
 *.tfstate*
 *.tfplan
+
+# Neon: account info & connection strings, never committed.
+.neon
+.env.local
