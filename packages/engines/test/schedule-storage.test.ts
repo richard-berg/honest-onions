@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { Implementation } from "@honestonions/recipe-schema";
 import { buildLibrary, expand } from "../src/core/index.ts";
-import { type Timeline, schedule } from "../src/schedule/index.ts";
+import { type Timeline, type Window, replan, schedule, validateTimeline } from "../src/schedule/index.ts";
 
 const H = 3600;
 const op = (id: string, extra: object) => ({ id, kind: "op", technique: "mix", text: id, ...extra });
@@ -10,7 +10,7 @@ const active = (id: string, extra: object = {}) =>
   op(id, { time: { attention: "active", duration: "10 min" }, ...extra });
 
 /** A one-recipe library: make, then finish it in the only other window, `gap` seconds later. */
-const plan = (storage: readonly object[] | undefined, gap: number): Timeline => {
+const build = (storage: readonly object[] | undefined, gap: number) => {
   const impl = Implementation.parse({
     id: "stored",
     produces: [{ port: "out", product: "water" }],
@@ -21,12 +21,15 @@ const plan = (storage: readonly object[] | undefined, gap: number): Timeline => 
   });
   const lib = buildLibrary([{ format: "recipe-graph/0-draft", implementations: [impl] }]);
   // The first window holds only `make`, so it waits from that window's end to `finish`.
-  return schedule(expand(lib, "stored"), lib, {
-    available: [
-      [-600 - gap - 600, -600 - gap],
-      [-600, 0],
-    ],
-  });
+  const available: Window[] = [
+    [-600 - gap - 600, -600 - gap],
+    [-600, 0],
+  ];
+  return { exp: expand(lib, "stored"), lib, available };
+};
+const plan = (storage: readonly object[] | undefined, gap: number): Timeline => {
+  const { exp, lib, available } = build(storage, gap);
+  return schedule(exp, lib, { available });
 };
 const make = (tl: Timeline) => tl.tasks.find((t) => t.node === "make")!;
 const keeps = (tl: Timeline) => tl.issues.filter((i) => /but keeps/.test(i));
@@ -64,12 +67,6 @@ describe("schedule: the condition a waiting step's output is stored in (#317)", 
     expect(keeps(tl)).toEqual(["make: waits 30 h for finish, but keeps 24 h"]);
   });
 
-  it("leaves it unset for a recipe that writes an as-made limit, and reports it as before", () => {
-    const tl = plan([{ max: "1 h" }, { condition: "fridge", max: "3 d" }], 20 * H);
-    expect(make(tl)).not.toHaveProperty("stored");
-    expect(keeps(tl)).toEqual(["make: waits 20 h for finish, but keeps 1 h"]);
-  });
-
   it("leaves it unset for an output with no storage", () => {
     expect(make(plan(undefined, 20 * H))).not.toHaveProperty("stored");
   });
@@ -86,5 +83,40 @@ describe("schedule: the condition a waiting step's output is stored in (#317)", 
     const lib = buildLibrary([{ format: "recipe-graph/0-draft", implementations: [impl] }]);
     const tl = schedule(expand(lib, "ahead"), lib, { available: [[-24 * H, -23 * H]] });
     expect(make(tl).stored).toBe("fridge");
+  });
+});
+
+describe("schedule: making ahead past a written as-made limit (#30)", () => {
+  const chili = [{ max: "0 s" }, { condition: "fridge", max: "5 d" }];
+
+  it("stores the output when the windows force a wait the as-made limit forbids", () => {
+    const tl = plan(chili, 20 * H);
+    expect(make(tl).stored).toBe("fridge");
+    expect(tl.issues).toEqual([]);
+  });
+
+  it("keeps the as-made limit while no window forces a wait", () => {
+    const tl = plan(chili, 0);
+    expect(make(tl)).not.toHaveProperty("stored");
+    expect(tl.issues).toEqual([]);
+  });
+
+  it("reports a wait that no listed condition covers against the as-made limit", () => {
+    const tl = plan([{ max: "1 h" }, { condition: "fridge", max: "1 d" }], 30 * H);
+    expect(make(tl)).not.toHaveProperty("stored");
+    expect(keeps(tl)).toEqual(["make: waits 30 h for finish, but keeps 1 h"]);
+  });
+
+  it("does not let an unwritten counter limit stretch a written as-made one", () => {
+    const tl = plan([{ max: "30 min" }, { condition: "counter" }], 1 * H);
+    expect(make(tl)).not.toHaveProperty("stored");
+    expect(keeps(tl)).toEqual(["make: waits 1 h for finish, but keeps 30 min"]);
+  });
+
+  it("validates and replans a stored wait against the condition's limit", () => {
+    const { exp, lib, available } = build(chili, 20 * H);
+    const tl = schedule(exp, lib, { available });
+    expect(validateTimeline(exp, lib, tl, { available })).toEqual([]);
+    expect(replan(exp, lib, tl, { now: -200000, done: [], running: [] }, { available }).issues).toEqual([]);
   });
 });

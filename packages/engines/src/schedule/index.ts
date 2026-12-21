@@ -16,6 +16,9 @@
  *   another step needs, the rules run again keeping it free (#347); what still collides is reported;
  * - data and `after` edges are finish-to-start; an edge's wait stays within the producer's storage
  *   `max` (`0 s` forbids waiting), and ops joined by no-wait edges are placed as one rigid group;
+ * - the limit is the as-made one. Only when that breaks a constraint are the rules run again letting each
+ *   output wait in a listed condition that keeps it longer (make-ahead, #30), and that timeline wins if it
+ *   breaks fewer; a task whose output waits past its as-made limit names the condition;
  * - a control edge pins an op to another's start (start-when, plus its `offset`) or end (finish-together);
  *   data edges win, and a pin the timeline can't meet is placed as close as they allow and reported;
  * - the root's outputs are ready by T, within their own storage;
@@ -296,6 +299,10 @@ interface Op {
   control: Control[];
   /** Set when the op makes a root output: that output's storage limit. */
   deadline?: Limit;
+  /** The longest a listed condition keeps the output, when that is longer than it keeps as made (#30). */
+  ahead?: Limit;
+  /** The output may wait that long: its edges and deadline carry `ahead` instead of the as-made limit. */
+  stored?: true;
 }
 
 interface Placed {
@@ -388,28 +395,18 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
   const stateful = statefulLanes(opts);
   const built = buildOps(exp, lib, opts, stateful, issues);
   issues.push(...summaryIssues(built));
-  const { ops, pools } = built;
-  const forced = new Map<string, number>();
-  const groups = buildGroups(ops, forced, pools);
-  // A timeline that keeps its storage limits and resources beats one that doesn't; then the mode's goals decide.
-  let best: { placed: Placed[]; goals: Goals; broken: number; keep: boolean; waits: boolean } | undefined;
-  for (const keep of [false, true]) {
-    // Keeping vessels free only matters when the plain placement left a wait in one that another step needs.
-    if (keep && !best?.waits) break;
-    for (const rule of ["perishable", "critical", "heat"] as const) {
-      const placed = place(ops, groups, rule, mode, windows, stateful, pools, keep);
-      const goals = measure(ops, placed);
-      const all = [...placed, ...preheats(placed, stateful)];
-      const broken = validate(ops, all, forced, stateful, windows).length;
-      const waits = vesselProblems(ops, all, new Map(all.map((p) => [p.path, p]))).length > 0;
-      // A run that keeps vessels free replaces a plain one only by breaking less.
-      const tied = broken === best?.broken && keep === best.keep;
-      if (!best || broken < best.broken || (tied && compareGoals(mode, goals, best.goals) < 0))
-        best = { placed, goals, broken, keep, waits };
-    }
+  const { pools } = built;
+  const search = (ops: Map<string, Op>) => searchPlacements(ops, pools, mode, windows, stateful);
+  let { ops } = built;
+  let best = search(ops);
+  const ahead = new Set([...ops.keys()].filter((p) => must(ops, p).ahead !== undefined));
+  if (best.broken > 0 && ahead.size) {
+    const kept = keptAhead(ops, ahead);
+    const other = search(kept);
+    if (other.broken < best.broken) [ops, best] = [kept, other];
   }
-  const { goals } = best!;
-  const placed = [...best!.placed, ...preheats(best!.placed, stateful)];
+  const { goals, forced } = best;
+  const placed = [...best.placed, ...preheats(best.placed, stateful)];
   issues.push(...validate(ops, placed, forced, stateful, windows));
   const windowStart = windows[0]?.[0];
   const loaded = placed.filter((p) => p.load > 0 && p.end > p.start);
@@ -459,6 +456,61 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
   };
 }
 
+/** The best timeline every priority rule finds for these ops: the fewest broken constraints, then the mode's goals. */
+function searchPlacements(
+  ops: Map<string, Op>,
+  pools: Pools,
+  mode: Mode,
+  windows: readonly Window[],
+  stateful: StatefulLanes,
+) {
+  const forced = new Map<string, number>();
+  const groups = buildGroups(ops, forced, pools);
+  // A timeline that keeps its storage limits and resources beats one that doesn't; then the mode's goals decide.
+  let best: { placed: Placed[]; goals: Goals; broken: number; keep: boolean; waits: boolean } | undefined;
+  for (const keep of [false, true]) {
+    // Keeping vessels free only matters when the plain placement left a wait in one that another step needs.
+    if (keep && !best?.waits) break;
+    for (const rule of ["perishable", "critical", "heat"] as const) {
+      const placed = place(ops, groups, rule, mode, windows, stateful, pools, keep);
+      const goals = measure(ops, placed);
+      const all = [...placed, ...preheats(placed, stateful)];
+      const broken = validate(ops, all, forced, stateful, windows).length;
+      const waits = vesselProblems(ops, all, new Map(all.map((p) => [p.path, p]))).length > 0;
+      // A run that keeps vessels free replaces a plain one only by breaking less.
+      const tied = broken === best?.broken && keep === best.keep;
+      if (!best || broken < best.broken || (tied && compareGoals(mode, goals, best.goals) < 0))
+        best = { placed, goals, broken, keep, waits };
+    }
+  }
+  if (!best) throw new Error("schedule: no placement rule ran");
+  return { ...best, forced };
+}
+
+/** The ops with the outputs of `paths` allowed to wait as long as their longest listed condition keeps them. */
+function keptAhead(ops: ReadonlyMap<string, Op>, paths: ReadonlySet<string>): Map<string, Op> {
+  const limitFor = (p: string) => (paths.has(p) ? ops.get(p)?.ahead : undefined);
+  const relimit = (edge: Edge, limit: Limit | undefined): Edge => {
+    if (!limit) return edge;
+    const { imputed: _, ...rest } = edge;
+    return { ...rest, max: limit.max, ...(limit.imputed ? { imputed: true } : {}) };
+  };
+  return new Map(
+    [...ops].map(([path, op]): [string, Op] => {
+      const mine = limitFor(path);
+      return [
+        path,
+        {
+          ...op,
+          preds: op.preds.map((e) => relimit(e, limitFor(e.op))),
+          succs: op.succs.map((e) => relimit(e, mine)),
+          ...(mine ? { stored: true as const, ...(op.deadline ? { deadline: mine } : {}) } : {}),
+        },
+      ];
+    }),
+  );
+}
+
 /** Each task's additions, in time order, from the placed slices. */
 function additionsByTask(placed: readonly Placed[]): Map<string, Addition[]> {
   const out = new Map<string, Addition[]>();
@@ -494,18 +546,17 @@ function waitsOf(op: Op, ops: Map<string, Op>, placed: readonly Placed[]) {
 
 /**
  * The listed condition the op's output waits in: the one with the shortest limit that covers its longest wait.
- * Unset while it still keeps as made, and for storage with a written as-made limit.
+ * Unset while it still keeps as made, and for storage with an as-made entry that no timeline had to pass.
  */
 function storedIn(op: Op, ops: Map<string, Op>, placed: readonly Placed[], lib: Library): string | undefined {
   const storage = storageFor(op.x, lib);
-  if (!storage || storage.some((s) => !s.condition)) return undefined;
+  const asMade = storage?.find((s) => !s.condition);
+  if (!storage || (asMade && !op.stored)) return undefined;
   const { end, waitFor } = waitsOf(op, ops, placed);
   const wait = Math.max(0, ...op.succs.map(waitFor), ...(op.deadline ? [-end] : []));
-  if (wait <= IMPUTED(undefined)) return undefined;
+  if (wait <= (asMade ? limitOfEntry(asMade).max : IMPUTED(undefined))) return undefined;
   return storage
-    .flatMap((s) =>
-      s.condition ? [{ condition: s.condition, max: s.max !== undefined ? seconds(s.max) : IMPUTED(s.condition) }] : [],
-    )
+    .flatMap((s) => (s.condition ? [{ condition: s.condition, max: limitOfEntry(s).max }] : []))
     .filter((s) => s.max >= wait)
     .sort((a, b) => a.max - b.max || cmpStr(a.condition, b.condition))[0]?.condition;
 }
@@ -713,6 +764,11 @@ function buildOps(
       ? { max: undefined, imputed: false }
       : limitOf(storageFor(op.x, lib));
   };
+  for (const op of ops.values()) {
+    const technique = op.x.node.kind === "op" ? op.x.node.technique : undefined;
+    const ahead = technique === "preheat" ? undefined : aheadOf(storageFor(op.x, lib));
+    if (ahead) op.ahead = ahead;
+  }
   for (const op of ops.values()) {
     issues.push(...additionIssues(op.x.path, op.dur, op.enters));
     for (const p of new Set(sourcesOf(op.x).flatMap((f) => opPreds(f)))) {
@@ -1130,12 +1186,39 @@ function storageFor(p: XNode, lib: Library): readonly StorageEntry[] | undefined
  * leftovers 3 days (FSIS: 3 to 4), frozen 3 months (FSIS: 3 to 4, for quality).
  */
 function limitOf(storage: readonly StorageEntry[] | undefined): Limit {
-  const one = (s: StorageEntry | undefined): Limit =>
-    s?.max !== undefined ? { max: seconds(s.max), imputed: false } : { max: IMPUTED(s?.condition), imputed: true };
-  if (!storage) return one(undefined);
+  if (!storage) return limitOfEntry(undefined);
   const asMade = storage.find((s) => !s.condition);
-  if (asMade) return one(asMade);
-  return storage.map(one).sort((a, b) => b.max! - a.max! || Number(a.imputed) - Number(b.imputed))[0]!;
+  return asMade ? limitOfEntry(asMade) : longest(storage.map(limitOfEntry));
+}
+
+/** A limit that is there: every storage entry has one, written or imputed. */
+interface Kept extends Limit {
+  readonly max: number;
+}
+
+/** One entry's limit: its `max`, else the imputed one. */
+const limitOfEntry = (s: StorageEntry | undefined): Kept =>
+  s?.max !== undefined ? { max: seconds(s.max), imputed: false } : { max: IMPUTED(s?.condition), imputed: true };
+
+const longest = (limits: readonly Kept[]): Kept =>
+  limits.reduce((best, l) => (l.max > best.max || (l.max === best.max && best.imputed && !l.imputed) ? l : best), {
+    max: 0,
+    imputed: true,
+  });
+
+/**
+ * What a listed condition adds over the as-made entry: its longest limit, when that is longer. A condition with
+ * no `max` counts only if it imputes more than the out-of-refrigeration 2 hours.
+ */
+function aheadOf(storage: readonly StorageEntry[] | undefined): Limit | undefined {
+  const asMade = storage?.find((s) => !s.condition);
+  if (!storage || !asMade) return undefined;
+  const listed = storage.filter(
+    (s) => s.condition && (s.max !== undefined || IMPUTED(s.condition) > IMPUTED(undefined)),
+  );
+  if (!listed.length) return undefined;
+  const best = longest(listed.map(limitOfEntry));
+  return best.max > limitOfEntry(asMade).max ? best : undefined;
 }
 
 const IMPUTED = (condition: string | undefined): number =>
@@ -1835,11 +1918,17 @@ export function validateTimeline(
   opts: ScheduleOptions = {},
 ): string[] {
   const stateful = statefulLanes(opts);
-  const { ops, pools } = buildOps(exp, lib, opts, stateful, []);
+  const built = buildOps(exp, lib, opts, stateful, []);
+  const ops = keptAhead(built.ops, storedBy(timeline));
+  const { pools } = built;
   const forced = new Map<string, number>();
   buildGroups(ops, forced, pools);
   return validate(ops, placedOf(ops, timeline, stateful, pools), forced, stateful, windowsOf(opts.available));
 }
+
+/** The steps whose output the timeline stores. */
+const storedBy = (timeline: Timeline): Set<string> =>
+  new Set(timeline.tasks.flatMap((t) => (t.stored === undefined ? [] : [t.node])));
 
 /** One step's output waiting in a vessel, from the step's end until the last taker starts. */
 interface Held {
@@ -1946,7 +2035,9 @@ export function replan(
   opts: ScheduleOptions = {},
 ): Timeline {
   const stateful = statefulLanes(opts);
-  const { ops, pools } = buildOps(exp, lib, opts, stateful, []);
+  const built = buildOps(exp, lib, opts, stateful, []);
+  const ops = keptAhead(built.ops, storedBy(timeline));
+  const { pools } = built;
   const forced = new Map<string, number>();
   buildGroups(ops, forced, pools);
   const planned = new Map(timeline.tasks.map((t) => [t.node, t] as const));
