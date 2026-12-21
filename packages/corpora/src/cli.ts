@@ -20,9 +20,9 @@ const DATA = fileURLToPath(new URL("../../../research/data/", import.meta.url));
 const YAMAKATA = "https://raw.githubusercontent.com/yamakata/recipe_dataset/6ce54d6cde1d272eb33f218491ab7296c9e776a0/";
 
 const PAPRIKA = `${homedir()}/private/paprika/`;
-/** About 200 pages (#270), no more than a fifth of them from one site. */
-const PAGES = 200;
-const PAGES_PER_SITE = 40;
+/** Enough asked for that about 200 pages answer (#270), spread so that no site is most of them. */
+const PAGES = 300;
+const PAGES_PER_SITE = 25;
 
 async function cached(url: string, name: string): Promise<Uint8Array> {
   const path = `${DATA}raw/${name}`;
@@ -63,8 +63,8 @@ async function page(url: string, get: ReturnType<typeof politeFetcher>): Promise
     await writeFile(`${stem}.html`, fetched.html);
     return fetched.html;
   }
-  // A network failure may pass, so only the site's own answer is remembered.
-  if (fetched.miss !== "network") await writeFile(`${stem}.miss`, fetched.miss);
+  // A network failure or a rate limit may pass, so only the site's lasting answer is remembered.
+  if (fetched.miss !== "network" && fetched.miss !== "HTTP 429") await writeFile(`${stem}.miss`, fetched.miss);
   return undefined;
 }
 

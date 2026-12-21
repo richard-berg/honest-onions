@@ -1,5 +1,5 @@
 // Fetches pages politely: robots.txt first, one request at a time per host with a pause between, hosts
-// side by side, and an honest user agent.
+// side by side, an honest user agent, and no more requests to a site that refuses one.
 import { parseRobots, type Robots } from "./robots.ts";
 
 const AGENT = "HonestOnions";
@@ -11,6 +11,8 @@ const MAX_PAUSE_SECONDS = 30;
 const MAX_REDIRECTS = 5;
 const MAX_CHARS = 5 * 1_048_576;
 const TIMEOUT_MS = 15_000;
+/** A site that answers with one of these wants no more requests. */
+const REFUSED: ReadonlySet<number> = new Set([403, 429]);
 const MOVED: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
 
 /** A page, or why there is none. */
@@ -25,6 +27,8 @@ export interface Network {
 interface Host {
   robots: Robots;
   queue: Promise<unknown>;
+  /** The status a site refused us with; it isn't asked again. */
+  refusal?: number;
 }
 
 /** A fetcher that remembers each host's rules and takes its requests to that host one at a time. */
@@ -71,8 +75,11 @@ export function politeFetcher(network: Network): (url: string) => Promise<Fetche
     if (!host.robots.allows(`${target.pathname}${target.search}`)) return "refused";
     const pause = Math.min(Math.max(host.robots.crawlDelaySeconds ?? 0, PAUSE_SECONDS), MAX_PAUSE_SECONDS);
     const turn = host.queue.then(async () => {
+      if (host.refusal !== undefined) return new Response(null, { status: host.refusal });
       await network.sleep(pause);
-      return get(target.href);
+      const response = await get(target.href);
+      if (REFUSED.has(response.status)) host.refusal = response.status;
+      return response;
     });
     host.queue = turn.catch(() => undefined);
     return turn;

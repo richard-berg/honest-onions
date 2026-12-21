@@ -154,6 +154,14 @@ describe("the polite fetcher", () => {
     expect(net.pauses).toEqual([3, 3, 3]);
   });
 
+  it("stops asking a site that refuses a page", async () => {
+    const net = network({ "https://a.example/1": new Response("", { status: 403 }) });
+    const get = politeFetcher(net);
+    const answers = await Promise.all(["https://a.example/1", "https://a.example/2"].map(get));
+    expect(answers.map((answer) => ("miss" in answer ? answer.miss : "page"))).toEqual(["HTTP 403", "HTTP 403"]);
+    expect(net.seen).not.toContain("https://a.example/2");
+  });
+
   it("fetches nothing from a site whose robots.txt fails", async () => {
     const net = network({ "https://a.example/robots.txt": new Response("", { status: 503 }) });
     expect(await politeFetcher(net)("https://a.example/x")).toEqual({ url: "https://a.example/x", miss: "robots.txt" });
