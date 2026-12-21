@@ -862,6 +862,8 @@ export interface components {
                 O: number;
             };
             issues: string[];
+            /** @description The content id of the Technique lexicon the schedule took its defaults from. */
+            lexicon?: string;
         };
         /** @description One step of a Cook, when it starts and ends, and what it occupies. */
         CookTask: {
@@ -887,6 +889,8 @@ export interface components {
              */
             inferred?: true;
             imputedKeep?: number;
+            /** @description When the cook checks an intermittent step, in seconds relative to serving, ascending. */
+            polls?: number[];
         };
         /** @description One step of a Cook, as the cook reads it. */
         CookStep: {
