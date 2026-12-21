@@ -26,8 +26,10 @@ describe("critical path notes", () => {
   });
 
   it("say when a duration falls back to one unit's time", () => {
-    expect(notes("chili-con-carne-batched")).toEqual([
-      "sear_beef: no input to measure against 3/4-7/8 [lb_av]; using one unit's time",
+    // Nothing says how much the sliced onion and celery weigh, so neither fry can count its batches.
+    expect(notes("savory-granola-alinea")).toEqual([
+      "fry_celery: no input to measure against ~50 g; using one unit's time",
+      "fry_onion: no input to measure against ~50 g; using one unit's time",
     ]);
   });
 
