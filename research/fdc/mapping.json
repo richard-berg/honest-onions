@@ -1,0 +1,330 @@
+{
+  "heavy-cream": {
+    "fdcId": 170859
+  },
+  "half-and-half": {
+    "fdcId": 171255
+  },
+  "sugar-granulated": {
+    "fdcId": 169655
+  },
+  "salt-table": {
+    "fdcId": 173468
+  },
+  "vanilla-extract": {
+    "fdcId": 173471
+  },
+  "egg-yolk": {
+    "fdcId": 172184,
+    "noun": "egg-yolk"
+  },
+  "cocoa-powder": {
+    "fdcId": 169593
+  },
+  "whiskey": {
+    "fdcId": 174819
+  },
+  "rhubarb": {
+    "fdcId": 167758,
+    "density": "diced"
+  },
+  "orange-juice": {
+    "fdcId": 169098
+  },
+  "water": {
+    "fdcId": 173647
+  },
+  "flour-all-purpose": {
+    "fdcId": 168894
+  },
+  "cornmeal-yellow-fine": {
+    "fdcId": 168929
+  },
+  "baking-powder": {
+    "fdcId": 172803
+  },
+  "baking-soda": {
+    "fdcId": 175040
+  },
+  "butter-unsalted": {
+    "fdcId": 173430
+  },
+  "egg": {
+    "fdcId": 171287,
+    "noun": "egg"
+  },
+  "sour-cream": {
+    "fdcId": 171257
+  },
+  "buttermilk-powder": {
+    "fdcId": 171274
+  },
+  "buttermilk": {
+    "fdcId": 170874
+  },
+  "vinegar-cider": {
+    "fdcId": 173469
+  },
+  "olive-oil-extra-virgin": {
+    "fdcId": 171413
+  },
+  "oil-vegetable": {
+    "fdcId": 171411
+  },
+  "oil-canola": {
+    "fdcId": 172336
+  },
+  "honey": {
+    "fdcId": 169640
+  },
+  "maple-syrup": {
+    "fdcId": 169661
+  },
+  "broccoli": {
+    "fdcId": 170379,
+    "density": "chopped"
+  },
+  "onion-yellow": {
+    "fdcId": 170000,
+    "noun": "onion",
+    "density": "chopped"
+  },
+  "garlic": {
+    "fdcId": 169230
+  },
+  "lemon-juice": {
+    "fdcId": 167747
+  },
+  "parsley": {
+    "fdcId": 170416,
+    "density": "chopped"
+  },
+  "coriander-seed": {
+    "fdcId": 170922
+  },
+  "cumin-ground": {
+    "fdcId": 170923,
+    "density": "whole"
+  },
+  "mustard-ground": {
+    "fdcId": 170929
+  },
+  "turmeric": {
+    "fdcId": 172231
+  },
+  "cayenne": {
+    "fdcId": 170932
+  },
+  "egg-white": {
+    "fdcId": 172183,
+    "noun": "egg-white"
+  },
+  "white-rice-flour": {
+    "fdcId": 169714
+  },
+  "cornstarch": {
+    "fdcId": 169698
+  },
+  "cream-cheese": {
+    "fdcId": 173418
+  },
+  "peanut-butter": {
+    "fdcId": 174266
+  },
+  "pecans": {
+    "fdcId": 170182,
+    "density": "chopped"
+  },
+  "apples-baking": {
+    "fdcId": 171689,
+    "noun": "apple",
+    "density": "slices"
+  },
+  "sugar-brown": {
+    "fdcId": 168833,
+    "density": "packed"
+  },
+  "cinnamon-ground": {
+    "fdcId": 171320
+  },
+  "ginger-fresh": {
+    "fdcId": 169231
+  },
+  "allspice-ground": {
+    "fdcId": 171315
+  },
+  "nutmeg-ground": {
+    "fdcId": 171326
+  },
+  "corn-syrup-light": {
+    "fdcId": 168837
+  },
+  "molasses-blackstrap": {
+    "fdcId": 168820
+  },
+  "gelatin-unflavored": {
+    "fdcId": 169599
+  },
+  "stock-chicken": {
+    "fdcId": 172884
+  },
+  "stock-beef": {
+    "fdcId": 172883
+  },
+  "fish-sauce": {
+    "fdcId": 174531
+  },
+  "lime-juice": {
+    "fdcId": 168156
+  },
+  "oregano-dried": {
+    "fdcId": 171328,
+    "density": "leaves"
+  },
+  "paprika-smoked": {
+    "fdcId": 171329
+  },
+  "ginger-ground": {
+    "fdcId": 170926
+  },
+  "thyme-dried": {
+    "fdcId": 170938,
+    "density": "leaves"
+  },
+  "onion-powder": {
+    "fdcId": 171327
+  },
+  "garlic-powder": {
+    "fdcId": 171325
+  },
+  "curry-powder": {
+    "fdcId": 170924
+  },
+  "pepper-black": {
+    "fdcId": 170931,
+    "density": "ground"
+  },
+  "black-pepper": {
+    "fdcId": 170931,
+    "density": "ground"
+  },
+  "fennel-seed": {
+    "fdcId": 171323,
+    "density": "whole"
+  },
+  "bay-leaf": {
+    "fdcId": 170917,
+    "density": "crumbled"
+  },
+  "milk-whole": {
+    "fdcId": 171265
+  },
+  "carrot": {
+    "fdcId": 170393,
+    "noun": "carrot",
+    "density": "chopped"
+  },
+  "celery": {
+    "fdcId": 169988,
+    "density": "chopped"
+  },
+  "leek": {
+    "fdcId": 169246,
+    "noun": "leek"
+  },
+  "shallot": {
+    "fdcId": 170499,
+    "density": "chopped"
+  },
+  "bell-pepper-red": {
+    "fdcId": 170108,
+    "noun": "bell-pepper",
+    "density": "chopped"
+  },
+  "jalapeno": {
+    "fdcId": 168576,
+    "noun": "jalapeno",
+    "density": "sliced"
+  },
+  "tomato-paste": {
+    "fdcId": 170459
+  },
+  "sugar-confectioners": {
+    "fdcId": 169656,
+    "density": "unsifted"
+  },
+  "pine-nuts": {
+    "fdcId": 170591
+  },
+  "pistachios": {
+    "fdcId": 170184
+  },
+  "mustard-dijon": {
+    "fdcId": 172234
+  },
+  "soy-sauce": {
+    "fdcId": 174277
+  },
+  "miso-white": {
+    "fdcId": 172442
+  },
+  "red-cabbage": {
+    "fdcId": 169977,
+    "noun": "red-cabbage",
+    "density": "chopped"
+  },
+  "strawberries": {
+    "fdcId": 167762,
+    "noun": "strawberry",
+    "density": "sliced"
+  },
+  "avocado": {
+    "fdcId": 171706,
+    "noun": "avocado"
+  },
+  "flour-buckwheat": {
+    "fdcId": 170687
+  },
+  "flour-whole-wheat": {
+    "fdcId": 168893
+  },
+  "flour-cake": {
+    "fdcId": 169723,
+    "density": "unsifted, dipped"
+  },
+  "wheat-berries": {
+    "fdcId": 168890
+  },
+  "sorghum-syrup": {
+    "fdcId": 169662
+  },
+  "milk-powder-nonfat": {
+    "fdcId": 170877
+  },
+  "cilantro": {
+    "fdcId": 169997
+  },
+  "chives": {
+    "fdcId": 169994,
+    "density": "chopped"
+  },
+  "basil": {
+    "fdcId": 172232,
+    "density": "chopped"
+  },
+  "parmesan": {
+    "fdcId": 170848
+  },
+  "gruyere": {
+    "fdcId": 171242,
+    "density": "shredded"
+  },
+  "brie": {
+    "fdcId": 172177,
+    "density": "sliced"
+  },
+  "cumin-seed": {
+    "fdcId": 170923,
+    "density": "whole"
+  }
+}
