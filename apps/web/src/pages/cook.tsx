@@ -71,6 +71,42 @@ function timeOf(when: Date | string): string {
   return new Date(when).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
+/**
+ * The lines saying what to add to a step and when, from its task's additions. Times count from `started` when
+ * the step is running, else from its planned start.
+ */
+function Additions({
+  step,
+  task,
+  serveBy,
+  started,
+}: {
+  step: Step;
+  task: Task | undefined;
+  serveBy: string;
+  started: number | undefined;
+}) {
+  if (task?.additions === undefined || task.additions.length === 0) return null;
+  const start = started ?? Date.parse(serveBy) + task.start * 1000;
+  const parts = (from: string) => task.additions?.filter((addition) => addition.from === from).length ?? 0;
+  return (
+    <ul aria-label="Additions">
+      {task.additions.map((addition) => {
+        const source = step.additions?.find((candidate) => candidate.from === addition.from);
+        const amount = typeof source?.amount === "string" ? ` (${source.amount})` : "";
+        const split = parts(addition.from) > 1 ? `, in ${String(parts(addition.from))} parts` : "";
+        return (
+          <li key={`${addition.from}@${String(addition.at)}`}>
+            {timeOf(new Date(start + (addition.at - task.start) * 1000))}: add {source?.name ?? addition.from}
+            {amount}
+            {split}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** One cook's steps, one at a time: what's now, what's running, and what's coming. */
 function Focus({ cook }: { cook: Cook }) {
   useWakeLock();
@@ -90,6 +126,18 @@ function Focus({ cook }: { cook: Cook }) {
   const current = waiting[0];
   const coming = waiting.slice(1);
   const running = stepsIn("running");
+  const startedAt = runningFrom(events, cook.steps);
+  const additionsFor = (step: Step) => (
+    <Additions
+      step={step}
+      task={
+        replan?.tasks.find((task) => task.node === step.node) ??
+        cook.timeline.tasks.find((task) => task.node === step.node)
+      }
+      serveBy={cook.serveBy}
+      started={startedAt.get(step.node)}
+    />
+  );
 
   // A step runs without the cook while its task needs none of their attention; a step with no task (an L0
   // recipe's op) is done by hand.
@@ -174,6 +222,7 @@ function Focus({ cook }: { cook: Cook }) {
                 ))}
               </ul>
             )}
+            {additionsFor(current)}
             <button
               type="button"
               className="cook-next"
@@ -223,6 +272,7 @@ function Focus({ cook }: { cook: Cook }) {
             {running.map((step) => (
               <li key={step.node}>
                 {step.text}
+                {additionsFor(step)}
                 <button
                   type="button"
                   disabled={saving}
