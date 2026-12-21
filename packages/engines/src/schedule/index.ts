@@ -72,6 +72,7 @@ import {
   slotTypes,
   sourcesOf,
   storageOf,
+  madeStorage,
 } from "../core/index.ts";
 import { fmt, setting } from "./fmt.ts";
 
@@ -1070,7 +1071,7 @@ function storageFor(p: XNode, lib: Library): readonly StorageEntry[] | undefined
   const port = impl && Object.entries(impl.outputs).find(([, o]) => nodeOfRef(o.from) === local)?.[0];
   if (!impl || !port) return undefined;
   const product = impl.produces.find((x) => x.port === port)?.product;
-  return impl.outputs[port]!.storage ?? (product ? storageOf(lib, product) : undefined);
+  return impl.outputs[port]!.storage ?? (product ? madeStorage(storageOf(lib, product)) : undefined);
 }
 
 /**
