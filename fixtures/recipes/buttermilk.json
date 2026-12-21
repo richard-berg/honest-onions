@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/0-draft",
+  "format": "recipe-graph/0.1",
   "fixture": {
     "id": "buttermilk",
     "status": "draft-1: R4b composition corpus, first cluster; for operator review",

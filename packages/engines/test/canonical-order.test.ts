@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   Bundle,
-  DRAFT_FORMAT,
+  FORMAT,
   Implementation,
   canonicalForm,
   implementationId,
@@ -111,7 +111,7 @@ describe("canonical form and the engines", () => {
 describe("content ids of library recipes", () => {
   it("are remembered per format, and printed on the card", () => {
     const impl = lib.implementations.get("chocolate-pots-de-creme")!;
-    expect(lib.formats.get(impl.id)).toBe(DRAFT_FORMAT);
-    expect(renderImplementation(impl, lib).split("\n")[1]).toBe(`   ${implementationId(DRAFT_FORMAT, impl)}`);
+    expect(lib.formats.get(impl.id)).toBe(FORMAT);
+    expect(renderImplementation(impl, lib).split("\n")[1]).toBe(`   ${implementationId(FORMAT, impl)}`);
   });
 });

@@ -18,7 +18,7 @@ Each `*.json` file is one vector:
 For each vector, parse `input` strictly and canonicalize it by its `kind`:
 
 - `value`: RFC 8785 (JCS), after the strictness rules below.
-- `implementation`: the recipe's canonical form (sorted sets, omitted defaults), inside the envelope `{"format":"recipe-graph/0-draft","implementation":…}`.
+- `implementation`: the recipe's canonical form (sorted sets, omitted defaults), inside the envelope `{"format":"recipe-graph/0.1","implementation":…}`.
 - `product`, `version`: the document's canonical form, with no added envelope (a Version carries its own `format`).
 
 Then compare your text with `canonical` and your digest with `id`. For a rejection vector, fail if you accept the input. The `reject` values are `duplicate-key`, `non-integer-number` (any fraction or exponent), `unsafe-integer` (beyond ±(2^53−1)), `null`, `lone-surrogate`, `not-nfc` (refused, never normalized: a writer normalizes before hashing), and `duplicate-set-element`.

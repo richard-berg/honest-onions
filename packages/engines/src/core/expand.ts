@@ -22,6 +22,7 @@ import {
 } from "@honestonions/recipe-schema";
 import { type Library, conversionsOf, pinLabel, portFor } from "./library.ts";
 import { nodeOfRef, refOf, topoOrder } from "./graph.ts";
+import { compareCodeUnits } from "./order.ts";
 
 /**
  * A user's saved preferences. They only pick among options a recipe offers.
@@ -783,10 +784,18 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     }
   }
 
+  /** Of several accepted values, the one made: first in the Product's order (the list is a set, so its own order can't say). */
+  function stateMade(product: string, key: string, accepted: string | string[]): string {
+    if (!Array.isArray(accepted)) return accepted;
+    const order = lib.products.get(product)?.state?.[key]?.values ?? [];
+    const rank = (v: string) => (order.includes(v) ? order.indexOf(v) : order.length);
+    return accepted.toSorted((a, b) => rank(a) - rank(b) || compareCodeUnits(a, b))[0]!;
+  }
+
   function expandUse(use: UseNode, path: string, f: Frame, base: XNode): void {
     const demand = qty(use.qty, f, false);
     const state: Record<string, string> = Object.fromEntries(
-      Object.entries(use.state ?? {}).map(([k, v]) => [k, Array.isArray(v) ? v[0]! : v]),
+      Object.entries(use.state ?? {}).map(([k, v]) => [k, stateMade(use.product, k, v)]),
     );
     const whatIf = opts.select?.[use.product];
     const pin: Pin = whatIf === undefined ? use.select : whatIf === "buy" ? { buy: {} } : { implementation: whatIf };

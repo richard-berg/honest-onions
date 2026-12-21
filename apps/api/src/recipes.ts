@@ -2,7 +2,7 @@
 // theirs (never a ref's head), and the household's Products. Reads only; every query runs inside `withNamespace`.
 import { schema, withNamespace } from "@honestonions/db";
 import { type Library, buildLibrary, compareCodeUnits, lockIssues } from "@honestonions/engines/core";
-import { type Bundle, DRAFT_FORMAT, Product, type Version, versionId } from "@honestonions/recipe-schema";
+import { type Bundle, FORMAT, Product, type Version, versionId } from "@honestonions/recipe-schema";
 import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { getVersion } from "./objects.ts";
@@ -83,7 +83,7 @@ async function loadLibrary(
     implementations: [held.implementation],
   }));
   bundles.push({
-    format: DRAFT_FORMAT,
+    format: FORMAT,
     products: rows.map((row) => Product.parse(row.body)),
     implementations: [],
   });

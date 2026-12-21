@@ -1,4 +1,4 @@
-import { DRAFT_FORMAT, type Version, implementationId, versionId } from "@honestonions/recipe-schema";
+import { FORMAT, type Version, implementationId, versionId } from "@honestonions/recipe-schema";
 import { type Library, usesIn } from "./library.ts";
 import { compareCodeUnits } from "./order.ts";
 
@@ -82,7 +82,7 @@ export function wrapLibrary(lib: Library): {
     issues.push(...locked.issues);
     if (locked.issues.length) return;
     const version: Version = {
-      format: lib.formats.get(implId) ?? DRAFT_FORMAT,
+      format: lib.formats.get(implId) ?? FORMAT,
       implementation: impl,
       parents: [],
       lock: locked.lock,

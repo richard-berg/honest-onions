@@ -2,7 +2,7 @@
   "description": "A control edge names a node that isn't an op.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/0-draft",
+    "format": "recipe-graph/0.1",
     "products": [
       {
         "id": "water",

@@ -1,0 +1,58 @@
+{
+  "description": "A list of accepted state values can't be empty.",
+  "kind": "bundle",
+  "bundle": {
+    "format": "recipe-graph/0.1",
+    "products": [
+      {
+        "id": "water",
+        "name": "water"
+      },
+      {
+        "id": "stock",
+        "name": "stock"
+      }
+    ],
+    "implementations": [
+      {
+        "id": "broth",
+        "params": {
+          "batch": {
+            "kind": "scale",
+            "default": "1 [cup_us]"
+          }
+        },
+        "produces": [
+          {
+            "port": "out",
+            "product": "stock"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "w",
+            "kind": "input",
+            "product": "water",
+            "qty": "1 [cup_us]",
+            "state": {
+              "temp": []
+            }
+          },
+          {
+            "id": "boil",
+            "kind": "op",
+            "technique": "boil",
+            "text": "Boil.",
+            "in": ["w"]
+          }
+        ],
+        "outputs": {
+          "out": {
+            "from": "boil"
+          }
+        }
+      }
+    ]
+  },
+  "reject": "empty-state-list"
+}

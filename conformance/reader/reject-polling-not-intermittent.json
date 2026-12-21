@@ -2,7 +2,7 @@
   "description": "The polling members appear only with `intermittent`.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/0-draft",
+    "format": "recipe-graph/0.1",
     "products": [
       {
         "id": "water",

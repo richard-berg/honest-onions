@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/0-draft",
+  "format": "recipe-graph/0.1",
   "fixture": {
     "id": "jollof",
     "status": "draft-2: #119; operator-reviewed",

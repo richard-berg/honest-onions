@@ -2,7 +2,7 @@ import { expand, buildLibrary, graphIssues } from "@honestonions/engines/core";
 import { formatSuggestion, lintImplementation } from "@honestonions/engines/lint";
 import {
   Bundle,
-  DRAFT_FORMAT,
+  FORMAT,
   StrictJsonError,
   canonicalProblems,
   parseStrictJson,
@@ -29,7 +29,7 @@ function stamp(value: unknown, source: ConversionSource): unknown {
   if (!Array.isArray(implementations)) return value;
   return {
     ...value,
-    format: DRAFT_FORMAT,
+    format: FORMAT,
     sources: [
       {
         id: sourceRef(source),

@@ -3,7 +3,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   CanonicalError,
-  DRAFT_FORMAT,
+  FORMAT,
   Implementation,
   Product,
   canonicalForm,
@@ -68,7 +68,7 @@ const full = () => ({
 });
 
 const parse = (value: unknown) => Implementation.parse(value);
-const id = (value: unknown) => implementationId(DRAFT_FORMAT, parse(value));
+const id = (value: unknown) => implementationId(FORMAT, parse(value));
 
 const SET_KEYS = new Set([
   "tags",
@@ -219,10 +219,10 @@ describe("omit-if-default", () => {
 describe("implementationId", () => {
   it("hashes the canonical form inside an envelope with the format", () => {
     const impl = parse(shuffle(full(), [2, 1]));
-    expect(implementationId(DRAFT_FORMAT, impl)).toBe(
-      contentId({ format: "recipe-graph/0-draft", implementation: canonicalForm(impl) }),
+    expect(implementationId(FORMAT, impl)).toBe(
+      contentId({ format: "recipe-graph/0.1", implementation: canonicalForm(impl) }),
     );
-    expect(implementationId("recipe-graph/1", impl)).not.toBe(implementationId(DRAFT_FORMAT, impl));
+    expect(implementationId("recipe-graph/1", impl)).not.toBe(implementationId(FORMAT, impl));
   });
 });
 

@@ -532,7 +532,7 @@ describe("buttermilk composition", () => {
   });
 
   it("a version lock must match the pinned recipe's content hash", () => {
-    const mixer = implementationId("recipe-graph/0-draft", lib.implementations.get("whipped-cream-electric-mixer")!);
+    const mixer = implementationId("recipe-graph/0.1", lib.implementations.get("whipped-cream-electric-mixer")!);
     const pots = lib.implementations.get("chocolate-pots-de-creme")!;
     const lock = (version: string) => ({
       ...pots,

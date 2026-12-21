@@ -1,7 +1,7 @@
 // Target: apps/api/test/refactor.test.ts
 import { schema, withNamespace } from "@honestonions/db";
 import { startTestServer, type TestServer } from "@honestonions/db/testing";
-import { DRAFT_FORMAT, Product, Version, versionId } from "@honestonions/recipe-schema";
+import { FORMAT, Product, Version, versionId } from "@honestonions/recipe-schema";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { createApp } from "../src/app.ts";
 import { createAuth, createInvite } from "../src/auth.ts";
@@ -23,7 +23,7 @@ afterAll(async () => {
 
 const recipe = (id: string, nodes: unknown[], from: string, lock: Record<string, string> = {}): Version =>
   Version.parse({
-    format: DRAFT_FORMAT,
+    format: FORMAT,
     implementation: {
       id,
       name: id,

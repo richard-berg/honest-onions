@@ -1,7 +1,7 @@
 // A schema.org Recipe (ADR-006: JSON-LD first) to an L0 bundle: unparsed ingredient lines, a chain of
 // generic steps, and private-source provenance. Template-only: the caller names the source and its date.
 import {
-  DRAFT_FORMAT,
+  FORMAT,
   formatQuantity,
   rat,
   type Bundle,
@@ -212,7 +212,7 @@ export function fromSchemaOrg(jsonld: unknown, source: SchemaOrgSource): Bundle 
     outputs: { out: { from: `step-${steps.length}` } },
   };
   return {
-    format: DRAFT_FORMAT,
+    format: FORMAT,
     products: [{ id: slug, name }],
     sources: [sourceOf(recipe, source, sourceId, name)],
     implementations: [implementation],

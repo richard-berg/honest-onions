@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { DRAFT_FORMAT, Ref, Version, canonicalVersion, implementationId, versionId } from "../src/index.ts";
+import { FORMAT, Ref, Version, canonicalVersion, implementationId, versionId } from "../src/index.ts";
 
 const A = `sha-256:${"a".repeat(64)}`;
 const B = `sha-256:${"b".repeat(64)}`;
 
 const version = (extra: Record<string, unknown> = {}) =>
   Version.parse({
-    format: DRAFT_FORMAT,
+    format: FORMAT,
     implementation: { id: "t", params: {}, produces: [{ port: "out", product: "p" }], nodes: [], outputs: {} },
     parents: [],
     lock: {},
@@ -17,7 +17,7 @@ const version = (extra: Record<string, unknown> = {}) =>
 describe("Version", () => {
   it("hashes the JCS text of its canonical form", () => {
     const text =
-      `{"format":"recipe-graph/0-draft","implementation":{"id":"t","nodes":[],"outputs":{},"params":{},` +
+      `{"format":"recipe-graph/0.1","implementation":{"id":"t","nodes":[],"outputs":{},"params":{},` +
       `"produces":[{"port":"out","product":"p"}]},"lock":{},"parents":[]}`;
     expect(versionId(version())).toBe(`sha-256:${createHash("sha256").update(text).digest("hex")}`);
   });

@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
-  DRAFT_FORMAT,
+  FORMAT,
   Implementation,
   Product,
   Version,
@@ -47,7 +47,7 @@ function canonicalText(kind: z.infer<typeof base.kind>, input: string): string {
     case "value":
       return canonicalJson(value);
     case "implementation":
-      return canonicalJson({ format: DRAFT_FORMAT, implementation: canonicalForm(Implementation.parse(value)) });
+      return canonicalJson({ format: FORMAT, implementation: canonicalForm(Implementation.parse(value)) });
     case "product":
       return canonicalJson(canonicalProduct(Product.parse(value)));
     case "version":

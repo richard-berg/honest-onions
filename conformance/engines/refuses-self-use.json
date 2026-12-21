@@ -4,7 +4,7 @@
   "implementation": "soup",
   "bundles": [
     {
-      "format": "recipe-graph/0-draft",
+      "format": "recipe-graph/0.1",
       "products": [
         {
           "id": "stock",
