@@ -180,6 +180,8 @@ erDiagram
     - at a fraction ("halfway through");
     - repeating ("add water every 2 min").
   - This models mid-op additions without splitting the op into fragments. The carbonara's garlic, added for the last ~30 s of browning, is one (`{ "before": "end", "for": "~30 s" }`; operator 2026-10-31, #2).
+  - **Notation** (operator, 2026-11-27; *Settled by use* 2026-12-21, #135): a data edge's `interject` is exactly one of `{ "before": "end", "for": <duration> }`, `{ "at": <duration or %> }`, or `{ "every": <duration> }`, each with an optional `cost` (time per addition, default 15 s). `at` counts from the op's start; a `%` is a share of its duration, as in edge fractions. `every` adds at start + k·every for k = 1 … ⌊duration ÷ every⌋, the edge's amount split evenly among them.
+  - **Scheduling:** each addition is an active slice of the cook (on an op that is already active, no extra load), listed on the op's task. The added food has to be ready at its first point, not at the op's start, so the step that makes it may overlap the op it enters. Points are measured on the duration the Scheduler picks; "before end" follows a step that stretches. Actions with no ingredient ("rotate the sheet halfway") are polling, not interjections.
 
 ## Quantities, units, and scaling
 - **Quantity expressions** are relative to the recipe params. They support:

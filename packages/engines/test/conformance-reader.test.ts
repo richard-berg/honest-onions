@@ -41,6 +41,8 @@ const REASONS: Readonly<Record<string, RegExp>> = {
   "lock-wrong-recipe": /locked to a Version of/,
   "lock-pin-mismatch": /isn't the pinned/,
   "duplicate-parent": /duplicate parent/,
+  "interject-shape": /interject/,
+  "interject-time": /interject at .* is past/,
 };
 
 /** Everything our Reader has against the case's document: schema errors, or else its issues. */

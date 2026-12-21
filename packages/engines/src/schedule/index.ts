@@ -15,6 +15,9 @@
  * - a control edge pins an op to another's start (start-when, plus its `offset`) or end (finish-together);
  *   data edges win, and a pin the timeline can't meet is placed as close as they allow and reported;
  * - the root's outputs are ready by T, within their own storage;
+ * - an interjected input (#135) is ready by its point in the running op, not by the op's start; each addition is a
+ *   slice of the whole cook (15 s unless it says), adding nothing to an op that already takes it. Points are measured on
+ *   the op's typical duration, except "before end", which follows the step when it stretches;
  * - stateful equipment (#26; a type with a `preheat` default: the oven) is tracked per item. An op's
  *   state on it is its `effects`, else its `settings`, else the one its recipe's preheats set (else
  *   "on"); ops sharing an item at once need the same state and fit its `holds` (racks). An op with
@@ -44,6 +47,7 @@
  */
 import {
   type Implementation,
+  type Interjection,
   type Quantity,
   type StorageEntry,
   parsePer,
@@ -123,6 +127,17 @@ export interface Task {
   readonly imputedKeep?: number;
   /** When the cook checks an intermittent step, in seconds relative to serving, ascending: spread evenly inside it, then moved later where two checks would collide. */
   readonly polls?: readonly number[];
+  /** When food enters the running step, in time order; `from` is the expanded path it comes from. */
+  readonly additions?: readonly Addition[];
+}
+
+/** @experimental */
+export interface Addition {
+  readonly from: string;
+  /** Seconds relative to serving. */
+  readonly at: number;
+  /** The cook's seconds. */
+  readonly cost: number;
 }
 
 /** @experimental */
@@ -156,6 +171,7 @@ export interface Progress {
 const GRID = 300;
 const WINDOW = 1200;
 const CEILING = 0.7;
+const ADDITION_COST = 15;
 const RELAXED_STEP = 60;
 const RELAXED_REACH = 12 * 3600;
 
@@ -171,6 +187,14 @@ interface Edge {
   readonly max: number | undefined;
   /** The limit is imputed: no storage max was written for it. */
   readonly imputed?: boolean;
+  /** The food enters the consumer only while it runs, at these points; undefined when it is needed at the start. */
+  readonly enters?: readonly Enter[];
+}
+
+/** One input that interjects into an op. */
+interface Enter {
+  readonly from: string;
+  readonly interject: Interjection;
 }
 
 /** A storage limit in seconds, and whether it was imputed (no max written) rather than authored. */
@@ -238,6 +262,8 @@ interface Op {
   heat: readonly HeatNeed[];
   /** Safe to leave while the cook is away (see `leaveSafe()`). */
   readonly safe: boolean;
+  /** The inputs that interject into this op. */
+  readonly enters: readonly Enter[];
   readonly preds: Edge[];
   readonly succs: Edge[];
   control: Control[];
@@ -253,6 +279,76 @@ interface Placed {
   readonly needs: readonly Need[];
   readonly heat: readonly Heat[];
   readonly inferred?: { readonly range: Task["range"] };
+  /** An addition to another task: a slice of the cook inside it. */
+  readonly addition?: { readonly to: string; readonly from: string; readonly at: number; readonly cost: number };
+}
+
+/** Whether an expanded edge interjects. */
+const interjects = <E extends { readonly interject?: Interjection | undefined }>(
+  e: E,
+): e is E & { readonly interject: Interjection } => e.interject !== undefined;
+
+/** Seconds after an op's start at which the input enters, when the op takes `actual` seconds (`typical` as planned). */
+function pointsOf(interject: Interjection, typical: number, actual: number): number[] {
+  const clamp = (s: number) => Math.min(actual, Math.max(0, Math.round(s)));
+  if ("for" in interject) return [clamp(actual - seconds(interject.for))];
+  if ("every" in interject) {
+    const every = seconds(interject.every);
+    if (every <= 0) return [];
+    return Array.from({ length: Math.floor(typical / every) }, (_, i) => clamp((i + 1) * every));
+  }
+  const terms = parseQuantity(interject.at).terms;
+  const share = terms.every((t) => t.unit === "%");
+  const [term] = terms;
+  if (share && term) return [clamp((typical * (num(term.lo) + num(term.hi ?? term.lo))) / 200)];
+  return [clamp(seconds(interject.at))];
+}
+
+/** When an edge's food is first and last needed, in seconds after the consumer starts: both 0 unless it interjects. */
+function lagOf(edge: Edge, consumer: Op, actual: number): { readonly first: number; readonly last: number } {
+  const points = (edge.enters ?? []).flatMap((e) => pointsOf(e.interject, consumer.dur, actual));
+  return points.length ? { first: Math.min(...points), last: Math.max(...points) } : { first: 0, last: 0 };
+}
+
+/** An op's additions when it runs from `start` to `end`, as slices of the cook that fill what the op leaves free. */
+function additionsOf(op: Op, start: number, end: number): Placed[] {
+  return op.enters
+    .flatMap((e) =>
+      pointsOf(e.interject, op.dur, end - start).map((point) => {
+        const cost = e.interject.cost === undefined ? ADDITION_COST : seconds(e.interject.cost);
+        return { from: e.from, point, cost };
+      }),
+    )
+    .sort((a, b) => a.point - b.point || cmpStr(a.from, b.from))
+    .map(({ from, point, cost }, i): Placed => {
+      // An addition due at the very end still happens inside the step.
+      const at = Math.max(start, Math.min(start + point, end - cost));
+      return {
+        path: `${op.x.path}+${i + 1}`,
+        start: at,
+        end: at + cost,
+        load: 100 - op.load,
+        needs: [],
+        heat: [],
+        addition: { to: op.x.path, from, at, cost },
+      };
+    });
+}
+
+/** Problems with where an op's inputs interject: no additions at all, or a point past the step's duration. */
+function additionIssues(path: string, dur: number, enters: readonly Enter[]): string[] {
+  return enters.flatMap(({ from, interject }) => {
+    if ("every" in interject && !pointsOf(interject, dur, dur).length)
+      return [`${path}: ${from} is added every ${interject.every}, which never comes in a ${fmt(dur)} step`];
+    const late =
+      "for" in interject
+        ? seconds(interject.for) > dur
+        : "at" in interject &&
+          parseQuantity(interject.at).terms.every((t) => t.unit !== "%") &&
+          seconds(interject.at) > dur;
+    const when = "for" in interject ? `for the last ${interject.for}` : "at" in interject ? `at ${interject.at}` : "";
+    return late ? [`${path}: ${from} is added ${when}, past the step's ${fmt(dur)}`] : [];
+  });
 }
 
 /** @experimental */
@@ -280,6 +376,7 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
   issues.push(...validate(ops, placed, forced, stateful, windows));
   const windowStart = windows[0]?.[0];
   const loaded = placed.filter((p) => p.load > 0 && p.end > p.start);
+  const added = additionsByTask(placed);
   if (windowStart !== undefined && loaded.length) {
     const first = Math.min(...loaded.map((p) => p.start));
     if (first < windowStart)
@@ -289,6 +386,7 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
   }
   const polls = pollTimes(placed, ops);
   const tasks = placed
+    .filter((p) => !p.addition)
     .map((p): Task => {
       const range = p.inferred?.range ?? rangeOf(ops.get(p.path)!.range);
       const heat = p.heat.map((h) => [resourceOf(h, stateful), h.state] as const);
@@ -296,7 +394,7 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
         ...(p.load > 0 ? ["cook"] : []),
         ...new Set([...p.needs.map((n) => n.lane), ...heat.map(([r]) => r)]),
       ];
-      const keep = p.inferred ? undefined : imputedKeep(ops.get(p.path)!, placed);
+      const keep = p.inferred ? undefined : imputedKeep(must(ops, p.path), ops, placed);
       const checks = polls.get(p.path);
       return {
         node: p.path,
@@ -309,6 +407,7 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
         ...(p.inferred ? { inferred: true as const } : {}),
         ...(keep !== undefined ? { imputedKeep: keep } : {}),
         ...(checks !== undefined ? { polls: checks } : {}),
+        ...(added.has(p.path) ? { additions: must(added, p.path) } : {}),
       };
     })
     .sort((a, b) => a.start - b.start || a.end - b.end || cmpStr(a.node, b.node));
@@ -321,13 +420,28 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
   };
 }
 
+/** Each task's additions, in time order, from the placed slices. */
+function additionsByTask(placed: readonly Placed[]): Map<string, Addition[]> {
+  const out = new Map<string, Addition[]>();
+  for (const p of [...placed].sort((a, b) => a.start - b.start || cmpStr(a.path, b.path))) {
+    if (!p.addition) continue;
+    const { to, from, at, cost } = p.addition;
+    out.set(to, [...(out.get(to) ?? []), { from, at, cost }]);
+  }
+  return out;
+}
+
 /** The op's imputed storage limit, where its output waits at least half of it (for a consumer, or for serving): where the guess matters. */
-function imputedKeep(op: Op, placed: readonly Placed[]): number | undefined {
+function imputedKeep(op: Op, ops: Map<string, Op>, placed: readonly Placed[]): number | undefined {
   const at = new Map(placed.map((p) => [p.path, p]));
   const end = at.get(op.x.path)!.end;
+  const waitFor = (s: Edge) => {
+    const c = must(at, s.op);
+    return c.start + lagOf(s, must(ops, s.op), c.end - c.start).last - end;
+  };
   const matters = (wait: number, max: number) => wait > 0 && wait >= max / 2;
   const keeps = [
-    ...op.succs.filter((s) => s.imputed && matters(at.get(s.op)!.start - end, s.max!)).map((s) => s.max!),
+    ...op.succs.filter((s) => s.imputed && matters(waitFor(s), s.max!)).map((s) => s.max!),
     ...(op.deadline?.imputed && matters(-end, op.deadline.max!) ? [op.deadline.max!] : []),
   ];
   return keeps.length ? Math.min(...keeps) : undefined;
@@ -452,7 +566,9 @@ function pollTimes(placed: readonly Placed[], ops: Map<string, Op>): Map<string,
       }));
     })
     .sort((a, b) => a.at - b.at || cmpStr(a.path, b.path));
-  const taken: { readonly start: number; readonly end: number }[] = [];
+  const taken: { readonly start: number; readonly end: number }[] = placed
+    .filter((p) => p.addition)
+    .map((p) => ({ start: p.start, end: p.end }));
   const times = new Map<string, number[]>();
   for (const c of checks) {
     let at = c.at;
@@ -509,6 +625,7 @@ function buildOps(
       needs,
       heat: [],
       safe: leaveSafe(x, needs, heat, opts),
+      enters: x.inputs.flatMap((e) => (e.interject ? [{ from: nodeOfRef(e.from), interject: e.interject }] : [])),
       preds: [],
       succs: [],
       control: [],
@@ -534,10 +651,22 @@ function buildOps(
       : limitOf(storageFor(op.x, lib));
   };
   for (const op of ops.values()) {
+    issues.push(...additionIssues(op.x.path, op.dur, op.enters));
     for (const p of new Set(sourcesOf(op.x).flatMap((f) => opPreds(f)))) {
       if (p === op.x.path) continue;
       const l = limit(p);
-      const edge = (to: string): Edge => ({ op: to, max: l.max, ...(l.imputed ? { imputed: true } : {}) });
+      // The food is needed only when it enters if every way the step draws on this producer interjects.
+      const drawn = op.x.inputs.filter((e) => opPreds(nodeOfRef(e.from)).includes(p));
+      const enters =
+        drawn.length && drawn.every(interjects) && !op.x.after.some((a) => opPreds(a).includes(p))
+          ? drawn.filter(interjects).map((e) => ({ from: nodeOfRef(e.from), interject: e.interject }))
+          : undefined;
+      const edge = (to: string): Edge => ({
+        op: to,
+        max: l.max,
+        ...(l.imputed ? { imputed: true } : {}),
+        ...(enters ? { enters } : {}),
+      });
       op.preds.push(edge(p));
       ops.get(p)!.succs.push(edge(op.x.path));
     }
@@ -851,7 +980,12 @@ function buildGroups(ops: Map<string, Op>, forced: Map<string, number>): Group[]
         .sort(cmpStr)[0]!;
       const op = ops.get(next)!;
       const upper =
-        Math.min(0, ...op.succs.filter((s) => members.has(s.op)).map((s) => local.get(s.op)!.start)) - op.dur;
+        Math.min(
+          0,
+          ...op.succs
+            .filter((s) => members.has(s.op))
+            .map((s) => must(local, s.op).start + lagOf(s, must(ops, s.op), must(ops, s.op).dur).first),
+        ) - op.dur;
       const placed = [...local.values()];
       const start = [upper, ...placed.map((x) => x.start - op.dur)]
         .filter((c) => c <= upper)
@@ -862,7 +996,11 @@ function buildGroups(ops: Map<string, Op>, forced: Map<string, number>): Group[]
     const top = Math.max(...[...local.values()].map((x) => x.end));
     for (const [p, x] of local)
       for (const s of ops.get(p)!.succs)
-        if (local.has(s.op)) forced.set(`${p}→${s.op}`, local.get(s.op)!.start - x.end);
+        if (local.has(s.op))
+          forced.set(
+            `${p}→${s.op}`,
+            must(local, s.op).start + lagOf(s, must(ops, s.op), must(ops, s.op).dur).last - x.end,
+          );
     for (const p of members) seen.add(p);
     groups.push({
       offsets: new Map([...local].map(([p, x]) => [p, x.start - top])),
@@ -940,13 +1078,13 @@ function place(
       if (op.deadline?.max !== undefined) lower = Math.max(lower, -op.deadline.max - off - op.dur);
       for (const s of op.succs) {
         if (groupOf.get(s.op) === g) continue;
-        const cs = placed.get(s.op)!.start;
-        upper = Math.min(upper, cs - off - op.dur);
-        if (s.max !== undefined) lower = Math.max(lower, cs - s.max - off - op.dur);
+        const c = must(placed, s.op);
+        const lag = lagOf(s, must(ops, s.op), c.end - c.start);
+        upper = Math.min(upper, c.start + lag.first - off - op.dur);
+        if (s.max !== undefined) lower = Math.max(lower, c.start + lag.last - s.max - off - op.dur);
       }
     }
     const all = [...placed.values()];
-    const starts = new Map(all.map((x) => [x.path, x.start] as const));
     /** The group's members placed at `anchor`, each as long as its windows allow, each stateful need bound to the first item that takes it; undefined if anything doesn't fit. */
     const tryAt = (anchor: number): Placed[] | undefined => {
       const out: Placed[] = [];
@@ -956,12 +1094,23 @@ function place(
         if (dur === undefined) return undefined;
         const end = start + dur;
         // A step stretched to reach a window still has to finish before what draws on it.
-        if (dur !== op.dur && op.succs.some((s) => (starts.get(s.op) ?? Infinity) < end)) return undefined;
+        const drawsAt = (s: Edge) => {
+          const c = placed.get(s.op);
+          return c ? c.start + lagOf(s, must(ops, s.op), c.end - c.start).first : Infinity;
+        };
+        if (dur !== op.dur && op.succs.some((s) => drawsAt(s) < end)) return undefined;
         const ctx = [...all, ...out];
         if (!free(ctx, start, end, op)) return undefined;
         const heat = bindHeat(ctx, { path: op.x.path, start, end }, op.heat, stateful);
         if (!heat) return undefined;
-        out.push({ path: op.x.path, start, end, load: op.load, needs: op.needs, heat });
+        const own = { path: op.x.path, start, end, load: op.load, needs: op.needs, heat };
+        out.push(own);
+        for (const slice of additionsOf(op, start, end)) {
+          // The cook has to be there for it, even in a step that could be left.
+          if (slice.load > 0 && windows.length && !inside(windows, slice.start, slice.end)) return undefined;
+          if (!free([...all, ...out], slice.start, slice.end, slice)) return undefined;
+          out.push(slice);
+        }
       }
       return out;
     };
@@ -993,7 +1142,7 @@ function place(
     let fit: Placed[] | undefined = pinnedFit;
     if (!fit) for (const c of candidates) if ((fit = tryAt(c))) break;
     if (!fit) {
-      fit = members.map(({ op, off }) => ({
+      const forcedFit = members.map(({ op, off }) => ({
         path: op.x.path,
         start: first + off,
         end: first + off + op.dur,
@@ -1008,6 +1157,7 @@ function place(
           lead: h.lead,
         })),
       }));
+      fit = [...forcedFit, ...members.flatMap(({ op, off }) => additionsOf(op, first + off, first + off + op.dur))];
     }
     if (pinnedFit === undefined && mode === "relaxed" && members.some((m) => m.op.load > 0)) {
       const steps = Array.from({ length: RELAXED_REACH / RELAXED_STEP + 1 }, (_, i) => upper - i * RELAXED_STEP);
@@ -1017,7 +1167,10 @@ function place(
         .sort((a, b) => b - a)) {
         const calm = headroom(
           all,
-          members.map(({ op, off }) => ({ start: c + off, end: c + off + op.dur, load: op.load })),
+          members.flatMap(({ op, off }) => [
+            { start: c + off, end: c + off + op.dur, load: op.load },
+            ...additionsOf(op, c + off, c + off + op.dur),
+          ]),
         )
           ? tryAt(c)
           : undefined;
@@ -1060,7 +1213,8 @@ function heads(ops: Map<string, Op>): Map<string, number> {
     const known = memo.get(p);
     if (known !== undefined) return known;
     memo.set(p, 0);
-    const v = Math.max(0, ...ops.get(p)!.preds.map((q) => visit(q.op) + ops.get(q.op)!.dur));
+    const me = must(ops, p);
+    const v = Math.max(0, ...me.preds.map((q) => visit(q.op) + must(ops, q.op).dur - lagOf(q, me, me.dur).first));
     memo.set(p, v);
     return v;
   };
@@ -1239,7 +1393,10 @@ function measure(ops: Map<string, Op>, placed: readonly Placed[]): Goals {
   let F = 0;
   for (const op of ops.values()) {
     const me = at.get(op.x.path)!;
-    for (const s of op.succs) if (s.max) F += (at.get(s.op)!.start - me.end) / s.max;
+    for (const s of op.succs) {
+      const c = must(at, s.op);
+      if (s.max) F += (c.start + lagOf(s, must(ops, s.op), c.end - c.start).last - me.end) / s.max;
+    }
     if (op.deadline?.max) F += -me.end / op.deadline.max;
   }
   const loaded = placed.filter((p) => p.load > 0 && p.end > p.start);
@@ -1285,9 +1442,12 @@ function validate(
       }
     }
     for (const s of op.succs) {
-      const wait = at.get(s.op)!.start - me.end;
+      const c = must(at, s.op);
+      const lag = lagOf(s, must(ops, s.op), c.end - c.start);
+      const wait = c.start + lag.last - me.end;
       const allowed = s.max === undefined ? undefined : Math.max(s.max, forced.get(`${op.x.path}→${s.op}`) ?? 0);
-      if (wait < 0) out.push(`${s.op} starts before ${op.x.path} ends`);
+      if (c.start + lag.first < me.end)
+        out.push(s.enters ? `${s.op} needs ${op.x.path} before it ends` : `${s.op} starts before ${op.x.path} ends`);
       else if (allowed !== undefined && wait > allowed)
         out.push(
           `${op.x.path}: waits ${fmt(wait)} for ${s.op}, but keeps ${fmt(s.max!)}${s.imputed ? IMPUTED_NOTE : ""}`,
@@ -1424,7 +1584,7 @@ export function validateTimeline(
 /** A timeline's tasks as the scheduler's `Placed`, with each stateful need bound as the task's resources say. */
 function placedOf(ops: Map<string, Op>, timeline: Timeline, stateful: StatefulLanes): Placed[] {
   const holdsOf = (lane: string, item: number) => stateful.get(lane)?.items[item] ?? 1;
-  return timeline.tasks.map((t): Placed => {
+  return timeline.tasks.flatMap((t): Placed[] => {
     const op = ops.get(t.node);
     // An inferred preheat sets each stateful resource it names, with the item to itself.
     const heat: Heat[] = t.inferred
@@ -1445,7 +1605,8 @@ function placedOf(ops: Map<string, Op>, timeline: Timeline, stateful: StatefulLa
             lead: h.lead,
           };
         });
-    return { path: t.node, start: t.start, end: t.end, load: t.load, needs: op?.needs ?? [], heat };
+    const own = { path: t.node, start: t.start, end: t.end, load: t.load, needs: op?.needs ?? [], heat };
+    return [own, ...(op ? additionsOf(op, t.start, t.end) : [])];
   });
 }
 
@@ -1478,7 +1639,10 @@ export function replan(
   const placed = new Map<string, Placed>();
   const fix = (node: string, start: number, end: number) => {
     const shape = shapes.get(node);
-    if (shape !== undefined) placed.set(node, { ...shape, start, end });
+    if (shape === undefined) return;
+    placed.set(node, { ...shape, start, end });
+    const op = ops.get(node);
+    for (const slice of op ? additionsOf(op, start, end) : []) placed.set(slice.path, slice);
   };
   for (const d of progress.done) fix(d.node, d.start, d.end);
   for (const r of progress.running) {
@@ -1501,17 +1665,26 @@ export function replan(
       t.start,
       ...waitsFor(t.node).flatMap((d) => {
         const at = placed.get(d);
-        return at === undefined ? [] : [at.end];
+        const op = ops.get(t.node);
+        const edge = op?.preds.find((e) => e.op === d);
+        // A preheat has no edge: it is needed at the start.
+        const first = op && edge ? lagOf(edge, op, dur).first : 0;
+        return at === undefined ? [] : [at.end - first];
       }),
     );
-    const start = firstFree([...placed.values()], after, dur, shape);
-    placed.set(t.node, { ...shape, start, end: start + dur });
+    const op = ops.get(t.node);
+    const start = firstFree([...placed.values()], after, dur, shape, op);
+    fix(t.node, start, start + dur);
     pending.splice(pending.indexOf(t), 1);
   }
-  const all = timeline.tasks.flatMap((t) => {
-    const p = placed.get(t.node);
-    return p === undefined ? [] : [p];
-  });
+  const all = [
+    ...timeline.tasks.flatMap((t) => {
+      const p = placed.get(t.node);
+      return p === undefined ? [] : [p];
+    }),
+    ...[...placed.values()].filter((p) => p.addition),
+  ];
+  const added = additionsByTask(all);
   const ends = new Map(all.map((p) => [p.path, p.end] as const));
   const issues = validate(ops, all, forced, stateful, windowsOf(opts.available)).map((issue) => {
     const late = /^(.*): ends after serving$/.exec(issue);
@@ -1526,7 +1699,16 @@ export function replan(
       // A check stays the same distance from the step's start.
       const moved = p.start - t.start;
       const polls = t.polls === undefined ? undefined : t.polls.map((at) => at + moved);
-      return [{ ...t, start: p.start, end: p.end, ...(polls !== undefined ? { polls } : {}) }];
+      const additions = added.get(p.path);
+      return [
+        {
+          ...t,
+          start: p.start,
+          end: p.end,
+          ...(polls !== undefined ? { polls } : {}),
+          ...(additions !== undefined ? { additions } : {}),
+        },
+      ];
     })
     .sort((a, b) => a.start - b.start || a.end - b.end || cmpStr(a.node, b.node));
   return {
@@ -1558,24 +1740,34 @@ function heatedBy(timeline: Timeline): Map<string, string[]> {
   return out;
 }
 
-/** The first time at or after `from` where the cook and the equipment have room for the whole task. */
+/** The first time at or after `from` where the cook and the equipment have room for the whole task and its additions. */
 function firstFree(
   placed: readonly Placed[],
   from: number,
   dur: number,
-  op: { readonly load: number; readonly needs: readonly Need[] },
+  shape: { readonly load: number; readonly needs: readonly Need[] },
+  op: Op | undefined,
 ): number {
   let start = from;
   for (;;) {
-    const end = start + dur;
-    if (end <= start || free(placed, start, end, op)) return start;
-    const over = placed.filter((x) => x.start < end && x.end > start);
+    const own = { path: "", load: shape.load, needs: shape.needs, heat: [], start, end: start + dur };
+    const spans = [own, ...(op ? additionsOf(op, start, start + dur) : [])];
+    const blocked = spans.find((s, i) => s.end > s.start && !free(i ? [...placed, own] : placed, s.start, s.end, s));
+    if (!blocked) return start;
+    const over = placed.filter((x) => x.start < blocked.end && x.end > blocked.start);
     if (!over.length) return start;
-    start = Math.max(...over.map((x) => x.end));
+    start += Math.max(...over.map((x) => x.end)) - blocked.start;
   }
 }
 
 // ---- helpers ----
+
+/** The entry at `key`, which the caller knows is there: a missing one is a bug. */
+function must<T>(map: ReadonlyMap<string, T>, key: string): T {
+  const value = map.get(key);
+  if (value === undefined) throw new Error(`schedule: no entry for ${key}`);
+  return value;
+}
 
 const num = (r: { readonly n: bigint; readonly d: bigint }) => Number(r.n) / Number(r.d);
 const cmpStr = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);

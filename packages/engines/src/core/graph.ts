@@ -1,6 +1,7 @@
 import {
   type Implementation,
   type InItem,
+  type Interjection,
   type MeasureKey,
   type Node,
   type OpNode,
@@ -8,6 +9,7 @@ import {
   measureKey,
   parseQuantity,
   parseRate,
+  termToBase,
 } from "@honestonions/recipe-schema";
 
 type Time = NonNullable<OpNode["time"]>;
@@ -43,6 +45,49 @@ export function storageAttentionIssues(storage: readonly StorageEntry[] | undefi
       attentionIssues(s[k]?.time).map((m) => `storage ${s.condition ?? "as made"} ${k}: ${m}`),
     ),
   );
+}
+
+/**
+ * What is wrong with an edge's interjection into `op`: a time that isn't a duration, a percentage outside (0, 100],
+ * or an `at` past the longest the op takes (when it has one plain, bounded duration).
+ * @experimental
+ */
+export function interjectionIssues(interject: Interjection, op: OpNode): string[] {
+  const issues: string[] = [];
+  const is = (q: string, key: MeasureKey) => parseQuantity(q).terms.every((t) => measureKey(t) === key);
+  const duration = (name: string, q: string | undefined) => {
+    if (q !== undefined && !is(q, "time")) issues.push(`interject ${name} ${q} is not a duration`);
+  };
+  duration("cost", interject.cost);
+  if ("for" in interject) duration("for", interject.for);
+  if ("every" in interject) duration("every", interject.every);
+  if (!("at" in interject)) return issues;
+  const { at } = interject;
+  const terms = parseQuantity(at).terms;
+  if (terms.every((t) => t.unit === "%")) {
+    const inRange = terms.every((t) => {
+      const hi = t.hi ?? t.lo;
+      return t.lo.n > 0n && hi.n <= 100n * hi.d;
+    });
+    if (!inRange) issues.push(`interject at ${at} is outside (0, 100] %`);
+    return issues;
+  }
+  duration("at", at);
+  const whole = op.time?.duration;
+  if (issues.length || typeof whole !== "string" || !is(whole, "time")) return issues;
+  if (parseQuantity(whole).terms.some((t) => t.bound === ">=")) return issues;
+  const longest = secondsOf(whole, "hi");
+  if (secondsOf(at, "lo") > longest) issues.push(`interject at ${at} is past the step's ${whole}`);
+  return issues;
+}
+
+/** A duration's lowest or highest total, in the base time unit. */
+function secondsOf(q: string, end: "lo" | "hi"): number {
+  return parseQuantity(q).terms.reduce((sum, t) => {
+    const b = termToBase(t);
+    const v = b && (end === "lo" ? b.lo : (b.hi ?? b.lo));
+    return v ? sum + Number(v.n) / Number(v.d) : sum;
+  }, 0);
 }
 
 /** @experimental */
@@ -94,7 +139,14 @@ export function graphIssues(impl: Implementation): string[] {
   for (const n of nodes) {
     if (n.kind === "input" || n.kind === "use") rateOk(n, n.qty);
     if (n.kind === "choice") for (const o of Object.values(n.options)) rateOk(n, o.qty);
-    if ("in" in n) for (const i of n.in ?? []) if (typeof i !== "string") rateOk(n, i.qty);
+    if ("in" in n)
+      for (const i of n.in ?? []) {
+        if (typeof i === "string") continue;
+        rateOk(n, i.qty);
+        if (i.interject === undefined) continue;
+        if (n.kind !== "op") at(n, "only an op's input can interject");
+        else for (const m of interjectionIssues(i.interject, n)) at(n, m);
+      }
     if (n.kind === "use" || n.kind === "choice") {
       const binds =
         n.kind === "use" ? [n.bind] : Object.values(n.options).map((o) => ("bind" in o ? o.bind : undefined));

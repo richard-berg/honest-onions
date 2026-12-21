@@ -41,6 +41,10 @@ export function renderTimeline(tl: Timeline, exp: Expansion, serveBy: number): s
     L.push(
       `  ${clock(t.start, serveBy).padEnd(5)}–${clock(t.end, serveBy).padEnd(5)}  ${fmt(t.end - t.start).padStart(12)}  ${who.padEnd(8)} ${label(t)}  [${lanesOf(t).join(", ")}]${keep}`,
     );
+    for (const a of t.additions ?? [])
+      L.push(
+        `  ${clock(a.at, serveBy).padEnd(5)}          ${"".padStart(12)}  ${"cook".padEnd(8)} add ${a.from} to ${t.node}`,
+      );
   }
   const lanes = [...new Set(tl.tasks.flatMap((t) => t.resources))];
   L.push("", "lanes:");

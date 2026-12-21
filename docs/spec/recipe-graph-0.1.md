@@ -38,7 +38,7 @@ A Bundle is `{ format, products?, implementations, sources?, fixture?, expect? }
 
 `format` MUST match `recipe-graph/<major>` with an optional `-draft` suffix (`^recipe-graph/\d+(-draft)?$`). A Reader SHOULD reject a format whose major version it doesn't know.
 
-Unless a section says an object is **open**, a Reader MUST reject a member that this document doesn't define for it. The open objects are provenance, `endpoint`, `yield`, `loss`, `interject`, the values of an op's `out`, and an equipment slot.
+Unless a section says an object is **open**, a Reader MUST reject a member that this document doesn't define for it. The open objects are provenance, `endpoint`, `yield`, `loss`, the values of an op's `out`, and an equipment slot.
 
 ## 3. JSON
 
@@ -183,7 +183,15 @@ Edges are written on the consumer, in `in`. Each item is a port ref, or `{ from,
 - A source taken whole (no `qty`) SHOULD NOT also be drawn elsewhere, and a source drawn in measured parts SHOULD have at most one `remainder` consumer. Breaking either is an authoring error for a linter, not grounds to reject the document.
 - A parent draws a second output of one sub-recipe as `<use>.<port>`; it SHOULD NOT add a second `use`, which would make the recipe twice.
 
-`interject` says the food enters an op that is already running, without splitting the op: for example `{ "before": "end", "for": "~30 s" }`. Its shape is open in this draft.
+`interject` says the food enters an op that is already running, without splitting the op. Only an op's input MAY have it, and it MUST be exactly one of:
+
+- `{ "before": "end", "for": <duration> }`: for the last stretch of the op;
+- `{ "at": <duration or %> }`: that long after the op starts, or that share of its duration;
+- `{ "every": <duration> }`: repeatedly, at that interval from the op's start while it lasts, the edge's amount split evenly among the additions.
+
+Each MAY add `cost`, the cook's time per addition (a Scheduler assumes 15 s). A Reader MUST reject a `for`, `every`, or `cost` that isn't a duration, an `at` that is neither a duration nor a percentage in (0, 100], and an `at` past the longest the op takes, where the op has one bounded duration.
+
+The food has to be ready by the point where it first enters, not when the op starts.
 
 ### 6.4 Control edges
 
@@ -392,4 +400,4 @@ These block the `0.1` tag and are *Proposed*:
 
 1. `meta.created` MUST be spelled with whole seconds and `Z` (`2026-12-20T10:00:00Z`), so that one instant has one id. Readers don't enforce this yet.
 2. A use's `state` may list several accepted values, but which one an Engine makes isn't defined.
-3. The shape of `interject`, `endpoint`, `yield`, `loss`, and equipment slots is open.
+3. The shape of `endpoint`, `yield`, `loss`, and equipment slots is open.
