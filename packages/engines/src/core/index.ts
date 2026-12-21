@@ -8,5 +8,6 @@ export * from "./equipment.ts";
 export * from "./order.ts";
 export * from "./version.ts";
 export * from "./diff.ts";
+export * from "./merge.ts";
 export * from "./storage.ts";
 export * from "./interface-diff.ts";
