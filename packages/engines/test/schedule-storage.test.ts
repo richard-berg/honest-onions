@@ -139,3 +139,26 @@ describe("schedule: a condition's written enter and exit steps must fit in the w
     expect(make(plan([{ max: "1 h" }, frozen], 3 * 24 * H)).stored).toBe("freezer");
   });
 });
+
+describe("schedule: a stored output's enter and exit steps are tasks (#372)", () => {
+  const steps = {
+    condition: "fridge",
+    max: "3 d",
+    enter: { technique: "chill", text: "cool, then refrigerate", time: { attention: "passive", duration: "1 h" } },
+    exit: { technique: "thaw", text: "let it come up", time: { attention: "active", duration: "10 min" } },
+  };
+
+  it("puts the enter step right after the producer and the exit step right before the consumer", () => {
+    const tl = plan([steps], 20 * H);
+    const by = (n: string) => tl.tasks.find((t) => t.node === n)!;
+    const [made, finish] = [by("make"), by("finish")];
+    expect(by("make:enter")).toMatchObject({ start: made.end, end: made.end + H, load: 0, inferred: true });
+    expect(by("make:exit")).toMatchObject({ start: finish.start - 600, end: finish.start, load: 100, inferred: true });
+    expect(by("make:exit").resources).toEqual(["cook"]);
+  });
+
+  it("adds none while the output keeps as made", () => {
+    const tl = plan([steps], 2 * H);
+    expect(tl.tasks.map((t) => t.node)).toEqual(["make", "finish"]);
+  });
+});
