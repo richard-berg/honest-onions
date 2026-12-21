@@ -23,6 +23,7 @@ import {
   Ref,
   displayQuantity,
 } from "@honestonions/recipe-schema";
+import { loadLexicon } from "@honestonions/techniques";
 import { and, eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Context } from "hono";
@@ -42,6 +43,8 @@ const kitchen = resolveEquipment(
   EquipmentSnapshot.parse(readReference("kitchens/typical-us-apartment.json")),
   registry,
 );
+// The Technique lexicon the scheduler takes an intermittent step's polling defaults from.
+const lexicon = loadLexicon();
 
 export const CookModeSchema = z
   .enum(["jit", "relaxed"])
@@ -65,6 +68,9 @@ export const CookTaskSchema = z
       .optional()
       .openapi({ description: "A preheat or temperature change the scheduler added." }),
     imputedKeep: z.number().int().optional(),
+    polls: z.array(z.number().int()).optional().openapi({
+      description: "When the cook checks an intermittent step, in seconds relative to serving, ascending.",
+    }),
   })
   .openapi("CookTask", { description: "One step of a Cook, when it starts and ends, and what it occupies." });
 
@@ -75,6 +81,10 @@ export const CookTimelineSchema = z
     tasks: z.array(CookTaskSchema),
     goals: z.object({ F: z.number(), S: z.number().int(), O: z.number().int() }),
     issues: z.array(z.string()),
+    lexicon: z
+      .string()
+      .optional()
+      .openapi({ description: "The content id of the Technique lexicon the schedule took its defaults from." }),
   })
   .openapi("CookTimeline", { description: "A Cook's timeline: its tasks in time order, its goals, and its issues." });
 
@@ -357,7 +367,9 @@ function timelineOf(stored: z.infer<typeof CookTimelineSchema>): Timeline {
       ...(task.settings === undefined ? {} : { settings: task.settings }),
       ...(task.inferred === undefined ? {} : { inferred: task.inferred }),
       ...(task.imputedKeep === undefined ? {} : { imputedKeep: task.imputedKeep }),
+      ...(task.polls === undefined ? {} : { polls: task.polls }),
     })),
+    ...(stored.lexicon === undefined ? {} : { lexicon: stored.lexicon }),
   };
 }
 
@@ -440,12 +452,13 @@ export function registerCooks(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): voi
       if (!paramFits(impl, name, value)) return invalidField(c, "params");
 
     const expansion = expand(loaded.library, loaded.root, { params, choose });
-    const timeline = schedule(expansion, loaded.library, { mode, equipment: { kitchen, registry } });
+    const timeline = schedule(expansion, loaded.library, { mode, equipment: { kitchen, registry }, lexicon });
     const stored = {
       mode: timeline.mode,
       tasks: timeline.tasks,
       goals: timeline.goals,
       issues: [...loaded.issues, ...expansion.issues, ...kitchen.issues, ...timeline.issues],
+      ...(timeline.lexicon === undefined ? {} : { lexicon: timeline.lexicon }),
     };
 
     const id = await withNamespace(db, householdId, async (tx) => {
@@ -575,6 +588,7 @@ export function registerCooks(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): voi
     const next = replan(expansion, loaded.library, timeline, progressOf(timeline, cook.serveBy, at, events), {
       mode: cook.mode,
       equipment: { kitchen, registry },
+      lexicon,
     });
     const planned = new Map(timeline.tasks.map((task) => [task.node, task]));
     const moved = next.tasks.flatMap((task) => {

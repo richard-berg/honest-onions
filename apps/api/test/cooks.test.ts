@@ -17,6 +17,7 @@ import {
   Version,
   versionId,
 } from "@honestonions/recipe-schema";
+import { loadLexicon } from "@honestonions/techniques";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { createApp } from "../src/app.ts";
@@ -153,7 +154,11 @@ describe("starting a cook", () => {
     const loaded = await loadRecipe(database.db, mine.id, pieId);
     if (loaded === undefined) throw new Error("no recipe");
     const expansion = expand(loaded.library, loaded.root, {});
-    const expected = schedule(expansion, loaded.library, { mode: "jit", equipment: { kitchen, registry } });
+    const expected = schedule(expansion, loaded.library, {
+      mode: "jit",
+      equipment: { kitchen, registry },
+      lexicon: loadLexicon(),
+    });
 
     const id = await start();
     const cook = await cookOf(id);
@@ -182,7 +187,11 @@ describe("starting a cook", () => {
     if (loaded === undefined) throw new Error("no recipe");
     const asked = { params: { pies: "2 {pie}" }, choose: { syrup: "sorghum" } };
     const expansion = expand(loaded.library, loaded.root, asked);
-    const expected = schedule(expansion, loaded.library, { mode: "relaxed", equipment: { kitchen, registry } });
+    const expected = schedule(expansion, loaded.library, {
+      mode: "relaxed",
+      equipment: { kitchen, registry },
+      lexicon: loadLexicon(),
+    });
 
     const cook = await cookOf(await start({ ...asked, mode: "relaxed" }));
     expect(cook).toMatchObject({ ...asked, mode: "relaxed" });
