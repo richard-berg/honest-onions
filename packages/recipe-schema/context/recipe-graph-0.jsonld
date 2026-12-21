@@ -1,0 +1,103 @@
+{
+  "@context": {
+    "@version": 1.1,
+    "@protected": true,
+    "@vocab": "https://honestonions.org/ns/recipe-graph/0#",
+
+    "hon": "https://honestonions.org/ns/recipe-graph/0#",
+    "schema": "https://schema.org/",
+    "prov": "http://www.w3.org/ns/prov#",
+    "qudt": "http://qudt.org/schema/qudt/",
+    "qunit": "http://qudt.org/vocab/unit/",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+
+    "kind": "@type",
+    "id": "schema:identifier",
+    "name": "schema:name",
+    "aliases": "schema:alternateName",
+    "tags": "schema:keywords",
+    "text": "schema:text",
+
+    "nodes": { "@id": "hon:nodes", "@container": "@list" },
+    "in": { "@id": "hon:in", "@container": "@list" },
+    "produces": { "@id": "hon:produces", "@container": "@list" },
+    "notes": { "@id": "hon:notes", "@container": "@list" },
+    "raw_ingredients": { "@id": "hon:raw_ingredients", "@container": "@list" },
+    "conversions": { "@id": "hon:conversions", "@container": "@list" },
+
+    "params": { "@id": "hon:params", "@container": "@index", "@index": "hon:key" },
+    "outputs": { "@id": "hon:outputs", "@container": "@index", "@index": "hon:key" },
+    "options": { "@id": "hon:options", "@container": "@index", "@index": "hon:key" },
+    "bind": { "@id": "hon:bind", "@container": "@index", "@index": "hon:key" },
+    "equipment": { "@id": "hon:equipment", "@container": "@index", "@index": "hon:key" },
+
+    "applies": { "@id": "hon:applies", "@type": "@json" },
+    "attributes": { "@id": "hon:attributes", "@type": "@json" },
+    "choose": { "@id": "hon:choose", "@type": "@json" },
+    "effects": { "@id": "hon:effects", "@type": "@json" },
+    "endpoint": { "@id": "hon:endpoint", "@type": "@json" },
+    "expect": { "@id": "hon:expect", "@type": "@json" },
+    "fixture": { "@id": "hon:fixture", "@type": "@json" },
+    "loss": { "@id": "hon:loss", "@type": "@json" },
+    "out": { "@id": "hon:out", "@type": "@json" },
+    "requires": { "@id": "hon:requires", "@type": "@json" },
+    "settings": { "@id": "hon:settings", "@type": "@json" },
+    "state": { "@id": "hon:state", "@type": "@json" },
+    "when": { "@id": "hon:when", "@type": "@json" },
+    "yield": { "@id": "hon:yield", "@type": "@json" },
+    "lock": { "@id": "hon:lock", "@type": "@json" },
+
+    "wasDerivedFrom": { "@id": "prov:wasDerivedFrom", "@type": "@id" },
+    "wasRevisionOf": { "@id": "prov:wasRevisionOf", "@type": "@id" },
+    "hadPrimarySource": { "@id": "prov:hadPrimarySource", "@context": { "ref": "@id" } },
+    "wasAttributedTo": "prov:wasAttributedTo",
+    "parents": { "@id": "prov:wasRevisionOf", "@type": "@id" },
+
+    "provenance": "@nest",
+    "meta": "@nest",
+    "author": "prov:wasAttributedTo",
+    "created": { "@id": "prov:generatedAtTime", "@type": "xsd:dateTime" },
+
+    "sources": {
+      "@id": "hon:sources",
+      "@context": { "id": "@id", "title": "schema:name", "author": "schema:author", "url": "schema:url" }
+    },
+
+    "unit": {
+      "@id": "qudt:hasUnit",
+      "@type": "@vocab",
+      "@context": {
+        "mL": "qunit:MilliL",
+        "cL": "qunit:CentiL",
+        "dL": "qunit:DeciL",
+        "L": "qunit:L",
+        "[gal_us]": "qunit:GAL_US",
+        "[qt_us]": "qunit:QT_US",
+        "[pt_us]": "qunit:PINT_US",
+        "[cup_us]": "qunit:CUP_US",
+        "[foz_us]": "qunit:OZ_VOL_US",
+        "[tbs_us]": "qunit:TBSP",
+        "[tsp_us]": "qunit:TSP",
+        "[cup_m]": "hon:cup_m",
+        "[tbs_m]": "hon:tbs_m",
+        "[tsp_m]": "hon:tsp_m",
+        "mg": "qunit:MilliGM",
+        "g": "qunit:GM",
+        "kg": "qunit:KiloGM",
+        "[lb_av]": "qunit:LB",
+        "[oz_av]": "qunit:OZ",
+        "s": "qunit:SEC",
+        "min": "qunit:MIN",
+        "h": "qunit:HR",
+        "d": "qunit:DAY",
+        "mo": "qunit:MO",
+        "mm": "qunit:MilliM",
+        "cm": "qunit:CentiM",
+        "[in_i]": "qunit:IN",
+        "[degF]": "qunit:DEG_F",
+        "Cel": "qunit:DEG_C",
+        "%": "qunit:PERCENT"
+      }
+    }
+  }
+}

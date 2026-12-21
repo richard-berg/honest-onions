@@ -6,7 +6,8 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./context/recipe-graph-0.jsonld": "./context/recipe-graph-0.jsonld"
   },
   "dependencies": {
     "@noble/hashes": "^2.4.0",
@@ -14,7 +15,9 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@types/jsonld": "1.5.15",
     "ajv": "8.20.0",
-    "fast-check": "4.10.2"
+    "fast-check": "4.10.2",
+    "jsonld": "9.0.0"
   }
 }
