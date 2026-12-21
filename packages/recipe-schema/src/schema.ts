@@ -26,8 +26,15 @@ const EdgeQty = z.union([Amount, z.literal("remainder")]);
 const Loose = z.record(z.string(), z.unknown());
 /** State name -> a value, or the values accepted (at least one). */
 const State = z.record(z.string(), z.union([z.string(), z.array(z.string()).min(1)]));
-/** The format ids this Reader knows: 0.1, and the drafts before it. */
-const Format = z.string().regex(/^recipe-graph\/0(\.1|-draft)$/, "unknown format version");
+/** The format id a document declares when it uses a member that 0.2 added (spec §20). */
+export const FORMAT_0_2 = "recipe-graph/0.2";
+/** The format ids this Reader knows: 0.2, 0.1, and the drafts before them. */
+const Format = z.string().regex(/^recipe-graph\/0(\.[12]|-draft)$/, "unknown format version");
+
+/** Rejects a member that 0.2 added in a document that declares an older format. */
+function needs02(ctx: z.RefinementCtx, format: string, path: (string | number)[]): void {
+  if (format !== FORMAT_0_2) ctx.addIssue({ code: "custom", path, message: `${path.at(-1)} needs ${FORMAT_0_2}` });
+}
 const Measured = z.enum(["before", "after"]);
 
 const Provenance = z.looseObject({
@@ -308,8 +315,22 @@ const VersionMeta = z.strictObject({
   message: z.string().min(1).optional(),
 });
 
-/** An immutable, content-addressed recipe in the history graph (domain model › Version). */
-export const Version = z.strictObject({
+const Ids = z.array(Id).min(1);
+const OneId = z.array(Id).length(1);
+
+/** How a refactor moved or minted node ids since `parents[0]` (domain model › Change requests › Lineage). */
+export const LineageRecord = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("extract"), from: Ids, to: OneId, child: Id }),
+  z.strictObject({ kind: z.literal("inline"), from: OneId, to: Ids, child: Id, renamed: z.record(Id, Id).optional() }),
+  z
+    .strictObject({ kind: z.literal("split"), from: OneId, to: z.array(Id).min(2) })
+    .refine((r) => r.to[0] === r.from[0], { message: "a split's first `to` is its `from`", path: ["to"] }),
+  z
+    .strictObject({ kind: z.literal("merge"), from: z.array(Id).min(2), to: OneId })
+    .refine((r) => r.from.includes(r.to[0] ?? ""), { message: "a merge keeps one of its `from` ids", path: ["to"] }),
+]);
+
+const VersionMembers = z.strictObject({
   format: Format,
   implementation: Implementation,
   /** None for the first Version, one for an edit, two for a merge (the branch merged into comes first). */
@@ -320,6 +341,15 @@ export const Version = z.strictObject({
   /** The Lock: each recipe-pinned `use` ("node") and choice option ("choice:option") -> the Version it resolves to. */
   lock: z.record(z.string(), ContentId),
   meta: VersionMeta.optional(),
+  lineage: z.array(LineageRecord).optional(),
+});
+
+/** An immutable, content-addressed recipe in the history graph (domain model › Version). */
+export const Version = VersionMembers.superRefine((v, ctx) => {
+  if (v.lineage === undefined) return;
+  needs02(ctx, v.format, ["lineage"]);
+  if (v.lineage.length && !v.parents.length)
+    ctx.addIssue({ code: "custom", path: ["lineage"], message: "lineage needs a parent to describe a change from" });
 });
 
 /** A mutable branch: a name pointing at a Version. Never hashed. */
@@ -366,14 +396,19 @@ export const Product = z.strictObject({
   provenance: Provenance.optional(),
 });
 
-export const Bundle = z.strictObject({
-  format: Format,
-  fixture: Loose.optional(),
-  sources: z.array(Loose).optional(),
-  products: z.array(Product).optional(),
-  implementations: z.array(Implementation),
-  expect: Loose.optional(),
-});
+export const Bundle = z
+  .strictObject({
+    format: Format,
+    fixture: Loose.optional(),
+    sources: z.array(Loose).optional(),
+    products: z.array(Product).optional(),
+    implementations: z.array(Implementation),
+    expect: Loose.optional(),
+  })
+  .superRefine((b, ctx) => {
+    for (const [i, p] of (b.products ?? []).entries())
+      if (p.round_to !== undefined) needs02(ctx, b.format, ["products", i, "round_to"]);
+  });
 
 /** How many ops one item serves at once: 1 (a pot), racks (an oven), or no limit (the fridge). */
 const Holds = z.union([z.int().min(1), z.literal("unlimited")]);
@@ -400,11 +435,16 @@ export const EquipmentType = z.strictObject({
   note: z.string().optional(),
 });
 
-export const EquipmentTypes = z.strictObject({
-  format: Format,
-  provenance: Provenance.optional(),
-  equipment_types: z.array(EquipmentType),
-});
+export const EquipmentTypes = z
+  .strictObject({
+    format: Format,
+    provenance: Provenance.optional(),
+    equipment_types: z.array(EquipmentType),
+  })
+  .superRefine((doc, ctx) => {
+    for (const [i, t] of doc.equipment_types.entries())
+      if (t.vessel !== undefined) needs02(ctx, doc.format, ["equipment_types", i, "vessel"]);
+  });
 
 /** What a household owns of one type. Attributes are free-form, as on recipe slots (size, volume, surface). */
 export const EquipmentItem = z.strictObject({
@@ -434,6 +474,7 @@ export type Implementation = z.infer<typeof Implementation>;
 export type MaturityLevel = z.infer<typeof MaturityLevel>;
 export type Product = z.infer<typeof Product>;
 export type Version = z.infer<typeof Version>;
+export type LineageRecord = z.infer<typeof LineageRecord>;
 export type Ref = z.infer<typeof Ref>;
 export type Bundle = z.infer<typeof Bundle>;
 export type OpNode = z.infer<typeof OpNode>;

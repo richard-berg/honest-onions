@@ -2,6 +2,7 @@ import {
   type ControlEdge,
   type Implementation,
   type InItem,
+  type LineageRecord,
   type Node,
   type Rational,
   type UseNode,
@@ -142,7 +143,7 @@ export function extractSubRecipe(
   nodeIds: readonly string[],
   product: string,
   childId: string = product,
-): { parent: Implementation; child: Implementation } {
+): { parent: Implementation; child: Implementation; lineage: LineageRecord[] } {
   const nodes = impl.nodes;
   const byId = new Map(nodes.map((n) => [n.id, n]));
   if (nodeIds.length === 0) throw new Error("extract: choose at least one node");
@@ -207,7 +208,18 @@ export function extractSubRecipe(
   else delete parent.equipment;
   const parentIssues = graphIssues(parent);
   if (parentIssues.length) throw new Error(`extract: the parent would be broken: ${parentIssues.join("; ")}`);
-  return { parent, child };
+  const lineage: LineageRecord[] = [
+    { kind: "extract", from: child.nodes.map((n) => n.id), to: [result], child: childId },
+  ];
+  return { parent, child, lineage };
+}
+
+/**
+ * `inlineWithLineage`, for a caller that records no lineage.
+ * @experimental
+ */
+export function inlineSubRecipe(impl: Implementation, useNodeId: string, lib: Library): Implementation {
+  return inlineWithLineage(impl, useNodeId, lib).implementation;
 }
 
 /**
@@ -215,7 +227,11 @@ export function extractSubRecipe(
  * for, renaming what collides with the parent. Refuses a use it cannot reproduce or scale.
  * @experimental
  */
-export function inlineSubRecipe(impl: Implementation, useNodeId: string, lib: Library): Implementation {
+export function inlineWithLineage(
+  impl: Implementation,
+  useNodeId: string,
+  lib: Library,
+): { implementation: Implementation; lineage: LineageRecord[] } {
   const found = impl.nodes.find((n) => n.id === useNodeId);
   if (found === undefined) throw new Error(`inline: unknown node ${JSON.stringify(useNodeId)}`);
   if (found.kind !== "use") throw new Error(`inline: ${useNodeId} is not a use`);
@@ -299,5 +315,12 @@ export function inlineSubRecipe(impl: Implementation, useNodeId: string, lib: Li
   };
   if (Object.keys(equipment).length) back.equipment = equipment;
   else delete back.equipment;
-  return back;
+  const record: LineageRecord = {
+    kind: "inline",
+    from: [useNodeId],
+    to: childNodes.map((n) => n.id),
+    child: child.id,
+    ...(renames.size ? { renamed: Object.fromEntries(renames) } : {}),
+  };
+  return { implementation: back, lineage: [record] };
 }

@@ -45,6 +45,10 @@ const REASONS: Readonly<Record<string, RegExp>> = {
   "created-not-seconds": /Invalid ISO datetime/,
   "interject-shape": /interject/,
   "interject-time": /interject at .* is past/,
+  "needs-0.2": /needs recipe-graph\/0\.2/,
+  "lineage-record": /first `to` is its `from`/,
+  "lineage-without-parent": /lineage needs a parent/,
+  "unknown-allergen": /allergen/,
 };
 
 /** Everything our Reader has against the case's document: schema errors, or else its issues. */
