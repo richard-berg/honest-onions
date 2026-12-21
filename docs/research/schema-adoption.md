@@ -5,7 +5,7 @@
 **Method:**
 - I checked primary sources on 2026-10-11. ✅ = verified at the linked URL; ⚠️ = unverified or secondary.
 - Candidates are scored 2/1/0 (explicit/implicit/missing) on 17 features taken from the two draft fixtures (`fixtures/recipes/whipped-cream.yaml`, `carbonara.yaml`). The draft fixtures serve as requirements probes.
-- This is our own rubric, in the spirit of Kumbhakern et al.'s 29-item rubric. Their rubric text is CC BY-NC-ND, so it is cited, not copied.
+- This is our own rubric, in the spirit of Kumbhakern et al.'s 29-item rubric. Their rubric text is CC BY-NC-ND, so it is cited, not copied. Their 29 items aren't published either (see *The 29-item rubric* below), so this 17-feature table is the one we can score ourselves on.
 - **Not done yet:** the FODA feature diagram from R4, and a look at CWL and PDDL for ideas. Both are low priority ([#12](https://github.com/richard-berg/honest-onions/issues/12)).
 
 ## TL;DR
@@ -41,6 +41,7 @@
 | **Cooklang** + cooklang-rs extensions ✅ | Plain-text authoring markup | [EBNF + tests](https://github.com/cooklang/spec), active | MIT parsers, CLI, apps | MIT | 11 |
 | **schema.org/Recipe** v30.1 ✅ | Web markup for SEO and interchange | RDFS / JSON-LD | Ubiquitous | CC BY-SA 3.0 | 7 |
 | **RecipeMD** v2.4.0 ✅ | Markdown recipes | Spec + JSON Schema | Python reference | LGPL-3.0 | 3 |
+| **Honest Onions `recipe-graph/0.1`** ✅ (self-scored 2026-12-21) | Versioned, composable, typed recipe DAGs | [Normative spec](../spec/recipe-graph-0.1.md) + JSON Schema + [conformance suite](../../conformance/README.md) | TypeScript schema and engines | MIT schema, MPL-2.0 engines | 33 |
 | **UQAC action graphs** (2026) ⚠️ | Gesture-transition graphs for activity recognition | ⚠️ | ⚠️ | Paper CC BY-NC | 1 |
 
 **Per-feature scores** (2 explicit, 1 implicit, 0 missing).
@@ -54,9 +55,51 @@ Column key: Q quantities+units · Sc scaling · Eq equipment · Ve vessel/transf
 | MILK | 1 | 0 | 2 | 2 | 1 | 2 | 1 | 2 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 | Cooklang | 2 | 1 | 1 | 0 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 2 | 2 | 0 | 1 | 0 |
 | schema.org | 1 | 0 | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 1 | 1 |
-| *Honest Onions drafts (target)* | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |
+| **Honest Onions 0.1** | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 1 |
 
-The last row is a target, not a result: the drafts were written to exercise every feature, so they score 34 by construction.
+**Read the last row with care** ([#11](https://github.com/richard-berg/honest-onions/issues/11)):
+
+- We scored ourselves, on a rubric we wrote from our own requirements, so it favors us by construction.
+- It scores what the **format** can record, not what an engine does with it yet (make-ahead scheduling and vessel cleaning are [#30](https://github.com/richard-berg/honest-onions/issues/30) and [#27](https://github.com/richard-berg/honest-onions/issues/27)).
+
+### Evidence for the Honest Onions row
+
+Fixture paths are `file › implementation › node or field` under `fixtures/recipes/`.
+
+| Feature | Score | Notation | Evidence |
+|---|---|---|---|
+| Quantities and units | 2 | Canonical quantity strings, exact rationals, conversion facts | `buttermilk` › product `buttermilk` › `conversions` |
+| Scaling | 2 | `params` (scale, quantity, state), rates, `step`, `applies`, duration tables | `jollof` › `jollof-spice-mix` › `params.batch`; `marinade` › `chili-con-carne-batched` › `sear_beef.time.duration` |
+| Equipment | 2 | Named slots with type, count, attributes, alternatives | `whipped-cream` › `whipped-cream-electric-mixer` › `equipment.mixer` |
+| Vessel and transfer | 2 | `vessel` on outputs, the `transfer` Technique, `discard` with `frees` | `marinade` › `thai-flank-steak-herb-salad` › `discard_marinade`; `buttermilk` › `cornbread-brown-butter` › `fill` |
+| Time model | 2 | Attention class (with polling), duration ranges and approximations, actor | `baking` › `devils-food-cake-bravetart` › `melt.time` |
+| Endpoints | 2 | `sensory`, `measurable`, `overshoot`, `undershoot` | `complex` › `fries-thin-cut-sous-vide` › `heat_oil.time.endpoint` |
+| Hold and make-ahead | 2 | `storage` per condition with `max` and `enter`/`exit` steps; a `use`'s `hold` | `pie-dough` › `pie-dough-old-fashioned` › `outputs.out.storage`; `whipped-cream` › `chocolate-pots-de-creme` › `cream.hold` |
+| Multi-output | 2 | Named `out` ports, `node.port` references | `buttermilk` › `pancakes-light-fluffy` › `separate` |
+| Split and partial edges | 2 | Edge `qty`, `remainder`, `as_needed` | `buttermilk` › `biscuits-flaky-buttermilk` › `melt` |
+| Control edges | 2 | `after`, `start-when`, `finish-together` | `jollof` › `jollof-chicken-thighs` › `roast_chicken.control` |
+| Interjections | 2 | An `in` item's `interject`: `before` the end, `at`, or `every` | `pasta` › `spaghetti-carbonara-bacon` › `brown_bacon` (the only fixture use; `at` and `every` are covered by `packages/engines/test/interjections.test.ts`) |
+| Choices | 2 | `choice` nodes with a default; a parent's `choose` | `jollof` › `jollof-chicken-thighs` › `chile`; `menu` › `menu-fall-dinner` › `soup.choose` |
+| Optional | 2 | `optional` on any node | `baking` › `devils-food-cake-bravetart` › `crumbs` |
+| Composition and reuse | 2 | `use` of an abstract Product, `select` pin, `bind` | `buttermilk` › `pancakes-light-fluffy` › `mix` |
+| Versioning | 2 | Immutable content-addressed Versions with parents and a Lock; Refs | `packages/recipe-schema/test/version.test.ts` (no recipe fixture has a history; lineage waits for 0.2, [#327](https://github.com/richard-berg/honest-onions/issues/327)) |
+| Provenance | 2 | `provenance` on recipes, nodes, facts: source spans, what we authored or inferred | every fixture |
+| Stable IDs | 1 | Node ids are stable keys and Versions are content-addressed, but Product and Technique ids are still renameable slugs | [#59](https://github.com/richard-berg/honest-onions/issues/59) |
+
+No feature scores 0, so there is no new gap to file. The one point lost is [#59](https://github.com/richard-berg/honest-onions/issues/59).
+
+### The 29-item rubric
+
+The paper ([arXiv 2509.04159v1](https://arxiv.org/abs/2509.04159), read 2026-12-21 ✅) publishes only the **totals**: the count of items each system covers explicitly, implicitly, or not at all, out of 58 points. Action-Graph scores 42 (72.4%), MILK 27 (46.6%), Bagler 25 (43.1%), and Corel 18 (31.0%). It names five groups of items (entities and metadata, actions, time and temperature, graph and control, validation and tooling) but doesn't list the items or each system's score on them. So **we can't score ourselves on it**, and a list of our own wouldn't be comparable with those percentages. Asking the authors for the checklist belongs in the outreach email ([#81](https://github.com/richard-berg/honest-onions/issues/81)).
+
+It does name four behaviors it probes. Unscored, since the paper doesn't score them one by one:
+
+| Behavior (paraphrased) | What we record |
+|---|---|
+| Keeping food warm through its surroundings | A storage condition such as `warm water bath`, or a `use`'s `hold` |
+| Reusing a pan, including what stays behind in it | Residue as an output port, `discard` with `frees`, `vessel` on outputs. Geometry (tilting a pan) isn't modeled: deliberately out of scope |
+| Ending a step on an observed outcome | Typed endpoints |
+| Adding food partway through a step | `interject` |
 
 ### Notes per candidate
 - **r-FG:**
