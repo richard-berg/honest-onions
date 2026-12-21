@@ -59,7 +59,8 @@ async function stepsOf(recipe: string): Promise<Step[]> {
   const started = await app.request("/api/v1/cooks", {
     method: "POST",
     headers,
-    body: JSON.stringify({ ref: recipe, serveBy: "2026-12-25T18:00:00.000Z" }),
+    // The fixture's chill step is optional: a Cook has it only when the cook includes it.
+    body: JSON.stringify({ ref: recipe, serveBy: "2026-12-25T18:00:00.000Z", choose: { chill: "include" } }),
   });
   expect(started.status).toBe(201);
   const { id: cook } = (await started.json()) as { id: string };
