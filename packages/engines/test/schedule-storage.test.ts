@@ -120,3 +120,22 @@ describe("schedule: making ahead past a written as-made limit (#30)", () => {
     expect(replan(exp, lib, tl, { now: -200000, done: [], running: [] }, { available }).issues).toEqual([]);
   });
 });
+
+describe("schedule: a condition's written enter and exit steps must fit in the wait (#30)", () => {
+  const step = (technique: string, duration: string) => ({
+    technique,
+    text: technique,
+    time: { attention: "passive", duration },
+  });
+  const frozen = { condition: "freezer", max: "90 d", enter: step("freeze", "1 h"), exit: step("thaw", "1 d") };
+
+  it("skips a condition whose steps take longer than the wait", () => {
+    const storage = [{ condition: "fridge", max: "3 d" }, frozen];
+    expect(make(plan(storage, 20 * H)).stored).toBe("fridge");
+    expect(make(plan([{ max: "1 h" }, frozen], 20 * H))).not.toHaveProperty("stored");
+  });
+
+  it("takes it once the wait is long enough", () => {
+    expect(make(plan([{ max: "1 h" }, frozen], 3 * 24 * H)).stored).toBe("freezer");
+  });
+});

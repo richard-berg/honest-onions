@@ -545,7 +545,8 @@ function waitsOf(op: Op, ops: Map<string, Op>, placed: readonly Placed[]) {
 }
 
 /**
- * The listed condition the op's output waits in: the one with the shortest limit that covers its longest wait.
+ * The listed condition the op's output waits in: the one with the shortest limit that covers its longest wait,
+ * and whose written `enter` and `exit` steps fit inside it (placing them is still #30).
  * Unset while it still keeps as made, and for storage with an as-made entry that no timeline had to pass.
  */
 function storedIn(op: Op, ops: Map<string, Op>, placed: readonly Placed[], lib: Library): string | undefined {
@@ -556,10 +557,17 @@ function storedIn(op: Op, ops: Map<string, Op>, placed: readonly Placed[], lib: 
   const wait = Math.max(0, ...op.succs.map(waitFor), ...(op.deadline ? [-end] : []));
   if (wait <= (asMade ? limitOfEntry(asMade).max : IMPUTED(undefined))) return undefined;
   return storage
-    .flatMap((s) => (s.condition ? [{ condition: s.condition, max: limitOfEntry(s).max }] : []))
-    .filter((s) => s.max >= wait)
+    .flatMap((s) => (s.condition ? [{ condition: s.condition, max: limitOfEntry(s).max, steps: stepsTime(s) }] : []))
+    .filter((s) => s.max >= wait && s.steps <= wait)
     .sort((a, b) => a.max - b.max || cmpStr(a.condition, b.condition))[0]?.condition;
 }
+
+/** The least time an entry's written `enter` and `exit` steps take together; a step with no plain duration takes none. */
+const stepsTime = (s: StorageEntry): number =>
+  [s.enter, s.exit].reduce(
+    (sum, step) => sum + (typeof step?.time?.duration === "string" ? (span(step.time.duration)?.min ?? 0) : 0),
+    0,
+  );
 
 const rangeOf = (r: { readonly min: number; readonly max: number | undefined }): Task["range"] =>
   r.max === undefined ? { min: r.min } : { min: r.min, max: r.max };
