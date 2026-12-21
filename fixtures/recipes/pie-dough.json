@@ -477,7 +477,7 @@
           "id": "roll",
           "kind": "op",
           "technique": "roll",
-          "in": ["dough", "bench_flour"],
+          "in": [{ "from": "dough", "requires": { "temp": "65-70 [degF]" } }, "bench_flour"],
           "uses": ["counter", "pin"],
           "text": "Roll {dough} into a 14-inch circle, using as much flour as needed.",
           "time": { "attention": "active", "duration": "3-5 min" },

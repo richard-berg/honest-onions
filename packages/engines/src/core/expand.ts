@@ -69,6 +69,8 @@ export interface XEdge {
   readonly from: string;
   readonly qty?: Quantity | "remainder";
   readonly asNeeded?: boolean;
+  /** The state the food must be in when the consuming step starts; never scaled. */
+  readonly requires?: Extract<InItem, { from: string }>["requires"];
   readonly interject?: Extract<InItem, { from: string }>["interject"];
 }
 
@@ -979,6 +981,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
           }
         : {}),
       ...(item.as_needed ? { asNeeded: true } : {}),
+      ...(item.requires ? { requires: item.requires } : {}),
       ...(item.interject ? { interject: item.interject } : {}),
     };
   }
