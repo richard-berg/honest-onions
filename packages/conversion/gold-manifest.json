@@ -1,0 +1,77 @@
+{
+  "note": "The conversion gold set (#160): hand-converted L2 bundles of recipes from the operator's Paprika library. Only ids and reasons are committed; recipe text and graphs stay outside git, in ~/private/gold/ (<id>.json, sources/<id>.json).",
+  "recipes": [
+    {
+      "id": "banana-bread",
+      "group": "baking",
+      "why": "one ingredient split between steps; a liquid drained off and reduced",
+      "spot_check": true
+    },
+    {
+      "id": "brown-butter-corn-muffins",
+      "group": "baking",
+      "why": "pan preparation and a browned-butter side track that joins late"
+    },
+    {
+      "id": "flaky-and-crisp-gluten-free-pie-crust",
+      "group": "baking",
+      "why": "weighed flour blend; lamination steps with a long chill"
+    },
+    { "id": "key-lime-bars", "group": "baking", "why": "crust and filling made and baked in turn" },
+    {
+      "id": "basic-no-knead-crusty-white-bread",
+      "group": "baking",
+      "why": "long passive holds and an oven preheat that overlaps the proof"
+    },
+    {
+      "id": "braised-red-potatoes-with-dijon-and-tarragon",
+      "group": "braise",
+      "why": "one pan; an ingredient removed, changed, and returned"
+    },
+    {
+      "id": "osso-buco",
+      "group": "braise",
+      "why": "long recipe; batches, repeated deglazing, and a garnish used twice",
+      "spot_check": true
+    },
+    { "id": "chicken-and-chickpea-masala", "group": "braise", "why": "pressure cooker; many spices added at once" },
+    { "id": "filipino-chicken-adobo", "group": "braise", "why": "marinade that is kept and becomes the sauce" },
+    {
+      "id": "foolproof-bearnaise-sauce",
+      "group": "sauce",
+      "why": "a reduction and an emulsion with parallel preparation",
+      "spot_check": true
+    },
+    { "id": "marinara-sauce", "group": "sauce", "why": "drained tomatoes and juice used at different steps" },
+    { "id": "foolproof-vinaigrette", "group": "sauce", "why": "very short; small amounts", "spot_check": true },
+    { "id": "cranberry-pomegranate-sauce", "group": "sauce", "why": "short; one step holding several actions" },
+    { "id": "basic-teriyaki-sauce", "group": "sauce", "why": "shortest: one source step holding several actions" },
+    {
+      "id": "detroit-style-pan-pizza",
+      "group": "multi-component",
+      "why": "dough and sauce tracks; alternative mixing methods in the source"
+    },
+    {
+      "id": "chicken-parmesan-for-two",
+      "group": "multi-component",
+      "why": "sauce, pasta, and chicken in parallel, sharing the sauce",
+      "spot_check": true
+    },
+    {
+      "id": "gyoza-pork-and-cabbage-potstickers",
+      "group": "multi-component",
+      "why": "filling, shaping, and two cooking batches"
+    },
+    {
+      "id": "extra-creamy-scrambled-eggs",
+      "group": "short",
+      "why": "seconds-long steps and water the ingredient list omits"
+    },
+    { "id": "easy-roasted-broccoli", "group": "short", "why": "three ingredients; a preheated sheet" },
+    {
+      "id": "french-onion-soup-for-two",
+      "group": "short",
+      "why": "two tracks that meet at serving; headnote sections that aren't steps"
+    }
+  ]
+}
