@@ -30,6 +30,7 @@ import {
   renderDiff,
   resolveEquipment,
   storageAttentionIssues,
+  techniqueIssues,
 } from "./core/index.ts";
 import { criticalPath, renderTimeline, schedule } from "./schedule/index.ts";
 import { shoppingList } from "./scale/index.ts";
@@ -161,6 +162,7 @@ function main(argv: string[]): number {
   const lib = buildLibrary(bundles);
   problems.push(...lib.issues);
   for (const impl of lib.implementations.values()) problems.push(...graphIssues(impl));
+  problems.push(...techniqueIssues(lib, loadLexicon().techniques));
   const ref = loadReference(resolve(opts.reference), problems);
   for (const impl of lib.implementations.values()) problems.push(...equipmentIssues(impl, ref.registry));
   // Lint findings fail the check unless a fixture records them in expect.lint as intended.

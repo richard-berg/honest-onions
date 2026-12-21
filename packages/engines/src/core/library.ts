@@ -14,6 +14,7 @@ import {
   quantityRatio,
 } from "@honestonions/recipe-schema";
 import { storageAttentionIssues } from "./graph.ts";
+import { compareCodeUnits } from "./order.ts";
 import { parseCondition } from "./storage.ts";
 
 /**
@@ -239,4 +240,37 @@ export function dependents(lib: Library, productId: string): { impl: string; via
     }
   }
   return out;
+}
+
+/**
+ * Every technique id on a step or a storage step that the lexicon doesn't have, in Product then Implementation id order.
+ * @experimental
+ */
+export function techniqueIssues(
+  lib: Pick<Library, "products" | "implementations">,
+  techniques: { has(id: string): boolean },
+): string[] {
+  const issues: string[] = [];
+  const storage = (at: string, entries: readonly StorageEntry[] | undefined) => {
+    for (const e of entries ?? [])
+      for (const which of ["enter", "exit"] as const) {
+        const id = e[which]?.technique;
+        if (id !== undefined && !techniques.has(id))
+          issues.push(`${at} storage ${e.condition ?? "as made"} ${which}: unknown technique "${id}"`);
+      }
+  };
+  for (const id of [...lib.products.keys()].sort(compareCodeUnits))
+    storage(`product ${id}`, lib.products.get(id)?.storage);
+  for (const id of [...lib.implementations.keys()].sort(compareCodeUnits)) {
+    const impl = lib.implementations.get(id);
+    if (!impl) continue;
+    for (const n of impl.nodes) {
+      if (n.kind !== "op") continue;
+      if (!techniques.has(n.technique)) issues.push(`${id}/${n.id}: unknown technique "${n.technique}"`);
+      storage(`${id}/${n.id}`, n.storage);
+    }
+    for (const name of Object.keys(impl.outputs).sort(compareCodeUnits))
+      storage(`${id}/${name}`, impl.outputs[name]?.storage);
+  }
+  return issues;
 }
