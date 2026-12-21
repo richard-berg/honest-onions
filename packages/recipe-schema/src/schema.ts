@@ -390,6 +390,8 @@ export const EquipmentType = z.strictObject({
   consumable: z.literal(true).optional(),
   /** Default 1. */
   holds: Holds.optional(),
+  /** Holds food between steps (a bowl, a pan): a scheduling resource until the next step takes over. */
+  vessel: z.literal(true).optional(),
   /** Safe to leave running while the cook is away (domain model › Equipment state › Unattended). */
   unattended: z.boolean(),
   preheat: QtyStr.optional(),

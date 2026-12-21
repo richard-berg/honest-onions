@@ -9,7 +9,10 @@
  * - with a Technique lexicon (`opts.lexicon`), an intermittent op's checks are spread evenly inside it and
  *   moved later where two would collide; without one, it takes no time and is reported as hands-off;
  * - each equipment slot an op uses takes units from the first pool of the kitchen's items that can
- *   serve it (count × holds), only while the op runs (vessel occupancy is #27);
+ *   serve it (count × holds), only while the op runs;
+ * - a vessel (a type marked `vessel`) also holds a step's output until the next step that uses the same
+ *   recipe slot and draws on it starts (#27). Placement doesn't keep it free yet: the timeline reports
+ *   when another step needs it meanwhile;
  * - data and `after` edges are finish-to-start; an edge's wait stays within the producer's storage
  *   `max` (`0 s` forbids waiting), and ops joined by no-wait edges are placed as one rigid group;
  * - a control edge pins an op to another's start (start-when, plus its `offset`) or end (finish-together);
@@ -180,6 +183,8 @@ interface Need {
   readonly lane: string;
   readonly capacity: number;
   readonly units: number;
+  /** The recipe's vessel slots this need covers, by slot path, with each one's units. */
+  readonly vessels?: ReadonlyMap<string, number>;
 }
 
 interface Edge {
@@ -874,7 +879,7 @@ function needsOf(
   const node = x.node;
   const impl = lib.implementations.get(x.impl);
   const prefix = x.path.slice(0, x.path.lastIndexOf("/") + 1);
-  const units = new Map<string, { n: number; slots: string[] }>();
+  const units = new Map<string, { n: number; slots: Map<string, number> }>();
   for (const slot of node.uses ?? []) {
     const spec = impl?.equipment?.[slot];
     if (!impl || !spec) continue;
@@ -885,12 +890,14 @@ function needsOf(
       issues.push(`${prefix}${slot}: the kitchen has no ${types.join(" or ")}`);
       continue;
     }
-    const u = units.get(lane) ?? { n: 0, slots: [] };
-    units.set(lane, { n: u.n + slotCount(spec["count"], impl, x), slots: [...u.slots, slot] });
+    const u = units.get(lane) ?? { n: 0, slots: new Map<string, number>() };
+    const count = slotCount(spec["count"], impl, x);
+    units.set(lane, { n: u.n + count, slots: new Map([...u.slots, [slot, count]]) });
   }
   const needs: Need[] = [];
   const heat: RawHeat[] = [];
-  for (const [lane, { n, slots }] of units) {
+  for (const [lane, { n, slots: counted }] of units) {
+    const slots = [...counted.keys()];
     const s = stateful.get(lane);
     if (s) {
       const holds = Math.max(...s.items);
@@ -912,7 +919,10 @@ function needsOf(
     const capacity = pools.get(lane)!;
     if (n > capacity)
       issues.push(`${slots.map((s) => prefix + s).join(", ")}: needs ${n} ${lane}, the kitchen has ${capacity}`);
-    needs.push({ lane, capacity, units: Math.min(n, capacity) });
+    const vessels = reg.byName.get(lane)?.vessel
+      ? new Map([...counted].map(([slot, count]) => [prefix + slot, Math.min(capacity, count)]))
+      : undefined;
+    needs.push({ lane, capacity, units: Math.min(n, capacity), ...(vessels ? { vessels } : {}) });
   }
   return { needs, heat };
 }
@@ -1499,6 +1509,7 @@ function validate(
   order.forEach((p, i) => {
     if (!free(order.slice(0, i), p.start, p.end, p)) out.push(`${p.path}: over-books the cook or equipment`);
   });
+  out.push(...vesselProblems(ops, placed, at));
   for (const [lane, { items }] of stateful) {
     items.forEach((holds, item) =>
       out.push(...itemProblems(slicesOf(placed, lane, item), holds, resourceOf({ lane, item }, stateful), false)),
@@ -1612,6 +1623,57 @@ export function validateTimeline(
   const forced = new Map<string, number>();
   buildGroups(ops, forced);
   return validate(ops, placedOf(ops, timeline, stateful), forced, stateful, windowsOf(opts.available));
+}
+
+/** One step's output waiting in a vessel, from the step's end until the last taker starts. */
+interface Held {
+  readonly by: string;
+  readonly start: number;
+  readonly end: number;
+  readonly need: Need;
+}
+
+/**
+ * The vessels holding food between steps: a consumer that uses the recipe slot its one predecessor in that
+ * slot used takes the food from there. Two predecessors in one slot are left alone: they fill one vessel,
+ * and which of them holds it between them isn't written.
+ */
+function heldIn(ops: Map<string, Op>, at: ReadonlyMap<string, Placed>): Held[] {
+  const slotsOf = (path: string) =>
+    must(ops, path).needs.flatMap((need) => [...(need.vessels ?? [])].map(([slot, units]) => ({ need, slot, units })));
+  const held = new Map<string, Held>();
+  for (const consumer of ops.values()) {
+    for (const { slot, units } of slotsOf(consumer.x.path)) {
+      const from = [...new Set(consumer.preds.map((e) => e.op))].flatMap((by) =>
+        slotsOf(by)
+          .filter((s) => s.slot === slot)
+          .map((s) => ({ by, ...s })),
+      );
+      const [only, ...others] = from;
+      if (!only || others.length) continue;
+      const key = `${only.by} ${slot}`;
+      const start = must(at, only.by).end;
+      const end = Math.max(held.get(key)?.end ?? start, must(at, consumer.x.path).start);
+      const need = { lane: only.need.lane, capacity: only.need.capacity, units: Math.min(units, only.units) };
+      held.set(key, { by: only.by, start, end, need });
+    }
+  }
+  return [...held.values()].filter((h) => h.end > h.start);
+}
+
+/** Each output that waits in a vessel while the steps and the other waits need every item of its type. */
+function vesselProblems(ops: Map<string, Op>, placed: readonly Placed[], at: ReadonlyMap<string, Placed>): string[] {
+  const taken = [...placed];
+  return heldIn(ops, at)
+    .sort((a, b) => a.start - b.start || cmpStr(a.by, b.by))
+    .flatMap(({ by, start, end, need }) => {
+      const span = { path: by, start, end, load: 0, needs: [need], heat: [] };
+      if (free(taken, start, end, span)) {
+        taken.push(span);
+        return [];
+      }
+      return [`${by}: its output waits ${fmt(end - start)} in a ${need.lane} that another step needs`];
+    });
 }
 
 /** A timeline's tasks as the scheduler's `Placed`, with each stateful need bound as the task's resources say. */
