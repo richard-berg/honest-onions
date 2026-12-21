@@ -38,8 +38,8 @@ const soup = {
   ],
 };
 
-/** A one-step recipe whose step says nothing about time. */
-const untimed = (technique: string) =>
+/** A one-step recipe whose step says nothing about time, or says `time`. */
+const untimed = (technique: string, time?: object) =>
   buildLibrary([
     Bundle.parse({
       format: "recipe-graph/0.1",
@@ -49,7 +49,7 @@ const untimed = (technique: string) =>
           id: "soup",
           params: {},
           produces: [{ port: "out", product: "broth" }],
-          nodes: [{ id: "only", kind: "op", technique, text: "do it" }],
+          nodes: [{ id: "only", kind: "op", technique, text: "do it", ...(time ? { time } : {}) }],
           outputs: { out: { from: "only" } },
         },
       ],
@@ -95,8 +95,8 @@ describe("technique references resolve", () => {
 });
 
 describe("a step with no time takes its technique's attention", () => {
-  const only = (technique: string, withLexicon: boolean) => {
-    const lib = untimed(technique);
+  const only = (technique: string, withLexicon: boolean, time?: object) => {
+    const lib = untimed(technique, time);
     return schedule(expand(lib, "soup"), lib, withLexicon ? { lexicon } : {}).tasks[0];
   };
 
@@ -106,6 +106,12 @@ describe("a step with no time takes its technique's attention", () => {
 
   it("takes all of the cook when the technique is active, and is still marked", () => {
     expect(only("mix", true)).toMatchObject({ node: "only", load: 100, defaulted: true });
+  });
+
+  it("keeps the attention a step's time says, unmarked, even when the technique's differs", () => {
+    const task = only("rest", true, { attention: "active", duration: "5 min" });
+    expect(task).toMatchObject({ node: "only", load: 100 });
+    expect(task).not.toHaveProperty("defaulted");
   });
 
   it("takes all of the cook, unmarked, without a lexicon", () => {
