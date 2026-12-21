@@ -95,6 +95,8 @@ export const InItem = z.union([
     from: z.string(),
     qty: EdgeQty.optional(),
     as_needed: z.boolean().optional(),
+    /** The state the food must be in when this step starts ("dough at 65-70 °F when rolled"); the scheduler picks how to get it there (#29). */
+    requires: State.optional(),
     interject: Loose.optional(),
   }),
 ]);

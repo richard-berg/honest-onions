@@ -112,7 +112,7 @@ const storageStep = tidy({ time, provenance });
 const storage = set(tidy({ enter: storageStep, exit: storageStep }));
 
 const inItem: Rule = (value) => {
-  const out = tidy({ as_needed: flag })(value);
+  const out = tidy({ as_needed: flag, requires: requirement })(value);
   if (!isRecord(out) || Object.keys(out).join() !== "from") return out;
   const from = out["from"];
   return typeof from === "string" && InItem.safeParse(from).success ? from : out;

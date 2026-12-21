@@ -994,6 +994,9 @@
             "as_needed": {
               "type": "boolean"
             },
+            "requires": {
+              "$ref": "#/$defs/__schema17"
+            },
             "interject": {
               "$ref": "#/$defs/__schema0"
             }

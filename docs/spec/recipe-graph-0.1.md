@@ -175,10 +175,11 @@ Every node has `id`, `kind`, and optionally `optional` (boolean), `note`, and `p
 
 ### 6.3 Data edges
 
-Edges are written on the consumer, in `in`. Each item is a port ref, or `{ from, qty?, as_needed?, interject? }`.
+Edges are written on the consumer, in `in`. Each item is a port ref, or `{ from, qty?, as_needed?, requires?, interject? }`.
 
 - `qty` is an amount, or `remainder`. A quantity in `%` is a share of whatever the source makes, so it doesn't scale.
 - `as_needed` means anything from none up to `qty`; shopping counts the maximum.
+- `requires` is the state the food must be in when the consuming op starts, such as `{ "temp": "65-70 [degF]" }`. It states what, not when: a Scheduler picks how to reach it. It doesn't scale.
 - A source taken whole (no `qty`) SHOULD NOT also be drawn elsewhere, and a source drawn in measured parts SHOULD have at most one `remainder` consumer. Breaking either is an authoring error for a linter, not grounds to reject the document.
 - A parent draws a second output of one sub-recipe as `<use>.<port>`; it SHOULD NOT add a second `use`, which would make the recipe twice.
 
@@ -284,7 +285,7 @@ An op's `time` is `{ attention, duration?, endpoint? }`.
 
 `endpoint` says how to tell it is done, e.g. `{ "sensory": "until golden" }` or `{ "measurable": "165 [degF]" }`. When there is an endpoint, the duration is advisory.
 
-A required state is recorded as a state, not a timing. A notation for requiring a state at the consuming step is not yet defined.
+A required state is recorded as a state, not a timing, in the consuming edge's `requires` (section 6.3).
 
 ## 12. Storage
 
@@ -341,7 +342,7 @@ All other arrays keep their order, including `nodes`, `in`, `produces`, and `par
 - `scaling: "linear"`;
 - an `attention` object with only `class` becomes the string;
 - an edge item with only `from` becomes the string, where that string is a port ref;
-- empty `in` (except a discard's), `bind`, `choose`, `settings`, `effects`, `when`, `out`, `state` (on a node or option), `provenance`, `notes`, `raw_ingredients`, `applies`, `equipment`, a Product's `state`, and a Version's `meta`.
+- empty `in` (except a discard's), `requires`, `bind`, `choose`, `settings`, `effects`, `when`, `out`, `state` (on a node or option), `provenance`, `notes`, `raw_ingredients`, `applies`, `equipment`, a Product's `state`, and a Version's `meta`.
 
 Open objects other than provenance are kept as written.
 
@@ -390,6 +391,5 @@ These block the `0.1` tag and are *Proposed*:
 1. `meta.created` MUST be spelled with whole seconds and `Z` (`2026-12-20T10:00:00Z`), so that one instant has one id. Readers don't enforce this yet.
 2. A use's `state` may list several accepted values, but which one an Engine makes isn't defined.
 3. The shape of `interject`, `endpoint`, `yield`, `loss`, and equipment slots is open.
-4. A required state at the consuming step has no notation.
-5. A Reader doesn't yet check that a choice's `default` is one of its options (section 9).
-6. Every MUST above needs a conformance case or golden vector. Today the vectors cover section 17 and parts of section 3, and the cases cover parts of sections 7–10 and 13.
+4. A Reader doesn't yet check that a choice's `default` is one of its options (section 9).
+5. Every MUST above needs a conformance case or golden vector. Today the vectors cover section 17 and parts of section 3, and the cases cover parts of sections 7–10 and 13.
