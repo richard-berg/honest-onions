@@ -162,3 +162,58 @@ describe("schedule: a stored output's enter and exit steps are tasks (#372)", ()
     expect(tl.tasks.map((t) => t.node)).toEqual(["make", "finish"]);
   });
 });
+
+describe("schedule: a consumer's required state is bridged by an exit step (#373)", () => {
+  const needing = (storage: readonly object[], gap: number): Timeline => {
+    const impl = Implementation.parse({
+      id: "needy",
+      produces: [{ port: "out", product: "water" }],
+      params: {},
+      equipment: {},
+      nodes: [
+        active("make", { storage }),
+        active("finish", { in: [{ from: "make", requires: { temp: "65-70 [degF]" } }] }),
+      ],
+      outputs: { out: { from: "finish" } },
+    });
+    const lib = buildLibrary([{ format: "recipe-graph/0-draft", implementations: [impl] }]);
+    const available: Window[] = [
+      [-600 - gap - 600, -600 - gap],
+      [-600, 0],
+    ];
+    return schedule(expand(lib, "needy"), lib, { available });
+  };
+  const temper = { technique: "temper", text: "warm up", time: { attention: "passive", duration: "30 min" } };
+  const noBridge = (tl: Timeline) => tl.issues.filter((i) => /exit step/.test(i));
+
+  it("made just before: roll at once, no storage and no exit step", () => {
+    const tl = needing([{ condition: "fridge", max: "2 d", exit: temper }], 0);
+    expect(make(tl)).not.toHaveProperty("stored");
+    expect(tl.tasks.map((t) => t.node)).toEqual(["make", "finish"]);
+  });
+
+  it("made the day before: stores it, then the exit step warms it", () => {
+    const tl = needing([{ condition: "fridge", max: "2 d", exit: temper }], 20 * H);
+    expect(make(tl).stored).toBe("fridge");
+    expect(tl.tasks.map((t) => t.node)).toContain("make:exit");
+    expect(noBridge(tl)).toEqual([]);
+  });
+
+  it("prefers a condition whose exit step reaches the state", () => {
+    const tl = needing(
+      [
+        { condition: "counter", max: "1 d" },
+        { condition: "fridge", max: "2 d", exit: temper },
+      ],
+      20 * H,
+    );
+    expect(make(tl).stored).toBe("fridge");
+  });
+
+  it("says so when no condition it can wait in has an exit step", () => {
+    const tl = needing([{ condition: "fridge", max: "2 d" }], 20 * H);
+    expect(noBridge(tl)).toEqual([
+      "make: finish needs it at temp 65-70 [degF], but no condition it can wait in has an exit step to reach it",
+    ]);
+  });
+});

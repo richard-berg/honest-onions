@@ -219,6 +219,8 @@ interface Edge {
   readonly imputed?: boolean;
   /** The food enters the consumer only while it runs, at these points; undefined when it is needed at the start. */
   readonly enters?: readonly Enter[];
+  /** The state the consumer needs the food in when it starts ("temp 65-70 [degF]"), as its `in` item says (#29). */
+  readonly requires?: readonly string[];
 }
 
 /** One input that interjects into an op. */
@@ -429,7 +431,7 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
         ...new Set([...p.needs.map((n) => n.lane), ...heat.map(([r]) => r)]),
       ];
       const keep = p.inferred ? undefined : imputedKeep(must(ops, p.path), ops, placed);
-      const stored = p.inferred ? undefined : storedIn(must(ops, p.path), ops, placed, lib);
+      const stored = p.inferred ? undefined : storedIn(must(ops, p.path), ops, placed, lib, issues);
       const checks = polls.get(p.path);
       return {
         node: p.path,
@@ -552,18 +554,41 @@ function waitsOf(op: Op, ops: Map<string, Op>, placed: readonly Placed[]) {
  * and whose written `enter` and `exit` steps fit inside it (placing them is still #30).
  * Unset while it still keeps as made, and for storage with an as-made entry that no timeline had to pass.
  */
-function storedIn(op: Op, ops: Map<string, Op>, placed: readonly Placed[], lib: Library): string | undefined {
+function storedIn(
+  op: Op,
+  ops: Map<string, Op>,
+  placed: readonly Placed[],
+  lib: Library,
+  issues: string[] = [],
+): string | undefined {
   const storage = storageFor(op.x, lib);
   const asMade = storage?.find((s) => !s.condition);
   if (!storage || (asMade && !op.stored)) return undefined;
   const { end, waitFor } = waitsOf(op, ops, placed);
   const wait = Math.max(0, ...op.succs.map(waitFor), ...(op.deadline ? [-end] : []));
   if (wait <= (asMade ? limitOfEntry(asMade).max : IMPUTED(undefined))) return undefined;
-  return storage
-    .flatMap((s) => (s.condition ? [{ condition: s.condition, max: limitOfEntry(s).max, steps: stepsTime(s) }] : []))
+  const fits = storage
+    .flatMap((s) =>
+      s.condition ? [{ condition: s.condition, max: limitOfEntry(s).max, steps: stepsTime(s), exit: !!s.exit }] : [],
+    )
     .filter((s) => s.max >= wait && s.steps <= wait)
-    .sort((a, b) => a.max - b.max || cmpStr(a.condition, b.condition))[0]?.condition;
+    .sort((a, b) => a.max - b.max || cmpStr(a.condition, b.condition));
+  // A consumer that needs a state is reached by a condition's `exit` step: waiting past as made, only those bridge it.
+  const needs = op.succs.filter((s) => s.requires);
+  const bridging = needs.length ? fits.filter((s) => s.exit) : fits;
+  if (fits.length && !bridging.length)
+    issues.push(
+      ...needs.map(
+        (s) =>
+          `${op.x.path}: ${s.op} needs it at ${(s.requires ?? []).join(", ")}, but no condition it can wait in has an exit step to reach it`,
+      ),
+    );
+  return (bridging[0] ?? fits[0])?.condition;
 }
+
+/** A required state as "key value" pairs, for messages ("temp 65-70 [degF]"). */
+const statesOf = (state: Readonly<Record<string, string | readonly string[]>>): string[] =>
+  Object.entries(state).map(([k, v]) => `${k} ${typeof v === "string" ? v : v.join(" or ")}`);
 
 /**
  * The inferred tasks for each stored output's written `enter` step (right after its producer) and `exit` step
@@ -831,11 +856,13 @@ function buildOps(
         drawn.length && drawn.every(interjects) && !op.x.after.some((a) => opPreds(a).includes(p))
           ? drawn.filter(interjects).map((e) => ({ from: nodeOfRef(e.from), interject: e.interject }))
           : undefined;
+      const requires = [...new Set(drawn.flatMap((e) => (e.requires ? statesOf(e.requires) : [])))].sort(cmpStr);
       const edge = (to: string): Edge => ({
         op: to,
         max: l.max,
         ...(l.imputed ? { imputed: true } : {}),
         ...(enters ? { enters } : {}),
+        ...(requires.length ? { requires } : {}),
       });
       op.preds.push(edge(p));
       ops.get(p)!.succs.push(edge(op.x.path));
