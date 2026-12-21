@@ -9,10 +9,12 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "start": "tsx src/cli.ts"
+    "start": "tsx src/cli.ts",
+    "fdc": "tsx src/fdc-cli.ts"
   },
   "dependencies": {
     "@honestonions/converters": "workspace:*",
+    "@honestonions/recipe-schema": "workspace:*",
     "fflate": "^0.8.4",
     "zod": "^4.6.5"
   }

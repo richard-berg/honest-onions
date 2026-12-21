@@ -312,6 +312,9 @@ importers:
       '@honestonions/converters':
         specifier: workspace:*
         version: link:../converters
+      '@honestonions/recipe-schema':
+        specifier: workspace:*
+        version: link:../recipe-schema
       fflate:
         specifier: ^0.8.4
         version: 0.8.4
