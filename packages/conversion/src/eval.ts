@@ -184,7 +184,7 @@ function alignOps(gold: readonly ScoredNode[], converted: readonly ScoredNode[])
     if (step === undefined) continue;
     const peers = gold.filter((o) => o.steps[0] === step);
     const candidates = converted.filter((c) => c.steps.includes(step));
-    const place = (peers.indexOf(op) / peers.length) * candidates.length;
+    const place = ((peers.indexOf(op) + 0.5) / peers.length) * candidates.length;
     const words = stems(op.technique ?? op.text);
     let best: { id: string; rank: number; distance: number } | undefined;
     for (const [i, candidate] of candidates.entries()) {
@@ -201,17 +201,27 @@ function alignOps(gold: readonly ScoredNode[], converted: readonly ScoredNode[])
   return matches;
 }
 
+/** How many source steps only one of the two cites. */
+function onlyOne(a: readonly number[], b: readonly number[]): number {
+  return a.filter((s) => !b.includes(s)).length + b.filter((s) => !a.includes(s)).length;
+}
+
 /** Each gold ingredient goes to the converted one that shares the most words with it, preferring its step. */
 function alignIngredients(gold: readonly ScoredNode[], converted: readonly ScoredNode[]): Map<string, string> {
   const matches = new Map<string, string>();
   for (const ingredient of gold) {
     const words = stems(`${ingredient.text} ${ingredient.product ?? ""}`);
-    let best: { id: string; rank: number } | undefined;
+    let best: { id: string; rank: number; extra: number } | undefined;
     for (const candidate of converted) {
-      const overlap = shared(words, stems(candidate.text));
+      const theirs = stems(candidate.text);
+      const overlap = shared(words, theirs);
+      // Ties go to the closer match: fewer words and source steps that only one side has.
+      const extra = words.size + theirs.size - 2 * overlap + onlyOne(ingredient.steps, candidate.steps);
       const sameStep = candidate.steps.some((step) => ingredient.steps.includes(step));
       const rank = 2 * overlap + (sameStep ? 1 : 0);
-      if (overlap > 0 && (best === undefined || rank > best.rank)) best = { id: candidate.id, rank };
+      if (overlap > 0 && (best === undefined || rank > best.rank || (rank === best.rank && extra < best.extra))) {
+        best = { id: candidate.id, rank, extra };
+      }
     }
     if (best !== undefined) matches.set(ingredient.id, best.id);
   }
@@ -300,7 +310,11 @@ export function score(gold: ScoredGraph, bundle: Bundle): Score {
     p.converted?.qty !== undefined && amount(p.converted.qty)[part] === p.qty[part];
 
   return {
-    ops: count(gold.ops, (op) => ops.has(op.id)),
+    // A step the source doesn't say has nothing to align by, so it counts neither way.
+    ops: count(
+      gold.ops.filter((op) => op.steps.length > 0),
+      (op) => ops.has(op.id),
+    ),
     ingredients: count(gold.ingredients, (i) => ingredients.has(i.id)),
     dataPrecision: precision("data"),
     dataRecall: recall(() => true),
