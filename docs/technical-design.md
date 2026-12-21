@@ -125,6 +125,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
      - a CRDT library (Automerge, Yjs, Loro);
      - hand-rolled LWW-per-field with server ordering;
    - **Open:** pick one after the spike ([#105](https://github.com/richard-berg/honest-onions/issues/105)). The choice must be self-hostable under the AGPL.
+   - **Desk evaluation** (*Proposed*, #344, [household-sync](research/household-sync.md)): prototype PowerSync and hand-rolled LWW-per-field. Engines that use logical replication keep the Neon compute awake.
 - **Storage:**
   - device: SQLite (expo-sqlite);
   - web: SQLite-WASM on OPFS.
