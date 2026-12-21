@@ -455,13 +455,15 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
       };
     })
     .sort((a, b) => a.start - b.start || a.end - b.end || cmpStr(a.node, b.node));
+  const chosen = new Map(tasks.flatMap((t) => (t.stored === undefined ? [] : [[t.node, t.stored] as const])));
+  const fresh = chosen.size ? measure(limitedBy(ops, chosen, lib), placed) : goals;
   const withSteps = [...tasks, ...storageSteps(tasks, ops, placed, lib)].sort(
     (a, b) => a.start - b.start || a.end - b.end || cmpStr(a.node, b.node),
   );
   return {
     mode,
     tasks: withSteps,
-    goals,
+    goals: { ...goals, F: fresh.F },
     issues: [...new Set(issues)],
     ...(opts.lexicon !== undefined ? { lexicon: opts.lexicon.contentId } : {}),
   };
@@ -496,6 +498,31 @@ function searchPlacements(
   }
   if (!best) throw new Error("schedule: no placement rule ran");
   return { ...best, forced };
+}
+
+/** The ops with each output in `chosen` limited by the condition it was stored in, not the longest one listed (#374). */
+function limitedBy(ops: ReadonlyMap<string, Op>, chosen: ReadonlyMap<string, string>, lib: Library): Map<string, Op> {
+  const maxOf = (path: string): number | undefined => {
+    const condition = chosen.get(path);
+    const op = ops.get(path);
+    const entry =
+      condition === undefined || !op ? undefined : storageFor(op.x, lib)?.find((e) => e.condition === condition);
+    return entry ? limitOfEntry(entry).max : undefined;
+  };
+  return new Map(
+    [...ops].map(([path, op]): [string, Op] => {
+      const mine = maxOf(path);
+      if (mine === undefined) return [path, op];
+      return [
+        path,
+        {
+          ...op,
+          succs: op.succs.map((e) => ({ ...e, max: mine })),
+          ...(op.deadline ? { deadline: { ...op.deadline, max: mine } } : {}),
+        },
+      ];
+    }),
+  );
 }
 
 /** The ops with the outputs of `paths` allowed to wait as long as their longest listed condition keeps them. */

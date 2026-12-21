@@ -217,3 +217,24 @@ describe("schedule: a consumer's required state is bridged by an exit step (#373
     ]);
   });
 });
+
+describe("schedule: freshness counts the wait against the chosen condition's limit (#374)", () => {
+  const storage = [
+    { condition: "freezer", max: "90 d" },
+    { condition: "fridge", max: "3 d" },
+  ];
+
+  it("divides by the fridge's 3 days, not the freezer's 90, when the fridge covers the wait", () => {
+    const tl = plan(storage, 20 * H);
+    expect(make(tl).stored).toBe("fridge");
+    expect(tl.goals.F).toBeGreaterThan(0.25);
+    expect(tl.goals.F).toBeLessThan(0.3);
+  });
+
+  it("divides by the freezer's limit once only it covers the wait", () => {
+    const tl = plan(storage, 5 * 24 * H);
+    expect(make(tl).stored).toBe("freezer");
+    expect(tl.goals.F).toBeGreaterThan(0.04);
+    expect(tl.goals.F).toBeLessThan(0.07);
+  });
+});
