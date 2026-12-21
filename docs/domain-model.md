@@ -110,9 +110,10 @@ erDiagram
 - **Interface diff:**
   - Comparing a version's outputs, scaling behavior, and required inputs with its parent's classifies the change as **compatible** or **breaking**.
   - Floating dependents auto-advance only across compatible changes. Breaking changes always come in as suggestions.
+  - The rules are in *Change requests › Interface diff*.
 
 ## Nodes (inside the recipe graph)
-**Stable node IDs (invariant):** a node keeps its ID across edits, so diffs, merges, timing telemetry, and provenance can follow it through history. Only extract, split, and merge refactors mint new IDs, and they record lineage.
+**Stable node IDs (invariant):** a node keeps its ID across edits, so diffs, merges, timing telemetry, and provenance can follow it through history. Only extract, split, and merge refactors mint new IDs, and they record lineage (*Change requests › Lineage*).
 
 | Kind | Meaning |
 |---|---|
@@ -387,6 +388,101 @@ erDiagram
   - a semantic three-way merge at the AST level, using node IDs;
   - conflicts are reported per node and per field;
   - text fields merge line by line within a field.
+
+The rest of this section is *Proposed* (driver, 2026-12-21, [#44](https://github.com/richard-berg/honest-onions/issues/44)) until the operator reviews it. [#46](https://github.com/richard-berg/honest-onions/issues/46) implements the diffs, [#47](https://github.com/richard-berg/honest-onions/issues/47) the merge.
+
+### Identity across Versions
+Diff and merge compare **entities** matched by key, never by position. Each entity has **fields**; a field is compared whole, by canonical JSON.
+
+| Entity | Key | Fields compared separately |
+|---|---|---|
+| node | `id` | every member except `id`, `kind`, and the collections below |
+| data edge (an `in` item) | consumer node, source ref (`node` or `node.port`), and its index among that node's edges from the same ref | `qty`, `as_needed`, `requires`, `interject` |
+| control edge | node, `type`, and target | `offset`, `note` |
+| `after`, `uses`, `tags` entry | the value | none (present or not) |
+| choice option | choice node and option name | every member; `bind` by path |
+| `bind`, `choose`, `settings`, `effects`, op `out` | its path or key | the value |
+| `params`, `applies`, `equipment` | name or slot | each member |
+| `produces`, `outputs` | port | each member |
+| `storage` entry | owner and `condition` | `max`, `enter`, `exit` |
+| Implementation | (the one) | `name`, `maturity`, `raw_ingredients`, `notes`, `provenance` |
+
+- A field not named as a collection is **atomic**: `time`, `endpoint`, `provenance`, `conversions`, `yield`, a quantity. Merging never does arithmetic on quantities or edits inside them.
+- A string is in one canonical form, so equal quantities compare equal. A quantity written another way (`48 [tsp_us]` for `1 [cup_us]`) is a change.
+- A use's (or option's) **pin and Lock entry are one field**: `select` with the Version it locks. A merge never pairs one side's pin with the other's Lock.
+- A node's `kind` never changes in place. Where an id comes back with another `kind` (an extract puts a `use` where the exit step was), the diff reports a removal and an addition, and lineage says why.
+- The Implementation's `id` isn't compared: a fork has its own. A merge keeps `ours`.
+- The order of `nodes` and of a node's `in` edges is content too (an omitted optional op passes its *first* input through), and is compared as the order of their keys.
+
+### Lineage
+A refactor that moves or mints node ids says so in the Version it produces: an optional `lineage` array on the **Version** (not the Implementation, so the recipe's content id doesn't depend on how it was edited). It describes the change from `parents[0]`.
+
+| Record | Meaning |
+|---|---|
+| `{ "kind": "extract", "from": [ids], "to": [use], "child": impl }` | Nodes `from` moved to `child`, keeping their ids; the `use` replaces them. |
+| `{ "kind": "inline", "from": [use], "to": [ids], "child": impl, "renamed": { child id: id } }` | The `use` was replaced by the child's nodes; `renamed` lists the ids that had to change. |
+| `{ "kind": "split", "from": [id], "to": [ids] }` | One node became several; the first of `to` is `from`'s id. |
+| `{ "kind": "merge", "from": [ids], "to": [id] }` | Several nodes became one, which keeps one of their ids. |
+
+- Every `from` id is in the parent Version and every `to` id is in this one. A new id that no record names is a plain addition.
+- Across several commits, records compose in order. Diff and merge take each side's composed records as arguments; the engines never walk history.
+- `lineage` is a new Version member, so it needs `recipe-graph/0.2` (spec §20). Until then the engines take lineage as an argument only.
+
+### Semantic diff
+`diff(a, b)` lists, per entity: **added**, **removed**, or **changed** with each field's old and new value, plus reorderings and the lineage that explains removed and added ids. Applying `diff(a, b)` to `a` gives `b`.
+
+### Three-way merge
+`merge(base, ours, theirs)` returns a draft Implementation, its Lock, and a list of conflicts. Conflicts are data, never exceptions. The draft can be saved as a Version (`parents: [ours, theirs]`, `meta` from whoever merges) only when the list is empty.
+
+- **Base:** the nearest common ancestor of the two heads. With several (a criss-cross history), the one with the smallest Version id. With none, there is nothing to merge.
+- **Each field:** if the sides agree, take it; if one side equals `base`, take the other; otherwise it conflicts. An absent value is a value, so adding and removing follow the same rule.
+- **Text** (`text`, `note`, `prep`): merged line by line (diff3). Only overlapping edits conflict.
+- **Lock:** if both sides moved the same pin to different Versions of one recipe and one is an ancestor of the other (which the caller can say), take the descendant.
+- **Order:** if at most one side reordered the surviving keys of `base`, take that order. A side's new keys go after the surviving key they followed there; when both sides add at the same place, the block whose first key sorts first (code units) goes first.
+- **At a conflict** the draft holds `base`'s value, or nothing where `base` has none, so the draft doesn't depend on which side is `ours`.
+
+**Conflict classes.** Each names the entity, the field, and the `base`, `ours`, and `theirs` values.
+
+| Class | When |
+|---|---|
+| `edit-edit` | both changed a field differently. A UI may group these by field: quantity, pin, text, time. |
+| `edit-delete` | one side removed an entity, the other changed something in it |
+| `add-add` | both added the same key with different content (identical additions merge) |
+| `order` | both reordered `base`'s keys, differently |
+| `lock` | both moved a pin or its Lock differently, and neither Version descends from the other |
+| `refactor` | one side's lineage moves a node (extract, inline, split, merge) that the other side changed. v0 doesn't replay the edit onto the new nodes; the lineage tells the UI where they went. |
+| `dangling-ref` | the draft refers to a node, port, option, param, or slot that isn't there (one side removed it, the other added the reference) |
+| `invalid` | every field merged, but the recipe fails a check `hon check` runs: a cycle, two draws on a whole port, an amount over-drawn |
+
+### Interface diff
+`interfaceDiff(a, b)` answers one question: can every parent that used `a` use `b`, and get what it asked for? It returns `compatible` or `breaking` with a reason per finding. It compares the two recipes **as resolved by their Locks**, so a child's change can make its parent's breaking.
+
+| Part | Breaking | Compatible |
+|---|---|---|
+| Products and ports | a port or Product removed or renamed; a port's Product changed to one that isn't a subtype of it; a new port for a Product another port already makes | a new port; a change to a subtype |
+| Output states | a produced state's value changed or removed | a state added |
+| Scale params | a scale param removed or renamed; its unit's dimension or `measures` changed; `step` added, changed, or removed; a different batch size (`produces` `qty` or the param's default), since a parent may ask in `{recipe}` | |
+| State params | a param or an accepted value removed; a default changed | a new param with a default; a new value |
+| `applies` | a range narrowed or added | a range widened or removed |
+| Choices and optional nodes (by the path a parent's `choose` or a preference names) | a path or option removed; a default changed; something that was always there made optional or a choice, with another default | a new choice whose default is what was there before; a new option |
+| Open inputs (by the path a parent's `bind` names) | removed or renamed; its Product changed other than to a supertype; a new one that isn't optional | a new optional one |
+| Storage of an output | a condition removed; a `max` shortened | a condition added; a `max` lengthened; `enter` or `exit` text |
+| Conversions of an output | a unit pair no longer covered | a new pair; a corrected value |
+| Allergens | the default resolution, or the union over every choice and optional node, gains one | one dropped |
+| Maturity | dropped below L1, where expansion is refused | |
+
+Everything else is compatible: steps, text, times, equipment, ingredients a parent can't name. A kitchen that lacks new equipment learns it when the Cook is planned.
+
+### Properties
+The implementations test these with fast-check, comparing canonical JSON:
+1. `diff(a, a)` is empty, and applying `diff(a, b)` to `a` gives `b` (two Versions of one Implementation).
+2. `merge(b, a, b)` and `merge(b, b, a)` are `a` with no conflicts.
+3. `merge(b, a, a)` is `a` with no conflicts.
+4. `merge(b, x, y)` and `merge(b, y, x)` give the same draft (apart from the Implementation's `id`), and the same conflicts with `ours` and `theirs` swapped.
+5. Sides that change different fields, and neither removes nor refactors anything, have no `edit-edit`, `edit-delete`, `add-add`, or `lock` conflict.
+6. A merge with no conflicts passes the recipe checks, and holds no node id that neither side had.
+7. `interfaceDiff(a, a)` is compatible with no reasons, and if `a`→`b` and `b`→`c` are compatible, so is `a`→`c`.
+8. Every function is deterministic and leaves its inputs unchanged.
 
 ## Crawl index (not recipes)
 - **IndexEntry:** URL, title, site, parsed ingredient facts, fingerprint, and crawl metadata (robots status, last fetched, opt-out).
