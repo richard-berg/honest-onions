@@ -641,7 +641,7 @@ function buildOps(
     const { needs, heat } = opts.equipment
       ? needsOf(x, lib, opts.equipment, pools, stateful, issues)
       : { needs: [], heat: [] };
-    let r = t?.duration === undefined ? undefined : durationOf(x, t.duration, byPath, issues);
+    let r = t?.duration === undefined ? undefined : remainingDuration(x, t.duration, byPath, issues);
     // A preheat with no time takes its equipment type's.
     const lane = heat.find((h) => h.exclusive)?.lane;
     if (!r && lane) r = stateful.get(lane)!.preheat;
@@ -762,6 +762,27 @@ function bridgeHeat(
       return { ...h, state, lead };
     });
   }
+}
+
+/**
+ * A step's duration, less the time already spent reaching `x.reached` (domain model › Shared batches): a split batch's
+ * continuing step counts only the higher state's time minus the lower's, for its own amount, never below zero.
+ */
+function remainingDuration(x: XNode, d: string | Record<string, string>, byPath: Map<string, XNode>, issues: string[]) {
+  const whole = durationOf(x, d, byPath, issues);
+  const by = typeof d === "string" ? undefined : d["by"];
+  const prior = by === undefined ? undefined : x.reached?.[by];
+  // A table with no row for the lower state says nothing about the time already spent.
+  if (!whole || typeof d === "string" || by === undefined || prior === undefined || d[prior] === undefined)
+    return whole;
+  const done = durationOf({ ...x, state: { ...x.state, [by]: prior } }, d, byPath, issues);
+  if (!done) return whole;
+  const typ = Math.max(0, whole.typ - done.typ);
+  return {
+    min: Math.min(typ, Math.max(0, whole.min - done.min)),
+    typ,
+    max: whole.max === undefined || done.max === undefined ? undefined : Math.max(typ, whole.max - done.max),
+  };
 }
 
 /** Seconds: typical (the middle of a range), min, and max (undefined when open-ended). */

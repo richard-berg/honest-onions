@@ -174,12 +174,12 @@
       { "case": "stock", "then": "keeps 7 days in the fridge: made a day or more ahead, it leaves the critical path" },
       { "case": "dessert", "then": "the pie cools 2-3 hours and the dough chills at least 2 hours, so the pie starts in the morning or the day before" },
       { "case": "main", "then": "the risotto is served at once (storage max 0 s) and takes about 40 minutes; given a serve time for each output, the scheduler starts it while the soup is eaten" },
-      { "case": "dessert cream", "then": "whipped cream keeps 2 hours in the fridge: whip it shortly before plating" }
+      { "case": "dessert cream", "then": "whipped cream keeps 2 hours in the fridge: whip it shortly before plating" },
+      { "case": "split cream", "then": "the pie's share comes out at soft (30-45 s); the rest goes on to stiff in the difference (15-45 s, not the full 45-90 s)" }
     ],
     "open": [
       "Serving times (not now, operator 2026-10-14): with outputs instead of courses, a Cook would carry a serve-by time per output (soup 7:00, risotto and biscuits 7:25, dessert 8:00), and the scheduler works backward from each (R5). Plating and coursing get demonstrated with Alinea-style imports (H4). (#32)",
-      "Purchase units (not now, operator 2026-10-14): only butter declares them so far (pounds, sticks). Other staples later (cream in pints, flour in 5 lb bags). (#42)",
-      "Split batches: the op that continues to the higher state keeps its full duration (45-90 s to stiff from medium), though it starts from soft. The scheduler (R5) may want the difference. (#31)"
+      "Purchase units (not now, operator 2026-10-14): only butter declares them so far (pounds, sticks). Other staples later (cream in pints, flour in 5 lb bags). (#42)"
     ],
     "resolved": [
       "Serving sizes (operator, 2026-11-01, #13): risotto 1 1/4 cups, French onion soup 1 1/2 cups, pancakes 3, tortillas 2, and biscuits 1 are confirmed; the sources give only counts or 'serves N'.",
