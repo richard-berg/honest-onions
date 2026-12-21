@@ -102,6 +102,7 @@ export interface PollingLexicon {
     {
       readonly polling?: { readonly every: string; readonly cost: string } | undefined;
       readonly never_unattended?: true | undefined;
+      readonly attention?: "active" | "passive" | "intermittent" | undefined;
     }
   >;
 }
@@ -133,6 +134,8 @@ export interface Task {
   readonly settings?: Readonly<Record<string, string>>;
   /** Added by the scheduler, not a step of the recipe: a preheat or a temperature change. */
   readonly inferred?: true;
+  /** The step says nothing about time, and its attention is the Technique's default from the lexicon. */
+  readonly defaulted?: true;
   /** How long the output may wait, in seconds, when that limit is imputed (no storage max written) and the output does wait. */
   readonly imputedKeep?: number;
   /** The listed storage condition the output waits in, when it waits longer than it keeps as made. */
@@ -290,6 +293,8 @@ interface Op {
   readonly range: { readonly min: number; readonly max: number | undefined };
   readonly load: number;
   readonly poll: Poll | undefined;
+  /** The attention came from the lexicon, not the step. */
+  readonly defaulted?: true;
   readonly needs: readonly Want[];
   heat: readonly HeatNeed[];
   /** Safe to leave while the cook is away (see `leaveSafe()`). */
@@ -442,6 +447,7 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
         range,
         ...(heat.length ? { settings: Object.fromEntries(heat) } : {}),
         ...(p.inferred ? { inferred: true as const } : {}),
+        ...(!p.inferred && ops.get(p.path)?.defaulted ? { defaulted: true as const } : {}),
         ...(keep !== undefined ? { imputedKeep: keep } : {}),
         ...(stored !== undefined ? { stored } : {}),
         ...(checks !== undefined ? { polls: checks } : {}),
@@ -791,7 +797,8 @@ function buildOps(
   for (const x of exp.nodes) {
     if (x.node.kind !== "op") continue;
     const t = x.node.time;
-    const cls = !t ? "active" : typeof t.attention === "string" ? t.attention : t.attention.class;
+    const known = !t ? opts.lexicon?.techniques.get(x.node.technique)?.attention : undefined;
+    const cls = !t ? (known ?? "active") : typeof t.attention === "string" ? t.attention : t.attention.class;
     if (cls === "intermittent" && !opts.lexicon) intermittent.push(x.path);
     const { needs, heat } = opts.equipment
       ? needsOf(x, lib, opts.equipment, pools, stateful, issues)
@@ -812,6 +819,7 @@ function buildOps(
       range: { min: r?.min ?? 0, max: r ? r.max : 0 },
       load: cls === "active" ? 100 : (polling?.load ?? 0),
       poll: polling?.poll,
+      ...(known !== undefined ? { defaulted: true as const } : {}),
       needs,
       heat: [],
       safe: leaveSafe(x, needs, heat, opts),
