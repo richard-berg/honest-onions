@@ -13,3 +13,5 @@ export {
   type PortionFact,
   type ProposedFact,
 } from "./fdc.ts";
+export { toCooklang } from "./cooklang-export.ts";
+export { fromCooklang, type CooklangSource } from "./cooklang-import.ts";
