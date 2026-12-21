@@ -6,3 +6,4 @@ export * from "./allergens.ts";
 export * from "./equipment.ts";
 export * from "./order.ts";
 export * from "./version.ts";
+export * from "./diff.ts";

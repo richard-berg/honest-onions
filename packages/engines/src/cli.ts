@@ -5,24 +5,28 @@ import {
   Bundle,
   EquipmentSnapshot,
   EquipmentTypes,
-  type Implementation,
+  Implementation,
   bundleJsonSchema,
   canonicalProblems,
   FORMAT,
   implementationId,
   parseStrictJson,
+  Version,
 } from "@honestonions/recipe-schema";
 import { loadLexicon } from "@honestonions/techniques";
 import {
   type Preferences,
+  type Recipe,
   allergens,
   buildEquipmentRegistry,
   buildLibrary,
   dependents,
+  diff,
   equipmentIssues,
   expand,
   graphIssues,
   productName,
+  renderDiff,
   resolveEquipment,
 } from "./core/index.ts";
 import { criticalPath, renderTimeline, schedule } from "./schedule/index.ts";
@@ -34,6 +38,8 @@ const USAGE = `usage: pnpm hon <command> [options]
   check                        validate every fixture (strict JSON, schema, canonical rules, graph, lint rules)
                                and the reference data (equipment types, sample kitchens)
   show <impl>                  one recipe as a card
+  diff <a.json> <b.json>       what changed between two Versions or recipes (a Version document, a recipe, or
+                               <fixture.json>#<impl> for one recipe of a fixture)
   expand <impl> [opts]         inline sub-recipes, scaled, plus a shopping list
   review <impl> [opts]         expand, plus allergens per course and reverse deps of shared sub-recipes (menus)
   lint [impl]                  recipe lint findings for every recipe, or one, grouped by recipe (never fails on them)
@@ -56,6 +62,19 @@ options:
                                "together"/"separate" for a shared batch, e.g. batch:<impl>=separate)
   --prefs <file.json>          saved preferences: { "choices": { "impl/node": option }, "pins": { product: pin } }
   --optional                   include optional items`;
+
+/** A Version, or a bare recipe with an empty Lock, from `file` or `file#implementation`. */
+function readRecipe(arg: string): Recipe {
+  const [file = "", id] = arg.split("#");
+  const raw = parseStrictJson(readFileSync(file, "utf8"));
+  if (id !== undefined) {
+    const found = Bundle.parse(raw).implementations.find((i) => i.id === id);
+    if (!found) throw new Error(`${file} has no recipe ${id}`);
+    return { implementation: found, lock: {} };
+  }
+  const version = Version.safeParse(raw);
+  return version.success ? version.data : { implementation: Implementation.parse(raw), lock: {} };
+}
 
 /** The published JSON Schema for format 0, checked in (#17). */
 const SCHEMA_FILE = "packages/recipe-schema/schema/recipe-graph-0.schema.json";
@@ -106,6 +125,14 @@ function main(argv: string[]): number {
     mkdirSync(dirname(SCHEMA_FILE), { recursive: true });
     writeFileSync(SCHEMA_FILE, JSON.stringify(bundleJsonSchema(), null, 2) + "\n");
     console.log(`wrote ${SCHEMA_FILE}`);
+    return 0;
+  }
+
+  if (cmd === "diff") {
+    const [a, b] = opts.args;
+    if (a === undefined || b === undefined) return (console.error("diff takes two files"), 1);
+    const text = renderDiff(diff(readRecipe(a), readRecipe(b)));
+    console.log(text || "no differences");
     return 0;
   }
 
