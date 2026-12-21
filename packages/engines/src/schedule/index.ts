@@ -8,11 +8,12 @@
  *   from the op or its Technique in the lexicon, with an issue when neither says);
  * - with a Technique lexicon (`opts.lexicon`), an intermittent op's checks are spread evenly inside it and
  *   moved later where two would collide; without one, it takes no time and is reported as hands-off;
- * - each equipment slot an op uses takes units from the first pool of the kitchen's items that can
- *   serve it (count × holds), only while the op runs;
+ * - each equipment slot an op uses takes units (count × holds) from the kitchen's items that can serve
+ *   it, whatever their type, preferring the first, only while the op runs; a stateful slot (an oven)
+ *   takes them from the first serving type only;
  * - a vessel (a type marked `vessel`) also holds a step's output until the next step that uses the same
- *   recipe slot and draws on it starts (#27). Placement doesn't keep it free yet: the timeline reports
- *   when another step needs it meanwhile;
+ *   recipe slot and draws on it starts (#27). When placement as above leaves such a wait in a vessel
+ *   another step needs, the rules run again keeping it free (#347); what still collides is reported;
  * - data and `after` edges are finish-to-start; an edge's wait stays within the producer's storage
  *   `max` (`0 s` forbids waiting), and ops joined by no-wait edges are placed as one rigid group;
  * - a control edge pins an op to another's start (start-when, plus its `offset`) or end (finish-together);
@@ -46,7 +47,8 @@
  * latest slot (in 1-minute steps, up to 12 h earlier, within storage limits and the availability
  * windows) that keeps every 20-minute window's cook load at or under 70%, and falls back to the plain
  * latest slot. All rules run; the timeline that breaks the fewest hard constraints wins, then the
- * better by the mode's goals in order, with the settled tolerance.
+ * better by the mode's goals in order, with the settled tolerance. The runs that keep vessels free
+ * place a held step right after what takes its food, and win only by breaking fewer constraints.
  */
 import {
   type Implementation,
@@ -179,6 +181,22 @@ const ADDITION_COST = 15;
 const RELAXED_STEP = 60;
 const RELAXED_REACH = 12 * 3600;
 
+/** What an op needs of the kitchen for one recipe slot, before it is bound to types. */
+interface Want {
+  /** The slot's path. */
+  readonly slot: string;
+  /** The kitchen types that can serve it, the preferred first. */
+  readonly lanes: readonly string[];
+  readonly units: number;
+}
+
+/** The kitchen's items, per type: how many places each type has, and which types hold food between steps. */
+interface Pools {
+  readonly capacity: ReadonlyMap<string, number>;
+  readonly vessels: ReadonlySet<string>;
+}
+
+/** Units taken of one kitchen type. */
 interface Need {
   readonly lane: string;
   readonly capacity: number;
@@ -264,7 +282,7 @@ interface Op {
   readonly range: { readonly min: number; readonly max: number | undefined };
   readonly load: number;
   readonly poll: Poll | undefined;
-  readonly needs: readonly Need[];
+  readonly needs: readonly Want[];
   heat: readonly HeatNeed[];
   /** Safe to leave while the cook is away (see `leaveSafe()`). */
   readonly safe: boolean;
@@ -285,6 +303,8 @@ interface Placed {
   readonly needs: readonly Need[];
   readonly heat: readonly Heat[];
   readonly inferred?: { readonly range: Task["range"] };
+  /** A vessel kept for a waiting output, while placing: not a task. */
+  readonly hold?: true;
   /** An addition to another task: a slice of the cook inside it. */
   readonly addition?: { readonly to: string; readonly from: string; readonly at: number; readonly cost: number };
 }
@@ -365,17 +385,25 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
   const stateful = statefulLanes(opts);
   const built = buildOps(exp, lib, opts, stateful, issues);
   issues.push(...summaryIssues(built));
-  const { ops } = built;
+  const { ops, pools } = built;
   const forced = new Map<string, number>();
-  const groups = buildGroups(ops, forced);
+  const groups = buildGroups(ops, forced, pools);
   // A timeline that keeps its storage limits and resources beats one that doesn't; then the mode's goals decide.
-  let best: { placed: Placed[]; goals: Goals; broken: number } | undefined;
-  for (const rule of ["perishable", "critical", "heat"] as const) {
-    const placed = place(ops, groups, rule, mode, windows, stateful);
-    const goals = measure(ops, placed);
-    const broken = validate(ops, [...placed, ...preheats(placed, stateful)], forced, stateful, windows).length;
-    if (!best || broken < best.broken || (broken === best.broken && compareGoals(mode, goals, best.goals) < 0))
-      best = { placed, goals, broken };
+  let best: { placed: Placed[]; goals: Goals; broken: number; keep: boolean; waits: boolean } | undefined;
+  for (const keep of [false, true]) {
+    // Keeping vessels free only matters when the plain placement left a wait in one that another step needs.
+    if (keep && !best?.waits) break;
+    for (const rule of ["perishable", "critical", "heat"] as const) {
+      const placed = place(ops, groups, rule, mode, windows, stateful, pools, keep);
+      const goals = measure(ops, placed);
+      const all = [...placed, ...preheats(placed, stateful)];
+      const broken = validate(ops, all, forced, stateful, windows).length;
+      const waits = vesselProblems(ops, all, new Map(all.map((p) => [p.path, p]))).length > 0;
+      // A run that keeps vessels free replaces a plain one only by breaking less.
+      const tied = broken === best?.broken && keep === best.keep;
+      if (!best || broken < best.broken || (tied && compareGoals(mode, goals, best.goals) < 0))
+        best = { placed, goals, broken, keep, waits };
+    }
   }
   const { goals } = best!;
   const placed = [...best!.placed, ...preheats(best!.placed, stateful)];
@@ -489,6 +517,7 @@ export function compareGoals(mode: Mode, a: Goals, b: Goals): number {
 /** What `buildOps()` builds: the ops, and the paths of the steps it can't time and of those it treats as hands-off. */
 interface BuiltOps {
   readonly ops: Map<string, Op>;
+  readonly pools: Pools;
   readonly untimed: readonly string[];
   readonly intermittent: readonly string[];
 }
@@ -599,7 +628,7 @@ function buildOps(
 ): BuiltOps {
   const byPath = new Map(exp.nodes.map((n) => [n.path, n]));
   const ops = new Map<string, Op>();
-  const pools = opts.equipment ? poolsOf(opts.equipment.kitchen) : undefined;
+  const pools = poolsOf(opts.equipment);
   const intermittent: string[] = [];
   const untimed: string[] = [];
   const raw = new Map<string, RawHeat[]>();
@@ -608,10 +637,9 @@ function buildOps(
     const t = x.node.time;
     const cls = !t ? "active" : typeof t.attention === "string" ? t.attention : t.attention.class;
     if (cls === "intermittent" && !opts.lexicon) intermittent.push(x.path);
-    const { needs, heat } =
-      pools && opts.equipment
-        ? needsOf(x, lib, opts.equipment.registry, pools, stateful, issues)
-        : { needs: [], heat: [] };
+    const { needs, heat } = opts.equipment
+      ? needsOf(x, lib, opts.equipment, pools, stateful, issues)
+      : { needs: [], heat: [] };
     let r = t?.duration === undefined ? undefined : durationOf(x, t.duration, byPath, issues);
     // A preheat with no time takes its equipment type's.
     const lane = heat.find((h) => h.exclusive)?.lane;
@@ -681,7 +709,7 @@ function buildOps(
   for (const out of new Set(Object.values(exp.outputs))) {
     for (const p of opPreds(nodeOfRef(out))) ops.get(p)!.deadline = limit(p);
   }
-  return { ops, untimed, intermittent };
+  return { ops, pools, untimed, intermittent };
 }
 
 /**
@@ -839,14 +867,15 @@ function amountIn(x: XNode, per: Quantity, byPath: Map<string, XNode>): number |
   return undefined;
 }
 
-function poolsOf(kitchen: ResolvedEquipment) {
-  const pools = new Map<string, number>();
-  for (const item of kitchen.items)
-    pools.set(
-      item.type,
-      (pools.get(item.type) ?? 0) + (item.holds === "unlimited" ? Infinity : item.count * item.holds),
-    );
-  return pools;
+function poolsOf(equipment: ScheduleOptions["equipment"]): Pools {
+  const capacity = new Map<string, number>();
+  const vessels = new Set<string>();
+  for (const item of equipment?.kitchen.items ?? []) {
+    const units = item.holds === "unlimited" ? Infinity : item.count * item.holds;
+    capacity.set(item.type, (capacity.get(item.type) ?? 0) + units);
+    if (equipment?.registry.types.get(item.type)?.vessel) vessels.add(item.type);
+  }
+  return { capacity, vessels };
 }
 
 /** The kitchen's stateful lanes: types with a preheat time, one entry per item. */
@@ -870,73 +899,154 @@ function statefulLanes(opts: ScheduleOptions): StatefulLanes {
 function needsOf(
   x: XNode,
   lib: Library,
-  reg: EquipmentRegistry,
-  pools: Map<string, number>,
+  equipment: NonNullable<ScheduleOptions["equipment"]>,
+  pools: Pools,
   stateful: StatefulLanes,
   issues: string[],
-): { needs: Need[]; heat: RawHeat[] } {
+): { needs: Want[]; heat: RawHeat[] } {
   if (x.node.kind !== "op") return { needs: [], heat: [] };
   const node = x.node;
+  const reg = equipment.registry;
+  const attended = (type: string) => equipment.kitchen.items.some((i) => i.type === type && !i.unattended);
   const impl = lib.implementations.get(x.impl);
   const prefix = x.path.slice(0, x.path.lastIndexOf("/") + 1);
-  const units = new Map<string, { n: number; slots: Map<string, number> }>();
+  const hot = new Map<string, { n: number; slots: string[] }>();
+  const pooled = new Map<string, { lanes: readonly string[]; slots: [string, number][] }>();
   for (const slot of node.uses ?? []) {
     const spec = impl?.equipment?.[slot];
     if (!impl || !spec) continue;
     const types = slotTypes(spec).filter((t) => reg.byName.has(t));
     if (!types.length || types.every((t) => reg.byName.get(t)!.consumable)) continue;
-    const lane = [...pools.keys()].find((have) => types.some((t) => canServe(reg, have, t)));
-    if (!lane) {
+    const serving = [...pools.capacity.keys()].filter((have) => types.some((t) => canServe(reg, have, t)));
+    const [first] = serving;
+    if (first === undefined) {
       issues.push(`${prefix}${slot}: the kitchen has no ${types.join(" or ")}`);
       continue;
     }
-    const u = units.get(lane) ?? { n: 0, slots: new Map<string, number>() };
     const count = slotCount(spec["count"], impl, x);
-    units.set(lane, { n: u.n + count, slots: new Map([...u.slots, [slot, count]]) });
-  }
-  const needs: Need[] = [];
-  const heat: RawHeat[] = [];
-  for (const [lane, { n, slots: counted }] of units) {
-    const slots = [...counted.keys()];
-    const s = stateful.get(lane);
-    if (s) {
-      const holds = Math.max(...s.items);
-      if (n > holds)
-        issues.push(
-          `${slots.map((sl) => prefix + sl).join(", ")}: needs ${n} places in one ${lane}, which holds ${holds}`,
-        );
-      const sets = slots.map((sl) => node.effects?.[sl]).find((v) => v !== undefined);
-      const state = sets ?? slots.map((sl) => node.settings?.[sl]).find((v) => v !== undefined);
-      heat.push({
-        lane,
-        state,
-        sets: sets !== undefined,
-        exclusive: sets !== undefined && node.technique === "preheat",
-        units: Math.min(n, holds),
-      });
+    if (stateful.has(first)) {
+      const u = hot.get(first) ?? { n: 0, slots: [] };
+      hot.set(first, { n: u.n + count, slots: [...u.slots, slot] });
       continue;
     }
-    const capacity = pools.get(lane)!;
+    // A slot first served by a type that is safe to leave is never moved onto one that isn't.
+    const lanes = serving.filter((l) => !stateful.has(l) && (attended(first) || !attended(l)));
+    const key = lanes.join(" ");
+    const slots = pooled.get(key)?.slots ?? [];
+    pooled.set(key, { lanes, slots: [...slots, [prefix + slot, count]] });
+  }
+  const needs: Want[] = [];
+  const heat: RawHeat[] = [];
+  for (const { lanes, slots } of pooled.values()) {
+    const capacity = lanes.reduce((s, l) => s + must(pools.capacity, l), 0);
+    const n = slots.reduce((s, [, count]) => s + count, 0);
     if (n > capacity)
-      issues.push(`${slots.map((s) => prefix + s).join(", ")}: needs ${n} ${lane}, the kitchen has ${capacity}`);
-    const vessels = reg.byName.get(lane)?.vessel
-      ? new Map([...counted].map(([slot, count]) => [prefix + slot, Math.min(capacity, count)]))
-      : undefined;
-    needs.push({ lane, capacity, units: Math.min(n, capacity), ...(vessels ? { vessels } : {}) });
+      issues.push(`${slots.map(([s]) => s).join(", ")}: needs ${n} ${lanes.join(" or ")}, the kitchen has ${capacity}`);
+    let left = capacity;
+    for (const [slot, count] of slots) {
+      const units = Math.min(count, left);
+      left -= units;
+      needs.push({ slot, lanes, units });
+    }
+  }
+  for (const [lane, { n, slots }] of hot) {
+    const holds = Math.max(...stateful.get(lane)!.items);
+    if (n > holds)
+      issues.push(
+        `${slots.map((sl) => prefix + sl).join(", ")}: needs ${n} places in one ${lane}, which holds ${holds}`,
+      );
+    const sets = slots.map((sl) => node.effects?.[sl]).find((v) => v !== undefined);
+    const state = sets ?? slots.map((sl) => node.settings?.[sl]).find((v) => v !== undefined);
+    heat.push({
+      lane,
+      state,
+      sets: sets !== undefined,
+      exclusive: sets !== undefined && node.technique === "preheat",
+      units: Math.min(n, holds),
+    });
   }
   return { needs, heat };
+}
+
+/** The most units of `lane` taken at any moment of [start, end). */
+function peak(placed: readonly Placed[], lane: string, start: number, end: number): number {
+  if (end <= start) return 0;
+  const over = placed.filter((x) => x.start < end && x.end > start && x.end > x.start);
+  const units = (x: Placed) => x.needs.filter((n) => n.lane === lane).reduce((a, n) => a + n.units, 0);
+  return Math.max(
+    0,
+    ...[start, ...over.map((x) => x.start).filter((s) => s > start)].map((t) =>
+      over.filter((x) => x.start <= t && x.end > t).reduce((s, x) => s + units(x), 0),
+    ),
+  );
+}
+
+/** `bindNeeds()` for a task that is placed whether or not it fits. */
+const overbooked = (
+  placed: readonly Placed[],
+  start: number,
+  end: number,
+  wants: readonly Want[],
+  pools: Pools,
+): Need[] => bindNeeds(placed, start, end, wants, pools, new Map(), new Set(), true) ?? [];
+
+/**
+ * Binds each want to kitchen types with room during [start, end), trying `prefer`'s type for its slot first and
+ * the types in `avoid` last.
+ * Undefined when one doesn't fit, unless `force`, which overbooks the preferred type.
+ */
+function bindNeeds(
+  placed: readonly Placed[],
+  start: number,
+  end: number,
+  wants: readonly Want[],
+  pools: Pools,
+  prefer: ReadonlyMap<string, string> = new Map(),
+  avoid: ReadonlySet<string> = new Set(),
+  force = false,
+): Need[] | undefined {
+  const bound = new Map<string, { units: number; slots: Map<string, number> }>();
+  const take = (lane: string, slot: string, units: number) => {
+    const b = bound.get(lane) ?? { units: 0, slots: new Map<string, number>() };
+    b.slots.set(slot, units);
+    bound.set(lane, { units: b.units + units, slots: b.slots });
+  };
+  // The least flexible slots choose first.
+  for (const want of [...wants].sort((a, b) => a.lanes.length - b.lanes.length)) {
+    const mine = prefer.get(want.slot);
+    const rank = (lane: string) => (lane === mine ? 0 : avoid.has(lane) ? 2 : 1);
+    const lanes = [...want.lanes].sort((a, b) => rank(a) - rank(b));
+    let left = want.units;
+    for (const lane of lanes) {
+      const used = end <= start ? 0 : peak(placed, lane, start, end) + (bound.get(lane)?.units ?? 0);
+      const units = Math.min(left, must(pools.capacity, lane) - used);
+      if (units <= 0) continue;
+      take(lane, want.slot, units);
+      left -= units;
+    }
+    if (left > 0) {
+      if (!force) return undefined;
+      for (const lane of lanes.slice(0, 1)) take(lane, want.slot, left);
+    }
+  }
+  return [...bound].map(([lane, { units, slots }]) => ({
+    lane,
+    capacity: must(pools.capacity, lane),
+    units,
+    ...(pools.vessels.has(lane) ? { vessels: slots } : {}),
+  }));
 }
 
 /**
  * Whether a cook may leave the step: every kitchen type it uses is unattended-safe, and its Technique isn't marked
  * never unattended. Without a kitchen, equipment constrains nothing, so the Technique alone decides.
  */
-function leaveSafe(x: XNode, needs: readonly Need[], heat: readonly RawHeat[], opts: ScheduleOptions): boolean {
+function leaveSafe(x: XNode, needs: readonly Want[], heat: readonly RawHeat[], opts: ScheduleOptions): boolean {
   const kitchen = opts.equipment?.kitchen;
   const technique = x.node.kind === "op" ? opts.lexicon?.techniques.get(x.node.technique) : undefined;
   if (technique?.never_unattended === true) return false;
   if (kitchen === undefined) return true;
-  for (const lane of new Set([...needs.map((n) => n.lane), ...heat.map((h) => h.lane)]))
+  for (const lane of new Set([...needs.flatMap((n) => n.lanes.slice(0, 1)), ...heat.map((h) => h.lane)]))
     if (kitchen.items.some((item) => item.type === lane && !item.unattended)) return false;
   return true;
 }
@@ -1001,7 +1111,7 @@ interface Group {
  * no-wait output with other no-wait steps between it and its consumer) are recorded in `forced`, as
  * the least that edge can wait.
  */
-function buildGroups(ops: Map<string, Op>, forced: Map<string, number>): Group[] {
+function buildGroups(ops: Map<string, Op>, forced: Map<string, number>, pools: Pools): Group[] {
   const seen = new Set<string>();
   const groups: Group[] = [];
   for (const path of [...ops.keys()].sort(cmpStr)) {
@@ -1030,11 +1140,16 @@ function buildGroups(ops: Map<string, Op>, forced: Map<string, number>): Group[]
             .map((s) => must(local, s.op).start + lagOf(s, must(ops, s.op), must(ops, s.op).dur).first),
         ) - op.dur;
       const placed = [...local.values()];
-      const start = [upper, ...placed.map((x) => x.start - op.dur)]
-        .filter((c) => c <= upper)
-        .sort((a, b) => b - a)
-        .find((c) => free(placed, c, c + op.dur, op))!;
-      local.set(next, { path: next, start, end: start + op.dur, load: op.load, needs: op.needs, heat: [] });
+      const at = (c: number): Placed | undefined => {
+        const needs = bindNeeds(placed, c, c + op.dur, op.needs, pools);
+        const own = needs && { path: next, start: c, end: c + op.dur, load: op.load, needs, heat: [] };
+        return own && free(placed, c, c + op.dur, own) ? own : undefined;
+      };
+      const starts = [upper, ...placed.map((x) => x.start - op.dur)].filter((c) => c <= upper).sort((a, b) => b - a);
+      let own: Placed | undefined;
+      for (const c of starts) if ((own = at(c))) break;
+      if (!own) throw new Error(`schedule: no room for ${next}`);
+      local.set(next, own);
     }
     const top = Math.max(...[...local.values()].map((x) => x.end));
     for (const [p, x] of local)
@@ -1062,6 +1177,8 @@ function place(
   mode: Mode,
   windows: readonly Window[],
   stateful: StatefulLanes,
+  pools: Pools,
+  keep: boolean,
 ): Placed[] {
   const groupOf = new Map<string, Group>();
   for (const g of groups) for (const p of g.offsets.keys()) groupOf.set(p, g);
@@ -1106,9 +1223,20 @@ function place(
         const op = ops.get(p);
         return op !== undefined && op.control.every((c) => placed.has(c.op));
       });
+    // Keeping vessels free: a step whose output a placed step takes from its vessel goes next, so nothing lands between.
+    const holdsFor = (g: Group) =>
+      keep &&
+      [...g.offsets.keys()].some((p) =>
+        must(ops, p).succs.some(
+          (s) =>
+            placed.has(s.op) &&
+            must(ops, s.op).needs.some((w) => must(ops, p).needs.some((mine) => mine.slot === w.slot)),
+        ),
+      );
     ready.sort(
       (a, b) =>
         Number(!partnersPlaced(a)) - Number(!partnersPlaced(b)) ||
+        Number(!holdsFor(a)) - Number(!holdsFor(b)) ||
         cmpNums(priority(a), priority(b)) ||
         cmpStr(a.key, b.key),
     );
@@ -1129,7 +1257,7 @@ function place(
     }
     const all = [...placed.values()];
     /** The group's members placed at `anchor`, each as long as its windows allow, each stateful need bound to the first item that takes it; undefined if anything doesn't fit. */
-    const tryAt = (anchor: number): Placed[] | undefined => {
+    const tryAt = (anchor: number, reserve = keep): Placed[] | undefined => {
       const out: Placed[] = [];
       for (const { op, off } of members) {
         const start = anchor + off;
@@ -1143,16 +1271,27 @@ function place(
         };
         if (dur !== op.dur && op.succs.some((s) => drawsAt(s) < end)) return undefined;
         const ctx = [...all, ...out];
-        if (!free(ctx, start, end, op)) return undefined;
+        const avoid = reserve ? awaited(ops, placed, op) : undefined;
+        const needs = bindNeeds(ctx, start, end, op.needs, pools, preferred(op, placed), avoid);
+        if (!needs || !free(ctx, start, end, { load: op.load, needs })) return undefined;
         const heat = bindHeat(ctx, { path: op.x.path, start, end }, op.heat, stateful);
         if (!heat) return undefined;
-        const own = { path: op.x.path, start, end, load: op.load, needs: op.needs, heat };
+        const own = { path: op.x.path, start, end, load: op.load, needs, heat };
         out.push(own);
         for (const slice of additionsOf(op, start, end)) {
           // The cook has to be there for it, even in a step that could be left.
           if (slice.load > 0 && windows.length && !inside(windows, slice.start, slice.end)) return undefined;
           if (!free([...all, ...out], slice.start, slice.end, slice)) return undefined;
           out.push(slice);
+        }
+      }
+      if (reserve) {
+        const at = new Map([...placed, ...out.map((p) => [p.path, p] as const)]);
+        const mine = new Set(out.map((p) => p.path));
+        for (const h of heldIn(ops, at).filter((h) => mine.has(h.by))) {
+          const span = { load: 0, needs: [h.need] };
+          if (!free([...all, ...out], h.start, h.end, span)) return undefined;
+          out.push({ ...span, path: `hold@${h.by} ${h.slot}`, start: h.start, end: h.end, heat: [], hold: true });
         }
       }
       return out;
@@ -1184,13 +1323,15 @@ function place(
     const pinnedFit = pinned !== undefined && pinned <= upper && pinned >= lower ? tryAt(pinned) : undefined;
     let fit: Placed[] | undefined = pinnedFit;
     if (!fit) for (const c of candidates) if ((fit = tryAt(c))) break;
+    // Where no slot keeps the vessel free, the storage limits win: place it anyway, and the timeline says so.
+    if (!fit && keep) for (const c of candidates) if ((fit = tryAt(c, false))) break;
     if (!fit) {
       const forcedFit = members.map(({ op, off }) => ({
         path: op.x.path,
         start: first + off,
         end: first + off + op.dur,
         load: op.load,
-        needs: op.needs,
+        needs: overbooked([], first + off, first + off + op.dur, op.needs, pools),
         heat: op.heat.map((h) => ({
           lane: h.lane,
           item: 0,
@@ -1226,7 +1367,32 @@ function place(
     for (const p of fit) placed.set(p.path, p);
     done.add(g);
   }
-  return [...placed.values()];
+  return [...placed.values()].filter((p) => !p.hold);
+}
+
+/** The types a placed step will take food from, for another step than `op` that isn't placed yet. */
+function awaited(ops: Map<string, Op>, placed: ReadonlyMap<string, Placed>, op: Op): Set<string> {
+  const lanes = new Set<string>();
+  for (const [path, taker] of placed) {
+    for (const need of taker.needs) {
+      for (const slot of need.vessels?.keys() ?? []) {
+        const from = (ops.get(path)?.preds ?? []).filter((e) => must(ops, e.op).needs.some((w) => w.slot === slot));
+        if (from.some((e) => e.op !== op.x.path && !placed.has(e.op))) lanes.add(need.lane);
+      }
+    }
+  }
+  return lanes;
+}
+
+/** The vessel type each of the op's slots is taken from by a placed step that draws on it. */
+function preferred(op: Op, placed: ReadonlyMap<string, Placed>): Map<string, string> {
+  return new Map(
+    op.succs.flatMap((s) =>
+      (placed.get(s.op)?.needs ?? []).flatMap((n) =>
+        [...(n.vessels?.keys() ?? [])].map((slot) => [slot, n.lane] as const),
+      ),
+    ),
+  );
 }
 
 /**
@@ -1619,15 +1785,16 @@ export function validateTimeline(
   opts: ScheduleOptions = {},
 ): string[] {
   const stateful = statefulLanes(opts);
-  const { ops } = buildOps(exp, lib, opts, stateful, []);
+  const { ops, pools } = buildOps(exp, lib, opts, stateful, []);
   const forced = new Map<string, number>();
-  buildGroups(ops, forced);
-  return validate(ops, placedOf(ops, timeline, stateful), forced, stateful, windowsOf(opts.available));
+  buildGroups(ops, forced, pools);
+  return validate(ops, placedOf(ops, timeline, stateful, pools), forced, stateful, windowsOf(opts.available));
 }
 
 /** One step's output waiting in a vessel, from the step's end until the last taker starts. */
 interface Held {
   readonly by: string;
+  readonly slot: string;
   readonly start: number;
   readonly end: number;
   readonly need: Need;
@@ -1636,26 +1803,27 @@ interface Held {
 /**
  * The vessels holding food between steps: a consumer that uses the recipe slot its one predecessor in that
  * slot used takes the food from there. Two predecessors in one slot are left alone: they fill one vessel,
- * and which of them holds it between them isn't written.
+ * and which of them holds it between them isn't written. Steps not in `at` yet hold nothing.
  */
 function heldIn(ops: Map<string, Op>, at: ReadonlyMap<string, Placed>): Held[] {
-  const slotsOf = (path: string) =>
-    must(ops, path).needs.flatMap((need) => [...(need.vessels ?? [])].map(([slot, units]) => ({ need, slot, units })));
   const held = new Map<string, Held>();
   for (const consumer of ops.values()) {
-    for (const { slot, units } of slotsOf(consumer.x.path)) {
-      const from = [...new Set(consumer.preds.map((e) => e.op))].flatMap((by) =>
-        slotsOf(by)
-          .filter((s) => s.slot === slot)
-          .map((s) => ({ by, ...s })),
+    const taker = at.get(consumer.x.path);
+    if (!taker) continue;
+    for (const { slot, units } of consumer.needs) {
+      const from = [...new Set(consumer.preds.map((e) => e.op))].filter((by) =>
+        must(ops, by).needs.some((w) => w.slot === slot),
       );
-      const [only, ...others] = from;
-      if (!only || others.length) continue;
-      const key = `${only.by} ${slot}`;
-      const start = must(at, only.by).end;
-      const end = Math.max(held.get(key)?.end ?? start, must(at, consumer.x.path).start);
-      const need = { lane: only.need.lane, capacity: only.need.capacity, units: Math.min(units, only.units) };
-      held.set(key, { by: only.by, start, end, need });
+      const [by, ...others] = from;
+      const source = by === undefined || others.length ? undefined : at.get(by);
+      if (by === undefined || !source) continue;
+      const need = source.needs.find((n) => n.vessels?.has(slot));
+      if (!need) continue;
+      const key = `${by} ${slot}`;
+      const end = Math.max(held.get(key)?.end ?? source.end, taker.start);
+      const kept = Math.min(units, must(need.vessels!, slot));
+      const { lane, capacity } = need;
+      held.set(key, { by, slot, start: source.end, end, need: { lane, capacity, units: kept } });
     }
   }
   return [...held.values()].filter((h) => h.end > h.start);
@@ -1677,8 +1845,9 @@ function vesselProblems(ops: Map<string, Op>, placed: readonly Placed[], at: Rea
 }
 
 /** A timeline's tasks as the scheduler's `Placed`, with each stateful need bound as the task's resources say. */
-function placedOf(ops: Map<string, Op>, timeline: Timeline, stateful: StatefulLanes): Placed[] {
+function placedOf(ops: Map<string, Op>, timeline: Timeline, stateful: StatefulLanes, pools: Pools): Placed[] {
   const holdsOf = (lane: string, item: number) => stateful.get(lane)?.items[item] ?? 1;
+  const bound: Placed[] = [];
   return timeline.tasks.flatMap((t): Placed[] => {
     const op = ops.get(t.node);
     // An inferred preheat sets each stateful resource it names, with the item to itself.
@@ -1700,7 +1869,14 @@ function placedOf(ops: Map<string, Op>, timeline: Timeline, stateful: StatefulLa
             lead: h.lead,
           };
         });
-    const own = { path: t.node, start: t.start, end: t.end, load: t.load, needs: op?.needs ?? [], heat };
+    // A slot is served by the types the task's resources name.
+    const wants = (op?.needs ?? []).map((w) => {
+      const named = w.lanes.filter((l) => t.resources.includes(l));
+      return named.length ? { ...w, lanes: named } : w;
+    });
+    const needs = overbooked(bound, t.start, t.end, wants, pools);
+    const own = { path: t.node, start: t.start, end: t.end, load: t.load, needs, heat };
+    bound.push(own);
     return [own, ...(op ? additionsOf(op, t.start, t.end) : [])];
   });
 }
@@ -1720,11 +1896,11 @@ export function replan(
   opts: ScheduleOptions = {},
 ): Timeline {
   const stateful = statefulLanes(opts);
-  const { ops } = buildOps(exp, lib, opts, stateful, []);
+  const { ops, pools } = buildOps(exp, lib, opts, stateful, []);
   const forced = new Map<string, number>();
-  buildGroups(ops, forced);
+  buildGroups(ops, forced, pools);
   const planned = new Map(timeline.tasks.map((t) => [t.node, t] as const));
-  const shapes = new Map(placedOf(ops, timeline, stateful).map((p) => [p.path, p] as const));
+  const shapes = new Map(placedOf(ops, timeline, stateful, pools).map((p) => [p.path, p] as const));
   const heated = heatedBy(timeline);
   const waitsFor = (node: string): readonly string[] => {
     const op = ops.get(node);
