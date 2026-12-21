@@ -909,6 +909,8 @@ export interface components {
             recipe: string | null;
             /** @description What is added while the step runs; absent when nothing is. */
             additions?: components["schemas"]["CookStepAddition"][];
+            /** @description What goes wrong short of or past the step's endpoint; absent when nothing is said. */
+            warnings?: string[];
         };
         /** @description What a step takes from the pantry, and how much. */
         CookStepIngredient: {

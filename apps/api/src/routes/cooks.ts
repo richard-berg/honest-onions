@@ -16,7 +16,7 @@ import {
   productName,
   resolveEquipment,
 } from "@honestonions/engines/core";
-import { fillText, stepText } from "@honestonions/engines/render";
+import { endpointWarnings, fillText, stepText } from "@honestonions/engines/render";
 import { type Progress, type Timeline, replan, schedule, setting } from "@honestonions/engines/schedule";
 import { EquipmentSnapshot, EquipmentTypes, type Implementation, Ref } from "@honestonions/recipe-schema";
 import { loadLexicon } from "@honestonions/techniques";
@@ -116,6 +116,10 @@ export const CookStepSchema = z
       .array(CookStepAdditionSchema)
       .optional()
       .openapi({ description: "What is added while the step runs; absent when nothing is." }),
+    warnings: z
+      .array(z.string())
+      .optional()
+      .openapi({ description: "What goes wrong short of or past the step's endpoint; absent when nothing is said." }),
   })
   .openapi("CookStep", { description: "One step of a Cook, as the cook reads it." });
 
@@ -354,6 +358,12 @@ function stepAdditions(n: XNode, exp: Expansion, lib: Library): z.infer<typeof C
   });
 }
 
+/** A step's `warnings` field, absent when its endpoint says neither. */
+function warningsOf(node: XNode["node"]): { warnings?: string[] } {
+  const warnings = endpointWarnings(node);
+  return warnings.length === 0 ? {} : { warnings };
+}
+
 /**
  * What the cook reads for each timeline task, and an L0 recipe's ops in the order written when it has none.
  * The stored timeline is not recomputed; the words come from expanding the stored Version as it was stored.
@@ -374,6 +384,7 @@ function cookSteps(
         text: fillText(node.text, impl, loaded.library),
         ingredients: [],
         recipe: null,
+        ...warningsOf(node),
       }));
   const expansion = expand(loaded.library, loaded.root, { params, choose });
   const at = new Map(expansion.nodes.map((node) => [node.path, node]));
@@ -383,12 +394,14 @@ function cookSteps(
     if (node === undefined) return { node: task.node, text: "", ingredients: [], recipe: null };
     const recipe = node.path.includes("/") ? (loaded.library.implementations.get(node.impl)?.name ?? node.impl) : null;
     const additions = stepAdditions(node, expansion, loaded.library);
+    const warnings = warningsOf(node.node);
     return {
       node: task.node,
       text: stepText(node, expansion, loaded.library),
       ingredients: stepIngredients(node, expansion, loaded.library),
       recipe,
       ...(additions.length === 0 ? {} : { additions }),
+      ...warnings,
     };
   });
 }

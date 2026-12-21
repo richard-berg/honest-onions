@@ -107,6 +107,18 @@ function Additions({
   );
 }
 
+/** What goes wrong short of or past a step's endpoint, under its words. */
+function Warnings({ step }: { step: Step }) {
+  if (step.warnings === undefined) return null;
+  return (
+    <ul aria-label="Warnings">
+      {step.warnings.map((warning) => (
+        <li key={warning}>{warning}</li>
+      ))}
+    </ul>
+  );
+}
+
 /** One cook's steps, one at a time: what's now, what's running, and what's coming. */
 function Focus({ cook }: { cook: Cook }) {
   useWakeLock();
@@ -212,6 +224,7 @@ function Focus({ cook }: { cook: Cook }) {
         ) : (
           <>
             <p className="cook-now">{current.text}</p>
+            <Warnings step={current} />
             {current.recipe === null ? null : <p>{current.recipe}</p>}
             {current.ingredients.length === 0 ? null : (
               <ul>
@@ -272,6 +285,7 @@ function Focus({ cook }: { cook: Cook }) {
             {running.map((step) => (
               <li key={step.node}>
                 {step.text}
+                <Warnings step={step} />
                 {additionsFor(step)}
                 <button
                   type="button"

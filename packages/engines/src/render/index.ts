@@ -169,6 +169,39 @@ function endpointText(node: Node): string | undefined {
   return "until " + [measurable, ep.sensory ?? ""].filter(Boolean).join("; ");
 }
 
+/** A threshold as the cook reads it, or undefined when it isn't a quantity. */
+function thresholdText(q: unknown): string | undefined {
+  if (typeof q !== "string") return undefined;
+  try {
+    return qtyText(q);
+  } catch {
+    return undefined;
+  }
+}
+
+/** One side of an endpoint's warnings: a sign alone, or one with the threshold it is read at. */
+function warningText(value: unknown, lead: string, key: "above" | "below"): string | undefined {
+  if (typeof value === "string") return `${lead}: ${value}`;
+  if (typeof value !== "object" || value === null || !("sign" in value) || typeof value.sign !== "string")
+    return undefined;
+  const raw = key === "above" ? "above" in value && value.above : "below" in value && value.below;
+  const at = thresholdText(raw);
+  return at === undefined ? `${lead}: ${value.sign}` : `${lead} (${key} ${at}): ${value.sign}`;
+}
+
+/**
+ * What goes wrong short of a step's endpoint, then past it: one line each.
+ * @experimental
+ */
+export function endpointWarnings(node: Node): string[] {
+  const ep = node.kind === "op" ? node.time?.endpoint : undefined;
+  if (!ep) return [];
+  return [
+    warningText(ep["undershoot"], "not far enough", "below"),
+    warningText(ep["overshoot"], "too far", "above"),
+  ].filter((line) => line !== undefined);
+}
+
 /**
  * One Implementation as a readable recipe card.
  * @experimental
@@ -242,6 +275,7 @@ export function renderImplementation(
         : "",
       ...controlText(n.control),
       endpointText(n),
+      ...endpointWarnings(n),
       storageText(n.storage, conditions),
     ].filter(Boolean);
     L.push(
