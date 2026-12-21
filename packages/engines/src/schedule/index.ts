@@ -1506,8 +1506,14 @@ function place(
     const tryAt = (anchor: number, reserve = keep): Placed[] | undefined => {
       const out: Placed[] = [];
       for (const { op, off } of members) {
-        const start = anchor + off;
-        const dur = windowSpan(windows, op, start);
+        const asked = anchor + off;
+        // A lone step that is safe to leave may be shortened within its range to end where it was asked to (#381).
+        const squeezed =
+          members.length === 1 && windowSpan(windows, op, asked) === undefined
+            ? squeeze(windows, op, asked)
+            : undefined;
+        const start = squeezed?.start ?? asked;
+        const dur = squeezed?.dur ?? windowSpan(windows, op, start);
         if (dur === undefined) return undefined;
         const end = start + dur;
         // A step stretched to reach a window still has to finish before what draws on it.
@@ -1982,6 +1988,17 @@ function windowSpan(windows: readonly Window[], op: Op, start: number): number |
     .flatMap((w) => w)
     .filter((edge) => edge >= end && (op.range.max === undefined || edge - start <= op.range.max));
   return reach.length ? Math.min(...reach) - start : undefined;
+}
+
+/**
+ * A step safe to leave that can't start at `start` because the cook is away, shortened to the least its range allows
+ * so that it still ends where it would have, with the cook present at both ends. Undefined when that doesn't help.
+ */
+function squeeze(windows: readonly Window[], op: Op, start: number): { start: number; dur: number } | undefined {
+  if (!windows.length || op.load > 0 || !op.safe || op.range.min <= 0 || op.range.min >= op.dur) return undefined;
+  const end = start + op.dur;
+  const from = end - op.range.min;
+  return present(windows, from) && present(windows, end) ? { start: from, dur: op.range.min } : undefined;
 }
 
 /** @experimental */
