@@ -27,6 +27,8 @@ Each row quotes the spec and names the data that pins it. `packages/engines/test
 | 6 | Node ids MUST be unique within a recipe | `reader/reject-duplicate-node-id.json` |
 | 6 | An open input MUST NOT have `qty` | `reader/reject-open-input-qty.json` |
 | 6 | Both MUST name an `op` in the same recipe | `reader/reject-control-not-op.json` |
+| 6 | it MUST be exactly one of: | `reader/reject-interject-shape.json` |
+| 6 | A Reader MUST reject a `for`, `every`, or `cost` that isn't a duration | `reader/reject-interject-past-end.json` |
 | 6 | A Reader MUST reject a recipe in which: | `reader/reject-duplicate-node-id.json`, `reader/reject-dangling-edge.json`, `reader/reject-dangling-output.json`, `reader/reject-unknown-slot.json`, `reader/reject-when-non-state.json`, `reader/reject-unknown-param.json`, `reader/reject-bind-without-source.json`, `reader/reject-cycle.json` |
 | 7 | A `step` MUST be comparable with its `default` | `reader/reject-step-not-comparable.json` |
 | 7 | an Engine MUST NOT switch recipes because of it | `engines/applies-does-not-switch.json` |

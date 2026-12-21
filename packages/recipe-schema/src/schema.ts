@@ -88,6 +88,16 @@ const Storage = z.array(StorageEntry).min(1);
 
 const Conversion = z.strictObject({ qty: QtyStr, equals: QtyStr, provenance: Provenance.optional() });
 
+/**
+ * Food that enters an op while it runs (domain model › Edges): for the last stretch, at a point, or repeatedly.
+ * `cost` is the cook's time per addition; a Scheduler assumes 15 s without it.
+ */
+export const Interjection = z.union([
+  z.strictObject({ before: z.literal("end"), for: QtyStr, cost: QtyStr.optional() }),
+  z.strictObject({ at: QtyStr, cost: QtyStr.optional() }),
+  z.strictObject({ every: QtyStr, cost: QtyStr.optional() }),
+]);
+
 export const InItem = z.union([
   Id,
   z.string().regex(/^[a-z0-9][a-z0-9_-]*\.[a-z0-9_-]+$/, "port refs are node.port"),
@@ -97,7 +107,7 @@ export const InItem = z.union([
     as_needed: z.boolean().optional(),
     /** The state the food must be in when this step starts ("dough at 65-70 °F when rolled"); the scheduler picks how to get it there (#29). */
     requires: State.optional(),
-    interject: Loose.optional(),
+    interject: Interjection.optional(),
   }),
 ]);
 
@@ -411,6 +421,7 @@ export const EquipmentSnapshot = z.strictObject({
 
 export type Node = z.infer<typeof Node>;
 export type InItem = z.infer<typeof InItem>;
+export type Interjection = z.infer<typeof Interjection>;
 export type ControlEdge = z.infer<typeof ControlEdge>;
 export type Implementation = z.infer<typeof Implementation>;
 export type MaturityLevel = z.infer<typeof MaturityLevel>;

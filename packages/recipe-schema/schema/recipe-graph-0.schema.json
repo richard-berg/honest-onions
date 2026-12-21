@@ -998,7 +998,51 @@
               "$ref": "#/$defs/__schema17"
             },
             "interject": {
-              "$ref": "#/$defs/__schema0"
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "before": {
+                      "type": "string",
+                      "const": "end"
+                    },
+                    "for": {
+                      "$ref": "#/$defs/__schema3"
+                    },
+                    "cost": {
+                      "$ref": "#/$defs/__schema3"
+                    }
+                  },
+                  "required": ["before", "for"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "$ref": "#/$defs/__schema3"
+                    },
+                    "cost": {
+                      "$ref": "#/$defs/__schema3"
+                    }
+                  },
+                  "required": ["at"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "every": {
+                      "$ref": "#/$defs/__schema3"
+                    },
+                    "cost": {
+                      "$ref": "#/$defs/__schema3"
+                    }
+                  },
+                  "required": ["every"],
+                  "additionalProperties": false
+                }
+              ]
             }
           },
           "required": ["from"],
