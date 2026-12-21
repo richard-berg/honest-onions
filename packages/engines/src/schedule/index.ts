@@ -132,6 +132,8 @@ export interface Task {
   readonly inferred?: true;
   /** How long the output may wait, in seconds, when that limit is imputed (no storage max written) and the output does wait. */
   readonly imputedKeep?: number;
+  /** The listed storage condition the output waits in, when it waits longer than it keeps as made. */
+  readonly stored?: string;
   /** When the cook checks an intermittent step, in seconds relative to serving, ascending: spread evenly inside it, then moved later where two checks would collide. */
   readonly polls?: readonly number[];
   /** When food enters the running step, in time order; `from` is the expanded path it comes from. */
@@ -430,6 +432,7 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
         ...new Set([...p.needs.map((n) => n.lane), ...heat.map(([r]) => r)]),
       ];
       const keep = p.inferred ? undefined : imputedKeep(must(ops, p.path), ops, placed);
+      const stored = p.inferred ? undefined : storedIn(must(ops, p.path), ops, placed, lib);
       const checks = polls.get(p.path);
       return {
         node: p.path,
@@ -441,6 +444,7 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
         ...(heat.length ? { settings: Object.fromEntries(heat) } : {}),
         ...(p.inferred ? { inferred: true as const } : {}),
         ...(keep !== undefined ? { imputedKeep: keep } : {}),
+        ...(stored !== undefined ? { stored } : {}),
         ...(checks !== undefined ? { polls: checks } : {}),
         ...(added.has(p.path) ? { additions: must(added, p.path) } : {}),
       };
@@ -468,18 +472,42 @@ function additionsByTask(placed: readonly Placed[]): Map<string, Addition[]> {
 
 /** The op's imputed storage limit, where its output waits at least half of it (for a consumer, or for serving): where the guess matters. */
 function imputedKeep(op: Op, ops: Map<string, Op>, placed: readonly Placed[]): number | undefined {
-  const at = new Map(placed.map((p) => [p.path, p]));
-  const end = at.get(op.x.path)!.end;
-  const waitFor = (s: Edge) => {
-    const c = must(at, s.op);
-    return c.start + lagOf(s, must(ops, s.op), c.end - c.start).last - end;
-  };
+  const { end, waitFor } = waitsOf(op, ops, placed);
   const matters = (wait: number, max: number) => wait > 0 && wait >= max / 2;
   const keeps = [
     ...op.succs.filter((s) => s.imputed && matters(waitFor(s), s.max!)).map((s) => s.max!),
     ...(op.deadline?.imputed && matters(-end, op.deadline.max!) ? [op.deadline.max!] : []),
   ];
   return keeps.length ? Math.min(...keeps) : undefined;
+}
+
+/** When the op ends, and how long its output waits for each consumer. */
+function waitsOf(op: Op, ops: Map<string, Op>, placed: readonly Placed[]) {
+  const at = new Map(placed.map((p) => [p.path, p]));
+  const end = must(at, op.x.path).end;
+  const waitFor = (s: Edge) => {
+    const c = must(at, s.op);
+    return c.start + lagOf(s, must(ops, s.op), c.end - c.start).last - end;
+  };
+  return { end, waitFor };
+}
+
+/**
+ * The listed condition the op's output waits in: the one with the shortest limit that covers its longest wait.
+ * Unset while it still keeps as made, and for storage with a written as-made limit.
+ */
+function storedIn(op: Op, ops: Map<string, Op>, placed: readonly Placed[], lib: Library): string | undefined {
+  const storage = storageFor(op.x, lib);
+  if (!storage || storage.some((s) => !s.condition)) return undefined;
+  const { end, waitFor } = waitsOf(op, ops, placed);
+  const wait = Math.max(0, ...op.succs.map(waitFor), ...(op.deadline ? [-end] : []));
+  if (wait <= IMPUTED(undefined)) return undefined;
+  return storage
+    .flatMap((s) =>
+      s.condition ? [{ condition: s.condition, max: s.max !== undefined ? seconds(s.max) : IMPUTED(s.condition) }] : [],
+    )
+    .filter((s) => s.max >= wait)
+    .sort((a, b) => a.max - b.max || cmpStr(a.condition, b.condition))[0]?.condition;
 }
 
 const rangeOf = (r: { readonly min: number; readonly max: number | undefined }): Task["range"] =>
