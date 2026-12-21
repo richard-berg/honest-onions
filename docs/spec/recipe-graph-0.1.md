@@ -394,3 +394,24 @@ An expansion's result MUST depend only on the documents and the options given: n
 - `0-draft` came before `0.1`. Its documents keep their ids, since `format` is hashed.
 - From `0.1`, canonical form and content ids are frozen within a major version. A change is **breaking**, and needs a new major version, if it changes the id of an existing valid document, makes a valid document invalid, or changes what an existing document means. Adding an optional member or a new node member that older Readers reject is a new minor version.
 - `endpoint`, `yield`, `loss`, and equipment slots are open objects in `0.1`, kept and hashed as written. A later minor version may give a member of one a meaning, but MUST NOT reject a document for what `0.1` accepts there.
+
+## 21. Linked data (non-normative)
+
+[`recipe-graph-0.jsonld`](../../packages/recipe-schema/context/recipe-graph-0.jsonld) is a `@protected` JSON-LD 1.1 context that reads a recipe-graph document as RDF. It is a projection for consumers, not part of the format: documents don't carry `@context` (a Reader rejects it), and content ids come from section 17, never from RDF. A consumer supplies the context beside the document, with a base IRI.
+
+| In the document | In RDF |
+|---|---|
+| a Version's `parents` | `prov:wasRevisionOf` |
+| `meta.author`, `meta.created` | `prov:wasAttributedTo`, `prov:generatedAtTime` |
+| `provenance.hadPrimarySource[].ref`, `sources[].id` | `prov:hadPrimarySource` and the source's IRI, resolved against the base |
+| `wasDerivedFrom`, `wasRevisionOf`, `wasAttributedTo` | the PROV-O terms of the same name (no member of this version writes `wasDerivedFrom`) |
+| `name`, `aliases`, `tags`, `text`, `id` | schema.org `name`, `alternateName`, `keywords`, `text`, `identifier` |
+| `kind` | `rdf:type` |
+| a unit code, as the value of `unit` | a [QUDT](https://qudt.org/) unit IRI (CC BY 4.0, QUDT.org) |
+| anything else | `https://honestonions.org/ns/recipe-graph/0#<member>` |
+
+- **Order:** `nodes`, `in`, `produces`, `notes`, `raw_ingredients`, and `conversions` are RDF lists. `parents` is not, so that each is a direct `prov:wasRevisionOf`; which parent a merge went into is not in the RDF.
+- **Ids** are literals, not node IRIs: a context can't build `<version>#<node>` IRIs. A consumer that needs them adds `@id` itself.
+- **Open and free-form objects** whose keys are data (`state`, `settings`, `yield`, `lock`, `expect`, and others) are `@json` literals. `params`, `outputs`, `options`, `bind`, and `equipment` keep each key as `hon:key`.
+- **`provenance` and `meta`** add no node of their own: their members belong to the thing they describe, so a `provenance.note` and a `note` are both `hon:note`.
+- **Units:** quantities stay strings. The context maps the unit codes of section 5.2 for a consumer that parses them into a `unit` member. QUDT has no metric cup or spoons, so `[cup_m]`, `[tbs_m]`, and `[tsp_m]` are in the `hon` namespace. Named units are Product-scoped and have no IRI. No UCUM content is shipped.
