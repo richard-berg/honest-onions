@@ -1,0 +1,1171 @@
+{
+  "format": "recipe-graph/0-draft",
+  "provenance": {
+    "status": "original",
+    "note": "Authored defaults (2026-12-21, #65, #123): the verbs are the ones the fixtures name; attention, duration models, polling, equipment, and conditions are estimates, not measurements. Ids are slugs until opaque ids (#59)."
+  },
+  "techniques": [
+    {
+      "id": "arrange",
+      "name": "Arrange",
+      "slots": ["target", "surface"],
+      "attention": "active",
+      "duration_model": "linear",
+      "postconditions": ["arranged"],
+      "synonyms": ["lay out"]
+    },
+    {
+      "id": "assemble",
+      "name": "Assemble",
+      "slots": ["components"],
+      "attention": "active",
+      "duration_model": "linear",
+      "postconditions": ["assembled"],
+      "synonyms": ["build", "put together"]
+    },
+    {
+      "id": "bake",
+      "name": "Bake",
+      "slots": ["target", "temperature"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "polling": {
+        "every": "10 min",
+        "cost": "30 s"
+      },
+      "equipment": ["oven"],
+      "postconditions": ["baked"]
+    },
+    {
+      "id": "baste",
+      "name": "Baste",
+      "slots": ["target", "frequency"],
+      "attention": "active",
+      "duration_model": "constant",
+      "equipment": ["spoon"],
+      "postconditions": ["surface moistened"]
+    },
+    {
+      "id": "beat",
+      "name": "Beat",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "constant",
+      "equipment": ["bowl"],
+      "postconditions": ["smooth"]
+    },
+    {
+      "id": "blanch",
+      "name": "Blanch",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "constant",
+      "polling": {
+        "every": "1 min",
+        "cost": "10 s"
+      },
+      "equipment": ["burner", "pot"],
+      "postconditions": ["partly cooked"],
+      "synonyms": ["parboil"]
+    },
+    {
+      "id": "blend",
+      "name": "Blend",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "constant",
+      "equipment": ["blender"],
+      "postconditions": ["smooth"],
+      "synonyms": ["blitz", "liquefy"]
+    },
+    {
+      "id": "bloom",
+      "name": "Bloom",
+      "slots": ["target", "liquid"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "postconditions": ["hydrated"]
+    },
+    {
+      "id": "boil",
+      "name": "Boil",
+      "slots": ["target", "liquid"],
+      "attention": "intermittent",
+      "duration_model": "constant",
+      "polling": {
+        "every": "5 min",
+        "cost": "10 s"
+      },
+      "equipment": ["burner", "pot"]
+    },
+    {
+      "id": "broil",
+      "name": "Broil",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "constant",
+      "never_unattended": true,
+      "equipment": ["oven"],
+      "postconditions": ["surface browned"]
+    },
+    {
+      "id": "brown",
+      "name": "Brown",
+      "slots": ["target"],
+      "attention": "intermittent",
+      "duration_model": "batched",
+      "polling": {
+        "every": "1 min",
+        "cost": "15 s"
+      },
+      "equipment": ["burner", "skillet"],
+      "postconditions": ["surface browned"]
+    },
+    {
+      "id": "brush",
+      "name": "Brush",
+      "slots": ["target", "coating"],
+      "attention": "active",
+      "duration_model": "linear",
+      "equipment": ["pastry-brush"],
+      "postconditions": ["coated"]
+    },
+    {
+      "id": "caramelize",
+      "name": "Caramelize",
+      "slots": ["target"],
+      "attention": "intermittent",
+      "duration_model": "constant",
+      "polling": {
+        "every": "2 min",
+        "cost": "20 s"
+      },
+      "never_unattended": true,
+      "equipment": ["skillet"],
+      "postconditions": ["caramelized"],
+      "synonyms": ["caramelise"]
+    },
+    {
+      "id": "charge",
+      "name": "Charge",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "constant",
+      "equipment": ["siphon"],
+      "postconditions": ["pressurized"]
+    },
+    {
+      "id": "chill",
+      "name": "Chill",
+      "slots": ["target"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "equipment": ["refrigerator"],
+      "postconditions": ["chilled"],
+      "synonyms": ["refrigerate"]
+    },
+    {
+      "id": "chop",
+      "name": "Chop",
+      "slots": ["target", "size"],
+      "attention": "active",
+      "duration_model": "linear",
+      "equipment": ["chef-knife", "cutting-board"],
+      "postconditions": ["chopped"]
+    },
+    {
+      "id": "churn",
+      "name": "Churn",
+      "slots": ["target"],
+      "attention": "intermittent",
+      "duration_model": "constant",
+      "polling": {
+        "every": "5 min",
+        "cost": "15 s"
+      },
+      "equipment": ["ice-cream-maker"],
+      "postconditions": ["frozen and aerated"]
+    },
+    {
+      "id": "coat",
+      "name": "Coat",
+      "slots": ["target", "coating"],
+      "attention": "active",
+      "duration_model": "linear",
+      "postconditions": ["coated"]
+    },
+    {
+      "id": "combine",
+      "name": "Combine",
+      "slots": ["components"],
+      "attention": "active",
+      "duration_model": "constant",
+      "equipment": ["bowl"],
+      "postconditions": ["combined"]
+    },
+    {
+      "id": "compress",
+      "name": "Compress",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "batched",
+      "equipment": ["vacuum-sealer"],
+      "postconditions": ["compressed"],
+      "synonyms": ["vacuum compress"]
+    },
+    {
+      "id": "cook",
+      "name": "Cook",
+      "slots": ["target"],
+      "attention": "intermittent",
+      "duration_model": "constant",
+      "polling": {
+        "every": "3 min",
+        "cost": "15 s"
+      },
+      "equipment": ["burner"],
+      "postconditions": ["cooked"]
+    },
+    {
+      "id": "cool",
+      "name": "Cool",
+      "slots": ["target"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "postconditions": ["cooled"],
+      "synonyms": ["let cool"]
+    },
+    {
+      "id": "cream",
+      "name": "Cream",
+      "slots": ["fat", "sugar"],
+      "attention": "active",
+      "duration_model": "constant",
+      "equipment": ["stand-mixer"],
+      "postconditions": ["light and fluffy"]
+    },
+    {
+      "id": "crimp",
+      "name": "Crimp",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "linear",
+      "postconditions": ["edges sealed"],
+      "synonyms": ["flute"]
+    },
+    {
+      "id": "cut",
+      "name": "Cut",
+      "slots": ["target", "size"],
+      "attention": "active",
+      "duration_model": "linear",
+      "equipment": ["chef-knife", "cutting-board"],
+      "postconditions": ["cut"]
+    },
+    {
+      "id": "deep-fry",
+      "name": "Deep-fry",
+      "slots": ["target", "temperature"],
+      "attention": "active",
+      "duration_model": "batched",
+      "never_unattended": true,
+      "equipment": ["burner", "pot"],
+      "postconditions": ["fried"],
+      "synonyms": ["deep fry"]
+    },
+    {
+      "id": "deglaze",
+      "name": "Deglaze",
+      "slots": ["pan", "liquid"],
+      "attention": "active",
+      "duration_model": "constant",
+      "equipment": ["burner", "wooden-spoon"],
+      "postconditions": ["fond dissolved"]
+    },
+    {
+      "id": "dehydrate",
+      "name": "Dehydrate",
+      "slots": ["target"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "equipment": ["dehydrator"],
+      "postconditions": ["dried"]
+    },
+    {
+      "id": "depressurize",
+      "name": "Depressurize",
+      "slots": ["cooker"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "equipment": ["pressure-cooker"],
+      "postconditions": ["pressure released"],
+      "synonyms": ["release pressure"]
+    },
+    {
+      "id": "dissolve",
+      "name": "Dissolve",
+      "slots": ["solid", "liquid"],
+      "attention": "intermittent",
+      "duration_model": "constant",
+      "polling": {
+        "every": "1 min",
+        "cost": "15 s"
+      },
+      "equipment": ["burner", "saucepan"],
+      "postconditions": ["dissolved"]
+    },
+    {
+      "id": "drain",
+      "name": "Drain",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "constant",
+      "polling": {
+        "every": "1 min",
+        "cost": "5 s"
+      },
+      "equipment": ["colander"],
+      "postconditions": ["drained"]
+    },
+    {
+      "id": "drizzle",
+      "name": "Drizzle",
+      "slots": ["target", "liquid"],
+      "attention": "active",
+      "duration_model": "linear"
+    },
+    {
+      "id": "dry",
+      "name": "Dry",
+      "slots": ["target"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "polling": {
+        "every": "30 min",
+        "cost": "30 s"
+      },
+      "postconditions": ["dry"],
+      "synonyms": ["air-dry"]
+    },
+    {
+      "id": "emulsify",
+      "name": "Emulsify",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "constant",
+      "postconditions": ["emulsified"]
+    },
+    {
+      "id": "fill",
+      "name": "Fill",
+      "slots": ["container", "filling"],
+      "attention": "active",
+      "duration_model": "linear",
+      "postconditions": ["filled"]
+    },
+    {
+      "id": "fit",
+      "name": "Fit",
+      "slots": ["target", "vessel"],
+      "attention": "active",
+      "duration_model": "linear",
+      "postconditions": ["fitted"],
+      "synonyms": ["line the pan with dough"]
+    },
+    {
+      "id": "flambe",
+      "name": "Flambé",
+      "slots": ["target", "spirit"],
+      "attention": "intermittent",
+      "duration_model": "constant",
+      "polling": {
+        "every": "30 s",
+        "cost": "10 s"
+      },
+      "never_unattended": true,
+      "equipment": ["burner", "skillet"],
+      "postconditions": ["alcohol burned off"],
+      "synonyms": ["flambé"]
+    },
+    {
+      "id": "fold",
+      "name": "Fold",
+      "slots": ["target", "addition"],
+      "attention": "active",
+      "duration_model": "constant",
+      "equipment": ["rubber-spatula"],
+      "postconditions": ["incorporated"],
+      "synonyms": ["fold in"]
+    },
+    {
+      "id": "freeze",
+      "name": "Freeze",
+      "slots": ["target"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "equipment": ["freezer"],
+      "postconditions": ["frozen"]
+    },
+    {
+      "id": "frost",
+      "name": "Frost",
+      "slots": ["target", "frosting"],
+      "attention": "active",
+      "duration_model": "linear",
+      "equipment": ["cake-turntable", "offset-spatula"],
+      "postconditions": ["frosted"],
+      "synonyms": ["ice"]
+    },
+    {
+      "id": "froth",
+      "name": "Froth",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "constant",
+      "equipment": ["blender"],
+      "postconditions": ["frothy"]
+    },
+    {
+      "id": "fry",
+      "name": "Fry",
+      "slots": ["target", "fat"],
+      "attention": "intermittent",
+      "duration_model": "batched",
+      "polling": {
+        "every": "1 min",
+        "cost": "15 s"
+      },
+      "never_unattended": true,
+      "equipment": ["burner", "skillet"],
+      "postconditions": ["fried"],
+      "synonyms": ["pan-fry"]
+    },
+    {
+      "id": "garnish",
+      "name": "Garnish",
+      "slots": ["target", "garnish"],
+      "attention": "active",
+      "duration_model": "linear"
+    },
+    {
+      "id": "grate",
+      "name": "Grate",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "linear",
+      "equipment": ["box-grater"],
+      "postconditions": ["grated"],
+      "synonyms": ["shred"]
+    },
+    {
+      "id": "grease",
+      "name": "Grease",
+      "slots": ["target", "fat"],
+      "attention": "active",
+      "duration_model": "linear",
+      "postconditions": ["greased"],
+      "synonyms": ["butter the pan", "oil the pan"]
+    },
+    {
+      "id": "griddle",
+      "name": "Griddle",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "batched",
+      "equipment": ["burner", "skillet"],
+      "postconditions": ["surface browned"]
+    },
+    {
+      "id": "grill",
+      "name": "Grill",
+      "slots": ["target"],
+      "attention": "intermittent",
+      "duration_model": "batched",
+      "polling": {
+        "every": "1 min",
+        "cost": "20 s"
+      },
+      "equipment": ["charcoal-grill"],
+      "postconditions": ["grill-marked and cooked"],
+      "synonyms": ["barbecue"]
+    },
+    {
+      "id": "grind",
+      "name": "Grind",
+      "slots": ["target", "fineness"],
+      "attention": "active",
+      "duration_model": "linear",
+      "equipment": ["spice-grinder"],
+      "postconditions": ["ground"],
+      "synonyms": ["mill"]
+    },
+    {
+      "id": "heat",
+      "name": "Heat",
+      "slots": ["target", "temperature"],
+      "attention": "intermittent",
+      "duration_model": "constant",
+      "polling": {
+        "every": "2 min",
+        "cost": "10 s"
+      },
+      "equipment": ["burner"],
+      "postconditions": ["hot"]
+    },
+    {
+      "id": "infuse",
+      "name": "Infuse",
+      "slots": ["flavoring", "liquid"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "postconditions": ["infused"]
+    },
+    {
+      "id": "juice",
+      "name": "Juice",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "linear",
+      "equipment": ["citrus-juicer"],
+      "postconditions": ["juiced"]
+    },
+    {
+      "id": "knead",
+      "name": "Knead",
+      "slots": ["dough"],
+      "attention": "active",
+      "duration_model": "constant",
+      "equipment": ["work-surface"],
+      "postconditions": ["smooth and elastic"]
+    },
+    {
+      "id": "layer",
+      "name": "Layer",
+      "slots": ["components"],
+      "attention": "active",
+      "duration_model": "linear",
+      "postconditions": ["layered"]
+    },
+    {
+      "id": "light",
+      "name": "Light",
+      "slots": ["target"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "equipment": ["chimney-starter"],
+      "postconditions": ["lit"],
+      "synonyms": ["ignite"]
+    },
+    {
+      "id": "line",
+      "name": "Line",
+      "slots": ["vessel", "lining"],
+      "attention": "active",
+      "duration_model": "linear",
+      "postconditions": ["lined"]
+    },
+    {
+      "id": "marinate",
+      "name": "Marinate",
+      "slots": ["target", "marinade"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "polling": {
+        "every": "1 h",
+        "cost": "30 s"
+      },
+      "equipment": ["storage-container"],
+      "postconditions": ["flavored"]
+    },
+    {
+      "id": "measure",
+      "name": "Measure",
+      "slots": ["target", "amount"],
+      "attention": "active",
+      "duration_model": "linear"
+    },
+    {
+      "id": "melt",
+      "name": "Melt",
+      "slots": ["target"],
+      "attention": "intermittent",
+      "duration_model": "constant",
+      "polling": {
+        "every": "1 min",
+        "cost": "10 s"
+      },
+      "equipment": ["burner", "saucepan"],
+      "postconditions": ["melted"]
+    },
+    {
+      "id": "mix",
+      "name": "Mix",
+      "slots": ["components"],
+      "attention": "active",
+      "duration_model": "constant",
+      "equipment": ["bowl"],
+      "postconditions": ["combined"]
+    },
+    {
+      "id": "pacotize",
+      "name": "Pacotize",
+      "slots": ["target"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "equipment": ["pacojet"],
+      "postconditions": ["frozen dessert texture"]
+    },
+    {
+      "id": "pat-dry",
+      "name": "Pat dry",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "linear",
+      "equipment": ["paper-towel"],
+      "postconditions": ["surface dry"],
+      "synonyms": ["blot"]
+    },
+    {
+      "id": "peel",
+      "name": "Peel",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "linear",
+      "equipment": ["vegetable-peeler"],
+      "postconditions": ["peeled"],
+      "synonyms": ["skin"]
+    },
+    {
+      "id": "pick",
+      "name": "Pick",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "linear",
+      "postconditions": ["picked over"],
+      "synonyms": ["pluck"]
+    },
+    {
+      "id": "pipe",
+      "name": "Pipe",
+      "slots": ["target", "vessel"],
+      "attention": "active",
+      "duration_model": "linear",
+      "equipment": ["piping-bag"],
+      "postconditions": ["piped"]
+    },
+    {
+      "id": "plate",
+      "name": "Plate",
+      "slots": ["components"],
+      "attention": "active",
+      "duration_model": "linear",
+      "equipment": ["plate"],
+      "postconditions": ["plated"]
+    },
+    {
+      "id": "portion",
+      "name": "Portion",
+      "slots": ["target", "size"],
+      "attention": "active",
+      "duration_model": "linear",
+      "equipment": ["bench-scraper"],
+      "postconditions": ["portioned"],
+      "synonyms": ["divide"]
+    },
+    {
+      "id": "pound",
+      "name": "Pound",
+      "slots": ["target", "thickness"],
+      "attention": "active",
+      "duration_model": "linear",
+      "equipment": ["rolling-pin"],
+      "postconditions": ["flattened"]
+    },
+    {
+      "id": "pour",
+      "name": "Pour",
+      "slots": ["target", "vessel"],
+      "attention": "active",
+      "duration_model": "constant"
+    },
+    {
+      "id": "preheat",
+      "name": "Preheat",
+      "slots": ["equipment", "temperature"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "equipment": ["oven"],
+      "postconditions": ["at temperature"]
+    },
+    {
+      "id": "prepare",
+      "name": "Prepare",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "constant"
+    },
+    {
+      "id": "press",
+      "name": "Press",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "linear",
+      "postconditions": ["pressed"]
+    },
+    {
+      "id": "pressure-cook",
+      "name": "Pressure-cook",
+      "slots": ["target", "pressure"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "equipment": ["burner", "pressure-cooker"],
+      "postconditions": ["cooked"],
+      "synonyms": ["pressure cook"]
+    },
+    {
+      "id": "pulse",
+      "name": "Pulse",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "constant",
+      "equipment": ["food-processor"],
+      "postconditions": ["coarsely processed"]
+    },
+    {
+      "id": "puree",
+      "name": "Puree",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "constant",
+      "equipment": ["food-processor"],
+      "postconditions": ["smooth"],
+      "synonyms": ["purée"]
+    },
+    {
+      "id": "reduce",
+      "name": "Reduce",
+      "slots": ["liquid", "amount"],
+      "attention": "intermittent",
+      "duration_model": "constant",
+      "polling": {
+        "every": "5 min",
+        "cost": "15 s"
+      },
+      "equipment": ["burner", "saucepan"],
+      "postconditions": ["reduced"]
+    },
+    {
+      "id": "reheat",
+      "name": "Reheat",
+      "slots": ["target"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "postconditions": ["hot"],
+      "synonyms": ["warm through"]
+    },
+    {
+      "id": "remove",
+      "name": "Remove",
+      "slots": ["target", "from"],
+      "attention": "active",
+      "duration_model": "constant",
+      "synonyms": ["take out"]
+    },
+    {
+      "id": "rest",
+      "name": "Rest",
+      "slots": ["target"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "postconditions": ["rested"],
+      "synonyms": ["let rest", "let stand"]
+    },
+    {
+      "id": "rinse",
+      "name": "Rinse",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "linear",
+      "equipment": ["strainer"],
+      "postconditions": ["rinsed"],
+      "synonyms": ["wash"]
+    },
+    {
+      "id": "roast",
+      "name": "Roast",
+      "slots": ["target", "temperature"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "polling": {
+        "every": "15 min",
+        "cost": "1 min"
+      },
+      "equipment": ["oven"],
+      "postconditions": ["roasted"]
+    },
+    {
+      "id": "roll",
+      "name": "Roll",
+      "slots": ["dough", "thickness"],
+      "attention": "active",
+      "duration_model": "linear",
+      "equipment": ["rolling-pin", "work-surface"],
+      "postconditions": ["rolled"],
+      "synonyms": ["roll out"]
+    },
+    {
+      "id": "sauce",
+      "name": "Sauce",
+      "slots": ["target", "sauce"],
+      "attention": "active",
+      "duration_model": "linear",
+      "equipment": ["spoon"],
+      "postconditions": ["sauced"]
+    },
+    {
+      "id": "saute",
+      "name": "Sauté",
+      "slots": ["target", "fat"],
+      "attention": "active",
+      "duration_model": "batched",
+      "polling": {
+        "every": "1 min",
+        "cost": "15 s"
+      },
+      "equipment": ["burner", "skillet"],
+      "postconditions": ["cooked in fat"],
+      "synonyms": ["sauté"]
+    },
+    {
+      "id": "seal",
+      "name": "Seal",
+      "slots": ["container"],
+      "attention": "active",
+      "duration_model": "linear",
+      "postconditions": ["sealed"]
+    },
+    {
+      "id": "sear",
+      "name": "Sear",
+      "slots": ["target"],
+      "attention": "intermittent",
+      "duration_model": "batched",
+      "polling": {
+        "every": "2 min",
+        "cost": "20 s"
+      },
+      "equipment": ["burner", "skillet"],
+      "postconditions": ["surface browned"]
+    },
+    {
+      "id": "season",
+      "name": "Season",
+      "slots": ["target", "seasoning"],
+      "attention": "active",
+      "duration_model": "constant",
+      "postconditions": ["seasoned"],
+      "synonyms": ["salt"]
+    },
+    {
+      "id": "separate",
+      "name": "Separate",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "linear",
+      "postconditions": ["separated"]
+    },
+    {
+      "id": "serve",
+      "name": "Serve",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "linear"
+    },
+    {
+      "id": "shape",
+      "name": "Shape",
+      "slots": ["target", "form"],
+      "attention": "active",
+      "duration_model": "linear",
+      "postconditions": ["shaped"],
+      "synonyms": ["form"]
+    },
+    {
+      "id": "shuck",
+      "name": "Shuck",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "linear",
+      "postconditions": ["shucked"],
+      "synonyms": ["husk"]
+    },
+    {
+      "id": "sift",
+      "name": "Sift",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "constant",
+      "equipment": ["fine-mesh-strainer"],
+      "postconditions": ["sifted"],
+      "synonyms": ["sieve"]
+    },
+    {
+      "id": "simmer",
+      "name": "Simmer",
+      "slots": ["target", "liquid"],
+      "attention": "intermittent",
+      "duration_model": "constant",
+      "polling": {
+        "every": "5 min",
+        "cost": "15 s"
+      },
+      "equipment": ["burner", "pot"]
+    },
+    {
+      "id": "skim",
+      "name": "Skim",
+      "slots": ["liquid"],
+      "attention": "active",
+      "duration_model": "constant",
+      "equipment": ["ladle"],
+      "postconditions": ["skimmed"]
+    },
+    {
+      "id": "slice",
+      "name": "Slice",
+      "slots": ["target", "thickness"],
+      "attention": "active",
+      "duration_model": "linear",
+      "equipment": ["chef-knife", "cutting-board"],
+      "postconditions": ["sliced"]
+    },
+    {
+      "id": "soak",
+      "name": "Soak",
+      "slots": ["target", "liquid"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "equipment": ["bowl"],
+      "postconditions": ["soaked"]
+    },
+    {
+      "id": "spherify",
+      "name": "Spherify",
+      "slots": ["target", "bath"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "postconditions": ["gel skin formed"]
+    },
+    {
+      "id": "spoon",
+      "name": "Spoon",
+      "slots": ["target", "vessel"],
+      "attention": "active",
+      "duration_model": "linear",
+      "equipment": ["spoon"]
+    },
+    {
+      "id": "spread",
+      "name": "Spread",
+      "slots": ["target", "surface"],
+      "attention": "active",
+      "duration_model": "linear",
+      "equipment": ["offset-spatula"],
+      "postconditions": ["spread"]
+    },
+    {
+      "id": "sprinkle",
+      "name": "Sprinkle",
+      "slots": ["target", "topping"],
+      "attention": "active",
+      "duration_model": "linear"
+    },
+    {
+      "id": "steam",
+      "name": "Steam",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "constant",
+      "equipment": ["burner"],
+      "postconditions": ["steamed"]
+    },
+    {
+      "id": "steep",
+      "name": "Steep",
+      "slots": ["flavoring", "liquid"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "postconditions": ["infused"]
+    },
+    {
+      "id": "step",
+      "name": "Staged step",
+      "slots": ["target"],
+      "attention": "passive",
+      "duration_model": "constant"
+    },
+    {
+      "id": "stir",
+      "name": "Stir",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "constant",
+      "equipment": ["wooden-spoon"],
+      "postconditions": ["combined"]
+    },
+    {
+      "id": "store",
+      "name": "Store",
+      "slots": ["target", "container"],
+      "attention": "active",
+      "duration_model": "constant",
+      "equipment": ["storage-container"],
+      "postconditions": ["stored"]
+    },
+    {
+      "id": "strain",
+      "name": "Strain",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "constant",
+      "equipment": ["fine-mesh-strainer"],
+      "postconditions": ["strained"]
+    },
+    {
+      "id": "sweat",
+      "name": "Sweat",
+      "slots": ["target", "fat"],
+      "attention": "intermittent",
+      "duration_model": "constant",
+      "polling": {
+        "every": "2 min",
+        "cost": "15 s"
+      },
+      "equipment": ["burner", "skillet"],
+      "postconditions": ["softened without browning"]
+    },
+    {
+      "id": "swirl",
+      "name": "Swirl",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "constant",
+      "equipment": ["skillet"]
+    },
+    {
+      "id": "temper",
+      "name": "Temper",
+      "slots": ["target", "temperature"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "postconditions": ["at temperature"]
+    },
+    {
+      "id": "thaw",
+      "name": "Thaw",
+      "slots": ["target"],
+      "attention": "passive",
+      "duration_model": "constant",
+      "equipment": ["refrigerator"],
+      "postconditions": ["thawed"],
+      "synonyms": ["defrost"]
+    },
+    {
+      "id": "toast",
+      "name": "Toast",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "constant",
+      "polling": {
+        "every": "1 min",
+        "cost": "10 s"
+      },
+      "equipment": ["skillet"],
+      "postconditions": ["toasted"]
+    },
+    {
+      "id": "toss",
+      "name": "Toss",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "constant",
+      "polling": {
+        "every": "1 min",
+        "cost": "10 s"
+      },
+      "equipment": ["bowl"],
+      "postconditions": ["evenly coated"]
+    },
+    {
+      "id": "transfer",
+      "name": "Transfer",
+      "slots": ["target", "vessel"],
+      "attention": "active",
+      "duration_model": "constant",
+      "postconditions": ["moved"],
+      "synonyms": ["move"]
+    },
+    {
+      "id": "trim",
+      "name": "Trim",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "linear",
+      "equipment": ["chef-knife", "cutting-board"],
+      "postconditions": ["trimmed"]
+    },
+    {
+      "id": "unmold",
+      "name": "Unmold",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "linear",
+      "postconditions": ["unmolded"],
+      "synonyms": ["turn out"]
+    },
+    {
+      "id": "warm",
+      "name": "Warm",
+      "slots": ["target"],
+      "attention": "intermittent",
+      "duration_model": "constant",
+      "polling": {
+        "every": "1 min",
+        "cost": "10 s"
+      },
+      "postconditions": ["warm"]
+    },
+    {
+      "id": "whip",
+      "name": "Whip",
+      "slots": ["target", "peaks"],
+      "attention": "active",
+      "duration_model": "constant",
+      "equipment": ["bowl", "stand-mixer"],
+      "postconditions": ["aerated"]
+    },
+    {
+      "id": "whisk",
+      "name": "Whisk",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "constant",
+      "polling": {
+        "every": "1 min",
+        "cost": "20 s"
+      },
+      "equipment": ["bowl", "whisk"],
+      "postconditions": ["combined"],
+      "synonyms": ["beat with a whisk"]
+    },
+    {
+      "id": "zest",
+      "name": "Zest",
+      "slots": ["target"],
+      "attention": "active",
+      "duration_model": "linear",
+      "equipment": ["rasp-grater"],
+      "postconditions": ["zested"]
+    }
+  ]
+}

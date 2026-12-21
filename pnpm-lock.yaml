@@ -372,6 +372,15 @@ importers:
 
   packages/reference-data: {}
 
+  packages/techniques:
+    dependencies:
+      '@honestonions/recipe-schema':
+        specifier: workspace:*
+        version: link:../recipe-schema
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.7
+
   tooling/eslint:
     devDependencies:
       '@eslint/js':
