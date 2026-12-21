@@ -1,0 +1,45 @@
+{
+  "description": "An L0 recipe has non-blank `raw_ingredients`.",
+  "kind": "bundle",
+  "bundle": {
+    "format": "recipe-graph/0-draft",
+    "products": [
+      {
+        "id": "water",
+        "name": "water"
+      },
+      {
+        "id": "stock",
+        "name": "stock"
+      }
+    ],
+    "implementations": [
+      {
+        "id": "broth",
+        "params": {},
+        "produces": [
+          {
+            "port": "out",
+            "product": "stock"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "boil",
+            "kind": "op",
+            "technique": "boil",
+            "text": "Boil."
+          }
+        ],
+        "outputs": {
+          "out": {
+            "from": "boil"
+          }
+        },
+        "maturity": "L0",
+        "raw_ingredients": [" "]
+      }
+    ]
+  },
+  "reject": "l0-ingredients"
+}

@@ -1,0 +1,55 @@
+{
+  "description": "A unit outside the closed set that isn't a named unit.",
+  "kind": "bundle",
+  "bundle": {
+    "format": "recipe-graph/0-draft",
+    "products": [
+      {
+        "id": "water",
+        "name": "water"
+      },
+      {
+        "id": "stock",
+        "name": "stock"
+      }
+    ],
+    "implementations": [
+      {
+        "id": "broth",
+        "params": {
+          "batch": {
+            "kind": "scale",
+            "default": "1 [cup_us]"
+          }
+        },
+        "produces": [
+          {
+            "port": "out",
+            "product": "stock"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "w",
+            "kind": "input",
+            "product": "water",
+            "qty": "1 cups"
+          },
+          {
+            "id": "boil",
+            "kind": "op",
+            "technique": "boil",
+            "text": "Boil.",
+            "in": ["w"]
+          }
+        ],
+        "outputs": {
+          "out": {
+            "from": "boil"
+          }
+        }
+      }
+    ]
+  },
+  "reject": "quantity"
+}

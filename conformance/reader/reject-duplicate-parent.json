@@ -1,0 +1,131 @@
+{
+  "description": "A Version's parents are distinct.",
+  "kind": "version",
+  "version": {
+    "format": "recipe-graph/0-draft",
+    "implementation": {
+      "id": "soup",
+      "params": {},
+      "produces": [
+        {
+          "port": "out",
+          "product": "soup"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "s",
+          "kind": "use",
+          "product": "stock",
+          "qty": "1 [cup_us]",
+          "measured": "after",
+          "select": {
+            "implementation": "broth"
+          }
+        },
+        {
+          "id": "boil",
+          "kind": "op",
+          "technique": "boil",
+          "text": "Boil.",
+          "in": ["s"]
+        }
+      ],
+      "outputs": {
+        "out": {
+          "from": "boil"
+        }
+      }
+    },
+    "parents": [
+      "sha-256:797eea52d3aaaa25dff2b18e711fe1c306362de15d19ee12ac2a943625b1ec75",
+      "sha-256:797eea52d3aaaa25dff2b18e711fe1c306362de15d19ee12ac2a943625b1ec75"
+    ],
+    "lock": {
+      "s": "sha-256:797eea52d3aaaa25dff2b18e711fe1c306362de15d19ee12ac2a943625b1ec75"
+    }
+  },
+  "versions": [
+    {
+      "format": "recipe-graph/0-draft",
+      "implementation": {
+        "id": "broth",
+        "params": {
+          "batch": {
+            "kind": "scale",
+            "default": "1 [cup_us]"
+          }
+        },
+        "produces": [
+          {
+            "port": "out",
+            "product": "stock"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "w",
+            "kind": "input",
+            "product": "water",
+            "qty": "1 [cup_us]"
+          },
+          {
+            "id": "boil",
+            "kind": "op",
+            "technique": "boil",
+            "text": "Boil.",
+            "in": ["w"]
+          }
+        ],
+        "outputs": {
+          "out": {
+            "from": "boil"
+          }
+        }
+      },
+      "parents": [],
+      "lock": {}
+    },
+    {
+      "format": "recipe-graph/0-draft",
+      "implementation": {
+        "id": "consomme",
+        "params": {
+          "batch": {
+            "kind": "scale",
+            "default": "1 [cup_us]"
+          }
+        },
+        "produces": [
+          {
+            "port": "out",
+            "product": "stock"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "w",
+            "kind": "input",
+            "product": "water",
+            "qty": "1 [cup_us]"
+          },
+          {
+            "id": "boil",
+            "kind": "op",
+            "technique": "boil",
+            "text": "Boil.",
+            "in": ["w"]
+          }
+        ],
+        "outputs": {
+          "out": {
+            "from": "boil"
+          }
+        }
+      },
+      "parents": [],
+      "lock": {}
+    }
+  ],
+  "reject": "duplicate-parent"
+}

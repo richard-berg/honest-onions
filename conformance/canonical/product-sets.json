@@ -1,0 +1,7 @@
+{
+  "description": "A Product's `conversions`, `storage`, `allergens`, and `provenance.spans` are sets; an empty `state` is omitted.",
+  "kind": "product",
+  "input": "{\"id\":\"milk\",\"name\":\"milk\",\"state\":{},\"conversions\":[{\"qty\":\"1 [tbs_us]\",\"equals\":\"15 g\"},{\"qty\":\"1 [cup_us]\",\"equals\":\"240 g\"}],\"storage\":[{\"condition\":\"fridge\",\"max\":\"7 d\"},{\"condition\":\"freezer\",\"max\":\"1 mo\"}],\"allergens\":[\"soy\",\"milk\"],\"provenance\":{\"spans\":[\"b\",\"a\"]}}",
+  "canonical": "{\"allergens\":[\"milk\",\"soy\"],\"conversions\":[{\"equals\":\"15 g\",\"qty\":\"1 [tbs_us]\"},{\"equals\":\"240 g\",\"qty\":\"1 [cup_us]\"}],\"id\":\"milk\",\"name\":\"milk\",\"provenance\":{\"spans\":[\"a\",\"b\"]},\"storage\":[{\"condition\":\"freezer\",\"max\":\"1 mo\"},{\"condition\":\"fridge\",\"max\":\"7 d\"}]}",
+  "id": "sha-256:81148076e124ec32985cffa592ccc9c44afb77144038f8caeb60c5e5aaadc5a1"
+}

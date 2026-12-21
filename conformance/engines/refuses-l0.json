@@ -1,0 +1,50 @@
+{
+  "description": "An L0 raw import is not expanded.",
+  "op": "expand",
+  "implementation": "broth",
+  "bundles": [
+    {
+      "format": "recipe-graph/0-draft",
+      "products": [
+        {
+          "id": "water",
+          "name": "water"
+        },
+        {
+          "id": "stock",
+          "name": "stock"
+        }
+      ],
+      "implementations": [
+        {
+          "id": "broth",
+          "params": {},
+          "produces": [
+            {
+              "port": "out",
+              "product": "stock"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "boil",
+              "kind": "op",
+              "technique": "boil",
+              "text": "Boil."
+            }
+          ],
+          "outputs": {
+            "out": {
+              "from": "boil"
+            }
+          },
+          "maturity": "L0",
+          "raw_ingredients": ["1 cup water"]
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "issues": ["broth: L0 raw imports cannot be expanded or scaled; parse ingredients to reach L1 first"]
+  }
+}
