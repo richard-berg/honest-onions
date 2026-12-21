@@ -6,7 +6,7 @@
 - I checked primary sources on 2026-10-11. ✅ = verified at the linked URL; ⚠️ = unverified or secondary.
 - Candidates are scored 2/1/0 (explicit/implicit/missing) on 17 features taken from the two draft fixtures (`fixtures/recipes/whipped-cream.yaml`, `carbonara.yaml`). The draft fixtures serve as requirements probes.
 - This is our own rubric, in the spirit of Kumbhakern et al.'s 29-item rubric. Their rubric text is CC BY-NC-ND, so it is cited, not copied. Their 29 items aren't published either (see *The 29-item rubric* below), so this 17-feature table is the one we can score ourselves on.
-- **Not done yet:** the FODA feature diagram from R4, and a look at CWL and PDDL for ideas. Both are low priority ([#12](https://github.com/richard-berg/honest-onions/issues/12)).
+- **Done later:** the FODA feature diagram from R4, and a look at CWL and PDDL for ideas, are in [feature-diagram.md](feature-diagram.md) ([#12](https://github.com/richard-berg/honest-onions/issues/12)).
 
 ## TL;DR
 1. **Adopt nothing wholesale.**
