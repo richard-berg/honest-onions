@@ -447,9 +447,12 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
       };
     })
     .sort((a, b) => a.start - b.start || a.end - b.end || cmpStr(a.node, b.node));
+  const withSteps = [...tasks, ...storageSteps(tasks, ops, placed, lib)].sort(
+    (a, b) => a.start - b.start || a.end - b.end || cmpStr(a.node, b.node),
+  );
   return {
     mode,
-    tasks,
+    tasks: withSteps,
     goals,
     issues: [...new Set(issues)],
     ...(opts.lexicon !== undefined ? { lexicon: opts.lexicon.contentId } : {}),
@@ -560,6 +563,46 @@ function storedIn(op: Op, ops: Map<string, Op>, placed: readonly Placed[], lib: 
     .flatMap((s) => (s.condition ? [{ condition: s.condition, max: limitOfEntry(s).max, steps: stepsTime(s) }] : []))
     .filter((s) => s.max >= wait && s.steps <= wait)
     .sort((a, b) => a.max - b.max || cmpStr(a.condition, b.condition))[0]?.condition;
+}
+
+/**
+ * The inferred tasks for each stored output's written `enter` step (right after its producer) and `exit` step
+ * (ending when the first consumer starts, or at serving), each at its least duration; the cook's load is the step's
+ * attention. They aren't counted in the goals, nor placed against the cook's other work (#372).
+ */
+function storageSteps(tasks: readonly Task[], ops: Map<string, Op>, placed: readonly Placed[], lib: Library): Task[] {
+  const at = new Map(placed.map((p) => [p.path, p]));
+  return tasks.flatMap((t): Task[] => {
+    const op = ops.get(t.node);
+    const entry =
+      t.stored === undefined || !op ? undefined : storageFor(op.x, lib)?.find((s) => s.condition === t.stored);
+    if (!op || !entry) return [];
+    const ends = [...op.succs.map((s) => at.get(s.op)?.start), ...(op.deadline ? [0] : [])].filter(
+      (n): n is number => n !== undefined,
+    );
+    const consumer = Math.min(...ends);
+    const step = (which: "enter" | "exit", from: number, dir: 1 | -1): Task[] => {
+      const written = entry[which];
+      if (!written) return [];
+      const time = written.time;
+      const d = typeof time?.duration === "string" ? span(time.duration) : undefined;
+      const dur = d?.min ?? 0;
+      const attention = !time ? "active" : typeof time.attention === "string" ? time.attention : time.attention.class;
+      const [start, end] = dir === 1 ? [from, from + dur] : [from - dur, from];
+      return [
+        {
+          node: `${t.node}:${which}`,
+          start,
+          end,
+          load: attention === "active" ? 100 : 0,
+          resources: attention === "active" ? ["cook"] : [],
+          range: d ? rangeOf({ min: d.min, max: d.max }) : { min: 0 },
+          inferred: true,
+        },
+      ];
+    };
+    return [...step("enter", t.end, 1), ...(Number.isFinite(consumer) ? step("exit", consumer, -1) : [])];
+  });
 }
 
 /** The least time an entry's written `enter` and `exit` steps take together; a step with no plain duration takes none. */
