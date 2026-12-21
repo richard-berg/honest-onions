@@ -297,7 +297,7 @@ function main(argv: string[]): number {
         mode,
         equipment: { kitchen, registry: ref.registry },
         lexicon: loadLexicon(),
-        ...(start !== undefined ? { available: [start, 0] as const } : {}),
+        ...(start !== undefined ? { available: [[start, 0]] } : {}),
       });
       const extra = [...exp.issues, ...kitchen.issues];
       console.log(renderTimeline({ ...tl, issues: [...extra, ...tl.issues] }, exp, serveBy));

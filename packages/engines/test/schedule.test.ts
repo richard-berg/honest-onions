@@ -139,11 +139,11 @@ describe("schedule v0 (#25): constraints", () => {
 
   it("reports when the recipe doesn't fit the cook's window", () => {
     const exp = expand(lib, "chocolate-pots-de-creme");
-    expect(schedule(exp, lib, { equipment, available: [-5 * H, 0] }).issues).toContain(
+    expect(schedule(exp, lib, { equipment, available: [[-5 * H, 0]] }).issues).toContain(
       "doesn't fit the window: the first hands-on step starts 5 h 57 min before serving; the window opens 5 h before",
     );
     expect(
-      schedule(exp, lib, { equipment, available: [-7 * H, 0] }).issues.some((i) => i.startsWith("doesn't fit")),
+      schedule(exp, lib, { equipment, available: [[-7 * H, 0]] }).issues.some((i) => i.startsWith("doesn't fit")),
     ).toBe(false);
   });
 });
