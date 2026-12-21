@@ -157,6 +157,16 @@ describe("schedule: a stored output's enter and exit steps are tasks (#372)", ()
     expect(by("make:exit").resources).toEqual(["cook"]);
   });
 
+  it("reports an enter step that runs outside the windows (#383)", () => {
+    const tl = plan([steps], 20 * H);
+    expect(tl.issues.filter((i) => i.startsWith("make:enter"))).toEqual([
+      "make:enter: ends while the cook is away, and can't stretch to a window",
+    ]);
+    const active = { ...steps, enter: { ...steps.enter, time: { attention: "active", duration: "30 min" } } };
+    const hands = plan([active], 20 * H);
+    expect(hands.issues).toContain("make:enter: needs the cook, but runs outside the availability windows");
+  });
+
   it("adds none while the output keeps as made", () => {
     const tl = plan([steps], 2 * H);
     expect(tl.tasks.map((t) => t.node)).toEqual(["make", "finish"]);
