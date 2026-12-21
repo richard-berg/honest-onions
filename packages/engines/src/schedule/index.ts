@@ -4,7 +4,10 @@
  * Model (domain model › Cook › Schedule, settled in #24 and #123):
  * - times are integer seconds relative to the deadline T = 0 (negative = before serving);
  * - each op is a task with its typical duration (the middle of a range); the cook is a resource with
- *   100% capacity (`active` 100%, `passive` 0%; `intermittent` 0% until #31, with an issue);
+ *   100% capacity (`active` 100%, `passive` 0%; `intermittent` the time per check over the check interval,
+ *   from the op or its Technique in the lexicon, with an issue when neither says);
+ * - with a Technique lexicon (`opts.lexicon`), an intermittent op's checks are spread evenly inside it and
+ *   moved later where two would collide; without one, it takes no time and is reported as hands-off;
  * - each equipment slot an op uses takes units from the first pool of the kitchen's items that can
  *   serve it (count × holds), only while the op runs (vessel occupancy is #27);
  * - data and `after` edges are finish-to-start; an edge's wait stays within the producer's storage
@@ -62,6 +65,18 @@ export { clock, renderTimeline } from "./text.ts";
 /** @experimental */
 export type Mode = "jit" | "relaxed";
 
+/**
+ * What the scheduler reads from a Technique lexicon; `Lexicon` from `@honestonions/techniques` fits.
+ * @experimental
+ */
+export interface PollingLexicon {
+  readonly contentId: string;
+  readonly techniques: ReadonlyMap<
+    string,
+    { readonly polling?: { readonly every: string; readonly cost: string } | undefined }
+  >;
+}
+
 /** @experimental */
 export interface ScheduleOptions {
   readonly mode?: Mode;
@@ -69,6 +84,8 @@ export interface ScheduleOptions {
   readonly equipment?: { readonly kitchen: ResolvedEquipment; readonly registry: EquipmentRegistry };
   /** One availability window [start, 0]: no step with a cook load should start before `start`. */
   readonly available?: readonly [number, number];
+  /** The Technique lexicon whose polling defaults an intermittent step may take. Without it, intermittent steps are hands-off. */
+  readonly lexicon?: PollingLexicon;
 }
 
 /** @experimental */
@@ -89,6 +106,8 @@ export interface Task {
   readonly inferred?: true;
   /** How long the output may wait, in seconds, when that limit is imputed (no storage max written) and the output does wait. */
   readonly imputedKeep?: number;
+  /** When the cook checks an intermittent step, in seconds relative to serving, ascending: spread evenly inside it, then moved later where two checks would collide. */
+  readonly polls?: readonly number[];
 }
 
 /** @experimental */
@@ -107,6 +126,8 @@ export interface Timeline {
   readonly tasks: readonly Task[];
   readonly goals: Goals;
   readonly issues: readonly string[];
+  /** The content id of the Technique lexicon the schedule took its defaults from, when it had one. */
+  readonly lexicon?: string;
 }
 
 /** @experimental */
@@ -186,11 +207,18 @@ interface Stateful {
 
 type StatefulLanes = ReadonlyMap<string, Stateful>;
 
+/** An intermittent op's polls: the seconds each check costs, and how many there are. */
+interface Poll {
+  readonly cost: number;
+  readonly count: number;
+}
+
 interface Op {
   readonly x: XNode;
   readonly dur: number;
   readonly range: { readonly min: number; readonly max: number | undefined };
   readonly load: number;
+  readonly poll: Poll | undefined;
   readonly needs: readonly Need[];
   heat: readonly HeatNeed[];
   readonly preds: Edge[];
@@ -241,6 +269,7 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
         `doesn't fit the window: the first hands-on step starts ${fmt(-first)} before serving; the window opens ${fmt(-windowStart)} before`,
       );
   }
+  const polls = pollTimes(placed, ops);
   const tasks = placed
     .map((p): Task => {
       const range = p.inferred?.range ?? rangeOf(ops.get(p.path)!.range);
@@ -250,6 +279,7 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
         ...new Set([...p.needs.map((n) => n.lane), ...heat.map(([r]) => r)]),
       ];
       const keep = p.inferred ? undefined : imputedKeep(ops.get(p.path)!, placed);
+      const checks = polls.get(p.path);
       return {
         node: p.path,
         start: p.start,
@@ -260,10 +290,17 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
         ...(heat.length ? { settings: Object.fromEntries(heat) } : {}),
         ...(p.inferred ? { inferred: true as const } : {}),
         ...(keep !== undefined ? { imputedKeep: keep } : {}),
+        ...(checks !== undefined ? { polls: checks } : {}),
       };
     })
     .sort((a, b) => a.start - b.start || a.end - b.end || cmpStr(a.node, b.node));
-  return { mode, tasks, goals, issues: [...new Set(issues)] };
+  return {
+    mode,
+    tasks,
+    goals,
+    issues: [...new Set(issues)],
+    ...(opts.lexicon !== undefined ? { lexicon: opts.lexicon.contentId } : {}),
+  };
 }
 
 /** The op's imputed storage limit, where its output waits at least half of it (for a consumer, or for serving): where the guess matters. */
@@ -322,10 +359,95 @@ interface BuiltOps {
 function summaryIssues({ untimed, intermittent }: BuiltOps): string[] {
   return [
     ...(intermittent.length
-      ? [`${intermittent.length} intermittent step(s) are treated as hands-off until #31: ${intermittent.join(", ")}`]
+      ? [
+          `${intermittent.length} intermittent step(s) are treated as hands-off without a Technique lexicon: ${intermittent.join(", ")}`,
+        ]
       : []),
     ...(untimed.length ? [`${untimed.length} step(s) have no duration and take no time: ${untimed.join(", ")}`] : []),
   ];
+}
+
+/**
+ * An intermittent op's polls and its share of the cook: the time per check over the check interval, from the step
+ * or its Technique in the lexicon. A step that takes no time polls not at all; when neither says, the op takes the
+ * whole cook and the timeline says so.
+ */
+function pollingOf(
+  x: XNode,
+  dur: number,
+  lexicon: PollingLexicon,
+  issues: string[],
+): { readonly load: number; readonly poll?: Poll } {
+  const node = x.node;
+  if (node.kind !== "op" || dur <= 0) return { load: 0 };
+  const attention = node.time?.attention;
+  const said = typeof attention === "object" ? attention : undefined;
+  const fallback = lexicon.techniques.get(node.technique)?.polling;
+  const count = said?.polls === undefined ? undefined : countOf(said.polls);
+  const cost =
+    said?.poll_cost !== undefined
+      ? seconds(said.poll_cost)
+      : fallback === undefined
+        ? undefined
+        : seconds(fallback.cost);
+  const every =
+    said?.poll_every !== undefined
+      ? seconds(said.poll_every)
+      : count !== undefined
+        ? dur / count
+        : fallback === undefined
+          ? undefined
+          : seconds(fallback.every);
+  if (cost === undefined || every === undefined || every <= 0) {
+    issues.push(`${x.path}: no polling defaults for ${node.technique}; taking all of the cook`);
+    return { load: 100 };
+  }
+  return {
+    load: Math.min(100, Math.ceil((100 * cost) / every)),
+    poll: { cost, count: count ?? Math.max(1, Math.floor(dur / every)) },
+  };
+}
+
+/** A count's middle, rounded, and at least 1 ("2-3" is 3). */
+function countOf(text: string): number {
+  const [term] = parseQuantity(text).terms;
+  const base = term === undefined ? undefined : termToBase(term);
+  if (base === undefined) return 1;
+  const hi = base.hi === undefined ? base.lo : base.hi;
+  return Math.max(1, Math.round((num(base.lo) + num(hi)) / 2));
+}
+
+/**
+ * When each task with polls is checked, in seconds relative to serving: spread evenly inside the task, then moved
+ * later while a check would overlap one already taken, so two never collide (unless that would run past its task).
+ */
+function pollTimes(placed: readonly Placed[], ops: Map<string, Op>): Map<string, readonly number[]> {
+  const checks = placed
+    .flatMap((p) => {
+      const poll = ops.get(p.path)?.poll;
+      if (poll === undefined) return [];
+      return Array.from({ length: poll.count }, (_, i) => ({
+        path: p.path,
+        at: p.start + Math.round(((i + 1) * (p.end - p.start)) / (poll.count + 1)),
+        cost: poll.cost,
+        end: p.end,
+      }));
+    })
+    .sort((a, b) => a.at - b.at || cmpStr(a.path, b.path));
+  const taken: { readonly start: number; readonly end: number }[] = [];
+  const times = new Map<string, number[]>();
+  for (const c of checks) {
+    let at = c.at;
+    let hit = taken.find((t) => t.start < at + c.cost && at < t.end);
+    while (hit !== undefined) {
+      at = hit.end;
+      hit = taken.find((t) => t.start < at + c.cost && at < t.end);
+    }
+    if (at + c.cost > c.end) at = c.at;
+    taken.push({ start: at, end: at + c.cost });
+    times.set(c.path, [...(times.get(c.path) ?? []), at]);
+  }
+  return times;
 }
 
 function buildOps(
@@ -345,7 +467,7 @@ function buildOps(
     if (x.node.kind !== "op") continue;
     const t = x.node.time;
     const cls = !t ? "active" : typeof t.attention === "string" ? t.attention : t.attention.class;
-    if (cls === "intermittent") intermittent.push(x.path);
+    if (cls === "intermittent" && !opts.lexicon) intermittent.push(x.path);
     const { needs, heat } =
       pools && opts.equipment
         ? needsOf(x, lib, opts.equipment.registry, pools, stateful, issues)
@@ -356,13 +478,16 @@ function buildOps(
     if (!r && lane) r = stateful.get(lane)!.preheat;
     if (!r) untimed.push(x.path);
     const dur = r?.typ ?? 0;
+    // An intermittent step's share comes from its polling, which only a lexicon can supply.
+    const polling = cls === "intermittent" && opts.lexicon ? pollingOf(x, dur, opts.lexicon, issues) : undefined;
     // A step that takes no time can't hold an oven at a temperature.
     if (dur > 0 && heat.length) raw.set(x.path, heat);
     ops.set(x.path, {
       x,
       dur,
       range: { min: r?.min ?? 0, max: r ? r.max : 0 },
-      load: cls === "active" ? 100 : 0,
+      load: cls === "active" ? 100 : (polling?.load ?? 0),
+      poll: polling?.poll,
       needs,
       heat: [],
       preds: [],
@@ -1300,10 +1425,20 @@ export function replan(
   const tasks = all
     .flatMap((p): Task[] => {
       const t = planned.get(p.path);
-      return t === undefined ? [] : [{ ...t, start: p.start, end: p.end }];
+      if (t === undefined) return [];
+      // A check stays the same distance from the step's start.
+      const moved = p.start - t.start;
+      const polls = t.polls === undefined ? undefined : t.polls.map((at) => at + moved);
+      return [{ ...t, start: p.start, end: p.end, ...(polls !== undefined ? { polls } : {}) }];
     })
     .sort((a, b) => a.start - b.start || a.end - b.end || cmpStr(a.node, b.node));
-  return { mode: timeline.mode, tasks, goals: measure(ops, all), issues: [...new Set(issues)] };
+  return {
+    mode: timeline.mode,
+    tasks,
+    goals: measure(ops, all),
+    issues: [...new Set(issues)],
+    ...(timeline.lexicon !== undefined ? { lexicon: timeline.lexicon } : {}),
+  };
 }
 
 /**
