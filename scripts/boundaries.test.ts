@@ -194,7 +194,7 @@ function resolveFrom(file: string, spec: string): string {
 }
 
 const COPYLEFT = new Set(["MPL-2.0", "AGPL-3.0-only", "AGPL-3.0-or-later", "GPL-3.0-only", "GPL-3.0-or-later"]);
-const PERMISSIVE = new Set(["MIT", "CC0-1.0"]);
+const PERMISSIVE = new Set(["MIT", "CC0-1.0", "CC-BY-4.0"]);
 
 describe("license tiers (ADR-008, ADR-016)", () => {
   const byName = new Map(packages.map((p) => [p.name, p]));
