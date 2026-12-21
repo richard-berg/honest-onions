@@ -1,7 +1,8 @@
 name: CI
 
 # The same checks as `pnpm verify --all` (scripts/verify.ts), one job each so a failure names itself.
-# Runs untrusted PR code: never pull_request_target, no secrets, read-only token.
+# Runs untrusted PR code: never pull_request_target, no secrets, read-only token. The deploy job, which can
+# sign in to Google, runs only on main, after every other job.
 on:
   pull_request:
   push:
@@ -80,3 +81,11 @@ jobs:
         with:
           node-version-file: .node-version
       - run: node scripts/check-action-pins.ts
+
+  deploy:
+    needs: [typecheck, lint, test, fixtures, format, action-pins]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
