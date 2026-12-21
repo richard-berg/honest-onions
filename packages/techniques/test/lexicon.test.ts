@@ -57,6 +57,23 @@ describe("the shipped lexicon", () => {
       expect(lexicon.techniques.get(id)?.never_unattended, id).toBe(true);
   });
 
+  test("knows the common words an importer meets", () => {
+    const names = new Map<string, string>();
+    for (const t of lexicon.techniques.values()) for (const w of [t.id, ...(t.synonyms ?? [])]) names.set(w, t.id);
+    const words = ["add", "set aside", "turn over", "proof", "thread", "smash", "butter", "stand", "tip"];
+    expect(words.map((w) => names.get(w))).toEqual([
+      "add",
+      "reserve",
+      "flip",
+      "rise",
+      "skewer",
+      "crush",
+      "grease",
+      "rest",
+      "pour",
+    ]);
+  });
+
   test("has a content id that changes with the data", () => {
     expect(lexicon.contentId).toBe(contentId(data));
     const edited = { ...data, techniques: data.techniques.slice(1) };
