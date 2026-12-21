@@ -75,6 +75,9 @@
               "$ref": "#/$defs/__schema2"
             }
           },
+          "round_to": {
+            "$ref": "#/$defs/__schema3"
+          },
           "allergens": {
             "type": "array",
             "items": {

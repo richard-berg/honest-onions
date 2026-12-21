@@ -26,6 +26,7 @@ import {
   unitDef,
 } from "@honestonions/recipe-schema";
 import type { Expansion, XNode } from "../core/expand.ts";
+import { shownQuantity } from "../core/amounts.ts";
 import { type Library, conversionsOf } from "../core/library.ts";
 import { compareCodeUnits } from "../core/order.ts";
 
@@ -110,6 +111,7 @@ export function shoppingList(exp: Expansion, lib?: Library): ShoppingList {
     string,
     { terms: Term[]; parts: { path: string; qty: string }[]; unq: { path: string; text: string }[] }
   >();
+  const shown = (product: string, q: Quantity) => (lib ? shownQuantity(lib, product, q) : q);
   const add1 = (product: string, path: string, q: Quantity | undefined, text?: string) => {
     const g = groups.get(product) ?? {
       terms: [] as Term[],
@@ -121,7 +123,7 @@ export function shoppingList(exp: Expansion, lib?: Library): ShoppingList {
       g.unq.push({ path, text: text ?? "to taste" });
       return;
     }
-    g.parts.push({ path, qty: displayQuantity(q) });
+    g.parts.push({ path, qty: displayQuantity(shown(product, q)) });
     g.terms.push(...q.terms);
   };
   const optional: { path: string; product?: string; text?: string }[] = [];
@@ -143,7 +145,14 @@ export function shoppingList(exp: Expansion, lib?: Library): ShoppingList {
       const facts = lib ? conversionsOf(lib, product) : [];
       const terms = lib ? merged(g.terms, facts) : g.terms;
       const bought = lib && inPurchaseUnits(terms, lib.products.get(product)?.purchase_units ?? [], facts);
-      const totals = bought ? [bought] : [...accumulate(terms).entries()].map(([key, a]) => showTotal(key, a));
+      // A pinch total big enough to measure is shown in the measure, like each part.
+      const sum = [...accumulate(terms).values()].map((a) => {
+        if (a.unit !== "{pinch}") return a;
+        const [t] = shown(product, { terms: [{ approx: a.approx, lo: a.base, hi: a.hiBase, unit: a.unit }] }).terms;
+        const [measured] = t && t.unit !== a.unit ? accumulate([t]).values() : [];
+        return measured ?? a;
+      });
+      const totals = bought ? [bought] : sum.map((a) => showTotal(a));
       return { product, totals, parts: g.parts, unquantified: g.unq };
     })
     .sort((a, b) => compareCodeUnits(a.product, b.product));
@@ -229,7 +238,7 @@ function visitNode(
   }
 }
 
-function showTotal(_key: MeasureKey, a: Acc): string {
+function showTotal(a: Acc): string {
   const def = a.unit && !isNamedUnit(a.unit) ? unitDef(a.unit) : undefined;
   const per = def ? def.toBase! : rat(1);
   return formatBuy(a.unit, div(a.base, per), div(a.hiBase, per), a.approx);

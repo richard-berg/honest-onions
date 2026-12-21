@@ -349,6 +349,8 @@ export const Product = z.strictObject({
     )
     .optional(),
   conversions: z.array(Conversion).optional(),
+  /** Scaled inputs in this unit round to a whole multiple of it ("1 {egg}"); inherited through `is_a`. */
+  round_to: QtyStr.optional(),
   /** Allergens of the bought form; a made Product's allergens come from its expanded leaves. */
   allergens: z.array(Id).optional(),
   /** Units a shopper buys it in (sticks, pounds); the shopping list picks the biggest that wastes at most one of the smallest. */

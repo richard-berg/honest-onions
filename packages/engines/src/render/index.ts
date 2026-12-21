@@ -6,6 +6,9 @@ import {
   FORMAT,
   canonicalForm,
   implementationId,
+  ZERO,
+  cmp,
+  sub,
   displayQuantity,
   displayScale,
   parseQuantity,
@@ -18,6 +21,7 @@ import {
   type XNode,
   allergens,
   dependents,
+  displayAmount,
   pinLabel,
   productName,
   topoOrder,
@@ -38,6 +42,12 @@ const qtyText = (q: string | Quantity | undefined) =>
         ? q
         : (rateText(q) ?? displayQuantity(parseQuantity(q)))
       : displayQuantity(q);
+
+/** A card's ingredient amount: {@link qtyText}, with a Product's pinches read as a measure. */
+const amountText = (lib: Library, product: string, q: string | undefined) =>
+  q === undefined || q.startsWith("$") || q === "remainder" || parseRate(q)
+    ? qtyText(q)
+    : displayAmount(lib, product, parseQuantity(q));
 
 /** Whether two words name one noun, in either number: "egg", "eggs". */
 const sameNoun = (a: string, b: string): boolean => a === b || pluralizeNamed(a) === b || a === pluralizeNamed(b);
@@ -196,7 +206,7 @@ export function renderImplementation(authored: Implementation, lib: Library): st
         L.push(
           n.open
             ? `     - (open) ${productName(lib, n.product)}${opt}`
-            : `     - ${qtyText(n.qty)} ${productName(lib, n.product)}${n.utility ? " (utility)" : ""}${opt}`,
+            : `     - ${amountText(lib, n.product, n.qty)} ${productName(lib, n.product)}${n.utility ? " (utility)" : ""}${opt}`,
         );
       } else if (n.kind === "use") {
         const st = n.state ? ` [${Object.values(n.state).join(", ")}]` : "";
@@ -300,6 +310,13 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
       );
     }
   }
+  const counted = exp.nodes.flatMap(({ path, exact, qty }) =>
+    exact && qty
+      ? [`  ${path}: ${displayQuantity(exact)} scaled, use ${displayQuantity(qty)} (${countDifference(exact, qty)})`]
+      : [],
+  );
+  if (counted.length) L.push("", "rounded to whole counts:", ...counted);
+  if (exp.warnings.length) L.push("", "warnings:", ...exp.warnings.map((s) => `  ! ${s}`));
   if (exp.decisions.length) {
     L.push("", "decisions:");
     for (const d of exp.decisions)
@@ -333,7 +350,7 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
     const name = lib.implementations.get(n.impl)?.name ?? n.impl;
     const where = n.path.includes("/") ? `[${name}] ` : "";
     L.push(`  ${String(++i).padStart(2)}. ${where}${stepText(n, exp, lib)}${timeText(n.node, n.state)}`);
-    const ins = n.inputs.map((e) => edgeText(e, exp)).join(", ");
+    const ins = n.inputs.map((e) => edgeText(e, exp, lib)).join(", ");
     if (ins) L.push(`      ← ${ins}`);
     for (const c of controlText(n.control)) L.push(`      ${c}`);
   }
@@ -341,6 +358,17 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
   if (skipped.length) L.push("", "skipped by state: " + skipped.map((d) => d.path).join(", "));
   if (exp.issues.length) L.push("", "issues:", ...exp.issues.map((s) => `  ! ${s}`));
   return L.join("\n");
+}
+
+/** "½ egg more", "¼ egg less": how far a rounded count is from the scaled amount. */
+function countDifference(exact: Quantity, used: Quantity): string {
+  const [x] = exact.terms;
+  const [u] = used.terms;
+  if (!x || !u) return "";
+  const d = sub(u.lo, x.lo);
+  const more = cmp(d, ZERO) >= 0;
+  const amount = { approx: false, lo: more ? d : sub(ZERO, d), ...(u.unit ? { unit: u.unit } : {}) };
+  return `${displayQuantity({ terms: [amount] })} ${more ? "more" : "less"}`;
 }
 
 /**
@@ -355,7 +383,9 @@ export function stepText(n: XNode, exp: Expansion, lib: Library): string {
     const e = n.inputs.find((x) => x.from === prefix + id || x.from.startsWith(`${prefix}${id}/`));
     if (e?.qty) return e.qty === "remainder" ? "the rest of the" : `${displayQuantity(e.qty)} of the`;
     const src = exp.nodes.find((x) => x.path === prefix + id);
-    return src?.qty && (src.node.kind === "input" || src.node.kind === "choice") ? displayQuantity(src.qty) : undefined;
+    return src?.qty && (src.node.kind === "input" || src.node.kind === "choice")
+      ? displayAmount(lib, src.product, src.qty)
+      : undefined;
   };
   const optionOf = (id: string) => exp.decisions.find((d) => d.path === prefix + id)?.option;
   return fillText(n.node.text, impl, lib, n.state, amountOf, optionOf);
@@ -370,11 +400,15 @@ function splitShare(n: XNode, exp: Expansion): string | undefined {
   return `Take out the share for ${n.path} (${displayQuantity(n.qty)}, measured ${n.node.measured} the transform) at ${Object.values(member.state).join(", ")}.`;
 }
 
-function edgeText(e: { from: string; qty?: Quantity | "remainder"; asNeeded?: boolean }, exp: Expansion): string {
+function edgeText(
+  e: { from: string; qty?: Quantity | "remainder"; asNeeded?: boolean },
+  exp: Expansion,
+  lib: Library,
+): string {
   const src = exp.nodes.find((n) => n.path === e.from || e.from.startsWith(n.path + "."));
   let label = e.from;
   if (src && (src.node.kind === "input" || src.node.kind === "choice" || src.batch) && src.qty)
-    label = amountWithPath(displayQuantity(src.qty), e.from);
+    label = amountWithPath(displayAmount(lib, src.product, src.qty), e.from);
   if (e.qty)
     label += ` (${e.qty === "remainder" ? "the rest" : displayQuantity(e.qty)}${e.asNeeded ? ", as needed" : ""})`;
   return label;
