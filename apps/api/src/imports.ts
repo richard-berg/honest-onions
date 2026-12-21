@@ -2,7 +2,15 @@
 // Versions, their Products, and their private source text. Every read and write runs inside `withNamespace`, so
 // row-level security admits only the import's own household. The routes are in routes/; the worker that runs
 // these is in main.ts.
-import { findRecipes, fromPaprika, fromSchemaOrg, idStemOf, nameOf, nextFree } from "@honestonions/converters";
+import {
+  findRecipes,
+  fromPaprika,
+  fromSchemaOrg,
+  idStemOf,
+  jsonLdBlocks,
+  nameOf,
+  nextFree,
+} from "@honestonions/converters";
 import { schema, tasks, withNamespace } from "@honestonions/db";
 import type { runDueJobs } from "@honestonions/db";
 import { versionId } from "@honestonions/recipe-schema";
@@ -125,23 +133,6 @@ async function storeBundle(
     await tx.insert(schema.sources).values({ namespaceId, id: sourceId, ref, paprikaUid, body });
   });
   return { ref, title: implementation.name ?? implementation.id };
-}
-
-/** The JSON of every JSON-LD block on the page; a block that isn't JSON is left out. */
-function jsonLdBlocks(html: string): unknown[] {
-  const blocks: unknown[] = [];
-  const block = /<script\b[^>]*\btype\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script\s*>/gi;
-  for (const [, text] of html.matchAll(block)) {
-    if (text === undefined) continue;
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      continue;
-    }
-    blocks.push(parsed);
-  }
-  return blocks;
 }
 
 /** Runs one Paprika import: parse its archive, then store each recipe it holds. */

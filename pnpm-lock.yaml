@@ -309,6 +309,9 @@ importers:
 
   packages/corpora:
     dependencies:
+      '@honestonions/converters':
+        specifier: workspace:*
+        version: link:../converters
       fflate:
         specifier: ^0.8.4
         version: 0.8.4

@@ -12,6 +12,7 @@
     "start": "tsx src/cli.ts"
   },
   "dependencies": {
+    "@honestonions/converters": "workspace:*",
     "fflate": "^0.8.4",
     "zod": "^4.6.5"
   }
