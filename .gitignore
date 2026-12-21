@@ -7,3 +7,8 @@ coverage/
 
 # Local-only corpora and recipe text (ADR-016): never committed.
 research/data/
+
+# OpenTofu: state is remote, the lock file is committed.
+**/.terraform/
+*.tfstate*
+*.tfplan
