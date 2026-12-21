@@ -10,19 +10,14 @@ import {
   type Library,
   type XNode,
   buildEquipmentRegistry,
+  displayAmount,
   expand,
   productName,
   resolveEquipment,
 } from "@honestonions/engines/core";
 import { fillText, stepText } from "@honestonions/engines/render";
 import { type Progress, type Timeline, replan, schedule, setting } from "@honestonions/engines/schedule";
-import {
-  EquipmentSnapshot,
-  EquipmentTypes,
-  type Implementation,
-  Ref,
-  displayQuantity,
-} from "@honestonions/recipe-schema";
+import { EquipmentSnapshot, EquipmentTypes, type Implementation, Ref } from "@honestonions/recipe-schema";
 import { loadLexicon } from "@honestonions/techniques";
 import { and, eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -305,9 +300,9 @@ function stepIngredients(n: XNode, exp: Expansion, lib: Library): z.infer<typeof
       edge.qty === "remainder"
         ? "the rest"
         : edge.qty !== undefined
-          ? displayQuantity(edge.qty)
+          ? displayAmount(lib, product, edge.qty)
           : src.qty !== undefined
-            ? displayQuantity(src.qty)
+            ? displayAmount(lib, product, src.qty)
             : null;
     out.push({ name: productName(lib, product), amount });
   }

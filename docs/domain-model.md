@@ -190,6 +190,8 @@ erDiagram
   - **fixed** ("1 packet of yeast");
   - **piecewise or step** functions;
   - **rounding to a practical unit** (whole eggs, sticks of butter).
+- **Whole counts** (*Settled* by the operator 2026-11-27, #41): a Product may declare `round_to` (`"1 {egg}"`), inherited through `is_a` (the nearest ancestor wins). In an expansion, an input whose scaled amount is in that unit is rounded to the nearest multiple, ties up, and never below one. The exact scaled amount and the difference are reported, and the shopping list totals the rounded amounts.
+- **Pinches** (*Settled* by the operator 2026-11-27, #41; display only, stored amounts stay exact): a Product's fact `1 {pinch}` = `1/16 [tsp_us]` lets rendered amounts and the shopping list show a pinch amount that reaches ¼ tsp as teaspoons ("about ½ tsp"). Below that it stays in pinches, and less than one reads "1 pinch". With no fact it stays as written. No other named unit converts this way.
 - **Measured before or after a transform** (*Settled* for v1): "1 onion, chopped" measures the whole onion; "1 cup chopped onion" measures the result. The edge records which, and conversion goes through the Product's facts and the Implementation's yield.
   - **Source equivalents** (*Settled* by the operator 2026-10-31, #4): when a source gives both ("1 medium onion, minced (about 1 cup)"), the input's `qty` is the primary measure and `equivalent` records the other: `"qty": "1 {medium-onion}", "measured": "before", "equivalent": { "qty": "~1 [cup_us]", "measured": "after" }`. The `equivalent-mismatch` lint warns when the Product's facts (USDA FDC) put the equivalent more than 25% away; the fixture records the warning in `expect.lint` if it stands.
 - **Recipes in parts** (*Settled* by the operator 2026-10-31, [#122](https://github.com/richard-berg/honest-onions/issues/122); `jollof.json`): a ratio recipe ("4 parts ginger … ½ part nutmeg; a spoon is 1 part") writes its inputs in `{part}`. To be used by another recipe, it fixes the part size (a fact on its output: `1 {part}` = `1 [tbs_us]`, marked authored if the source leaves the spoon to the cook) and links parts to the parent's unit with a fact, from the source where it gives one (the jollof's "15 g (2 heaping tbsp)" → `1 {part}` = `15/2 g`). It's made in whole batches (`step`); the parent's uses draw from the batch, and the rest is a leftover output.
@@ -507,7 +509,7 @@ The two YAML probes are in `fixtures/probes-yaml/`.
 - **State-dependent steps:** an op may carry a `when` guard on the requested state (e.g. stop whipping before high speed for "pourable"). A skipped op passes its input through.
 - **Discards are explicit** `discard` nodes.
 - **"As needed" amounts** mean anything from 0 to the remainder; the shopping list uses the maximum.
-- **Ratio groups:** inputs that must keep a ratio (eggs and yolks in an emulsion) declare a `ratio_group`. They scale and round together, with a warning.
+- **Ratio groups:** inputs that must keep a ratio (eggs and yolks in an emulsion) declare a `ratio_group`. They scale together; when rounding to a whole count changes a member, the expansion carries one warning per group with the authored and rounded ratios (#41).
 
 ## Open questions
 Each open question is tracked as an issue; record the outcome here (marked *Settled*) when it closes.

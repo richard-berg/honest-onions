@@ -13,6 +13,8 @@ import {
   cmp,
   compareQuantities,
   convertQuantity,
+  displayQuantity,
+  displayRational,
   formatQuantity,
   parseQuantity,
   parseRate,
@@ -20,6 +22,7 @@ import {
   scaleQuantity,
   sub,
 } from "@honestonions/recipe-schema";
+import { roundToCount } from "./amounts.ts";
 import { type Library, conversionsOf, pinLabel, portFor } from "./library.ts";
 import { nodeOfRef, refOf, topoOrder } from "./graph.ts";
 import { compareCodeUnits } from "./order.ts";
@@ -94,6 +97,8 @@ export interface XNode {
   readonly factor: Rational;
   readonly state: Readonly<Record<string, string>>;
   qty?: Quantity;
+  /** The exact scaled amount, where `qty` was rounded to a whole count (the Product's `round_to`). */
+  exact?: Quantity;
   option?: string;
   /** Open input fed by an edge from the parent, so it is not bought separately. */
   boundFrom?: string;
@@ -166,6 +171,8 @@ export interface Expansion {
   readonly batches: readonly Batch[];
   readonly dropped: readonly Dropped[];
   readonly issues: readonly string[];
+  /** Things the cook should know that aren't faults: a ratio group that rounding changed. */
+  readonly warnings: readonly string[];
   /** Output port -> the expanded node that makes it. */
   readonly outputs: Readonly<Record<string, string>>;
   /** A root param the cook set that whole steps rounded up. */
@@ -227,6 +234,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       batches: [],
       dropped: [],
       issues: [`${rootId}: L0 raw imports cannot be expanded or scaled; parse ingredients to reach L1 first`],
+      warnings: [],
       outputs: {},
     };
   }
@@ -332,6 +340,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     batches: [...batches.values()],
     dropped,
     issues,
+    warnings: ratioWarnings(ordered),
     outputs,
     ...rounded,
   };
@@ -731,12 +740,12 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
             if (b.from) {
               xn.boundFrom = b.from;
               xn.inputs = [{ from: b.from, ...(b.qty ? { qty: b.qty } : {}) }];
-            } else if (b.qty && b.qty !== "remainder") xn.qty = b.qty;
+            } else if (b.qty && b.qty !== "remainder") use(xn, b.qty);
             nodes.push(xn);
             continue;
           }
           const xn: XNode = { ...base, product: node.product };
-          if (node.qty) xn.qty = qty(node.qty, f, node.scaling === "fixed");
+          if (node.qty) use(xn, qty(node.qty, f, node.scaling === "fixed"));
           nodes.push(xn);
           continue;
         }
@@ -751,7 +760,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
             continue;
           }
           const xn: XNode = { ...base, option: key, ...(option.product ? { product: option.product } : {}) };
-          if (option.qty) xn.qty = qty(option.qty, f, false);
+          if (option.qty) use(xn, qty(option.qty, f, false));
           nodes.push(xn);
           continue;
         }
@@ -782,6 +791,12 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
           continue;
       }
     }
+  }
+
+  /** Sets an input's amount, rounded to a whole count where its Product says so. */
+  function use(x: XNode, exact: Quantity): void {
+    x.qty = x.product === undefined ? exact : roundToCount(lib, x.product, exact);
+    if (x.qty !== exact) x.exact = exact;
   }
 
   /** Of several accepted values, the one made: first in the Product's order (the list is a set, so its own order can't say). */
@@ -1011,6 +1026,36 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     const parsed = parseQuantity(q);
     return fixed ? parsed : scaled(parsed, f.factor, f.approx);
   }
+}
+
+/**
+ * One warning per `ratio_group` (per recipe instance) whose ratio changed because a member was rounded:
+ * the exact scaled ratio and the ratio of the amounts the cook uses.
+ */
+function ratioWarnings(nodes: readonly XNode[]): string[] {
+  const groups = new Map<string, { id: string; exact: Quantity; used: Quantity }[]>();
+  for (const n of nodes) {
+    if (n.node.kind !== "input" || !n.node.ratio_group || !n.qty) continue;
+    const key = `${n.path.slice(0, n.path.lastIndexOf("/") + 1)}${n.node.ratio_group}`;
+    groups.set(key, [...(groups.get(key) ?? []), { id: n.node.id, exact: n.exact ?? n.qty, used: n.qty }]);
+  }
+  return [...groups]
+    .sort(([a], [b]) => compareCodeUnits(a, b))
+    .flatMap(([key, members]) => {
+      const exact = ratioText(members.map((m) => m.exact));
+      const used = ratioText(members.map((m) => m.used));
+      const ids = members.map((m) => m.id).join(" : ");
+      return exact === used ? [] : [`${key}: ratio group ${ids} was ${exact}, now ${used} (rounded to whole counts)`];
+    });
+}
+
+/** "3:1": each amount over the smallest; the amounts themselves when they don't compare. */
+function ratioText(amounts: readonly Quantity[]): string {
+  const least = amounts.reduce((a, b) => ((compareQuantities(b, a) ?? 0) < 0 ? b : a));
+  const parts = amounts.map((q) => quantityRatio(q, least));
+  return parts.every((r) => r !== undefined)
+    ? parts.map((r) => displayRational(r)).join(":")
+    : amounts.map((q) => displayQuantity(q)).join(" : ");
 }
 
 /** a - b in a's unit when both are single terms of one measure and a is bigger; else undefined. */

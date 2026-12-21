@@ -28,8 +28,8 @@ const step = (text: readonly string[], n: number) => {
 describe("carbonara step 8 (golden)", () => {
   it("says each egg once at 2 servings", () => {
     expect(step(lines(lib, "spaghetti-carbonara-bacon", { params: { servings: "2 {serving}" } }), 8)).toEqual([
-      "8. Measure the bacon fat into the medium bowl and whisk in 1¼ oz Pecorino Romano, 1½ eggs, ½ egg yolk, and ½ tsp black pepper until combined. [1–2 min; active]",
-      "← strain_bacon.fat (½ tbsp), 1¼ oz pecorino, 1½ eggs, ½ egg yolk, ½ tsp pepper",
+      "8. Measure the bacon fat into the medium bowl and whisk in 1¼ oz Pecorino Romano, 2 eggs, 1 egg yolk, and ½ tsp black pepper until combined. [1–2 min; active]",
+      "← strain_bacon.fat (½ tbsp), 1¼ oz pecorino, 2 eggs, 1 egg yolk, ½ tsp pepper",
     ]);
   });
 
