@@ -12,6 +12,7 @@ import {
   buildEquipmentRegistry,
   displayAmount,
   expand,
+  nodeOfRef,
   productName,
   resolveEquipment,
 } from "@honestonions/engines/core";
@@ -66,6 +67,13 @@ export const CookTaskSchema = z
     polls: z.array(z.number().int()).optional().openapi({
       description: "When the cook checks an intermittent step, in seconds relative to serving, ascending.",
     }),
+    additions: z
+      .array(z.object({ from: z.string(), at: z.number().int(), cost: z.number().int() }))
+      .optional()
+      .openapi({
+        description:
+          "When food is added while the step runs: from which node, when (seconds relative to serving), and the cook's seconds.",
+      }),
   })
   .openapi("CookTask", { description: "One step of a Cook, when it starts and ends, and what it occupies." });
 
@@ -90,12 +98,24 @@ export const CookStepIngredientSchema = z
   })
   .openapi("CookStepIngredient", { description: "What a step takes from the pantry, and how much." });
 
+export const CookStepAdditionSchema = z
+  .object({
+    from: z.string().openapi({ description: "The source node, as the task's additions name it." }),
+    name: z.string(),
+    amount: z.string().nullable().openapi({ description: "As the cook reads it, or null when the recipe gives none." }),
+  })
+  .openapi("CookStepAddition", { description: "What is added to a step while it runs, and how much." });
+
 export const CookStepSchema = z
   .object({
     node: z.string().openapi({ description: "The expanded node path, as the timeline names it." }),
     text: z.string().openapi({ description: "What the cook reads for this step." }),
     ingredients: z.array(CookStepIngredientSchema),
     recipe: z.string().nullable().openapi({ description: "The sub-recipe the step belongs to, if any." }),
+    additions: z
+      .array(CookStepAdditionSchema)
+      .optional()
+      .openapi({ description: "What is added while the step runs; absent when nothing is." }),
   })
   .openapi("CookStep", { description: "One step of a Cook, as the cook reads it." });
 
@@ -296,17 +316,42 @@ function stepIngredients(n: XNode, exp: Expansion, lib: Library): z.infer<typeof
     if (src === undefined || !isFetched(src)) continue;
     const product = src.product ?? (src.node.kind === "input" ? src.node.product : undefined);
     if (product === undefined) continue;
-    const amount =
-      edge.qty === "remainder"
-        ? "the rest"
-        : edge.qty !== undefined
-          ? displayAmount(lib, product, edge.qty)
-          : src.qty !== undefined
-            ? displayAmount(lib, product, src.qty)
-            : null;
-    out.push({ name: productName(lib, product), amount });
+    out.push({ name: productName(lib, product), amount: edgeAmount(lib, product, edge, src) });
   }
   return out;
+}
+
+/** How much an edge takes, as the cook reads it: its own `qty`, "the rest", else the source's, else null. */
+function edgeAmount(
+  lib: Library,
+  product: string | undefined,
+  edge: XNode["inputs"][number],
+  src: XNode | undefined,
+): string | null {
+  if (edge.qty === "remainder") return "the rest";
+  const qty = edge.qty ?? src?.qty;
+  return qty === undefined ? null : displayAmount(lib, product, qty);
+}
+
+/** What is added to a step while it runs: one entry per source its interjecting edges draw from, in their order. */
+function stepAdditions(n: XNode, exp: Expansion, lib: Library): z.infer<typeof CookStepAdditionSchema>[] {
+  const impl = lib.implementations.get(n.impl);
+  if (impl === undefined) return [];
+  const prefix = n.path.slice(0, n.path.lastIndexOf("/") + 1);
+  const optionOf = (id: string) => exp.decisions.find((d) => d.path === prefix + id)?.option;
+  const interjecting = n.inputs.filter((edge) => edge.interject !== undefined);
+  const sources = new Set(interjecting.map((edge) => nodeOfRef(edge.from)));
+  return [...sources].map((from) => {
+    const [edge, ...more] = interjecting.filter((e) => nodeOfRef(e.from) === from);
+    const src = exp.nodes.find((x) => x.path === from);
+    const id = from.slice(prefix.length).split("/")[0] ?? from;
+    const product = src?.product ?? (src?.node.kind === "input" ? src.node.product : undefined);
+    return {
+      from,
+      name: fillText(`{${id}}`, impl, lib, {}, undefined, optionOf),
+      amount: edge === undefined || more.length > 0 ? null : edgeAmount(lib, product, edge, src),
+    };
+  });
 }
 
 /**
@@ -337,11 +382,13 @@ function cookSteps(
     const node = at.get(task.node);
     if (node === undefined) return { node: task.node, text: "", ingredients: [], recipe: null };
     const recipe = node.path.includes("/") ? (loaded.library.implementations.get(node.impl)?.name ?? node.impl) : null;
+    const additions = stepAdditions(node, expansion, loaded.library);
     return {
       node: task.node,
       text: stepText(node, expansion, loaded.library),
       ingredients: stepIngredients(node, expansion, loaded.library),
       recipe,
+      ...(additions.length === 0 ? {} : { additions }),
     };
   });
 }
@@ -363,6 +410,7 @@ function timelineOf(stored: z.infer<typeof CookTimelineSchema>): Timeline {
       ...(task.inferred === undefined ? {} : { inferred: task.inferred }),
       ...(task.imputedKeep === undefined ? {} : { imputedKeep: task.imputedKeep }),
       ...(task.polls === undefined ? {} : { polls: task.polls }),
+      ...(task.additions === undefined ? {} : { additions: task.additions }),
     })),
     ...(stored.lexicon === undefined ? {} : { lexicon: stored.lexicon }),
   };

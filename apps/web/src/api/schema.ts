@@ -891,6 +891,12 @@ export interface components {
             imputedKeep?: number;
             /** @description When the cook checks an intermittent step, in seconds relative to serving, ascending. */
             polls?: number[];
+            /** @description When food is added while the step runs: from which node, when (seconds relative to serving), and the cook's seconds. */
+            additions?: {
+                from: string;
+                at: number;
+                cost: number;
+            }[];
         };
         /** @description One step of a Cook, as the cook reads it. */
         CookStep: {
@@ -901,9 +907,19 @@ export interface components {
             ingredients: components["schemas"]["CookStepIngredient"][];
             /** @description The sub-recipe the step belongs to, if any. */
             recipe: string | null;
+            /** @description What is added while the step runs; absent when nothing is. */
+            additions?: components["schemas"]["CookStepAddition"][];
         };
         /** @description What a step takes from the pantry, and how much. */
         CookStepIngredient: {
+            name: string;
+            /** @description As the cook reads it, or null when the recipe gives none. */
+            amount: string | null;
+        };
+        /** @description What is added to a step while it runs, and how much. */
+        CookStepAddition: {
+            /** @description The source node, as the task's additions name it. */
+            from: string;
             name: string;
             /** @description As the cook reads it, or null when the recipe gives none. */
             amount: string | null;
