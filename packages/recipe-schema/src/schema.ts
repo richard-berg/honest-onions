@@ -446,6 +446,25 @@ export const EquipmentTypes = z
       if (t.vessel !== undefined) needs02(ctx, doc.format, ["equipment_types", i, "vessel"]);
   });
 
+/** A storage condition and the steps into and out of it that an entry inherits when it writes none. */
+const StorageCondition = z.strictObject({
+  id: Id,
+  name: z.string(),
+  /** Other words recipes write for it ("refrigerator" for "fridge"). */
+  aliases: z.array(z.string()).optional(),
+  enter: StorageStep.optional(),
+  exit: StorageStep.optional(),
+  provenance: Provenance.optional(),
+  note: z.string().optional(),
+});
+
+/** Reference data (CC0): the storage-condition lexicon. */
+export const StorageConditions = z.strictObject({
+  format: Format,
+  provenance: Provenance.optional(),
+  storage_conditions: z.array(StorageCondition),
+});
+
 /** What a household owns of one type. Attributes are free-form, as on recipe slots (size, volume, surface). */
 export const EquipmentItem = z.strictObject({
   type: Id,
@@ -485,6 +504,7 @@ export type ChoiceNode = z.infer<typeof ChoiceNode>;
 export type ChoiceOption = z.infer<typeof ChoiceOption>;
 export type UseOption = z.infer<typeof UseOption>;
 export type StorageEntry = z.infer<typeof StorageEntry>;
+export type StorageCondition = z.infer<typeof StorageCondition>;
 export type EquipmentType = z.infer<typeof EquipmentType>;
 export type EquipmentTypes = z.infer<typeof EquipmentTypes>;
 export type EquipmentItem = z.infer<typeof EquipmentItem>;

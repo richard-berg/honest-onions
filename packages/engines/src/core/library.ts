@@ -14,6 +14,7 @@ import {
   quantityRatio,
 } from "@honestonions/recipe-schema";
 import { storageAttentionIssues } from "./graph.ts";
+import { parseCondition } from "./storage.ts";
 
 /**
  * Short label for a pin: the Implementation id, or "buy" ("buy:sku").
@@ -141,6 +142,8 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
     if (!entry?.max) return;
     for (const limit of storageOf(lib, productId) ?? []) {
       if (!limit.max || (entry.condition && limit.condition && entry.condition !== limit.condition)) continue;
+      // An opened package's shelf life bounds only an entry about the opened package.
+      if (parseCondition(limit.condition).opened && entry.condition !== limit.condition) continue;
       if ((compareQuantities(parseQuantity(entry.max), parseQuantity(limit.max)) ?? 0) > 0)
         issues.push(`${where}: ${label} ${entry.max} loosens ${productId}'s ${limit.max}`);
     }

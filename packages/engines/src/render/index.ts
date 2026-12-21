@@ -2,6 +2,7 @@ import {
   type Implementation,
   type Node,
   type Quantity,
+  type StorageCondition,
   type StorageEntry,
   FORMAT,
   canonicalForm,
@@ -26,6 +27,7 @@ import {
   productName,
   topoOrder,
   upstream,
+  withDefaultSteps,
 } from "../core/index.ts";
 import { type ShoppingList, shoppingList } from "../scale/index.ts";
 
@@ -171,7 +173,11 @@ function endpointText(node: Node): string | undefined {
  * One Implementation as a readable recipe card.
  * @experimental
  */
-export function renderImplementation(authored: Implementation, lib: Library): string {
+export function renderImplementation(
+  authored: Implementation,
+  lib: Library,
+  conditions: readonly StorageCondition[] = [],
+): string {
   // The canonical form, so sets (tags, control edges, storage) print in one order.
   const impl = canonicalForm(authored);
   const id = implementationId(lib.formats.get(impl.id) ?? FORMAT, impl);
@@ -236,7 +242,7 @@ export function renderImplementation(authored: Implementation, lib: Library): st
         : "",
       ...controlText(n.control),
       endpointText(n),
-      storageText(n.storage),
+      storageText(n.storage, conditions),
     ].filter(Boolean);
     L.push(
       `     ${String(++i).padStart(2)}. ${fillText(n.text, impl, lib)}${timeText(n)}${n.optional ? " (optional)" : ""}`,
@@ -244,7 +250,7 @@ export function renderImplementation(authored: Implementation, lib: Library): st
     for (const e of extra) L.push(`         ${e}`);
   }
   for (const [port, out] of Object.entries(impl.outputs)) {
-    const keeps = storageText(out.storage);
+    const keeps = storageText(out.storage, conditions);
     L.push(`   output ${port} ← ${out.from}${keeps ? `; ${keeps}` : ""}`);
   }
   return L.join("\n");
@@ -266,12 +272,13 @@ function controlText(
   );
 }
 
-function storageText(storage: readonly StorageEntry[] | undefined): string {
+function storageText(storage: readonly StorageEntry[] | undefined, conditions: readonly StorageCondition[]): string {
   return (storage ?? [])
     .map((s) => {
-      const steps = [s.enter ? `in: ${s.enter.technique}` : "", s.exit ? `out: ${s.exit.technique}` : ""]
-        .filter(Boolean)
-        .join(", ");
+      const full = withDefaultSteps(s, conditions);
+      const step = (label: string, own: StorageEntry["enter"], used: StorageEntry["enter"]) =>
+        used ? `${label}: ${used.technique}${own ? "" : " (default)"}` : "";
+      const steps = [step("in", s.enter, full.enter), step("out", s.exit, full.exit)].filter(Boolean).join(", ");
       return `keeps ${s.max ? "≤ " + qtyText(s.max) : "(no limit given)"}${s.condition ? " " + s.condition : ""}${steps ? ` [${steps}]` : ""}`;
     })
     .join("; ");

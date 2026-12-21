@@ -11,6 +11,7 @@ import {
   FORMAT,
   implementationId,
   parseStrictJson,
+  StorageConditions,
   Version,
 } from "@honestonions/recipe-schema";
 import { loadLexicon } from "@honestonions/techniques";
@@ -28,6 +29,7 @@ import {
   productName,
   renderDiff,
   resolveEquipment,
+  storageAttentionIssues,
 } from "./core/index.ts";
 import { criticalPath, renderTimeline, schedule } from "./schedule/index.ts";
 import { shoppingList } from "./scale/index.ts";
@@ -197,7 +199,7 @@ function main(argv: string[]): number {
     case "show": {
       const impl = lib.implementations.get(opts.args[0] ?? "");
       if (!impl) return (console.error(`unknown implementation ${opts.args[0]}`), 1);
-      console.log(renderImplementation(impl, lib) + lintSection([impl.id]));
+      console.log(renderImplementation(impl, lib, ref.conditions) + lintSection([impl.id]));
       return 0;
     }
     case "expand":
@@ -367,7 +369,15 @@ function loadReference(dir: string, problems: string[]) {
       for (const iss of k.error.issues) problems.push(`kitchens/${f}: ${iss.path.join("/")}: ${iss.message}`);
     else problems.push(...resolveEquipment(k.data, registry).issues.map((p) => `kitchens/${f}: ${p}`));
   }
-  return { registry, kitchens: kitchenFiles.length };
+  const lexicon = StorageConditions.safeParse(
+    readJson(join(dir, "storage-conditions.json"), "storage-conditions.json", problems),
+  );
+  if (!lexicon.success)
+    for (const iss of lexicon.error.issues)
+      problems.push(`storage-conditions.json: ${iss.path.join("/")}: ${iss.message}`);
+  const conditions = lexicon.success ? lexicon.data.storage_conditions : [];
+  problems.push(...storageAttentionIssues(conditions).map((m) => `storage-conditions.json: ${m}`));
+  return { registry, conditions, kitchens: kitchenFiles.length };
 }
 
 process.exitCode = main(process.argv.slice(2));

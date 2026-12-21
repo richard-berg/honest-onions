@@ -1,0 +1,49 @@
+{
+  "format": "recipe-graph/0.1",
+  "provenance": {
+    "status": "original",
+    "note": "Default steps into and out of each storage condition; a recipe writes its own where the source says something specific."
+  },
+  "storage_conditions": [
+    { "id": "as-made", "name": "As made" },
+    {
+      "id": "fridge",
+      "name": "Refrigerator",
+      "aliases": ["refrigerator"],
+      "enter": {
+        "technique": "refrigerate",
+        "text": "Cool, cover, and refrigerate.",
+        "time": { "attention": "passive", "duration": "~1 h" }
+      },
+      "exit": {
+        "technique": "unwrap",
+        "text": "Take out of the fridge and uncover.",
+        "time": { "attention": "active", "duration": "~1 min" }
+      }
+    },
+    {
+      "id": "freezer",
+      "name": "Freezer",
+      "enter": {
+        "technique": "freeze",
+        "text": "Cool, wrap or seal, and freeze.",
+        "time": { "attention": "passive", "duration": "~1 h" }
+      },
+      "exit": {
+        "technique": "thaw",
+        "text": "Thaw in the fridge.",
+        "time": { "attention": "passive", "duration": "~1 d" }
+      }
+    },
+    {
+      "id": "counter",
+      "name": "Counter",
+      "aliases": ["room temperature", "cool room temperature"],
+      "enter": {
+        "technique": "cover",
+        "text": "Cover and keep at room temperature.",
+        "time": { "attention": "active", "duration": "~1 min" }
+      }
+    }
+  ]
+}
