@@ -8,6 +8,7 @@ import {
   type UseNode,
   compareQuantities,
   implementationId,
+  isAllergen,
   parseQuantity,
   parseRate,
   quantityRatio,
@@ -124,6 +125,9 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
     for (const sup of p.is_a ?? []) {
       if (!products.has(sup)) issues.push(`product ${p.id}: unknown is_a ${sup}`);
       else if (lineage(lib, sup).includes(p.id)) issues.push(`product ${p.id}: is_a cycle through ${sup}`);
+    }
+    for (const a of p.allergens ?? []) {
+      if (!isAllergen(a)) issues.push(`product ${p.id}: unknown allergen ${a}`);
     }
     for (const m of storageAttentionIssues(p.storage)) issues.push(`product ${p.id}: ${m}`);
   }
