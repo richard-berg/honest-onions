@@ -5,6 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import EmbeddedPostgres from "embedded-postgres";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Client, Pool } from "pg";
@@ -73,8 +74,17 @@ export async function startTestServer(): Promise<TestServer> {
     }
   }
 
+  // A pool's end() (ours, or graphile-worker's own) resolves before its clients have disconnected, and stopping
+  // the server terminates the stragglers, which throws in whichever test is running. Wait up to 2 s for them.
+  async function drain(admin: Client): Promise<void> {
+    const others = `select 1 from pg_stat_activity where backend_type = 'client backend' and pid <> pg_backend_pid()`;
+    for (let tries = 0; tries < 100 && (await admin.query(others)).rowCount; tries++) await sleep(20);
+  }
+
   async function stop(): Promise<void> {
     await Promise.all(pools.splice(0).map((pool) => pool.end()));
+    // Best effort: a server that never started has nothing to drain.
+    await asAdmin(drain).catch(() => undefined);
     await server.stop();
     await rm(directory, { recursive: true, force: true });
   }
