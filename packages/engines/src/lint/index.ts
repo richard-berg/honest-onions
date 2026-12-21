@@ -374,13 +374,13 @@ const partlyConsumed: Rule = {
   },
 };
 
-/** A recipe that uses the oven must say how hot: some step sets `settings.oven`. */
+/** A recipe that uses the oven must say how hot: some step sets `settings.oven`, or a preheat's `effects.oven`. */
 const ovenTemperatureMissing: Rule = {
   id: "oven-temperature-missing",
   severity: "warning",
   check(impl) {
     const ops = impl.nodes.filter((n) => n.kind === "op");
-    if (ops.some((n) => n.settings?.["oven"] !== undefined)) return [];
+    if (ops.some((n) => n.settings?.["oven"] !== undefined || n.effects?.["oven"] !== undefined)) return [];
     const first = ops.find((n) => n.uses?.includes("oven"));
     return first ? [{ at: `${impl.id}/${first.id}`, message: "uses the oven, but no step sets its temperature" }] : [];
   },
