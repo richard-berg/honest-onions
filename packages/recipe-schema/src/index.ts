@@ -1,3 +1,4 @@
+export * from "./allergens.ts";
 export * from "./rational.ts";
 export * from "./units.ts";
 export * from "./quantity.ts";
