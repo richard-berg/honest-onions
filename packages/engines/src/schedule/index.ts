@@ -50,6 +50,7 @@ import {
   type Interjection,
   type Quantity,
   type StorageEntry,
+  isCanonicalQuantity,
   parsePer,
   parseQuantity,
   termToBase,
@@ -735,7 +736,7 @@ function durationOf(x: XNode, d: string | Record<string, string>, byPath: Map<st
   const by = d["by"];
   let text = d["batch"];
   if (by !== undefined) {
-    const keys = Object.keys(d).filter((k) => k !== "by" && k !== "per" && k !== "batch");
+    const keys = Object.keys(d).filter((k) => k !== "by" && k !== "per" && k !== "batch" && k !== "overhead");
     const pick = x.state[by];
     text = pick !== undefined ? d[pick] : undefined;
     if (text === undefined) {
@@ -751,12 +752,15 @@ function durationOf(x: XNode, d: string | Record<string, string>, byPath: Map<st
     issues.push(`${x.path}: no input to measure against ${per}; using one unit's time`);
     return base;
   }
-  // Batched ("per" capacity with a "batch" time): whole batches. Linear ("per" amount): proportional. Pipelining is #31.
-  const k = d["batch"] !== undefined ? Math.max(1, Math.ceil(amount - 1e-9)) : amount;
+  // Batched ("per" capacity with a "batch" time): whole batches, each with any "overhead" (unloading, reheating
+  // the pan). Linear ("per" amount): proportional. Pipelining is not modeled.
+  const batched = d["batch"] !== undefined;
+  const k = batched ? Math.max(1, Math.ceil(amount - 1e-9)) : amount;
+  const extra = (batched && d["overhead"] !== undefined && span(d["overhead"])) || { min: 0, typ: 0, max: 0 };
   return {
-    min: Math.round(base.min * k),
-    typ: Math.round(base.typ * k),
-    max: base.max === undefined ? undefined : Math.round(base.max * k),
+    min: Math.round((base.min + extra.min) * k),
+    typ: Math.round((base.typ + extra.typ) * k),
+    max: base.max === undefined || extra.max === undefined ? undefined : Math.round((base.max + extra.max) * k),
   };
 }
 
@@ -785,18 +789,47 @@ function span(text: string): { min: number; typ: number; max: number | undefined
   return { min: Math.round(min), typ: Math.round(typ), max: max === undefined ? undefined : Math.round(max) };
 }
 
+/** The middle of a single-term quantity, in its measure's base unit. */
+function mid(q: Quantity | "remainder" | undefined): { readonly key: string; readonly v: number } | undefined {
+  const [term, ...rest] = q === undefined || q === "remainder" ? [] : q.terms;
+  const b = term && !rest.length ? termToBase(term) : undefined;
+  return b && { key: b.key, v: (num(b.lo) + num(b.hi ?? b.lo)) / 2 };
+}
+
+/**
+ * How much an input draws, measured in `key`: its own amount, else its source's; else the declared yield
+ * of the port it draws, or of the port that an earlier step's first input draws ("sear the salted cubes"
+ * measures the trimmed cubes). Raw amounts further back don't count: they may be the pan's oil.
+ */
+function drawnAmount(e: XNode["inputs"][number], key: string, byPath: Map<string, XNode>): number | undefined {
+  const source = byPath.get(nodeOfRef(e.from));
+  const own = mid(e.qty !== undefined && e.qty !== "remainder" ? e.qty : source?.qty);
+  if (own?.key === key) return own.v;
+  // An edge's own amount in another measure is a share nobody can convert here.
+  return e.qty === undefined || e.qty === "remainder" ? yieldOf(e.from, key, byPath) : undefined;
+}
+
+/** The declared yield behind a reference to a step, in `key`, scaled as the step is. */
+function yieldOf(ref: string, key: string, byPath: Map<string, XNode>): number | undefined {
+  const step = byPath.get(nodeOfRef(ref));
+  if (step?.node.kind !== "op") return undefined;
+  const port = ref.slice(step.path.length + 1);
+  if (port) {
+    const declared = step.node.out?.[port]?.["qty"];
+    const m = typeof declared === "string" && isCanonicalQuantity(declared) ? mid(parseQuantity(declared)) : undefined;
+    return m?.key === key ? m.v * num(step.factor) : undefined;
+  }
+  const [main] = step.inputs;
+  return main && (main.qty === undefined || main.qty === "remainder") ? yieldOf(main.from, key, byPath) : undefined;
+}
+
 /** How many `per` the op's first comparable input amounts to (middles of ranges). */
 function amountIn(x: XNode, per: Quantity, byPath: Map<string, XNode>): number | undefined {
-  const mid = (q: Quantity) => {
-    const b = q.terms.length === 1 ? termToBase(q.terms[0]!) : undefined;
-    return b && { key: b.key, v: (num(b.lo) + num(b.hi ?? b.lo)) / 2 };
-  };
   const unit = mid(per);
   if (!unit || unit.v === 0) return undefined;
   for (const e of x.inputs) {
-    const q = e.qty !== undefined && e.qty !== "remainder" ? e.qty : byPath.get(nodeOfRef(e.from))?.qty;
-    const m = q && mid(q);
-    if (m && m.key === unit.key) return m.v / unit.v;
+    const v = drawnAmount(e, unit.key, byPath);
+    if (v !== undefined) return v / unit.v;
   }
   return undefined;
 }

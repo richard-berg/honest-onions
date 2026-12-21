@@ -240,6 +240,8 @@ erDiagram
   - a range or distribution (min / typical / max, or distribution parameters);
   - **a function of quantity:** constant, linear, or batched (capacity C per batch, time per batch, optional overhead per batch).
     - **Batched notation** (*Settled* by the operator 2026-10-31, #4): `"duration": { "per": "<capacity>", "batch": "<time>" }`, e.g. `{ "per": "3/4-7/8 [lb_av]", "batch": "~5 min" }`. It carries capacity, not a batch count, so a bigger recipe means more batches; a source's count ("in four batches") stays in provenance.
+    - **Counting batches** (*Proposed*, driver 2026-12-21, [#304](https://github.com/richard-berg/honest-onions/issues/304)): batches = ceil(amount / `per`), where `per` is the capacity of one batch and the amount is the op's first input measured in the same dimension (the middle of a range). An input's amount is its own, else its source's, else the declared yield of the port it draws, or of the port an earlier step's first input draws: the chili's "sear the salted cubes" measures the trimmed cubes, 3–3½ lb, so four batches. Raw amounts further back don't count (a fry step's first input is often the heated oil). When nothing measures, the step takes one batch's time and the timeline says so.
+    - **Overhead** (*Proposed*, same): an optional `"overhead": "<time>"` beside `batch` is added once per batch (unloading, reheating the pan).
 - **Endpoint:**
   - sensory ("until golden") or measurable ("internal temp 165 °F");
   - the time estimate is advisory when an endpoint exists.
