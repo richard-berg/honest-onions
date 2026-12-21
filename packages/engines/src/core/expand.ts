@@ -96,6 +96,8 @@ export interface XNode {
   readonly product?: string;
   readonly factor: Rational;
   readonly state: Readonly<Record<string, string>>;
+  /** On a split batch's continuing step: the lower state the food has already reached. */
+  reached?: Readonly<Record<string, string>>;
   qty?: Quantity;
   /** The exact scaled amount, where `qty` was rounded to a whole count (the Product's `round_to`). */
   exact?: Quantity;
@@ -438,6 +440,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     let cur = d.inputs;
     // The batch goes on only once the earlier shares are out.
     const taken: string[] = [];
+    let reached: Record<string, string> | undefined;
     for (const v of levels) {
       const active = !op.when?.[pname] || ([] as string[]).concat(op.when[pname]).includes(v);
       let from = cur[0]!.from;
@@ -448,8 +451,10 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
           state: { ...d.state, [pname]: v },
           inputs: cur,
           after: [...d.after, ...taken],
+          ...(reached ? { reached } : {}),
         };
         nodes.push(at);
+        reached = { [pname]: v };
         from = at.path;
         cur = [{ from: at.path, qty: "remainder" }];
       } else cur = cur.map((e) => ({ ...e, qty: "remainder" }));
@@ -461,6 +466,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     }
     d.inputs = cur;
     d.after = [...d.after, ...taken];
+    if (reached) d.reached = reached;
   }
 
   /** Removes everything expanded under `prefix` (a use's or a batch's path). */
