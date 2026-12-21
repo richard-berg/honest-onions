@@ -457,7 +457,7 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
     .sort((a, b) => a.start - b.start || a.end - b.end || cmpStr(a.node, b.node));
   const chosen = new Map(tasks.flatMap((t) => (t.stored === undefined ? [] : [[t.node, t.stored] as const])));
   const fresh = chosen.size ? measure(limitedBy(ops, chosen, lib), placed) : goals;
-  const withSteps = [...tasks, ...storageSteps(tasks, ops, placed, lib)].sort(
+  const withSteps = [...tasks, ...storageSteps(tasks, ops, placed, lib, windows, issues)].sort(
     (a, b) => a.start - b.start || a.end - b.end || cmpStr(a.node, b.node),
   );
   return {
@@ -626,9 +626,17 @@ const statesOf = (state: Readonly<Record<string, string | readonly string[]>>): 
 /**
  * The inferred tasks for each stored output's written `enter` step (right after its producer) and `exit` step
  * (ending when the first consumer starts, or at serving), each at its least duration; the cook's load is the step's
- * attention. They aren't counted in the goals, nor placed against the cook's other work (#372).
+ * attention. They aren't counted in the goals, nor placed against the cook's other work (#372); a step outside the
+ * availability windows is reported as an issue (#383), an intermittent one counting as needing the cook.
  */
-function storageSteps(tasks: readonly Task[], ops: Map<string, Op>, placed: readonly Placed[], lib: Library): Task[] {
+function storageSteps(
+  tasks: readonly Task[],
+  ops: Map<string, Op>,
+  placed: readonly Placed[],
+  lib: Library,
+  windows: readonly Window[],
+  issues: string[],
+): Task[] {
   const at = new Map(placed.map((p) => [p.path, p]));
   return tasks.flatMap((t): Task[] => {
     const op = ops.get(t.node);
@@ -647,9 +655,18 @@ function storageSteps(tasks: readonly Task[], ops: Map<string, Op>, placed: read
       const dur = d?.min ?? 0;
       const attention = !time ? "active" : typeof time.attention === "string" ? time.attention : time.attention.class;
       const [start, end] = dir === 1 ? [from, from + dur] : [from - dur, from];
+      const node = `${t.node}:${which}`;
+      // Not placed against the cook's other work yet, but an issue is reported where a step falls outside the windows.
+      issues.push(
+        ...windowProblem(
+          windows,
+          { node, load: attention === "passive" ? 0 : 100, safe: attention === "passive" },
+          { start, end },
+        ),
+      );
       return [
         {
-          node: `${t.node}:${which}`,
+          node,
           start,
           end,
           load: attention === "active" ? 100 : 0,
@@ -1884,7 +1901,7 @@ function validate(
   const out: string[] = [];
   for (const op of ops.values()) {
     const me = at.get(op.x.path)!;
-    out.push(...windowProblem(windows, op, me));
+    out.push(...windowProblem(windows, { node: op.x.path, load: op.load, safe: op.safe }, me));
     for (const c of op.control) {
       const partner = at.get(c.op);
       if (!partner) continue;
@@ -1942,11 +1959,11 @@ function validate(
  */
 function windowProblem(
   windows: readonly Window[],
-  op: Op,
+  op: { readonly node: string; readonly load: number; readonly safe: boolean },
   at: { readonly start: number; readonly end: number },
 ): string[] {
   if (!windows.length || at.end <= at.start || inside(windows, at.start, at.end)) return [];
-  const node = op.x.path;
+  const node = op.node;
   if (op.load > 0) return [`${node}: needs the cook, but runs outside the availability windows`];
   if (!op.safe) return [`${node}: can't be left unattended, but runs while the cook is away`];
   if (!present(windows, at.start)) return [`${node}: starts while the cook is away`];
