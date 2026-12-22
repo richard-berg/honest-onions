@@ -1,0 +1,17 @@
+{
+  "format": "recipe-graph/0.2",
+  "provenance": {
+    "status": "original",
+    "note": "Authored defaults (2026-12-22, #394): the stations a cook stands at, which equipment works where, and the move and hand-wash times are estimates, not measurements. Raw Product ids and tethered technique ids follow domain-model > Time model > Station transitions (Proposed)."
+  },
+  "stations": [
+    { "id": "counter", "name": "Counter", "equipment": ["bowl", "chef-knife", "cutting-board"] },
+    { "id": "oven", "name": "Oven", "equipment": ["oven"] },
+    { "id": "sink", "name": "Sink", "equipment": ["colander"] },
+    { "id": "stove", "name": "Stove", "equipment": ["burner", "pot", "skillet"] }
+  ],
+  "move": "~30 s",
+  "wash": "~30 s",
+  "raw_products": ["beef", "egg", "fish", "pork", "poultry", "shellfish"],
+  "tethered_techniques": ["caramelize", "deep-fry", "temper"]
+}
