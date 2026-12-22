@@ -2,9 +2,11 @@ import { Bundle } from "@honestonions/recipe-schema";
 import { describe, expect, test } from "vitest";
 import { EXAMPLE_BUNDLE, EXAMPLE_SOURCE } from "../src/example.ts";
 import {
+  baseOf,
   candidates,
   coverageSvg,
   fitZipf,
+  heldOutShare,
   namePrompt,
   namesToCover,
   parseNames,
@@ -77,5 +79,11 @@ describe("ranking", () => {
     const csv = rankedCsv(rank([["onion, diced", "x"], ["onion, diced"]]));
     expect(csv).toBe("rank,base,state,recipes,cumulative_share\n1,onion,diced,2,0.6667\n");
     expect(coverageSvg(ranked)).toContain("80%: 2");
+  });
+
+  test("strips states, and measures what every second recipe's names already cover", () => {
+    expect(["butter, melted", "roux"].map(baseOf)).toEqual(["butter", "roux"]);
+    expect(heldOutShare([["a", "b"], ["a", "c", "a"], ["d"], ["b", "d"]])).toBeCloseTo(3 / 4);
+    expect(heldOutShare([["a"]])).toBe(0);
   });
 });

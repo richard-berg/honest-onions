@@ -241,6 +241,7 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
   - DRY only pays once canonical Products exist.
   - **Hypothesis:** usage follows a Zipf curve. A few hundred Products ("onion, diced", "garlic, minced", "butter, softened", "whipped cream, soft peaks") cover most recipe intermediates.
   - Validate this with corpus analysis (R3, [#54](https://github.com/richard-berg/honest-onions/issues/54)).
+  - First run (2026-12-22, *Proposed*): not supported on 263 recipes, where 80% of uses takes 1087 base × state names, or 479 base foods ([conversion spike](research/conversion-spike.md#intermediate-products-and-the-zipf-test-g5-54)).
 - **G6. LLMs undercut the curated-DAG value** ([#49](https://github.com/richard-berg/honest-onions/issues/49), [#99](https://github.com/richard-berg/honest-onions/issues/99)).
   - Competitors (KitchenCadence) already convert a URL into an overlap-aware plan at import time.
   - **Our answer:**

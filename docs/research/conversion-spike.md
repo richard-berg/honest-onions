@@ -77,3 +77,17 @@ How graphs are compared (*Proposed*):
 - **Splits are the weak edge** ("part of": 60.7%), as coreference is in the literature.
 - **Times are often missing.** Many converted steps have no `duration`, which the scheduler needs; a prompt fix for #162 to measure.
 - `after` edges are too few in this sample to score.
+
+## Intermediate Products and the Zipf test (G5, #54)
+
+2026-12-22. 263 of the 300 public-corpus recipes, converted by DeepSeek V4.1 Flash (prompt 1), then named by the same model: one `base` plus `state` per intermediate, counted once per recipe. Rerun with `pnpm --filter @honestonions/conversion intermediates`; the ranked names used twice or more are in `research/products/candidates.csv`, and the curve in `research/products/coverage.svg`. Total conversion spend so far: $2.94.
+
+| | base × state | base only |
+| --- | --- | --- |
+| Distinct names | 1506 | 749 |
+| Names covering 50% / 80% / 95% of uses | 458 / 1087 / 1402 | 127 / 479 / 682 |
+| Uses in unseen recipes already named (held out: every second recipe) | 31.8% | 48.9% |
+
+- **The hypothesis (*Proposed*: not supported at this size).** A few hundred Products don't cover most intermediates here: 80% takes 1087 names, 83.3% of names occur once, and the distinct count grows almost in step with the corpus (432, 834, 1506 names at 65, 131, 263 recipes). The head is Zipf-like but flat (s = 0.50, r² = 0.95 over names used twice or more).
+- **What that doesn't show.** The coverage numbers depend on the sample size, and 263 recipes of mixed cuisine are small. Some of the tail is naming noise from a cheap model on unreviewed conversions (near-synonyms such as two names for one mixture). A larger corpus with names merged by the Product taxonomy (#57) could still have a small head; this run can't say.
+- **For #58.** Dropping the state halves the names and cuts the 80% set from 1087 to 479, so a registry should key on base foods and treat state as an algebra over them (G13), not register each pair. Recipe-specific mixtures ("salad", "soup", "marinade") are in the head but aren't useful shared Products.
