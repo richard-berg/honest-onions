@@ -2,8 +2,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Bundle, ConformanceCase, displayQuantity, parseStrictJson } from "@honestonions/recipe-schema";
-import { allergens, buildLibrary, dependents, expand } from "../src/core/index.ts";
+import { allergens, buildLibrary, dependents, diff, expand, interfaceDiff, merge } from "../src/core/index.ts";
 import { shoppingList } from "../src/scale/index.ts";
+import { readHistory, resolved, versionNamed } from "./history.ts";
 
 const root = join(import.meta.dirname, "../../..");
 const lib = buildLibrary(
@@ -28,6 +29,23 @@ describe("engine conformance cases (conformance/engines)", () => {
       if (c.op === "dependents") {
         const direct = dependents(lib, c.product).filter((d) => d.via.length === 1);
         expect(Object.fromEntries(direct.map((d) => [d.impl, d.pin]).sort())).toEqual(c.expect);
+        return;
+      }
+      if (c.op === "history") {
+        const history = readHistory(c.history);
+        const [base, ours, theirs] = [c.base, c.ours, c.theirs].map((name) => versionNamed(history, name));
+        if (!base || !ours || !theirs) throw new Error("a history case names three Versions");
+        const iface = interfaceDiff(resolved(history, base), resolved(history, theirs));
+        expect(iface.compatibility).toBe(c.expect.compatibility);
+        expect(iface.reasons.map(({ part, at }) => ({ part, at }))).toEqual(c.expect.reasons);
+        expect(diff(base, theirs).changes).toEqual(c.expect.changes);
+        const merged = merge(base, ours, theirs);
+        expect(merged.conflicts).toEqual(c.expect.conflicts);
+        if (c.expect.merged !== undefined) {
+          const want = versionNamed(history, c.expect.merged);
+          expect(diff(want, merged.draft).changes).toEqual([]);
+          expect(diff(want, merged.draft).order).toEqual([]);
+        }
         return;
       }
       const { params, select, choose, includeOptional } = c.options ?? {};
