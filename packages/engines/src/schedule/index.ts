@@ -2243,6 +2243,21 @@ export function criticalPath(exp: Expansion, lib: Library, issues: string[] = []
   return { seconds, steps, untimed: untimed.length };
 }
 
+/** The ops less the cleanings the timeline doesn't hold: the variant it was placed from may have had none there (#388). */
+function heldCleanings(ops: Map<string, Op>, timeline: Timeline): Map<string, Op> {
+  const held = new Set(timeline.tasks.map((t) => t.node));
+  const drop = new Set([...ops].flatMap(([p, o]) => (o.cleaning && !held.has(p) ? [p] : [])));
+  if (!drop.size) return ops;
+  return new Map(
+    [...ops]
+      .filter(([p]) => !drop.has(p))
+      .map(([p, o]): [string, Op] => [
+        p,
+        { ...o, preds: o.preds.filter((e) => !drop.has(e.op)), succs: o.succs.filter((e) => !drop.has(e.op)) },
+      ]),
+  );
+}
+
 /**
  * Checks a timeline (e.g. one shifted or edited by hand) against the hard constraints.
  * @experimental
@@ -2255,7 +2270,7 @@ export function validateTimeline(
 ): string[] {
   const stateful = statefulLanes(opts);
   const built = buildOps(exp, lib, opts, stateful, []);
-  const ops = addCleanings(keptAhead(built.ops, storedBy(timeline)), opts, stateful);
+  const ops = heldCleanings(addCleanings(keptAhead(built.ops, storedBy(timeline)), opts, stateful), timeline);
   const { pools } = built;
   const forced = new Map<string, number>();
   buildGroups(ops, forced, pools);
@@ -2372,7 +2387,7 @@ export function replan(
 ): Timeline {
   const stateful = statefulLanes(opts);
   const built = buildOps(exp, lib, opts, stateful, []);
-  const ops = addCleanings(keptAhead(built.ops, storedBy(timeline)), opts, stateful);
+  const ops = heldCleanings(addCleanings(keptAhead(built.ops, storedBy(timeline)), opts, stateful), timeline);
   const { pools } = built;
   const forced = new Map<string, number>();
   buildGroups(ops, forced, pools);
