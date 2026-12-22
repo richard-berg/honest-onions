@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/0.1",
+  "format": "recipe-graph/1.0",
   "fixture": {
     "id": "menu",
     "status": "draft-3: R4b composition corpus, handoff H3 (dinner menu, R4b exit); operator reviewed 2026-10-14",

@@ -23,7 +23,7 @@ const lib = buildLibrary(bundles);
 const get = (id: string) => lib.implementations.get(id)!;
 /** The fixtures plus some more recipes. */
 const withRecipes = (...more: Implementation[]): Library =>
-  buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: more }]);
+  buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: more }]);
 const ids = (i: Implementation) => i.nodes.map((n) => n.id).sort();
 const node = (i: Implementation, id: string) => i.nodes.find((n) => n.id === id);
 /** A recipe with its nodes in id order, so two can be compared. */

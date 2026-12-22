@@ -48,7 +48,7 @@ const USAGE = `usage: pnpm hon <command> [options]
   lint [impl]                  recipe lint findings for every recipe, or one, grouped by recipe (never fails on them)
   metrics [impl]               critical path, branch, step, and ingredient counts, and Peterson's complexity score,
                                for every structured recipe (not L0) at its defaults, or one [opts]
-  schema                       write the JSON Schema to packages/recipe-schema/schema/recipe-graph-0.schema.json
+  schema                       write the JSON Schema to packages/recipe-schema/schema/recipe-graph-1.schema.json
                                ('pnpm schema' also formats it)
   deps <product>               recipes that depend on a Product (directly or through pinned sub-recipes) [first pin]
   schedule <impl> [opts]       a timeline backward from the deadline, for one cook in a kitchen
@@ -79,8 +79,8 @@ function readRecipe(arg: string): Recipe {
   return version.success ? version.data : { implementation: Implementation.parse(raw), lock: {} };
 }
 
-/** The published JSON Schema for format 0, checked in (#17). */
-const SCHEMA_FILE = "packages/recipe-schema/schema/recipe-graph-0.schema.json";
+/** The published JSON Schema for format 1, checked in (#17). */
+const SCHEMA_FILE = "packages/recipe-schema/schema/recipe-graph-1.schema.json";
 
 function main(argv: string[]): number {
   const [cmd, ...rest] = argv;

@@ -1,6 +1,6 @@
-# recipe-graph 0.2
+# recipe-graph 1.0
 
-**Status: 0.2.** Canonical form and content ids are frozen within major version 0 ([Version policy](#20-version-policy)).
+**Status: 1.0.** Canonical form and content ids are frozen within major version 1 ([Version policy](#20-version-policy)).
 
 This text is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The reference schema and library (`@honestonions/recipe-schema`) and the [conformance data](../../conformance/) are MIT.
 
@@ -36,9 +36,7 @@ There are three kinds of conforming software. A claim of conformance names which
 
 A Bundle is `{ format, products?, implementations, sources?, fixture?, expect? }`. `implementations` is REQUIRED. `sources`, `fixture`, and `expect` are free-form and carry no meaning in this format.
 
-`format` MUST match `recipe-graph/<major>.<minor>`, or `recipe-graph/0-draft` for documents written before `0.1`. A Reader MUST reject a version it doesn't know. This text defines `recipe-graph/0.2`, and its Readers accept that, `recipe-graph/0.1`, and `recipe-graph/0-draft` (`^recipe-graph/0(\.[12]|-draft)$`).
-
-Some members are **new in 0.2**: a Product's `round_to`, an EquipmentType's `vessel`, and a Version's `lineage`. A Reader MUST reject one in a document that declares an older version. Since `format` is hashed (section 17), a writer SHOULD declare the lowest version that defines everything the document uses, so that a document with nothing new keeps its content id.
+`format` MUST match `recipe-graph/<major>.<minor>`. A Reader MUST reject a version it doesn't know. This text defines `recipe-graph/1.0`. A writer SHOULD declare the lowest version that defines everything the document uses, so that older Readers can read it.
 
 Unless a section says an object is **open**, a Reader MUST reject a member that this document doesn't define for it. The open objects are provenance, `endpoint`, `yield`, `loss`, the values of an op's `out`, and an equipment slot.
 
@@ -312,7 +310,7 @@ A Product carries the defaults. An output's `storage` and a use's `hold` MUST on
 - `is_a` lists Products this one is a subtype of. It MUST NOT form a cycle, and every entry MUST exist. A subtype inherits its parents' conversion facts and storage unless it has its own, and has the union of their allergens.
 - `state` maps a state name to `{ values, doc?, progressive? }`. `progressive` means each value is reached on the way to the next, in the order listed.
 - `conversions` is a set of `{ qty, equals, provenance? }`: this much of the Product is that much. An output's `conversions` override them for what that recipe makes.
-- `round_to` (new in 0.2) is a quantity (`"1 {egg}"`): an Engine rounds a scaled input in that unit to the nearest multiple of it, ties up and never below one, and reports the exact amount. A subtype inherits it, the nearest ancestor winning.
+- `round_to` is a quantity (`"1 {egg}"`): an Engine rounds a scaled input in that unit to the nearest multiple of it, ties up and never below one, and reports the exact amount. A subtype inherits it, the nearest ancestor winning.
 - Every id in `allergens` MUST be one of: `beef`, `celery`, `crustacean`, `dairy`, `egg`, `fish`, `gluten`, `lupin`, `mollusk`, `mustard`, `peanut`, `pork`, `sesame`, `soy`, `sulfites`, `tree-nut`, `wheat`.
 - `allergens` describes the **bought** form. A made Product's allergens are those of the leaves of its expansion. Nothing is tagged as free of anything.
 - A Product counted in `{serving}` MUST have a conversion fact in `{serving}`, its own or inherited.
@@ -326,7 +324,7 @@ A Product carries the defaults. An output's `storage` and a use's `hold` MUST on
 
 An Implementation's `equipment` maps a slot name to an open object naming a `type` (or a `choice` of types), with an optional `count`: a canonical quantity, or `<n> per {unit}`.
 
-An **EquipmentType** is `{ id, name, aliases?, satisfies?, consumable?, holds?, vessel?, unattended, preheat?, clean?, note? }`. `holds` is how many ops one item serves at once (default 1; `"unlimited"`). `vessel: true` (new in 0.2) says it holds food between steps, so it stays occupied until the next step takes over. `unattended` says it is safe to leave running. `satisfies` is transitive and never reversed.
+An **EquipmentType** is `{ id, name, aliases?, satisfies?, consumable?, holds?, vessel?, unattended, preheat?, clean?, note? }`. `holds` is how many ops one item serves at once (default 1; `"unlimited"`). `vessel: true` says it holds food between steps, so it stays occupied until the next step takes over. `unattended` says it is safe to leave running. `satisfies` is transitive and never reversed.
 
 An **EquipmentSnapshot** is `{ format, id, name, provenance?, items }`, each item `{ type, count?, holds?, unattended?, attributes?, note? }`, overriding the type's values.
 
@@ -362,11 +360,11 @@ The hashed value is:
 
 | Document | Hashed |
 |---|---|
-| Implementation | `{ "format": <format>, "implementation": <canonical form> }` |
+| Implementation | `{ "format": "recipe-graph/<major>", "implementation": <canonical form> }` |
 | Product | its canonical form |
-| Version | its canonical form |
+| Version | its canonical form, with `format` replaced by `"recipe-graph/<major>"` |
 
-The canonical form is frozen within a major version: the same document MUST keep the same id.
+The canonical form is frozen within a major version: the same document MUST keep the same id, whichever minor version it declares.
 
 [`conformance/`](../../conformance/README.md) maps each requirement in this document to its case.
 
@@ -382,7 +380,7 @@ A **Version** is `{ format, implementation, parents, lock, meta?, lineage? }`, a
 - `lock` maps each recipe-pinned use (`<node>`) and choice option (`<choice>:<option>`) to the content id of the child's Version. It MUST have exactly one entry for each and no others; bought uses have none. The locked Version MUST be of the pinned Implementation, and match the pin's `version` if given.
 - `meta` is `{ author?, created?, message? }`. It is hashed. `created` is an ISO 8601 UTC datetime.
 
-- `lineage` (new in 0.2) says how a refactor moved or minted node ids since `parents[0]`, as an array of records in the order they apply. A Version with a record MUST have a parent. Each record is one of:
+- `lineage` says how a refactor moved or minted node ids since `parents[0]`, as an array of records in the order they apply. A Version with a record MUST have a parent. Each record is one of:
 
 | Record | Meaning | Shape |
 |---|---|---|
@@ -405,15 +403,15 @@ An expansion's result MUST depend only on the documents and the options given: n
 
 ## 20. Version policy
 
-- The format is versioned on its own, not with any app or package.
-- `0-draft` came before `0.1`. Its documents keep their ids, since `format` is hashed.
-- `0.2` added `round_to`, `vessel`, and `lineage`. It also closed the allergen ids to the list in section 13, which `0.1` left open; no `0.1` document outside this repository existed to break.
-- From `0.1`, canonical form and content ids are frozen within a major version. A change is **breaking**, and needs a new major version, if it changes the id of an existing valid document, makes a valid document invalid, or changes what an existing document means. Adding an optional member or a new node member that older Readers reject is a new minor version.
-- `endpoint`, `yield`, `loss`, and equipment slots are open objects in `0.1`, kept and hashed as written. A later minor version may give a member of one a meaning, but MUST NOT reject a document for what `0.1` accepts there.
+- The format is versioned on its own, not with any app or package, by semantic versioning.
+- `1.0` replaced the `0.x` versions. Their documents are not `1.0` documents, and their ids don't carry over.
+- A change is **breaking**, and needs a new major version, if it changes the id of an existing valid document, makes a valid document invalid, changes what an existing document means, or breaks lineage.
+- Adding an optional member or a new node member that older Readers reject is a new minor version.
+- `endpoint`, `yield`, `loss`, and equipment slots are open objects, kept and hashed as written. A later minor version may give a member of one a meaning, but MUST NOT reject a document for what an earlier one accepts there.
 
 ## 21. Linked data (non-normative)
 
-[`recipe-graph-0.jsonld`](../../packages/recipe-schema/context/recipe-graph-0.jsonld) is a `@protected` JSON-LD 1.1 context that reads a recipe-graph document as RDF. It is a projection for consumers, not part of the format: documents don't carry `@context` (a Reader rejects it), and content ids come from section 17, never from RDF. A consumer supplies the context beside the document, with a base IRI.
+[`recipe-graph-1.jsonld`](../../packages/recipe-schema/context/recipe-graph-1.jsonld) is a `@protected` JSON-LD 1.1 context that reads a recipe-graph document as RDF. It is a projection for consumers, not part of the format: documents don't carry `@context` (a Reader rejects it), and content ids come from section 17, never from RDF. A consumer supplies the context beside the document, with a base IRI.
 
 | In the document | In RDF |
 |---|---|
@@ -424,7 +422,7 @@ An expansion's result MUST depend only on the documents and the options given: n
 | `name`, `aliases`, `tags`, `text`, `id` | schema.org `name`, `alternateName`, `keywords`, `text`, `identifier` |
 | `kind` | `rdf:type` |
 | a unit code, as the value of `unit` | a [QUDT](https://qudt.org/) unit IRI (CC BY 4.0, QUDT.org) |
-| anything else | `https://honestonions.org/ns/recipe-graph/0#<member>` |
+| anything else | `https://honestonions.org/ns/recipe-graph/1#<member>` |
 
 - **Order:** `nodes`, `in`, `produces`, `notes`, `raw_ingredients`, and `conversions` are RDF lists. `parents` is not, so that each is a direct `prov:wasRevisionOf`; which parent a merge went into is not in the RDF.
 - **Ids** are literals, not node IRIs: a context can't build `<version>#<node>` IRIs. A consumer that needs them adds `@id` itself.

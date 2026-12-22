@@ -57,7 +57,7 @@ function run(steps: { id: string }[], opts: Parameters<typeof schedule>[2] = { l
     nodes,
     outputs: { out: { from: "serve" } },
   });
-  const library = buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [impl] }]);
+  const library = buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [impl] }]);
   const exp = expand(library, impl.id);
   return { exp, library, tl: schedule(exp, library, opts) };
 }

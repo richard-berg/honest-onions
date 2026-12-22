@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/0.1",
+  "format": "recipe-graph/1.0",
   "provenance": {
     "status": "original",
     "note": "Default steps into and out of each storage condition; a recipe writes its own where the source says something specific."

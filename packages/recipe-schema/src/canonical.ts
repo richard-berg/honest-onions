@@ -44,9 +44,12 @@ export function contentId(value: unknown): string {
 
 /**
  * The format id a writer stamps on a new document. A writer declares the lowest version that defines what
- * it writes (spec §2), so a document that uses a newer member says `FORMAT_0_2` instead.
+ * it writes (spec §2).
  */
-export const FORMAT = "recipe-graph/0.1";
+export const FORMAT = "recipe-graph/1.0";
+
+/** The part of a format id that content ids hash: its major version ("recipe-graph/1" for "recipe-graph/1.0"). */
+export const formatMajor = (format: string): string => format.replace(/\.\d+$/, "");
 
 // Canonical form (technical-design ADR-002). Each rule maps a field's value; undefined omits the field.
 // Only the fields named here change, so loose records (equipment, endpoint, yield, …) stay as written.
@@ -183,9 +186,9 @@ export function canonicalProduct(value: Product): Product {
   return Product.parse(product(value));
 }
 
-/** A recipe's content id: its canonical form and the format version, hashed together. */
+/** A recipe's content id: its canonical form and the format's major version, hashed together. */
 export function implementationId(format: string, impl: Implementation): string {
-  return contentId({ format, implementation: canonicalForm(impl) });
+  return contentId({ format: formatMajor(format), implementation: canonicalForm(impl) });
 }
 
 const version = tidy({
@@ -199,7 +202,8 @@ export function canonicalVersion(value: Version): Version {
   return Version.parse(version(value));
 }
 
-/** A Version's content id (ADR-003): the hash of its canonical form, so it covers the format, parents, and Lock. */
+/** A Version's content id (ADR-003): the hash of its canonical form with the format cut to its major, so it covers the parents and Lock. */
 export function versionId(value: Version): string {
-  return contentId(canonicalVersion(value));
+  const canonical = canonicalVersion(value);
+  return contentId({ ...canonical, format: formatMajor(canonical.format) });
 }

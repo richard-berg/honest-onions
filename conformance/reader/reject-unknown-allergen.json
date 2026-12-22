@@ -3,7 +3,7 @@
   "reject": "unknown-allergen",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/0.2",
+    "format": "recipe-graph/1.0",
     "products": [
       {
         "id": "water",

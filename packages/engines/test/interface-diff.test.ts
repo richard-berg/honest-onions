@@ -43,7 +43,7 @@ function resolved(edit: Partial<Parts> = {}): Resolved {
   const product = (id: string, more: Record<string, unknown> = {}) => ({ id, name: id, ...more });
   const lib = buildLibrary([
     Bundle.parse({
-      format: "recipe-graph/0.1",
+      format: "recipe-graph/1.0",
       products: [
         product("sauce", {
           state: { peak: { values: p.peakValues }, heat: { values: ["mild", "hot", "fiery"] } },

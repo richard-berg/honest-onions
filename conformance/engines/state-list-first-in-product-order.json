@@ -4,7 +4,7 @@
   "implementation": "soup",
   "bundles": [
     {
-      "format": "recipe-graph/0.1",
+      "format": "recipe-graph/1.0",
       "products": [
         {
           "id": "water",

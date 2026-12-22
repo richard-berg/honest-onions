@@ -29,7 +29,7 @@ const sauce = recipe("sauce", [input("butter"), op("melt", "butter")], "melt");
 const pie = recipe("pie", [input("fat"), op("bake", "fat")], "bake");
 /** A child whose own `use` binds from one of its nodes. */
 const gravied = recipe("gravied", [op("stock"), use("crust", "pie", { fat: { from: "stock" } })], "crust");
-const lib = buildLibrary([{ format: "recipe-graph/0-draft", implementations: [sauce, pie, gravied] }]);
+const lib = buildLibrary([{ format: "recipe-graph/1.0", implementations: [sauce, pie, gravied] }]);
 const node = (i: Implementation, id: string) => i.nodes.find((n) => n.id === id);
 
 describe("inlining a use that another node binds from", () => {

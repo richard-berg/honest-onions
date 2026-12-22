@@ -65,7 +65,7 @@ function clash(control: unknown) {
     ],
     outputs: { out: { from: "b" } },
   });
-  const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [impl] }]);
+  const l = buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [impl] }]);
   return schedule(expand(l, "clash"), l, { equipment });
 }
 
@@ -147,7 +147,7 @@ describe("control edges: a miss in either direction (#28 review)", () => {
       ],
       outputs: { out: { from: "c" } },
     });
-    const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [impl] }]);
+    const l = buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [impl] }]);
     expect(control(timeline(l, "both-hands"))).toEqual(["b: should start when a starts, but starts 10 min earlier"]);
   });
 });

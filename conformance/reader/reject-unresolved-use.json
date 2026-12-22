@@ -2,7 +2,7 @@
   "description": "A use pins a recipe the Reader doesn't have.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/0.1",
+    "format": "recipe-graph/1.0",
     "products": [
       {
         "id": "water",

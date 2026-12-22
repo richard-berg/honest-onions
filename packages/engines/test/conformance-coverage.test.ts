@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 /** conformance/README.md maps every MUST of the spec to the data that pins it. */
 const root = new URL("../../../", import.meta.url);
-const spec = readFileSync(new URL("docs/spec/recipe-graph-0.md", root), "utf8");
+const spec = readFileSync(new URL("docs/spec/recipe-graph-1.md", root), "utf8");
 const readme = readFileSync(new URL("conformance/README.md", root), "utf8");
 
 /** The normative text of each section: section 1 defines the key words, and section 20 is what's still open. */

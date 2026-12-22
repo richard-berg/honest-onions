@@ -68,7 +68,7 @@ describe("schedule: a split batch's continuing step (#340)", () => {
       ],
       outputs: { out: { from: "mix" } },
     });
-    const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [whipped, three] }]);
+    const l = buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [whipped, three] }]);
     const tasks = seconds(l, "three-creams");
     const M = "batch:whisked";
     // Three cups are whisked to pourable; soft takes no longer; the last cup alone goes on to stiff.

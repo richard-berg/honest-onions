@@ -71,7 +71,7 @@ describe("reference-data/stations.json (#394)", () => {
 
   it("carries the format and a provenance, like the other reference files", () => {
     const doc = read(join(ref, "stations.json")) as Record<string, unknown>;
-    expect(doc["format"]).toBe("recipe-graph/0.2");
+    expect(doc["format"]).toBe("recipe-graph/1.0");
     expect(doc["provenance"]).toMatchObject({ status: "original" });
   });
 

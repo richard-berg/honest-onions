@@ -2,7 +2,7 @@
   "description": "A Product counted in {serving} has a conversion fact in {serving}.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/0.1",
+    "format": "recipe-graph/1.0",
     "products": [
       {
         "id": "water",

@@ -451,7 +451,7 @@ A refactor that moves or mints node ids says so in the Version it produces: an o
 
 - Every `from` id is in the parent Version and every `to` id is in this one. A new id that no record names is a plain addition.
 - Across several commits, records compose in order. Diff and merge take each side's composed records as arguments; the engines never walk history.
-- `lineage` is a Version member new in `recipe-graph/0.2` (spec §18). `extractSubRecipe` and `inlineWithLineage` return the records; diff and merge take them as arguments.
+- `lineage` is a Version member (spec §18). `extractSubRecipe` and `inlineWithLineage` return the records; diff and merge take them as arguments.
 
 ### Semantic diff
 `diff(a, b)` lists, per entity: **added**, **removed**, or **changed** with each field's old and new value, plus reorderings and the lineage that explains removed and added ids. Applying `diff(a, b)` to `a` gives `b`.

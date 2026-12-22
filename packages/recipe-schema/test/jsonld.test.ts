@@ -6,14 +6,14 @@ import * as z from "zod";
 import { UNITS, Version, parseStrictJson } from "../src/index.ts";
 
 const fixtures = join(import.meta.dirname, "../../../fixtures/recipes");
-const contextFile = join(import.meta.dirname, "../context/recipe-graph-0.jsonld");
+const contextFile = join(import.meta.dirname, "../context/recipe-graph-1.jsonld");
 const Doc = z.record(z.string(), z.unknown());
 const { "@context": context } = z
   .object({ "@context": z.custom<ContextDefinition>((c) => Doc.safeParse(c).success) })
   .parse(JSON.parse(readFileSync(contextFile, "utf8")));
 
 const BASE = "https://example.org/doc";
-const HON = "https://honestonions.org/ns/recipe-graph/0#";
+const HON = "https://honestonions.org/ns/recipe-graph/1#";
 const PROV = "http://www.w3.org/ns/prov#";
 const UNIT = "http://qudt.org/vocab/unit/";
 
@@ -52,7 +52,7 @@ describe("the JSON-LD context (a projection only)", () => {
     const [implementation] = z.array(Doc).parse(load("whipped-cream.json")["implementations"]);
     const parents = [`sha-256:${"a".repeat(64)}`, `sha-256:${"b".repeat(64)}`];
     const version = {
-      format: "recipe-graph/0.1",
+      format: "recipe-graph/1.0",
       implementation,
       parents,
       lock: {},

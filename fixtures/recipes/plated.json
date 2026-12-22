@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/0.1",
+  "format": "recipe-graph/1.0",
   "fixture": {
     "id": "plated",
     "status": "draft-2: #126, restaurant plates from four books (Alinea, The Fat Duck, wd~50, Modernist Cuisine at Home); operator review applied 2026-11-01",

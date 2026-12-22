@@ -125,7 +125,7 @@ describe("schedule v0 (#25): constraints", () => {
       ],
       outputs: { out: { from: "serve" } },
     });
-    const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [impl] }]);
+    const l = buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [impl] }]);
     const tl = schedule(expand(l, "three-trays"), l, { equipment });
     const bakes = ["a", "b", "c"].map((id) => task(tl, id));
     const overlapping = bakes.filter((x) => bakes.some((y) => y !== x && x.start < y.end && y.start < x.end));
@@ -220,12 +220,12 @@ describe("schedule (#26): oven temperature, preheats, and racks", () => {
       ],
       outputs: { out: { from: "serve" } },
     });
-    const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [impl] }]);
+    const l = buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [impl] }]);
     return { l, exp: expand(l, "two-bakes") };
   };
   const twoOvens = resolveEquipment(
     EquipmentSnapshot.parse({
-      format: "recipe-graph/0-draft",
+      format: "recipe-graph/1.0",
       id: "two-ovens",
       name: "Two ovens",
       items: [
@@ -484,7 +484,7 @@ describe("schedule: sous vide baths in the ChefSteps fixtures (#10)", () => {
       ],
       outputs: { beef: { from: "beef" }, duck: { from: "duck" } },
     };
-    const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [pair] }]);
+    const l = buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [pair] }]);
     const tl = schedule(expand(l, "beef-and-duck"), l, { equipment });
     expect(hard(tl.issues)).toEqual([]);
     const [beef, duck] = [task(tl, "beef/cook"), task(tl, "duck/cook")];

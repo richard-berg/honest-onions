@@ -24,7 +24,7 @@
     "agent:merge": "node scripts/agent-merge.ts",
     "drive": "bash scripts/drive.sh",
     "hon": "tsx packages/engines/src/cli.ts",
-    "schema": "tsx packages/engines/src/cli.ts schema && prettier --write packages/recipe-schema/schema/recipe-graph-0.schema.json"
+    "schema": "tsx packages/engines/src/cli.ts schema && prettier --write packages/recipe-schema/schema/recipe-graph-1.schema.json"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",

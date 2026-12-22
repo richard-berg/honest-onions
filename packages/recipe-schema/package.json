@@ -7,7 +7,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./context/recipe-graph-0.jsonld": "./context/recipe-graph-0.jsonld"
+    "./context/recipe-graph-1.jsonld": "./context/recipe-graph-1.jsonld"
   },
   "dependencies": {
     "@noble/hashes": "^2.4.0",

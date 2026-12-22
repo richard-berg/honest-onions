@@ -2,7 +2,7 @@
   "description": "A use's `hold` only tightens the child's storage.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/0.1",
+    "format": "recipe-graph/1.0",
     "products": [
       {
         "id": "water",

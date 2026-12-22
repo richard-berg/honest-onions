@@ -34,7 +34,7 @@ describe("fromSchemaOrg", () => {
     const bundle = fromSchemaOrg(recipe(), source);
     expect(Bundle.parse(bundle)).toEqual(bundle);
     expect(canonicalProblems(bundle)).toEqual([]);
-    expect(bundle.format).toBe("recipe-graph/0.1");
+    expect(bundle.format).toBe("recipe-graph/1.0");
     expect(bundle.products).toEqual([{ id: "cinnamon-toast", name: "Cinnamon Toast" }]);
     expect(bundle.sources).toEqual([
       {

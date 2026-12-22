@@ -83,7 +83,7 @@ const impl = Implementation.parse({
   ],
   outputs: { out: { from: "finish" } },
 });
-const guarded = buildLibrary([{ format: "recipe-graph/0-draft", implementations: [impl] }]);
+const guarded = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
 const paths = (stage: string) => expand(guarded, "guarded", { params: { stage } }).nodes.map((n) => n.path);
 
 describe("a state guard's inputs", () => {
@@ -107,7 +107,7 @@ describe("a state guard's inputs", () => {
       ],
       outputs: { out: { from: "cook" } },
     });
-    const one = buildLibrary([{ format: "recipe-graph/0-draft", implementations: [through] }]);
+    const one = buildLibrary([{ format: "recipe-graph/1.0", implementations: [through] }]);
     const exp = expand(one, "through");
     expect(exp.nodes.map((n) => n.path)).toEqual(["food"]);
     expect(exp.outputs).toEqual({ out: "food" });

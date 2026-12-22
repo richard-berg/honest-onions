@@ -15,7 +15,7 @@ const lexicon = loadLexicon();
 const bad = (technique: string) => ({ technique, text: "move it" });
 
 const soup = {
-  format: "recipe-graph/0.1",
+  format: "recipe-graph/1.0",
   products: [{ id: "broth", name: "broth", storage: [{ condition: "freezer", max: "30 d", exit: bad("zap") }] }],
   implementations: [
     {
@@ -42,7 +42,7 @@ const soup = {
 const untimed = (technique: string, time?: object) =>
   buildLibrary([
     Bundle.parse({
-      format: "recipe-graph/0.1",
+      format: "recipe-graph/1.0",
       products: [{ id: "broth", name: "broth" }],
       implementations: [
         {

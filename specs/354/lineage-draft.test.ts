@@ -7,7 +7,7 @@ import { draftOn } from "../src/ui/draft.ts";
 
 test("a draft on a Version with lineage doesn't copy it", () => {
   const head = Version.parse({
-    format: "recipe-graph/0.2",
+    format: "recipe-graph/1.0",
     implementation: {
       id: "bread",
       produces: [{ port: "out", product: "bread" }],

@@ -29,7 +29,7 @@
 # Status (2026-10-31, #8): Q15 and Q17 are settled by use in fixtures/recipes (see domain-model.md ›
 # Open questions); Q14 is deferred to #121. Q12, Q13, Q16 were settled 2026-10-11.
 
-format: recipe-graph/0-draft
+format: recipe-graph/1.0
 fixture: carbonara
 
 sources:

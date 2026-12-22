@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/0.2",
+  "format": "recipe-graph/1.0",
   "provenance": {
     "status": "original",
     "note": "Authored defaults (2026-12-22, #394): the stations a cook stands at, which equipment works where, and the move and hand-wash times are estimates, not measurements. Raw Product ids and tethered technique ids follow domain-model > Time model > Station transitions (Proposed)."

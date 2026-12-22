@@ -2,7 +2,7 @@
   "description": "A minimal valid Bundle with a pinned use: the base the rejections here each break in one way.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/0.1",
+    "format": "recipe-graph/1.0",
     "products": [
       {
         "id": "water",
