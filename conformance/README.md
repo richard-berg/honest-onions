@@ -60,6 +60,7 @@ Each row quotes the spec and names the data that pins it. `packages/engines/test
 | 18 | The locked Version MUST be of the pinned Implementation | `reader/reject-lock-wrong-recipe.json`, `reader/reject-lock-version-mismatch.json` |
 | 18 | A Version with a record MUST have a parent | `reader/reject-lineage-without-parent.json` |
 | 18 | A Reader MUST reject a record of another shape | `reader/reject-lineage-record.json` |
+| 18 | The ids in a record's `from`, and those in its `to`, MUST each be distinct | `reader/reject-lineage-repeated-id.json` |
 | 19 | An Engine MUST refuse a recipe that uses itself | `engines/refuses-self-use.json` |
 | 19 | An expansion's result MUST depend only on the documents and the options given | `engines/*` |
 | 19 | quantities, batches, and shopping lines an Engine MUST produce | `engines/*` |

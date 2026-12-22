@@ -391,7 +391,7 @@ A **Version** is `{ format, implementation, parents, lock, meta?, lineage? }`, a
 | `{ kind: "split", from, to }` | One node became several | `from` holds one id, `to` two or more, the first of them that id |
 | `{ kind: "merge", from, to }` | Several nodes became one | `from` holds two or more ids, `to` one of them |
 
-A Reader MUST reject a record of another shape. Lineage is on the Version, not the recipe, so a recipe's content id doesn't depend on how it was edited. A writer SHOULD record one for a refactor that moves or mints ids.
+A Reader MUST reject a record of another shape. The ids in a record's `from`, and those in its `to`, MUST each be distinct. Lineage is on the Version, not the recipe, so a recipe's content id doesn't depend on how it was edited. A writer SHOULD record one for a refactor that moves or mints ids.
 
 A Version is immutable: a change makes a new Version, with a new id. A **Ref** `{ name, target, seq? }` is a movable branch; `seq` is its display counter. Refs are never hashed.
 
