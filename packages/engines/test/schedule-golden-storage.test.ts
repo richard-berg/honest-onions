@@ -126,3 +126,34 @@ describe("schedule: whipped cream made within 2 h (#374, #30)", () => {
     expect(keeps(tl.issues).some((i) => i.startsWith("cream/high: ") && /but keeps 2 h$/.test(i))).toBe(true);
   });
 });
+
+describe("schedule: demi-glace and Old-Fashioned dough made ahead, then warmed or tempered (#374, #30)", () => {
+  it.each([1, 3])("poutine, %i day(s) ahead: the demi-glace is stored, then warmed in the last window", (days) => {
+    const both = buildLibrary(
+      ["complex.json", "stock.json"].map((n) => Bundle.parse(parseStrictJson(readFileSync(join(fixtures, n), "utf8")))),
+    );
+    const tl = schedule(expand(both, "poutine-modern"), both, {
+      available: [
+        [-days * D - 6 * H, -days * D],
+        [-H, 0],
+      ],
+    });
+    expect(tl.tasks.find((t) => t.node === "demi/season")?.stored).toBe("fridge");
+    const warm = tl.tasks.find((t) => t.node === "demi/season:exit");
+    expect(warm?.start).toBeGreaterThanOrEqual(-H);
+    expect(keeps(tl.issues)).toEqual([]);
+  });
+
+  it.each([1, 2])("Old-Fashioned dough, %i day(s) ahead: kept wrapped in the fridge, then tempered", (days) => {
+    const pie = buildLibrary([Bundle.parse(parseStrictJson(readFileSync(join(fixtures, "pie-dough.json"), "utf8")))]);
+    const tl = schedule(expand(pie, "pie-shell-blind-baked", { choose: { dough: "pie-dough-old-fashioned" } }), pie, {
+      available: [
+        [-days * D - 15 * 60, -days * D],
+        [-(4 * H + 15 * 60), 0],
+      ],
+    });
+    expect(tl.tasks.find((t) => t.node === "dough/divide")?.stored).toBe("fridge, wrapped");
+    expect(tl.tasks.find((t) => t.node === "dough/divide:exit")?.start).toBeGreaterThanOrEqual(-(4 * H + 15 * 60));
+    expect(keeps(tl.issues)).toEqual([]);
+  });
+});
