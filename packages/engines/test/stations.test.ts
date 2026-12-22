@@ -108,8 +108,8 @@ describe("schedule() with stations (#394)", () => {
     for (const impl of lib.implementations.values()) {
       if (impl.maturity === "L0") continue;
       const exp = expand(lib, impl.id);
-      // Tethered techniques do change timelines (#396, tethered.test.ts); nothing else in the data does.
-      const stations = { ...load(), tetheredTechniques: [] };
+      // Tethered techniques (#396, tethered.test.ts) and moves (#395, moves.test.ts) do change timelines.
+      const stations = { ...load(), tetheredTechniques: [], move: "0 s" };
       expect(schedule(exp, lib, { equipment, stations }), impl.id).toEqual(schedule(exp, lib, { equipment }));
       expect(schedule(exp, lib, { stations }), impl.id).toEqual(schedule(exp, lib));
       checked++;
