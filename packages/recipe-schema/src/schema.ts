@@ -315,7 +315,8 @@ const VersionMeta = z.strictObject({
   message: z.string().min(1).optional(),
 });
 
-const Ids = z.array(Id).min(1);
+const distinct = (ids: readonly string[]) => new Set(ids).size === ids.length;
+const Ids = z.array(Id).min(1).refine(distinct, "ids repeat");
 const OneId = z.array(Id).length(1);
 
 /** How a refactor moved or minted node ids since `parents[0]` (domain model › Change requests › Lineage). */
@@ -323,10 +324,10 @@ export const LineageRecord = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("extract"), from: Ids, to: OneId, child: Id }),
   z.strictObject({ kind: z.literal("inline"), from: OneId, to: Ids, child: Id, renamed: z.record(Id, Id).optional() }),
   z
-    .strictObject({ kind: z.literal("split"), from: OneId, to: z.array(Id).min(2) })
+    .strictObject({ kind: z.literal("split"), from: OneId, to: z.array(Id).min(2).refine(distinct, "ids repeat") })
     .refine((r) => r.to[0] === r.from[0], { message: "a split's first `to` is its `from`", path: ["to"] }),
   z
-    .strictObject({ kind: z.literal("merge"), from: z.array(Id).min(2), to: OneId })
+    .strictObject({ kind: z.literal("merge"), from: z.array(Id).min(2).refine(distinct, "ids repeat"), to: OneId })
     .refine((r) => r.from.includes(r.to[0] ?? ""), { message: "a merge keeps one of its `from` ids", path: ["to"] }),
 ]);
 

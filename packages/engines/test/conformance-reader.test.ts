@@ -47,6 +47,7 @@ const REASONS: Readonly<Record<string, RegExp>> = {
   "interject-time": /interject at .* is past/,
   "needs-0.2": /needs recipe-graph\/0\.2/,
   "lineage-record": /first `to` is its `from`/,
+  "lineage-repeated-id": /ids repeat/,
   "lineage-without-parent": /lineage needs a parent/,
   "unknown-allergen": /allergen/,
 };
