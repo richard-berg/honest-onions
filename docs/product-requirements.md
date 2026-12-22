@@ -273,3 +273,4 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
   - How are states (raw, chopped, sweated) composed?
   - How does it map to USDA FoodData Central foods?
   - This is the hardest data-modeling problem and the biggest risk to DRY.
+  - *Proposed* (driver 2026-12-22): independent state dimensions, and no implied satisfaction between values. See [domain model › Product › State algebra](domain-model.md#product-the-interface).

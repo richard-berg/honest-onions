@@ -55,11 +55,9 @@ erDiagram
   - A recipe's allergens are derived from the leaves of its expansion, so a made Product picks up whatever its chosen Implementation uses. Nothing is ever tagged `x-free`.
   - **EU allergens too** (*Settled* by the operator 2026-11-01, #126): besides the existing ids, bought forms carry `mustard`, `celery`, and `sulfites` (wines, fortified wines, wine vinegars), and oats count as `gluten`. Where it varies by brand (sulfites in dried fruit, celery in bought stock), nothing is tagged yet. **The list is fixed** (*Proposed*, driver 2026-12-21, [#118](https://github.com/richard-berg/honest-onions/issues/118)): `beef`, `celery`, `crustacean`, `dairy`, `egg`, `fish`, `gluten`, `lupin`, `mollusk`, `mustard`, `peanut`, `pork`, `sesame`, `soy`, `sulfites`, `tree-nut`, `wheat`. It covers the EU's 14 and the US's 9 (`dairy` is milk, `soy` is soybeans), plus `beef` and `pork`, which the fixtures already tag. `wheat` and `gluten` stay separate: a wheat allergy and celiac disease avoid different grains. The library check reports any other id (`ALLERGENS` in `recipe-schema`).
   - Much later, a client-side "dairy-free" picker is a filter that **excludes** recipes containing dairy ingredients. It doesn't select sub-recipes.
-- **Taxonomy (Open, G13; [#58](https://github.com/richard-berg/honest-onions/issues/58)):**
-  - specialization ("diced" is-a "chopped");
-  - state composition (raw → chopped → sweated);
-  - substitution relationships. **They are directional** (*Settled* by the operator 2026-10-11): a recipe that calls for buttermilk can use powder + water, but a recipe that calls for buttermilk powder can't use buttermilk. In the model this falls out of Implementations: buttermilk-from-powder makes buttermilk, never the reverse;
-  - how these map to FDC.
+- **Taxonomy (G13; [#58](https://github.com/richard-berg/honest-onions/issues/58)):**
+  - **Substitution is directional** (*Settled* by the operator 2026-10-11): a recipe that calls for buttermilk can use powder + water, but a recipe that calls for buttermilk powder can't use buttermilk. In the model this falls out of Implementations: buttermilk-from-powder makes buttermilk, never the reverse.
+  - **State, specialization, and FDC:** see *State algebra* below.
 - **Identity is a functional role plus a state and sensory spec, not a composition** (*Settled* 2026-10-11).
   - **Evidence:** Peterson 2025 found that intermediates with the same name across recipes share about 5% of their ingredients (see [academic-prior-art](academic-prior-art.md)).
   - So "batter" is not one Product, but "whipped cream, soft peaks" is: its role and its endpoint are well defined.
@@ -72,6 +70,39 @@ erDiagram
     - **Don't over-condense** (operator): the goal isn't a minimal library of Products with variants packed into each recipe. Writing and refactoring tools may suggest wiring in an existing recipe that sounds similar; that is the author's choice.
   - **Which intermediates become Products is the author's decision, not the engine's.** The engine and lints can suggest an extraction; they never require one or merge Products.
   - **Handling conditions that depend on composition** (*Settled* by the operator 2026-10-11): a pie dough's roll-out temperature depends on its gluten and fat. It can sit on the sub-recipe (its output condition), leaving one Product state ("ready to roll") across doughs, or on the parent's own step, since the parent chose the dough. Both are valid; the author decides.
+
+### State algebra (*Proposed*, driver 2026-12-22, [#58](https://github.com/richard-berg/honest-onions/issues/58))
+Tested on the 100 most frequent intermediate names from R3: [research/product-states](research/product-states.md).
+
+- **What a parent asks for** is a Product plus a **state**: at most one value on each of a few dimensions. `onion, chopped and sweated` is `onion` with `{ "cut": "chopped", "doneness": "sweated" }`, not a Product of its own.
+- **Four things an intermediate can be,** decided by its author:
+  - **a state** of the same food: one recipe or prep step can be asked to reach it (chopped, melted, soft peaks);
+  - **a subtype** (`is_a`): you would buy it, or make it from different ingredients (yellow onion, brown stock);
+  - **another Product:** a part of a food (zest, juice, egg white), or something with its own role and endpoint (roux, custard, bread dough);
+  - **nothing named:** it stays local to its recipe (a dish, a generic mixture). Coating, seasoning, and salting add ingredients, so they are steps, not states.
+- **Dimensions** are a shared, closed list of names. Each Product declares which it supports and their values (`state` on the Product); the values below are the starting vocabulary.
+
+| Dimension | Values | Ordered? |
+| --- | --- | --- |
+| `cut` | whole, halved, sliced, chopped, diced, minced, julienned, grated, shredded, crushed, ground, mashed, pureed | no |
+| `doneness` | per Product: raw, parcooked, cooked; sweated, sauteed, browned, caramelized; rare to well-done; toasted | where `progressive` |
+| `method` | boiled, steamed, fried, roasted, grilled, poached; only when a parent cares how | no |
+| `texture` | firm, softened, melted, beaten, creamed | no |
+| `peak` | pourable, soft, stiff (foams) | yes |
+| `stage` | mixed, kneaded, proofed, shaped, rolled, baked (doughs and batters) | where `progressive` |
+| `temp` | frozen, chilled, room, warm, hot, boiling | no |
+| `liquid` | drained, undrained | no |
+| `treatment` | marinated, brined, dry-brined, soaked | no |
+| `size` | small, medium, large (bought) | no |
+
+  - **Purchase specs** (`process`, `cacao`, `strength`, `ripeness`) say which one to buy. No step produces them. One that changes which recipe a parent pins should become a subtype.
+  - A cut's measurement ("1-inch cubes", "¼-inch dice") is prose in the input's `prep` until something needs to compare it.
+  - One name per dimension: `temp`, not `temperature`; `cut` and `doneness`, not `form`. The fixtures that predate this list are not yet renamed.
+- **Composition:** dimensions are independent. The state has no order across them; the order of work is the recipe graph's. A dimension a parent leaves out is no requirement. Only a `progressive` dimension has an order within it, used to split batches (*Settled*, below).
+- **No implied satisfaction.** "Diced" is not treated as "chopped", and a stiffer peak does not satisfy a softer one. A parent that accepts several values lists them (`"cut": ["chopped", "diced"]`, which the format already allows). So there is no hierarchy of state values and nothing for the engine to rank; authoring tools may suggest adding a value to the list.
+- **No state substitution, and no way back.** A pinned recipe reaches a state or it doesn't. Turning one state into another is a step in a recipe.
+- **FDC mapping:** a Product's facts and FDC link describe its bought form. FDC entries that differ by state (raw and cooked rice) are left to nutrition ([#108](https://github.com/richard-berg/honest-onions/issues/108)).
+- **Known gaps:** conversion facts are not keyed by state (a cup of chopped and of minced onion weigh the same to the expander, unless a recipe's output says otherwise); the expander matches a requested state against the pinned recipe's state params only, not a fixed state on its output.
 
 ## Implementation (a recipe)
 - **What it is:** a named, owned recipe that **produces one or more Products**: a primary output plus byproducts, e.g. stock → stock + cooked chicken.
@@ -545,7 +576,7 @@ Each open question is tracked as an issue; record the outcome here (marked *Sett
   - Q17: dropped source content is listed in the source's `dropped` array;
   - compound quantities: ` + ` notation (see *Units › Notation*).
   - **Deferred:** Q11, keeping the as-written unit ([#120](https://github.com/richard-berg/honest-onions/issues/120), with the R3 spike); Q14, side-effect equipment state ([#121](https://github.com/richard-berg/honest-onions/issues/121), with the scheduler's equipment slices).
-- **Product taxonomy and state algebra (G13).** This blocks L3. ([#58](https://github.com/richard-berg/honest-onions/issues/58))
+- **Product taxonomy and state algebra (G13).** This blocks L3. *Proposed* in *Product › State algebra*, awaiting operator review. ([#58](https://github.com/richard-berg/honest-onions/issues/58))
 - **Parameterized child prose (G7)** ([#34](https://github.com/richard-berg/honest-onions/issues/34)). Options:
   - template slots bound by the parent (`{ingredients}`, `{vessel}`);
   - LLM rendering at compile time, cached per Version;
