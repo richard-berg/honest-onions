@@ -56,8 +56,10 @@
 import {
   type Implementation,
   type Interjection,
+  type OpNode,
   type Quantity,
   type StorageEntry,
+  ONE,
   isCanonicalQuantity,
   parsePer,
   parseQuantity,
@@ -212,8 +214,6 @@ interface Need {
   readonly units: number;
   /** The recipe's vessel slots this need covers, by slot path, with each one's units. */
   readonly vessels?: ReadonlyMap<string, number>;
-  /** Every recipe slot this need covers, by slot path, with each one's units (what cleaning tracks, #348). */
-  readonly slots?: ReadonlyMap<string, number>;
 }
 
 interface Edge {
@@ -312,6 +312,8 @@ interface Op {
   ahead?: Limit;
   /** The output may wait that long: its edges and deadline carry `ahead` instead of the as-made limit. */
   stored?: true;
+  /** Added by the scheduler, not a step of the recipe: a cleaning (#348). */
+  readonly cleaning?: true;
 }
 
 interface Placed {
@@ -406,24 +408,28 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
   issues.push(...summaryIssues(built));
   const { pools } = built;
   const search = (ops: Map<string, Op>) => searchPlacements(ops, pools, mode, windows, stateful);
-  let { ops } = built;
+  // Each variant of the ops gets its cleaning steps (#348) before it is placed.
+  const cleaned = (o: Map<string, Op>) => addCleanings(o, opts, stateful);
+  let raw = built.ops;
+  let ops = cleaned(raw);
   let best = search(ops);
-  const ahead = new Set([...ops.keys()].filter((p) => must(ops, p).ahead !== undefined));
+  const ahead = new Set([...raw.keys()].filter((p) => must(raw, p).ahead !== undefined));
   if (best.broken > 0 && ahead.size) {
-    const kept = keptAhead(ops, ahead);
+    const keptRaw = keptAhead(raw, ahead);
+    const kept = cleaned(keptRaw);
     const other = search(kept);
-    if (other.broken < best.broken) [ops, best] = [kept, other];
+    if (other.broken < best.broken) [raw, ops, best] = [keptRaw, kept, other];
   }
   // Still broken: a recipe too long for the last window is made whole early and its output stored, not split (#388).
   if (best.broken > 0) {
-    const stored = new Set([...ops.keys()].filter((p) => storageFor(must(ops, p).x, lib)?.some((e) => e.condition)));
-    const whole = stored.size ? wholeAhead(ops, stored) : undefined;
+    const stored = new Set([...raw.keys()].filter((p) => storageFor(must(raw, p).x, lib)?.some((e) => e.condition)));
+    const wholeRaw = stored.size ? wholeAhead(raw, stored) : undefined;
+    const whole = wholeRaw && cleaned(wholeRaw);
     const third = whole && search(whole);
     if (whole && third && third.broken < best.broken) [ops, best] = [whole, third];
   }
   const { goals, forced } = best;
-  const heated = [...best.placed, ...preheats(best.placed, stateful)];
-  const placed = [...heated, ...cleanings(ops, heated, opts, stateful)];
+  const placed = [...best.placed, ...preheats(best.placed, stateful)];
   issues.push(...validate(ops, placed, forced, stateful, windows));
   const windowStart = windows[0]?.[0];
   const loaded = placed.filter((p) => p.load > 0 && p.end > p.start);
@@ -456,7 +462,7 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
         resources: lanes,
         range,
         ...(heat.length ? { settings: Object.fromEntries(heat) } : {}),
-        ...(p.inferred ? { inferred: true as const } : {}),
+        ...(p.inferred || ops.get(p.path)?.cleaning ? { inferred: true as const } : {}),
         ...(!p.inferred && ops.get(p.path)?.defaulted ? { defaulted: true as const } : {}),
         ...(keep !== undefined ? { imputedKeep: keep } : {}),
         ...(stored !== undefined ? { stored } : {}),
@@ -1020,6 +1026,148 @@ function bridgeHeat(
 }
 
 /**
+ * The inferred cleaning steps (#348, Proposed in domain-model "Equipment state > Cleaning"): ops the scheduler adds
+ * before placement, so the cook's load and the equipment account for them. When a recipe slot of a type with a `clean`
+ * time needs an item that an earlier slot used (every never-used item is taken), a `clean@<type>` op sits between
+ * the two slots, unless the later one draws residue from the earlier. Off without a kitchen.
+ */
+function addCleanings(base: ReadonlyMap<string, Op>, opts: ScheduleOptions, stateful: StatefulLanes): Map<string, Op> {
+  const ops = new Map([...base].map(([p, o]): [string, Op] => [p, { ...o, preds: [...o.preds], succs: [...o.succs] }]));
+  const equipment = opts.equipment;
+  if (!equipment) return ops;
+  const rank = new Map<string, number>();
+  const rankOf = (p: string): number => {
+    const known = rank.get(p);
+    if (known !== undefined) return known;
+    rank.set(p, 0);
+    const r = 1 + Math.max(-1, ...must(ops, p).preds.map((e) => rankOf(e.op)));
+    rank.set(p, r);
+    return r;
+  };
+  // Ops tied by a control edge start or end together: ordering them apart could make a cycle.
+  const tied = new Map<string, string[]>();
+  for (const [p, op] of ops)
+    for (const c of op.control) {
+      tied.set(p, [...(tied.get(p) ?? []), c.op]);
+      tied.set(c.op, [...(tied.get(c.op) ?? []), p]);
+    }
+  // Ops joined by no-wait edges stay together, so a cleaning can't come between them.
+  const together = new Map<string, number>();
+  for (const p of ops.keys()) {
+    if (together.has(p)) continue;
+    const stack = [p];
+    together.set(p, together.size);
+    for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
+      const o = must(ops, next);
+      for (const e of [...o.succs, ...o.preds])
+        if (e.max === 0 && !together.has(e.op)) {
+          together.set(e.op, must(together, p));
+          stack.push(e.op);
+        }
+    }
+  }
+  const members = new Map<number, string[]>();
+  for (const [p, id] of together) members.set(id, [...(members.get(id) ?? []), p]);
+  const joined = (a: ReadonlySet<string>, b: ReadonlySet<string>) => {
+    const ids = new Set([...a].map((p) => together.get(p)));
+    return [...b].some((p) => ids.has(together.get(p)));
+  };
+  const reaches = (from: ReadonlySet<string>, to: ReadonlySet<string>) => {
+    const seen = new Set<string>();
+    const stack = [...from];
+    for (let p = stack.pop(); p !== undefined; p = stack.pop()) {
+      if (to.has(p)) return true;
+      if (!seen.has(p)) {
+        seen.add(p);
+        stack.push(
+          ...must(ops, p).succs.map((e) => e.op),
+          ...(tied.get(p) ?? []),
+          ...(members.get(together.get(p) ?? -1) ?? []),
+        );
+      }
+    }
+    return false;
+  };
+  const lanes = [...new Set(equipment.kitchen.items.map((i) => i.type))].sort(cmpStr);
+  for (const lane of lanes) {
+    const type = equipment.registry.types.get(lane);
+    const time = type === undefined || type.consumable || type.clean === undefined ? undefined : span(type.clean);
+    if (time === undefined || stateful.has(lane)) continue;
+    const total = equipment.kitchen.items.reduce((n, i) => (i.type === lane ? n + i.count : n), 0);
+    const slots = new Map<string, { units: number; paths: Set<string>; at: number }>();
+    for (const [path, op] of [...ops]) {
+      for (const w of op.needs) {
+        if (w.lanes[0] !== lane) continue;
+        const s = slots.get(w.slot) ?? { units: w.units, paths: new Set<string>(), at: Infinity };
+        s.paths.add(path);
+        s.at = Math.min(s.at, rankOf(path));
+        slots.set(w.slot, s);
+      }
+    }
+    const order = [...slots].sort(([a, x], [b, y]) => x.at - y.at || cmpStr(a, b));
+    let fresh = total;
+    const used: { paths: ReadonlySet<string>; units: number }[] = [];
+    let n = 0;
+    for (const [, s] of order) {
+      let need = s.units;
+      const take = Math.min(need, fresh);
+      fresh -= take;
+      need -= take;
+      const dirty: ReadonlySet<string>[] = [];
+      for (const u of used) {
+        if (need <= 0) break;
+        if (u.units <= 0) continue;
+        const got = Math.min(need, u.units);
+        u.units -= got;
+        need -= got;
+        const drawsResidue = [...s.paths].some((p) =>
+          must(ops, p).x.inputs.some((e) => residueOf(ops, e.from) && u.paths.has(nodeOfRef(e.from))),
+        );
+        // Only where the recipe already puts the earlier slot first: choosing an order for two independent slots would
+        // fix one the placer should find (the oven's states, the fixtures' windows).
+        if (!drawsResidue && !joined(s.paths, u.paths) && reaches(u.paths, s.paths) && !reaches(s.paths, u.paths))
+          dirty.push(u.paths);
+      }
+      used.push({ paths: s.paths, units: s.units });
+      if (!dirty.length) continue;
+      const before = new Set(dirty.flatMap((d) => [...d]));
+      const path = `clean@${lane}${++n > 1 ? `#${n}` : ""}`;
+      const node: OpNode = { id: `clean-${lane}`, kind: "op", technique: "clean", text: `Wash the ${lane}.` };
+      const x: XNode = { path, impl: "", node, factor: ONE, state: {}, inputs: [], after: [] };
+      const first = [...s.paths].filter((p) => !must(ops, p).preds.some((e) => s.paths.has(e.op)));
+      const last = [...before].filter((p) => !must(ops, p).succs.some((e) => before.has(e.op)));
+      const clean: Op = {
+        x,
+        dur: time.typ,
+        range: { min: time.min, max: time.max },
+        load: 100,
+        poll: undefined,
+        needs: [{ slot: path, lanes: [lane], units: 1 }],
+        heat: [],
+        safe: false,
+        enters: [],
+        preds: last.map((p) => ({ op: p, max: undefined })),
+        succs: first.map((p) => ({ op: p, max: undefined })),
+        control: [],
+        cleaning: true,
+      };
+      ops.set(path, clean);
+      for (const p of last) must(ops, p).succs.push({ op: path, max: undefined });
+      for (const p of first) must(ops, p).preds.push({ op: path, max: undefined });
+    }
+  }
+  return ops;
+}
+
+/** Whether an input ref names an output port that leaves its residue in a vessel ("pour_off.residue"). */
+function residueOf(ops: ReadonlyMap<string, Op>, ref: string): boolean {
+  const node = ops.get(nodeOfRef(ref))?.x.node;
+  const port = ref.slice(ref.indexOf(".") + 1);
+  const out = node?.kind === "op" && ref.includes(".") ? node.out?.[port] : undefined;
+  return typeof out === "object" && "vessel" in out;
+}
+
+/**
  * A step's duration, less the time already spent reaching `x.reached` (domain model › Shared batches): a split batch's
  * continuing step counts only the higher state's time minus the lower's, for its own amount, never below zero.
  */
@@ -1310,7 +1458,6 @@ function bindNeeds(
     lane,
     capacity: must(pools.capacity, lane),
     units,
-    slots,
     ...(pools.vessels.has(lane) ? { vessels: slots } : {}),
   }));
 }
@@ -1892,84 +2039,6 @@ function preheats(placed: readonly Placed[], stateful: StatefulLanes): Placed[] 
   return out;
 }
 
-/**
- * The inferred cleaning steps (#348, Proposed in domain-model "Equipment state"): a recipe slot that starts on an
- * item of a type with a `clean` time that an earlier, finished slot used (once every never-used item is taken) gets
- * a cleaning step right before it, unless it draws residue from the step that dirtied the item. Off without a kitchen.
- */
-function cleanings(
-  ops: ReadonlyMap<string, Op>,
-  placed: readonly Placed[],
-  opts: ScheduleOptions,
-  stateful: StatefulLanes,
-): Placed[] {
-  const equipment = opts.equipment;
-  if (!equipment) return [];
-  const out: Placed[] = [];
-  const lanes = [...new Set(equipment.kitchen.items.map((i) => i.type))].sort(cmpStr);
-  for (const lane of lanes) {
-    const type = equipment.registry.types.get(lane);
-    const time = type === undefined || type.consumable || type.clean === undefined ? undefined : span(type.clean);
-    if (time === undefined || stateful.has(lane)) continue;
-    const total = equipment.kitchen.items.reduce((n, i) => (i.type === lane ? n + i.count : n), 0);
-    // Each slot of the type: its span, units, and the steps that use it.
-    const slots = new Map<string, { start: number; end: number; units: number; first: string; last: string }>();
-    for (const p of [...placed].sort((a, b) => a.start - b.start || cmpStr(a.path, b.path))) {
-      if (p.inferred || p.hold || p.addition || !ops.has(p.path)) continue;
-      for (const need of p.needs) {
-        if (need.lane !== lane) continue;
-        for (const [slot, units] of need.slots ?? []) {
-          const at = slots.get(slot);
-          if (at === undefined) slots.set(slot, { start: p.start, end: p.end, units, first: p.path, last: p.path });
-          else if (p.end >= at.end) Object.assign(at, { end: p.end, last: p.path });
-        }
-      }
-    }
-    const order = [...slots].sort(([a, x], [b, y]) => x.start - y.start || cmpStr(a, b));
-    let fresh = total;
-    const used: { end: number; units: number; last: string }[] = [];
-    let n = 0;
-    for (const [, s] of order) {
-      let need = s.units;
-      const take = Math.min(need, fresh);
-      fresh -= take;
-      need -= take;
-      let dirty = false;
-      const first = ops.get(s.first);
-      const drawn = new Set(
-        (first?.x.inputs ?? []).flatMap((e) => (residueOf(ops, e.from) ? [nodeOfRef(e.from)] : [])),
-      );
-      for (const u of used.filter((u) => u.units > 0 && u.end <= s.start).sort((a, b) => a.end - b.end)) {
-        if (need <= 0) break;
-        const got = Math.min(need, u.units);
-        u.units -= got;
-        need -= got;
-        if (!drawn.has(u.last)) dirty = true;
-      }
-      used.push({ end: s.end, units: s.units, last: s.last });
-      if (!dirty) continue;
-      out.push({
-        path: `clean@${lane}${++n > 1 ? `#${n}` : ""}`,
-        start: s.start - time.typ,
-        end: s.start,
-        load: 100,
-        needs: [{ lane, capacity: must(poolsOf(equipment).capacity, lane), units: 1 }],
-        heat: [],
-        inferred: { range: rangeOf(time) },
-      });
-    }
-  }
-  return out;
-}
-
-/** Whether an input ref names an output port that leaves its residue in a vessel ("pour_off.residue"). */
-function residueOf(ops: ReadonlyMap<string, Op>, ref: string): boolean {
-  const node = ops.get(nodeOfRef(ref))?.x.node;
-  const port = ref.slice(ref.indexOf(".") + 1);
-  const out = node?.kind === "op" && ref.includes(".") ? node.out?.[port] : undefined;
-  return typeof out === "object" && out !== null && "vessel" in out;
-}
-
 /** Relaxed: every 20-minute window the new tasks touch stays at or under 70% of the cook. */
 function headroom(placed: readonly Placed[], added: readonly Span[]): boolean {
   const loaded = added.filter((a) => a.load > 0 && a.end > a.start);
@@ -2186,7 +2255,7 @@ export function validateTimeline(
 ): string[] {
   const stateful = statefulLanes(opts);
   const built = buildOps(exp, lib, opts, stateful, []);
-  const ops = keptAhead(built.ops, storedBy(timeline));
+  const ops = addCleanings(keptAhead(built.ops, storedBy(timeline)), opts, stateful);
   const { pools } = built;
   const forced = new Map<string, number>();
   buildGroups(ops, forced, pools);
@@ -2303,7 +2372,7 @@ export function replan(
 ): Timeline {
   const stateful = statefulLanes(opts);
   const built = buildOps(exp, lib, opts, stateful, []);
-  const ops = keptAhead(built.ops, storedBy(timeline));
+  const ops = addCleanings(keptAhead(built.ops, storedBy(timeline)), opts, stateful);
   const { pools } = built;
   const forced = new Map<string, number>();
   buildGroups(ops, forced, pools);
