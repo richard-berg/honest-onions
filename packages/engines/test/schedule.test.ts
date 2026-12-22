@@ -324,7 +324,7 @@ describe("schedule (#26): oven temperature, preheats, and racks", () => {
     expect(task(tl, "toast").start).toBeGreaterThanOrEqual(task(tl, "lower_oven").end);
     expect(overlap(task(tl, "toast"), task(tl, "simmer")) || overlap(task(tl, "toast"), task(tl, "puree"))).toBe(true);
     // The recipe's own preheat and lowering do the work: nothing inferred.
-    expect(tl.tasks.some((t) => t.inferred)).toBe(false);
+    expect(tl.tasks.some((t) => t.inferred && t.node.startsWith("preheat@"))).toBe(false);
     expect(hard(tl.issues)).toEqual([]);
   });
 
@@ -335,7 +335,7 @@ describe("schedule (#26): oven temperature, preheats, and racks", () => {
     expect(task(tl, "broiler").start).toBeGreaterThanOrEqual(task(tl, "toast").end);
     expect(task(tl, "broil")).toMatchObject({ settings: { oven: "broil" } });
     expect(task(tl, "broil").start).toBeGreaterThanOrEqual(task(tl, "broiler").end);
-    expect(tl.tasks.some((t) => t.inferred)).toBe(false);
+    expect(tl.tasks.some((t) => t.inferred && t.node.startsWith("preheat@"))).toBe(false);
     expect(hard(tl.issues)).toEqual([]);
   });
 
@@ -354,7 +354,7 @@ describe("schedule (#26): oven temperature, preheats, and racks", () => {
     const tl = schedule(expand(lib, "cornbread-brown-butter"), lib, { equipment });
     expect(task(tl, "brown").settings).toEqual({ oven: "425 [degF]" });
     expect(task(tl, "brown").start).toBeGreaterThanOrEqual(task(tl, "preheat").end);
-    expect(tl.tasks.some((t) => t.inferred)).toBe(false);
+    expect(tl.tasks.some((t) => t.inferred && t.node.startsWith("preheat@"))).toBe(false);
   });
 
   it("a recipe's preheat with no time takes the oven's (jollof)", () => {

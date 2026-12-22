@@ -21,7 +21,7 @@ export function clock(t: number, serveBy: number): string {
 export function renderTimeline(tl: Timeline, exp: Expansion, serveBy: number): string {
   const nodes = new Map(exp.nodes.map((n) => [n.path, n]));
   const label = (t: Task) => {
-    if (t.inferred) return `${t.node} (preheat; inferred)`;
+    if (t.inferred) return `${t.node} (${t.node.startsWith("clean@") ? "clean" : "preheat"}; inferred)`;
     const n = nodes.get(t.node)?.node;
     return n?.kind === "op" ? `${t.node} (${n.technique})` : t.node;
   };
