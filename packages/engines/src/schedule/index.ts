@@ -212,6 +212,8 @@ interface Need {
   readonly units: number;
   /** The recipe's vessel slots this need covers, by slot path, with each one's units. */
   readonly vessels?: ReadonlyMap<string, number>;
+  /** Every recipe slot this need covers, by slot path, with each one's units (what cleaning tracks, #348). */
+  readonly slots?: ReadonlyMap<string, number>;
 }
 
 interface Edge {
@@ -420,7 +422,8 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
     if (whole && third && third.broken < best.broken) [ops, best] = [whole, third];
   }
   const { goals, forced } = best;
-  const placed = [...best.placed, ...preheats(best.placed, stateful)];
+  const heated = [...best.placed, ...preheats(best.placed, stateful)];
+  const placed = [...heated, ...cleanings(ops, heated, opts, stateful)];
   issues.push(...validate(ops, placed, forced, stateful, windows));
   const windowStart = windows[0]?.[0];
   const loaded = placed.filter((p) => p.load > 0 && p.end > p.start);
@@ -1307,6 +1310,7 @@ function bindNeeds(
     lane,
     capacity: must(pools.capacity, lane),
     units,
+    slots,
     ...(pools.vessels.has(lane) ? { vessels: slots } : {}),
   }));
 }
@@ -1886,6 +1890,84 @@ function preheats(placed: readonly Placed[], stateful: StatefulLanes): Placed[] 
     });
   }
   return out;
+}
+
+/**
+ * The inferred cleaning steps (#348, Proposed in domain-model "Equipment state"): a recipe slot that starts on an
+ * item of a type with a `clean` time that an earlier, finished slot used (once every never-used item is taken) gets
+ * a cleaning step right before it, unless it draws residue from the step that dirtied the item. Off without a kitchen.
+ */
+function cleanings(
+  ops: ReadonlyMap<string, Op>,
+  placed: readonly Placed[],
+  opts: ScheduleOptions,
+  stateful: StatefulLanes,
+): Placed[] {
+  const equipment = opts.equipment;
+  if (!equipment) return [];
+  const out: Placed[] = [];
+  const lanes = [...new Set(equipment.kitchen.items.map((i) => i.type))].sort(cmpStr);
+  for (const lane of lanes) {
+    const type = equipment.registry.types.get(lane);
+    const time = type === undefined || type.consumable || type.clean === undefined ? undefined : span(type.clean);
+    if (time === undefined || stateful.has(lane)) continue;
+    const total = equipment.kitchen.items.reduce((n, i) => (i.type === lane ? n + i.count : n), 0);
+    // Each slot of the type: its span, units, and the steps that use it.
+    const slots = new Map<string, { start: number; end: number; units: number; first: string; last: string }>();
+    for (const p of [...placed].sort((a, b) => a.start - b.start || cmpStr(a.path, b.path))) {
+      if (p.inferred || p.hold || p.addition || !ops.has(p.path)) continue;
+      for (const need of p.needs) {
+        if (need.lane !== lane) continue;
+        for (const [slot, units] of need.slots ?? []) {
+          const at = slots.get(slot);
+          if (at === undefined) slots.set(slot, { start: p.start, end: p.end, units, first: p.path, last: p.path });
+          else if (p.end >= at.end) Object.assign(at, { end: p.end, last: p.path });
+        }
+      }
+    }
+    const order = [...slots].sort(([a, x], [b, y]) => x.start - y.start || cmpStr(a, b));
+    let fresh = total;
+    const used: { end: number; units: number; last: string }[] = [];
+    let n = 0;
+    for (const [, s] of order) {
+      let need = s.units;
+      const take = Math.min(need, fresh);
+      fresh -= take;
+      need -= take;
+      let dirty = false;
+      const first = ops.get(s.first);
+      const drawn = new Set(
+        (first?.x.inputs ?? []).flatMap((e) => (residueOf(ops, e.from) ? [nodeOfRef(e.from)] : [])),
+      );
+      for (const u of used.filter((u) => u.units > 0 && u.end <= s.start).sort((a, b) => a.end - b.end)) {
+        if (need <= 0) break;
+        const got = Math.min(need, u.units);
+        u.units -= got;
+        need -= got;
+        if (!drawn.has(u.last)) dirty = true;
+      }
+      used.push({ end: s.end, units: s.units, last: s.last });
+      if (!dirty) continue;
+      out.push({
+        path: `clean@${lane}${++n > 1 ? `#${n}` : ""}`,
+        start: s.start - time.typ,
+        end: s.start,
+        load: 100,
+        needs: [{ lane, capacity: must(poolsOf(equipment).capacity, lane), units: 1 }],
+        heat: [],
+        inferred: { range: rangeOf(time) },
+      });
+    }
+  }
+  return out;
+}
+
+/** Whether an input ref names an output port that leaves its residue in a vessel ("pour_off.residue"). */
+function residueOf(ops: ReadonlyMap<string, Op>, ref: string): boolean {
+  const node = ops.get(nodeOfRef(ref))?.x.node;
+  const port = ref.slice(ref.indexOf(".") + 1);
+  const out = node?.kind === "op" && ref.includes(".") ? node.out?.[port] : undefined;
+  return typeof out === "object" && out !== null && "vessel" in out;
 }
 
 /** Relaxed: every 20-minute window the new tasks touch stays at or under 70% of the cook. */
