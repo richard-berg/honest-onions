@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Bundle } from "./schema.ts";
+import { Bundle, Product, Version } from "./schema.ts";
 
 const Str = z.string();
 const Notes = z.array(Str).optional();
@@ -88,8 +88,48 @@ export const DependentsCase = z
   })
   .strict();
 
+/** A golden history (fixtures/history/): Versions that name each other by id, and the Products they use. */
+export const HistoryFixture = z
+  .object({
+    description: Str,
+    format: Bundle.shape.format,
+    provenance: z.record(Str, z.unknown()).optional(),
+    products: z.array(Product),
+    /** A name for the cases to use -> the Version. Every parent and Lock entry is another of these. */
+    versions: z.record(Str, Version),
+  })
+  .strict();
+export type HistoryFixture = z.infer<typeof HistoryFixture>;
+
+/** A case that compares and merges Versions of a golden history: `ours` and `theirs` against `base`. */
+export const HistoryCase = z
+  .object({
+    description: Str,
+    op: z.literal("history"),
+    /** A file of fixtures/history/, without `.json`. */
+    history: Str,
+    base: Str,
+    ours: Str,
+    theirs: Str,
+    expect: z
+      .object({
+        /** The interface diff from `base` to `theirs`, resolved by each one's Lock; `reasons` without their texts. */
+        compatibility: z.enum(["compatible", "breaking"]),
+        reasons: z.array(z.object({ part: Str, at: Str }).strict()),
+        /** The semantic diff's changes from `base` to `theirs`, in full. */
+        changes: z.array(z.record(Str, z.unknown())),
+        /** The three-way merge's conflicts, in full. */
+        conflicts: z.array(z.record(Str, z.unknown())),
+        /** The Version whose recipe and Lock the merge's draft equals. */
+        merged: Str.optional(),
+      })
+      .strict(),
+    notes: Notes,
+  })
+  .strict();
+
 /** One conformance case: inputs against the golden fixtures, and the outputs another implementation must match. */
-export const ConformanceCase = z.discriminatedUnion("op", [ExpandCase, DependentsCase]);
+export const ConformanceCase = z.discriminatedUnion("op", [ExpandCase, DependentsCase, HistoryCase]);
 export type ConformanceCase = z.infer<typeof ConformanceCase>;
 
 const readerBase = {

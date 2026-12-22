@@ -1,0 +1,77 @@
+{
+  "description": "Upstream's breaking change conflicts with the fork on the sugar it reduced",
+  "op": "history",
+  "history": "fork-with-upstream",
+  "base": "base",
+  "ours": "fork",
+  "theirs": "upstream-breaking",
+  "expect": {
+    "compatibility": "breaking",
+    "reasons": [
+      {
+        "part": "scale-param",
+        "at": "out"
+      },
+      {
+        "part": "scale-param",
+        "at": "servings"
+      }
+    ],
+    "changes": [
+      {
+        "change": "changed",
+        "entity": {
+          "type": "param",
+          "key": "servings"
+        },
+        "fields": {
+          "default": {
+            "from": "4 {serving}",
+            "to": "6 {serving}"
+          }
+        }
+      },
+      {
+        "change": "changed",
+        "entity": {
+          "type": "node",
+          "node": "sugar",
+          "kind": "input"
+        },
+        "fields": {
+          "qty": {
+            "from": "100 g",
+            "to": "120 g"
+          }
+        }
+      },
+      {
+        "change": "changed",
+        "entity": {
+          "type": "produces",
+          "port": "out"
+        },
+        "fields": {
+          "qty": {
+            "from": "4 {serving}",
+            "to": "6 {serving}"
+          }
+        }
+      }
+    ],
+    "conflicts": [
+      {
+        "class": "edit-edit",
+        "entity": {
+          "type": "node",
+          "node": "sugar",
+          "kind": "input"
+        },
+        "field": "qty",
+        "base": "100 g",
+        "ours": "60 g",
+        "theirs": "120 g"
+      }
+    ]
+  }
+}

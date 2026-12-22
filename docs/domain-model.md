@@ -107,6 +107,7 @@ erDiagram
   - A **Version** is `{ format, implementation, parents, lock, meta? }`. It embeds the whole Implementation, so one object is the whole recipe. `parents` is ordered and holds none (the first Version), one, or two Version ids. `meta` is `{ author?, created?, message? }`, and it is hashed.
   - The **Lock** maps each recipe-pinned `use` (`"node"`) and choice option (`"choice:option"`) to the child's Version id, whose own Lock covers the next level down. A bought use is resolved by its pin, so it has no entry. A pin's optional `version` still names the child Implementation's content id, and the locked Version must hold that recipe.
   - A **Ref** is `{ name, target, seq? }`: a mutable branch. The display counter is its `seq`, so it is never hashed.
+  - A **golden history** (*Proposed*, #48; `fixtures/history/`) is `{ description, format, provenance?, products, versions }`: Versions under names the conformance cases use. Every parent and Lock entry is another Version of the same file.
 - **Interface diff:**
   - Comparing a version's outputs, scaling behavior, and required inputs with its parent's classifies the change as **compatible** or **breaking**.
   - Floating dependents auto-advance only across compatible changes. Breaking changes always come in as suggestions.

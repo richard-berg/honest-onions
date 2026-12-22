@@ -1,0 +1,44 @@
+{
+  "description": "A fork takes upstream's compatible change: it merges cleanly and keeps the fork's sugar and pin",
+  "op": "history",
+  "history": "fork-with-upstream",
+  "base": "base",
+  "ours": "fork",
+  "theirs": "upstream-compatible",
+  "expect": {
+    "compatibility": "compatible",
+    "reasons": [],
+    "changes": [
+      {
+        "change": "changed",
+        "entity": {
+          "type": "storage",
+          "port": "out",
+          "key": "fridge"
+        },
+        "fields": {
+          "max": {
+            "from": "6 h",
+            "to": "8 h"
+          }
+        }
+      },
+      {
+        "change": "changed",
+        "entity": {
+          "type": "node",
+          "node": "fold",
+          "kind": "op"
+        },
+        "fields": {
+          "text": {
+            "from": "Fold {cream} into the berries.",
+            "to": "Fold {cream} into the berries, leaving streaks."
+          }
+        }
+      }
+    ],
+    "conflicts": [],
+    "merged": "merged"
+  }
+}

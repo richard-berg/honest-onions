@@ -1,0 +1,752 @@
+{
+  "description": "A household forks a strawberry fool (less sugar, cream whipped by hand), then upstream publishes a compatible change and a breaking one.",
+  "format": "recipe-graph/1.0",
+  "provenance": {
+    "status": "original",
+    "note": "Written for this fixture (#48); no source."
+  },
+  "products": [
+    {
+      "id": "heavy-cream",
+      "name": "heavy cream",
+      "allergens": [
+        "dairy"
+      ],
+      "provenance": {
+        "status": "original"
+      }
+    },
+    {
+      "id": "sugar-granulated",
+      "name": "granulated sugar",
+      "provenance": {
+        "status": "original"
+      }
+    },
+    {
+      "id": "strawberry",
+      "name": "strawberry",
+      "provenance": {
+        "status": "original"
+      }
+    },
+    {
+      "id": "whipped-cream",
+      "name": "whipped cream",
+      "base": "heavy-cream",
+      "allergens": [
+        "dairy"
+      ],
+      "state": {
+        "peak": {
+          "values": [
+            "soft",
+            "stiff"
+          ],
+          "progressive": true
+        }
+      },
+      "provenance": {
+        "status": "original"
+      }
+    },
+    {
+      "id": "strawberry-fool",
+      "name": "strawberry fool",
+      "conversions": [
+        {
+          "qty": "1 {serving}",
+          "equals": "200 g"
+        }
+      ],
+      "provenance": {
+        "status": "original"
+      }
+    }
+  ],
+  "versions": {
+    "whip-mixer": {
+      "format": "recipe-graph/1.0",
+      "implementation": {
+        "id": "whipped-cream-mixer",
+        "name": "Whipped cream (mixer)",
+        "params": {
+          "batch": {
+            "kind": "scale",
+            "default": "2 [cup_us]"
+          },
+          "peak": {
+            "kind": "state",
+            "of": "whipped-cream.peak",
+            "default": "soft"
+          }
+        },
+        "produces": [
+          {
+            "port": "out",
+            "product": "whipped-cream",
+            "qty": "2 [cup_us]",
+            "state": {
+              "peak": "$peak"
+            }
+          }
+        ],
+        "equipment": {
+          "bowl": {
+            "type": "bowl"
+          },
+          "hand-mixer": {
+            "type": "hand-mixer"
+          }
+        },
+        "nodes": [
+          {
+            "id": "cream",
+            "kind": "input",
+            "product": "heavy-cream",
+            "state": {
+              "temp": "cold"
+            },
+            "qty": "1 [cup_us]"
+          },
+          {
+            "id": "whip",
+            "kind": "op",
+            "technique": "whip",
+            "in": [
+              "cream"
+            ],
+            "uses": [
+              "bowl",
+              "hand-mixer"
+            ],
+            "text": "Beat {cream} to {peak} peaks.",
+            "time": {
+              "attention": "active",
+              "duration": "2-3 min",
+              "endpoint": {
+                "sensory": "{peak} peaks"
+              }
+            }
+          }
+        ],
+        "outputs": {
+          "out": {
+            "from": "whip"
+          }
+        }
+      },
+      "parents": [],
+      "lock": {},
+      "meta": {
+        "message": "Whip with a mixer"
+      }
+    },
+    "whip-whisk": {
+      "format": "recipe-graph/1.0",
+      "implementation": {
+        "id": "whipped-cream-whisk",
+        "name": "Whipped cream (by hand)",
+        "params": {
+          "batch": {
+            "kind": "scale",
+            "default": "2 [cup_us]"
+          },
+          "peak": {
+            "kind": "state",
+            "of": "whipped-cream.peak",
+            "default": "soft"
+          }
+        },
+        "produces": [
+          {
+            "port": "out",
+            "product": "whipped-cream",
+            "qty": "2 [cup_us]",
+            "state": {
+              "peak": "$peak"
+            }
+          }
+        ],
+        "equipment": {
+          "bowl": {
+            "type": "bowl"
+          },
+          "whisk": {
+            "type": "whisk"
+          }
+        },
+        "nodes": [
+          {
+            "id": "cream",
+            "kind": "input",
+            "product": "heavy-cream",
+            "state": {
+              "temp": "cold"
+            },
+            "qty": "1 [cup_us]"
+          },
+          {
+            "id": "whip",
+            "kind": "op",
+            "technique": "whip",
+            "in": [
+              "cream"
+            ],
+            "uses": [
+              "bowl",
+              "whisk"
+            ],
+            "text": "Beat {cream} to {peak} peaks.",
+            "time": {
+              "attention": "active",
+              "duration": "5-7 min",
+              "endpoint": {
+                "sensory": "{peak} peaks"
+              }
+            }
+          }
+        ],
+        "outputs": {
+          "out": {
+            "from": "whip"
+          }
+        }
+      },
+      "parents": [],
+      "lock": {},
+      "meta": {
+        "message": "Whip by hand"
+      }
+    },
+    "base": {
+      "format": "recipe-graph/1.0",
+      "implementation": {
+        "id": "strawberry-fool",
+        "name": "Strawberry fool",
+        "params": {
+          "servings": {
+            "kind": "scale",
+            "default": "4 {serving}"
+          }
+        },
+        "produces": [
+          {
+            "port": "out",
+            "product": "strawberry-fool",
+            "qty": "4 {serving}"
+          }
+        ],
+        "equipment": {
+          "bowl": {
+            "type": "bowl"
+          }
+        },
+        "nodes": [
+          {
+            "id": "berries",
+            "kind": "input",
+            "product": "strawberry",
+            "qty": "500 g"
+          },
+          {
+            "id": "sugar",
+            "kind": "input",
+            "product": "sugar-granulated",
+            "qty": "100 g"
+          },
+          {
+            "id": "cream",
+            "kind": "use",
+            "product": "whipped-cream",
+            "state": {
+              "peak": "soft"
+            },
+            "qty": "2 [cup_us]",
+            "measured": "after",
+            "select": {
+              "implementation": "whipped-cream-mixer"
+            }
+          },
+          {
+            "id": "mash",
+            "kind": "op",
+            "technique": "mash",
+            "in": [
+              "berries",
+              "sugar"
+            ],
+            "uses": [
+              "bowl"
+            ],
+            "text": "Mash {berries} with {sugar} and let them turn juicy.",
+            "time": {
+              "attention": "active",
+              "duration": "5 min"
+            }
+          },
+          {
+            "id": "fold",
+            "kind": "op",
+            "technique": "fold",
+            "in": [
+              "mash",
+              "cream"
+            ],
+            "uses": [
+              "bowl"
+            ],
+            "text": "Fold {cream} into the berries.",
+            "time": {
+              "attention": "active",
+              "duration": "3 min"
+            }
+          }
+        ],
+        "outputs": {
+          "out": {
+            "from": "fold",
+            "storage": [
+              {
+                "condition": "fridge",
+                "max": "6 h"
+              }
+            ]
+          }
+        }
+      },
+      "parents": [],
+      "lock": {
+        "cream": "sha-256:bde4f9a6bbe667dd7311f370d4d4ac7e26f318a286675be47aeb231780a5e344"
+      },
+      "meta": {
+        "message": "Strawberry fool"
+      }
+    },
+    "fork": {
+      "format": "recipe-graph/1.0",
+      "implementation": {
+        "id": "strawberry-fool",
+        "name": "Strawberry fool",
+        "params": {
+          "servings": {
+            "kind": "scale",
+            "default": "4 {serving}"
+          }
+        },
+        "produces": [
+          {
+            "port": "out",
+            "product": "strawberry-fool",
+            "qty": "4 {serving}"
+          }
+        ],
+        "equipment": {
+          "bowl": {
+            "type": "bowl"
+          }
+        },
+        "nodes": [
+          {
+            "id": "berries",
+            "kind": "input",
+            "product": "strawberry",
+            "qty": "500 g"
+          },
+          {
+            "id": "sugar",
+            "kind": "input",
+            "product": "sugar-granulated",
+            "qty": "60 g"
+          },
+          {
+            "id": "cream",
+            "kind": "use",
+            "product": "whipped-cream",
+            "state": {
+              "peak": "soft"
+            },
+            "qty": "2 [cup_us]",
+            "measured": "after",
+            "select": {
+              "implementation": "whipped-cream-whisk"
+            }
+          },
+          {
+            "id": "mash",
+            "kind": "op",
+            "technique": "mash",
+            "in": [
+              "berries",
+              "sugar"
+            ],
+            "uses": [
+              "bowl"
+            ],
+            "text": "Mash {berries} with {sugar} and let them turn juicy.",
+            "time": {
+              "attention": "active",
+              "duration": "5 min"
+            }
+          },
+          {
+            "id": "fold",
+            "kind": "op",
+            "technique": "fold",
+            "in": [
+              "mash",
+              "cream"
+            ],
+            "uses": [
+              "bowl"
+            ],
+            "text": "Fold {cream} into the berries.",
+            "time": {
+              "attention": "active",
+              "duration": "3 min"
+            }
+          }
+        ],
+        "outputs": {
+          "out": {
+            "from": "fold",
+            "storage": [
+              {
+                "condition": "fridge",
+                "max": "6 h"
+              }
+            ]
+          }
+        }
+      },
+      "parents": [
+        "sha-256:83a5459303159862b1d3d11c226692d29666d0a2d6eaa5c87c15177b387aa7db"
+      ],
+      "lock": {
+        "cream": "sha-256:47ed71574ffd6282a5cf9ae30c73ec60d030f4400e1e9ad17667ef240ffcf798"
+      },
+      "meta": {
+        "message": "Less sugar, and whip the cream by hand"
+      }
+    },
+    "upstream-compatible": {
+      "format": "recipe-graph/1.0",
+      "implementation": {
+        "id": "strawberry-fool",
+        "name": "Strawberry fool",
+        "params": {
+          "servings": {
+            "kind": "scale",
+            "default": "4 {serving}"
+          }
+        },
+        "produces": [
+          {
+            "port": "out",
+            "product": "strawberry-fool",
+            "qty": "4 {serving}"
+          }
+        ],
+        "equipment": {
+          "bowl": {
+            "type": "bowl"
+          }
+        },
+        "nodes": [
+          {
+            "id": "berries",
+            "kind": "input",
+            "product": "strawberry",
+            "qty": "500 g"
+          },
+          {
+            "id": "sugar",
+            "kind": "input",
+            "product": "sugar-granulated",
+            "qty": "100 g"
+          },
+          {
+            "id": "cream",
+            "kind": "use",
+            "product": "whipped-cream",
+            "state": {
+              "peak": "soft"
+            },
+            "qty": "2 [cup_us]",
+            "measured": "after",
+            "select": {
+              "implementation": "whipped-cream-mixer"
+            }
+          },
+          {
+            "id": "mash",
+            "kind": "op",
+            "technique": "mash",
+            "in": [
+              "berries",
+              "sugar"
+            ],
+            "uses": [
+              "bowl"
+            ],
+            "text": "Mash {berries} with {sugar} and let them turn juicy.",
+            "time": {
+              "attention": "active",
+              "duration": "5 min"
+            }
+          },
+          {
+            "id": "fold",
+            "kind": "op",
+            "technique": "fold",
+            "in": [
+              "mash",
+              "cream"
+            ],
+            "uses": [
+              "bowl"
+            ],
+            "text": "Fold {cream} into the berries, leaving streaks.",
+            "time": {
+              "attention": "active",
+              "duration": "3 min"
+            }
+          }
+        ],
+        "outputs": {
+          "out": {
+            "from": "fold",
+            "storage": [
+              {
+                "condition": "fridge",
+                "max": "8 h"
+              }
+            ]
+          }
+        }
+      },
+      "parents": [
+        "sha-256:83a5459303159862b1d3d11c226692d29666d0a2d6eaa5c87c15177b387aa7db"
+      ],
+      "lock": {
+        "cream": "sha-256:bde4f9a6bbe667dd7311f370d4d4ac7e26f318a286675be47aeb231780a5e344"
+      },
+      "meta": {
+        "message": "Leave streaks; it keeps a little longer"
+      }
+    },
+    "upstream-breaking": {
+      "format": "recipe-graph/1.0",
+      "implementation": {
+        "id": "strawberry-fool",
+        "name": "Strawberry fool",
+        "params": {
+          "servings": {
+            "kind": "scale",
+            "default": "6 {serving}"
+          }
+        },
+        "produces": [
+          {
+            "port": "out",
+            "product": "strawberry-fool",
+            "qty": "6 {serving}"
+          }
+        ],
+        "equipment": {
+          "bowl": {
+            "type": "bowl"
+          }
+        },
+        "nodes": [
+          {
+            "id": "berries",
+            "kind": "input",
+            "product": "strawberry",
+            "qty": "500 g"
+          },
+          {
+            "id": "sugar",
+            "kind": "input",
+            "product": "sugar-granulated",
+            "qty": "120 g"
+          },
+          {
+            "id": "cream",
+            "kind": "use",
+            "product": "whipped-cream",
+            "state": {
+              "peak": "soft"
+            },
+            "qty": "2 [cup_us]",
+            "measured": "after",
+            "select": {
+              "implementation": "whipped-cream-mixer"
+            }
+          },
+          {
+            "id": "mash",
+            "kind": "op",
+            "technique": "mash",
+            "in": [
+              "berries",
+              "sugar"
+            ],
+            "uses": [
+              "bowl"
+            ],
+            "text": "Mash {berries} with {sugar} and let them turn juicy.",
+            "time": {
+              "attention": "active",
+              "duration": "5 min"
+            }
+          },
+          {
+            "id": "fold",
+            "kind": "op",
+            "technique": "fold",
+            "in": [
+              "mash",
+              "cream"
+            ],
+            "uses": [
+              "bowl"
+            ],
+            "text": "Fold {cream} into the berries.",
+            "time": {
+              "attention": "active",
+              "duration": "3 min"
+            }
+          }
+        ],
+        "outputs": {
+          "out": {
+            "from": "fold",
+            "storage": [
+              {
+                "condition": "fridge",
+                "max": "6 h"
+              }
+            ]
+          }
+        }
+      },
+      "parents": [
+        "sha-256:83a5459303159862b1d3d11c226692d29666d0a2d6eaa5c87c15177b387aa7db"
+      ],
+      "lock": {
+        "cream": "sha-256:bde4f9a6bbe667dd7311f370d4d4ac7e26f318a286675be47aeb231780a5e344"
+      },
+      "meta": {
+        "message": "Sweeter, and written for six"
+      }
+    },
+    "merged": {
+      "format": "recipe-graph/1.0",
+      "implementation": {
+        "id": "strawberry-fool",
+        "name": "Strawberry fool",
+        "params": {
+          "servings": {
+            "kind": "scale",
+            "default": "4 {serving}"
+          }
+        },
+        "produces": [
+          {
+            "port": "out",
+            "product": "strawberry-fool",
+            "qty": "4 {serving}"
+          }
+        ],
+        "equipment": {
+          "bowl": {
+            "type": "bowl"
+          }
+        },
+        "nodes": [
+          {
+            "id": "berries",
+            "kind": "input",
+            "product": "strawberry",
+            "qty": "500 g"
+          },
+          {
+            "id": "sugar",
+            "kind": "input",
+            "product": "sugar-granulated",
+            "qty": "60 g"
+          },
+          {
+            "id": "cream",
+            "kind": "use",
+            "product": "whipped-cream",
+            "state": {
+              "peak": "soft"
+            },
+            "qty": "2 [cup_us]",
+            "measured": "after",
+            "select": {
+              "implementation": "whipped-cream-whisk"
+            }
+          },
+          {
+            "id": "mash",
+            "kind": "op",
+            "technique": "mash",
+            "in": [
+              "berries",
+              "sugar"
+            ],
+            "uses": [
+              "bowl"
+            ],
+            "text": "Mash {berries} with {sugar} and let them turn juicy.",
+            "time": {
+              "attention": "active",
+              "duration": "5 min"
+            }
+          },
+          {
+            "id": "fold",
+            "kind": "op",
+            "technique": "fold",
+            "in": [
+              "mash",
+              "cream"
+            ],
+            "uses": [
+              "bowl"
+            ],
+            "text": "Fold {cream} into the berries, leaving streaks.",
+            "time": {
+              "attention": "active",
+              "duration": "3 min"
+            }
+          }
+        ],
+        "outputs": {
+          "out": {
+            "from": "fold",
+            "storage": [
+              {
+                "condition": "fridge",
+                "max": "8 h"
+              }
+            ]
+          }
+        }
+      },
+      "parents": [
+        "sha-256:4907dbe5b8b958d49276d4ef4b890c9dace8ed0efead9739e960632c0b6bf77d",
+        "sha-256:7e871f74b43af60ab07b34c2e956b969afe045ecb92729f2a3097738c712dae1"
+      ],
+      "lock": {
+        "cream": "sha-256:47ed71574ffd6282a5cf9ae30c73ec60d030f4400e1e9ad17667ef240ffcf798"
+      },
+      "meta": {
+        "message": "Take the upstream streaks"
+      }
+    }
+  }
+}
