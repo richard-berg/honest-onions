@@ -7,6 +7,7 @@
   "type": "module",
   "exports": {
     "./equipment-types.json": "./equipment-types.json",
+    "./stations.json": "./stations.json",
     "./kitchens/*.json": "./kitchens/*.json"
   }
 }
