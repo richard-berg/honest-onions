@@ -1,6 +1,6 @@
 # Individual Contributor License Agreement
 
-**Status: Proposed draft, not in force** ([#77](https://github.com/richard-berg/honest-onions/issues/77)). No one is asked to sign it until the operator adopts it. No lawyer has reviewed it.
+**Status: Text approved by the operator 2026-12-22, not yet in force** ([#77](https://github.com/richard-berg/honest-onions/issues/77)). Only the owner's legal name is still to be filled in, and no one is asked to sign before then. No lawyer has reviewed it.
 
 This agreement covers code, documentation, and other material you contribute to Honest Onions. Recipes and reference data that you publish or submit through the service are covered by the [data contributor terms](data-contributor-terms.md) instead.
 
@@ -14,7 +14,7 @@ It follows the shape of the individual license agreements that open source found
 
 ## 2. Copyright license
 
-You grant us, and everyone who receives software or material that we distribute, a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare derivative works of, publicly display, publicly perform, sublicense, and distribute your Contributions and those derivative works.
+You grant us a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare derivative works of, publicly display, publicly perform, sublicense, and distribute your Contributions and those derivative works.
 
 We may license your Contributions, alone or as part of a larger work, under any license terms, including open source, commercial, and proprietary licenses. A recipient who gets your Contribution from us under a license receives the rights that license gives.
 
@@ -49,7 +49,3 @@ We don't have to accept or use a Contribution.
 ## 8. Successors
 
 We may assign this agreement to a person or organization that takes over Honest Onions. The assignee is bound by it, including section 3.
-
-## 9. Governing law
-
-[Jurisdiction: to be chosen by the operator.]
