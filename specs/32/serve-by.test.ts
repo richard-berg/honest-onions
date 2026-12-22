@@ -1,0 +1,153 @@
+// Target: packages/engines/test/serve-by.test.ts
+import { execFileSync } from "node:child_process";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  Bundle,
+  EquipmentSnapshot,
+  EquipmentTypes,
+  Implementation,
+  parseStrictJson,
+} from "@honestonions/recipe-schema";
+import { buildEquipmentRegistry, buildLibrary, expand, resolveEquipment } from "../src/core/index.ts";
+import { type Timeline, schedule, validateTimeline } from "../src/schedule/index.ts";
+
+const root = join(import.meta.dirname, "../../..");
+const read = (path: string) => parseStrictJson(readFileSync(path, "utf8"));
+const fixtures = join(root, "fixtures/recipes");
+const lib = buildLibrary(
+  readdirSync(fixtures)
+    .filter((f) => f.endsWith(".json"))
+    .map((f) => Bundle.parse(read(join(fixtures, f)))),
+);
+const ref = join(import.meta.dirname, "../../reference-data");
+const registry = buildEquipmentRegistry(EquipmentTypes.parse(read(join(ref, "equipment-types.json"))).equipment_types);
+const equipment = {
+  kitchen: resolveEquipment(EquipmentSnapshot.parse(read(join(ref, "kitchens/typical-us-apartment.json"))), registry),
+  registry,
+};
+
+const H = 3600;
+const M = 60;
+const task = (tl: Timeline, node: string) => tl.tasks.find((t) => t.node === node)!;
+
+describe("schedule (#32): a serve-by time for each output of the menu", () => {
+  const menu = expand(lib, "menu-fall-dinner");
+  // Soup at 19:00, risotto and biscuits at 19:25, dessert at 20:00 (T).
+  const serveBy = { soup: -H, main: -35 * M, biscuits: -35 * M, dessert: 0 };
+  const tl = schedule(menu, lib, { equipment, serveBy });
+
+  it("the soup is served by its own time", () => {
+    expect(task(tl, "soup/serve").end).toBeLessThanOrEqual(-H);
+  });
+
+  it("the risotto is served at its own time, its cooking under way while the soup is eaten", () => {
+    expect(task(tl, "main/serve").end).toBeLessThanOrEqual(-35 * M);
+    expect(task(tl, "main/serve").end).toBeGreaterThanOrEqual(-36 * M);
+    expect(task(tl, "main/finish").end).toBeGreaterThan(-H);
+  });
+
+  it("the biscuits come out in time for their serve-by", () => {
+    expect(task(tl, "biscuits/cool").end).toBeLessThanOrEqual(-35 * M);
+  });
+
+  it("the dessert cream is whipped shortly before plating, and the pie starts hours earlier", () => {
+    expect(task(tl, "plate_dessert").end).toBeLessThanOrEqual(0);
+    expect(task(tl, "plate_dessert").start).toBeGreaterThanOrEqual(-10 * M);
+    expect(task(tl, "dessert/dough/base").start).toBeLessThan(-5 * H);
+    const soft = task(tl, "batch:whipped-cream-electric-mixer/high@soft");
+    expect(task(tl, "plate_dessert").start - soft.end).toBeLessThanOrEqual(2 * H);
+  });
+
+  it("validateTimeline reports nothing the schedule didn't, and no order or over-booking breaks", () => {
+    for (const issue of validateTimeline(menu, lib, tl, { equipment, serveBy })) expect(tl.issues).toContain(issue);
+    expect(tl.issues.filter((i) => /ends after|over-books|starts before/.test(i))).toEqual([]);
+  });
+
+  it("with no serveBy, or every output at T, the timeline is the one it was", () => {
+    const plain = schedule(menu, lib, { equipment });
+    expect(schedule(menu, lib, { equipment, serveBy: {} })).toEqual(plain);
+    expect(schedule(menu, lib, { equipment, serveBy: { soup: 0, main: 0 } })).toEqual(plain);
+  });
+});
+
+/** A two-output recipe: a stew that keeps 1 h, and a salad. */
+const twoOutputs = () => {
+  const op = (id: string) => ({
+    id,
+    kind: "op",
+    technique: "mix",
+    text: id,
+    time: { attention: "active", duration: "10 min" },
+  });
+  const impl = Implementation.parse({
+    id: "two",
+    produces: [
+      { port: "stew", product: "water" },
+      { port: "salad", product: "water" },
+    ],
+    params: {},
+    nodes: [op("stew"), op("salad")],
+    outputs: { stew: { from: "stew" }, salad: { from: "salad" } },
+  });
+  const own = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+  return { lib: own, exp: expand(own, "two") };
+};
+
+describe("schedule (#32): serve-by rules", () => {
+  const two = twoOutputs();
+
+  it("a step ends by its own output's time", () => {
+    const tl = schedule(two.exp, two.lib, { serveBy: { stew: -H } });
+    expect(task(tl, "stew").end).toBe(-H);
+    expect(task(tl, "salad").end).toBe(0);
+  });
+
+  it("validateTimeline reports a step that ends after its output is served", () => {
+    const tl = schedule(two.exp, two.lib);
+    expect(validateTimeline(two.exp, two.lib, tl, { serveBy: { stew: -H } })).toEqual(["stew: ends after serving"]);
+  });
+
+  it("an output name the recipe doesn't have, or a time after T, is an issue", () => {
+    const tl = schedule(two.exp, two.lib, { serveBy: { soup: -H, salad: 60 } });
+    expect(tl.issues).toEqual(
+      expect.arrayContaining(['serve-by: no output "soup"', 'serve-by: "salad" is after the deadline']),
+    );
+    expect(task(tl, "salad").end).toBe(0);
+  });
+});
+
+describe("hon schedule --serve-by port=HH:MM (#32)", () => {
+  const hon = (...args: string[]) =>
+    execFileSync(
+      process.execPath,
+      [join(root, "packages/engines/src/cli.ts"), "schedule", "menu-fall-dinner", ...args],
+      {
+        cwd: root,
+        encoding: "utf8",
+      },
+    );
+
+  it("takes the latest time given as the deadline and serves each named output at its own", () => {
+    const out = hon(
+      "--serve-by",
+      "soup=19:00",
+      "--serve-by",
+      "main=19:25",
+      "--serve-by",
+      "biscuits=19:25",
+      "--serve-by",
+      "dessert=20:00",
+    );
+    expect(out).toContain("serve by 20:00;");
+    expect(out).toMatch(/–19:00\s.*soup\/serve/);
+  });
+
+  it("a plain HH:MM is the time for every output not named", () => {
+    const out = hon("--serve-by", "20:00", "--serve-by", "soup=19:00");
+    expect(out).toContain("serve by 20:00;");
+    expect(out).toMatch(/–19:00\s.*soup\/serve/);
+    expect(out).toMatch(/–20:00\s.*plate_dessert/);
+  });
+});
