@@ -131,7 +131,7 @@ export interface ScheduleOptions {
   readonly available?: readonly Window[];
   /** The Technique lexicon whose polling defaults an intermittent step may take. Without it, intermittent steps are hands-off. */
   readonly lexicon?: PollingLexicon;
-  /** Stations (#349); read by later station rules, ignored for now. */
+  /** Stations (#349, #395): where each step works, how long a move between them takes, and the tethered techniques. */
   readonly stations?: StationData;
   /** When each output is served, by output port: integer seconds relative to the deadline T = 0 (negative = before). An output not named is served at T. */
   readonly serveBy?: Readonly<Record<string, number>>;
@@ -234,6 +234,10 @@ const CEILING = 0.7;
 const ADDITION_COST = 15;
 const RELAXED_STEP = 60;
 const RELAXED_REACH = 12 * 3600;
+
+/** The time to walk between stations, in seconds; 0 when stations are absent or the move time isn't a time. */
+const moveTime = (stations: StationData | undefined): number =>
+  stations === undefined ? 0 : (span(stations.move)?.typ ?? 0);
 
 /** What an op needs of the kitchen for one recipe slot, before it is bound to types. */
 interface Want {
@@ -465,7 +469,8 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
   const built = buildOps(exp, lib, opts, stateful, issues);
   issues.push(...summaryIssues(built));
   const { pools } = built;
-  const search = (ops: Map<string, Op>) => searchPlacements(ops, pools, mode, windows, stateful);
+  const move = moveTime(opts.stations);
+  const search = (ops: Map<string, Op>) => searchPlacements(ops, pools, mode, windows, stateful, move);
   // Each variant of the ops gets its cleaning steps (#348) before it is placed.
   const cleaned = (o: Map<string, Op>) => addCleanings(o, opts, stateful);
   let raw = built.ops;
@@ -487,7 +492,8 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
     if (whole && third && third.broken < best.broken) [ops, best] = [whole, third];
   }
   const { goals, forced } = best;
-  const placed = [...best.placed, ...preheats(best.placed, stateful)];
+  const moves = movesFor(best.placed, move, windows);
+  const placed = [...best.placed, ...preheats(best.placed, stateful), ...moves];
   issues.push(...validate(ops, placed, forced, stateful, windows));
   const windowStart = windows[0]?.[0];
   const loaded = placed.filter((p) => p.load > 0 && p.end > p.start);
@@ -550,6 +556,7 @@ function searchPlacements(
   mode: Mode,
   windows: readonly Window[],
   stateful: StatefulLanes,
+  move: number,
 ) {
   const forced = new Map<string, number>();
   const groups = buildGroups(ops, forced, pools);
@@ -559,9 +566,10 @@ function searchPlacements(
     // Keeping vessels free only matters when the plain placement left a wait in one that another step needs.
     if (keep && !best?.waits) break;
     for (const rule of ["perishable", "critical", "heat"] as const) {
-      const placed = place(ops, groups, rule, mode, windows, stateful, pools, keep);
-      const goals = measure(ops, placed);
-      const all = [...placed, ...preheats(placed, stateful)];
+      const placed = place(ops, groups, rule, mode, windows, stateful, pools, keep, move);
+      const moves = movesFor(placed, move, windows);
+      const goals = measure(ops, [...placed, ...moves]);
+      const all = [...placed, ...preheats(placed, stateful), ...moves];
       const broken = validate(ops, all, forced, stateful, windows).length;
       const waits = vesselProblems(ops, all, new Map(all.map((p) => [p.path, p]))).length > 0;
       // A run that keeps vessels free replaces a plain one only by breaking less.
@@ -1717,6 +1725,7 @@ function place(
   stateful: StatefulLanes,
   pools: Pools,
   keep: boolean,
+  move: number,
 ): Placed[] {
   const groupOf = new Map<string, Group>();
   for (const g of groups) for (const p of g.offsets.keys()) groupOf.set(p, g);
@@ -1795,7 +1804,7 @@ function place(
     }
     const all = [...placed.values()];
     /** The group's members placed at `anchor`, each as long as its windows allow, each stateful need bound to the first item that takes it; undefined if anything doesn't fit. */
-    const tryAt = (anchor: number, reserve = keep): Placed[] | undefined => {
+    const tryAt = (anchor: number, reserve = keep, enforceGap = true): Placed[] | undefined => {
       const out: Placed[] = [];
       for (const { op, off } of members) {
         const asked = anchor + off;
@@ -1814,6 +1823,8 @@ function place(
           return c ? c.start + lagOf(s, must(ops, s.op), c.end - c.start).first : Infinity;
         };
         if (dur !== op.dur && op.succs.some((s) => drawsAt(s) < end)) return undefined;
+        if (enforceGap && all.some((x) => closeAtStations(x, { load: op.load, start, end, station: op.station }, move)))
+          return undefined;
         const ctx = [...all, ...out];
         const avoid = reserve ? awaited(ops, placed, op) : undefined;
         const needs = bindNeeds(ctx, start, end, op.needs, pools, preferred(op, placed), avoid);
@@ -1844,6 +1855,7 @@ function place(
         for (const slice of additionsOf(op, start, end)) {
           // The cook has to be there for it, even in a step that could be left.
           if (slice.load > 0 && windows.length && !inside(windows, slice.start, slice.end)) return undefined;
+          if (enforceGap && all.some((x) => closeAtStations(x, slice, move))) return undefined;
           if (!free([...all, ...out], slice.start, slice.end, slice)) return undefined;
           out.push(slice);
         }
@@ -1873,6 +1885,7 @@ function place(
         ...all.flatMap((x) =>
           members.flatMap(({ op, off }) => [
             x.start - op.dur - off,
+            ...(move > 0 ? [x.start - op.dur - off - move] : []),
             ...(op.heat.length && x.heat.length ? [x.start - lead(op) - op.dur - off] : []),
           ]),
         ),
@@ -1883,7 +1896,8 @@ function place(
       .sort((a, b) => b - a);
     // A control edge with a placed partner fixes the group's anchor; the data bounds still have to allow it.
     const pinned = controlStart(members, placed);
-    const pinnedFit = pinned !== undefined && pinned <= upper && pinned >= lower ? tryAt(pinned) : undefined;
+    const pinnedFit =
+      pinned !== undefined && pinned <= upper && pinned >= lower ? tryAt(pinned, keep, false) : undefined;
     let fit: Placed[] | undefined = pinnedFit;
     if (!fit) for (const c of candidates) if ((fit = tryAt(c))) break;
     // Where no slot keeps the vessel free, the storage limits win: place it anyway, and the timeline says so.
@@ -2013,6 +2027,21 @@ function breaksTether(a: TetherTask, b: TetherTask): boolean {
   if (stepA !== undefined && stepA === stepB) return false;
   if (!(a.tethered === true && b.load > 0) && !(b.tethered === true && a.load > 0)) return false;
   return a.station === undefined || b.station === undefined || a.station !== b.station;
+}
+
+/** Whether two loaded tasks at different stations don't overlap and leave less than `move` seconds between them. */
+function closeAtStations(
+  a: { readonly load: number; readonly start: number; readonly end: number; readonly station?: string | undefined },
+  b: { readonly load: number; readonly start: number; readonly end: number; readonly station?: string | undefined },
+  move: number,
+): boolean {
+  if (move <= 0) return false;
+  if (!(a.load > 0 && a.end > a.start && a.station !== undefined)) return false;
+  if (!(b.load > 0 && b.end > b.start && b.station !== undefined)) return false;
+  if (a.station === b.station) return false;
+  if (a.start < b.end && b.start < a.end) return false;
+  const gap = a.end <= b.start ? b.start - a.end : a.start - b.end;
+  return gap < move;
 }
 
 /** Whether [start, end) fits the cook, every pool the op needs, and any tether, given what's placed. */
@@ -2162,6 +2191,57 @@ function preheats(placed: readonly Placed[], stateful: StatefulLanes): Placed[] 
           inferred: { range: rangeOf(preheat) },
         });
       }
+    });
+  }
+  return out;
+}
+
+/**
+ * The inferred moves between two steps at different stations: for each loaded step B with a station whose latest
+ * earlier loaded step ends at least a move before it at another station, a `move@<station>` right before B, or
+ * right after that earlier step when the first place is outside the windows or breaks a tether.
+ */
+function movesFor(placed: readonly Placed[], move: number, windows: readonly Window[]): Placed[] {
+  if (move <= 0) return [];
+  const loaded = placed.filter((p) => !p.addition && p.load > 0 && p.end > p.start);
+  const ordered = loaded
+    .filter((p) => p.station !== undefined)
+    .sort((a, b) => a.start - b.start || cmpStr(a.path, b.path));
+  const numbers = new Map<string, number>();
+  const out: Placed[] = [];
+  for (const b of ordered) {
+    const station = b.station;
+    if (station === undefined) continue;
+    const earlier = loaded.filter((p) => p !== b && p.start < b.start);
+    if (!earlier.length) continue;
+    const E = Math.max(...earlier.map((p) => p.end));
+    if (E > b.start || b.start - E < move) continue;
+    const from = earlier.filter((p) => p.end === E).sort((a, b) => cmpStr(a.path, b.path))[0];
+    if (from === undefined || from.station === undefined || from.station === station) continue;
+    if (placed.some((p) => p.load === 0 && p.end > p.start && E <= p.start && p.end <= b.start)) continue;
+    let at: readonly [number, number] | undefined;
+    for (const [start, end] of [
+      [b.start - move, b.start],
+      [E, E + move],
+    ] as const) {
+      if (windows.length && !inside(windows, start, end)) continue;
+      const candidate = { path: "move", load: 100, station, tethered: undefined };
+      if (placed.some((x) => x.start < end && x.end > start && x.end > x.start && breaksTether(candidate, x))) continue;
+      at = [start, end];
+      break;
+    }
+    if (at === undefined) continue;
+    const n = (numbers.get(station) ?? 0) + 1;
+    numbers.set(station, n);
+    out.push({
+      path: `move@${station}${n > 1 ? `#${n}` : ""}`,
+      start: at[0],
+      end: at[1],
+      load: 100,
+      needs: [],
+      heat: [],
+      station,
+      inferred: { range: { min: move, max: move } },
     });
   }
   return out;
@@ -2487,31 +2567,39 @@ function vesselProblems(ops: Map<string, Op>, placed: readonly Placed[], at: Rea
     });
 }
 
+/** The station a move task walks to, from its node name (`move@stove`, `move@stove#2`). */
+const moveStation = (node: string): string | undefined =>
+  node.startsWith("move@") ? node.slice("move@".length).split("#")[0] : undefined;
+
 /** A timeline's tasks as the scheduler's `Placed`, with each stateful need bound as the task's resources say. */
 function placedOf(ops: Map<string, Op>, timeline: Timeline, stateful: StatefulLanes, pools: Pools): Placed[] {
   const holdsOf = (lane: string, item: number) => stateful.get(lane)?.items[item] ?? 1;
   const bound: Placed[] = [];
   return timeline.tasks.flatMap((t): Placed[] => {
     const op = ops.get(t.node);
-    // An inferred preheat sets each stateful resource it names, with the item to itself.
-    const heat: Heat[] = t.inferred
-      ? Object.entries(t.settings ?? {}).flatMap(([r, state]): Heat[] => {
-          const lane = [...stateful.keys()].find((l) => r === l || r.startsWith(`${l} `));
-          if (!lane) return [];
-          const item = itemOf(lane, [r]);
-          return [{ lane, item, state, sets: true, units: holdsOf(lane, item), lead: stateful.get(lane)!.preheat.typ }];
-        })
-      : (op?.heat ?? []).map((h) => {
-          const item = itemOf(h.lane, t.resources);
-          return {
-            lane: h.lane,
-            item,
-            state: h.state,
-            sets: h.sets,
-            units: h.exclusive ? holdsOf(h.lane, item) : h.units,
-            lead: h.lead,
-          };
-        });
+    // An inferred preheat sets each stateful resource it names, with the item to itself; a move sets no heat.
+    const heat: Heat[] = t.node.startsWith("move@")
+      ? []
+      : t.inferred
+        ? Object.entries(t.settings ?? {}).flatMap(([r, state]): Heat[] => {
+            const lane = [...stateful.keys()].find((l) => r === l || r.startsWith(`${l} `));
+            if (!lane) return [];
+            const item = itemOf(lane, [r]);
+            return [
+              { lane, item, state, sets: true, units: holdsOf(lane, item), lead: stateful.get(lane)!.preheat.typ },
+            ];
+          })
+        : (op?.heat ?? []).map((h) => {
+            const item = itemOf(h.lane, t.resources);
+            return {
+              lane: h.lane,
+              item,
+              state: h.state,
+              sets: h.sets,
+              units: h.exclusive ? holdsOf(h.lane, item) : h.units,
+              lead: h.lead,
+            };
+          });
     // A slot is served by the types the task's resources name.
     const wants = (op?.needs ?? []).map((w) => {
       const named = w.lanes.filter((l) => t.resources.includes(l));
@@ -2525,7 +2613,7 @@ function placedOf(ops: Map<string, Op>, timeline: Timeline, stateful: StatefulLa
       load: t.load,
       needs,
       heat,
-      station: op?.station,
+      station: moveStation(t.node) ?? op?.station,
       tethered: op?.tethered,
     };
     bound.push(own);
@@ -2551,6 +2639,8 @@ export function replan(
   const built = buildOps(exp, lib, opts, stateful, []);
   const ops = heldCleanings(addCleanings(keptAhead(built.ops, storedBy(timeline)), opts, stateful), timeline);
   const { pools } = built;
+  const move = moveTime(opts.stations);
+  const windows = windowsOf(opts.available);
   const forced = new Map<string, number>();
   buildGroups(ops, forced, pools);
   const planned = new Map(timeline.tasks.map((t) => [t.node, t] as const));
@@ -2569,14 +2659,15 @@ export function replan(
     const op = ops.get(node);
     for (const slice of op ? additionsOf(op, start, end) : []) placed.set(slice.path, slice);
   };
-  for (const d of progress.done) fix(d.node, d.start, d.end);
+  for (const d of progress.done) if (!d.node.startsWith("move@")) fix(d.node, d.start, d.end);
   for (const r of progress.running) {
+    if (r.node.startsWith("move@")) continue;
     const t = planned.get(r.node);
     // A running step keeps its start and lasts its planned length, unless `now` is already past that.
     if (t !== undefined && !placed.has(r.node))
       fix(r.node, r.start, Math.max(progress.now, r.start + (t.end - t.start)));
   }
-  const pending = timeline.tasks.filter((t) => !placed.has(t.node));
+  const pending = timeline.tasks.filter((t) => !placed.has(t.node) && !t.node.startsWith("move@"));
   while (pending.length) {
     const ready = pending
       .filter((t) => waitsFor(t.node).every((d) => placed.has(d)))
@@ -2598,20 +2689,22 @@ export function replan(
       }),
     );
     const op = ops.get(t.node);
-    const start = firstFree([...placed.values()], after, dur, shape, op);
+    const start = firstFree([...placed.values()], after, dur, shape, op, move);
     fix(t.node, start, start + dur);
     pending.splice(pending.indexOf(t), 1);
   }
-  const all = [
+  const steps = [
     ...timeline.tasks.flatMap((t) => {
       const p = placed.get(t.node);
       return p === undefined ? [] : [p];
     }),
     ...[...placed.values()].filter((p) => p.addition),
   ];
+  const moves = movesFor(steps, move, windows).filter((m) => m.start >= progress.now);
+  const all = [...steps, ...moves];
   const added = additionsByTask(all);
   const ends = new Map(all.map((p) => [p.path, p.end] as const));
-  const issues = validate(ops, all, forced, stateful, windowsOf(opts.available)).map((issue) => {
+  const issues = validate(ops, all, forced, stateful, windows).map((issue) => {
     const late = /^(.*): ends after serving$/.exec(issue);
     const node = late?.[1];
     const end = node === undefined ? undefined : ends.get(node);
@@ -2622,6 +2715,21 @@ export function replan(
   });
   const tasks = all
     .flatMap((p): Task[] => {
+      if (p.path.startsWith("move@")) {
+        return p.inferred === undefined
+          ? []
+          : [
+              {
+                node: p.path,
+                start: p.start,
+                end: p.end,
+                load: p.load,
+                resources: p.load > 0 ? ["cook"] : [],
+                range: p.inferred.range,
+                inferred: true,
+              },
+            ];
+      }
       const t = planned.get(p.path);
       if (t === undefined) return [];
       // A check stays the same distance from the step's start.
@@ -2653,7 +2761,7 @@ export function replan(
  * start, taking the latest, so a run of one state waits for the preheat that heats it.
  */
 function heatedBy(timeline: Timeline): Map<string, string[]> {
-  const preheats = timeline.tasks.filter((t) => t.inferred);
+  const preheats = timeline.tasks.filter((t) => t.inferred && !t.node.startsWith("move@"));
   const out = new Map<string, string[]>();
   for (const t of timeline.tasks) {
     if (t.inferred) continue;
@@ -2668,23 +2776,57 @@ function heatedBy(timeline: Timeline): Map<string, string[]> {
   return out;
 }
 
-/** The first time at or after `from` where the cook and the equipment have room for the whole task and its additions. */
+/** The first time at or after `from` where the cook and the equipment have room for the whole task and its additions, with a move's gap from an earlier station. */
 function firstFree(
   placed: readonly Placed[],
   from: number,
   dur: number,
-  shape: { readonly load: number; readonly needs: readonly Need[] },
+  shape: { readonly load: number; readonly needs: readonly Need[]; readonly station?: string | undefined },
   op: Op | undefined,
+  move: number,
 ): number {
   let start = from;
   for (;;) {
     const own = { path: "", load: shape.load, needs: shape.needs, heat: [], start, end: start + dur };
     const spans = [own, ...(op ? additionsOf(op, start, start + dur) : [])];
     const blocked = spans.find((s, i) => s.end > s.start && !free(i ? [...placed, own] : placed, s.start, s.end, s));
+    if (blocked) {
+      const over = placed.filter((x) => x.start < blocked.end && x.end > blocked.start);
+      if (over.length) {
+        start += Math.max(...over.map((x) => x.end)) - blocked.start;
+        continue;
+      }
+    }
+    const self = op?.x.path ?? "";
+    const gapSpans = [
+      { load: shape.load, start, end: start + dur, station: shape.station, offset: 0 },
+      ...(op
+        ? additionsOf(op, start, start + dur).map((s) => ({
+            load: s.load,
+            start: s.start,
+            end: s.end,
+            station: s.station,
+            offset: s.start - start,
+          }))
+        : []),
+    ];
+    const gaps =
+      move > 0
+        ? gapSpans.flatMap((span) =>
+            placed.flatMap((x) =>
+              stepOfTask(x) === self || !closeAtStations(x, span, move) ? [] : [{ x, offset: span.offset }],
+            ),
+          )
+        : [];
+    if (gaps.length) {
+      const next = Math.min(...gaps.map(({ x, offset }) => x.end + move - offset));
+      if (next > start) {
+        start = next;
+        continue;
+      }
+    }
     if (!blocked) return start;
-    const over = placed.filter((x) => x.start < blocked.end && x.end > blocked.start);
-    if (!over.length) return start;
-    start += Math.max(...over.map((x) => x.end)) - blocked.start;
+    return start;
   }
 }
 
