@@ -52,3 +52,77 @@ describe("schedule: waffle batter made ahead (#381, #30)", () => {
     expect(tl.issues.filter((i) => /^(leaven|bake|finish): .*but keeps/.test(i))).toEqual([]);
   });
 });
+
+describe("schedule: buttermilk dry mix made ahead (#374, #30)", () => {
+  const buttermilk = buildLibrary([
+    Bundle.parse(parseStrictJson(readFileSync(join(fixtures, "buttermilk.json"), "utf8"))),
+  ]);
+  const exp = expand(buttermilk, "pancakes-light-fluffy");
+  // The pancakes take about 16 minutes without the mix, so a 16 min 12 s window leaves no room to make it then.
+  const plan = (ahead: number) =>
+    schedule(exp, buttermilk, {
+      available: [
+        [-ahead - H, -ahead],
+        [-972, 0],
+      ],
+    });
+
+  it.each([1, 30, 90])("%i day(s) ahead: the mix waits in its airtight container, within its 3 months", (days) => {
+    const tl = plan(days * D);
+    const store = tl.tasks.find((t) => t.node === "mix/store");
+    expect(store?.end).toBeLessThanOrEqual(-days * D);
+    expect(store?.stored).toBe("airtight container");
+    expect(keeps(tl.issues)).toEqual([]);
+  });
+
+  it("100 days ahead is an issue: the mix keeps 3 months", () => {
+    const tl = plan(100 * D);
+    expect(keeps(tl.issues).some((i) => i.startsWith("mix/store: ") && /but keeps 2191 h 30 min/.test(i))).toBe(true);
+  });
+});
+
+describe("schedule: the blind-baked shell chills overnight (#374, #30)", () => {
+  const pie = buildLibrary([Bundle.parse(parseStrictJson(readFileSync(join(fixtures, "pie-dough.json"), "utf8")))]);
+  const exp = expand(pie, "pie-shell-blind-baked");
+
+  it("shaped in the evening, it chills 2 h to overnight across the night and is baked in the morning", () => {
+    const tl = schedule(exp, pie, {
+      available: [
+        [-16 * H, -12 * H],
+        [-150 * 60, 0],
+      ],
+    });
+    const chill = tl.tasks.find((t) => t.node === "chill");
+    expect(tl.tasks.find((t) => t.node === "crimp")?.end).toBeLessThanOrEqual(-12 * H);
+    expect(chill?.start).toBeLessThanOrEqual(-12 * H);
+    expect(chill?.end).toBeGreaterThanOrEqual(-150 * 60);
+    expect(tl.tasks.find((t) => t.node === "line")?.start).toBeGreaterThanOrEqual(-150 * 60);
+    expect(tl.issues.filter((i) => !/intermittent/.test(i))).toEqual([]);
+  });
+});
+
+describe("schedule: whipped cream made within 2 h (#374, #30)", () => {
+  const cream = buildLibrary([
+    Bundle.parse(parseStrictJson(readFileSync(join(fixtures, "whipped-cream.json"), "utf8"))),
+  ]);
+  const exp = expand(cream, "rhubarb-fool");
+  // The last window holds only the assembly, so the cream is whipped at the end of the earlier one.
+  const plan = (ahead: number) =>
+    schedule(exp, cream, {
+      available: [
+        [-ahead - 150 * 60, -ahead],
+        [-396, 0],
+      ],
+    });
+
+  it.each([60, 90])("whipped %i minutes ahead, it waits within its 2 h", (minutes) => {
+    const tl = plan(minutes * 60);
+    expect(tl.tasks.find((t) => t.node === "cream/high")?.end).toBeLessThanOrEqual(-minutes * 60);
+    expect(keeps(tl.issues)).toEqual([]);
+  });
+
+  it("3 hours ahead is an issue: whipped cream keeps 2 h", () => {
+    const tl = plan(3 * H);
+    expect(keeps(tl.issues).some((i) => i.startsWith("cream/high: ") && /but keeps 2 h$/.test(i))).toBe(true);
+  });
+});
