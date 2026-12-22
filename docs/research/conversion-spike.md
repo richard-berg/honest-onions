@@ -1,6 +1,69 @@
 # R3 conversion spike
 
-Working notes for [#49](https://github.com/richard-berg/honest-onions/issues/49). The full write-up is [#55](https://github.com/richard-berg/honest-onions/issues/55).
+The write-up for [#49](https://github.com/richard-berg/honest-onions/issues/49) and [#55](https://github.com/richard-berg/honest-onions/issues/55), as of 2026-12-22. Findings and recommendations are *Proposed*.
+
+## Summary
+
+- A cheap model (DeepSeek V4.1 Flash) in the three stages of ADR-006 turns a recipe's directions into a valid L2 recipe graph for under a cent: all 264 cached conversions are valid after at most 2 repairs per stage.
+- Against r-FG's flow graphs, data edge F1 is 81.5. Splits and repeated mentions are still the weakest kind of edge.
+- The largest gaps for the scheduler are in the time model, not the graph: 26% of steps have no `time`, and none has a hold window.
+- Total spend: **$2.94** of the $50 warning (conversions, reruns, and the Product naming pass).
+
+## Method
+
+- **Pipeline** (`packages/conversion`, prompt version 1): analyze (atomic steps, coreference, Products), build (the graph, validated, with repairs), infer (steps the source leaves out).
+- **Corpus:** 264 of the 300 r-FG recipes, directions only, with no ingredient lines. The other 36 were never converted: the runs hit OpenRouter's credit limit or got empty replies, and weren't retried. No result here counts them.
+- **Scoring:** see [Eval harness](#eval-harness-53).
+
+## Results
+
+| Metric (264 recipes, pooled) | Value |
+| --- | --- |
+| Valid | 264 / 264 |
+| Valid on the first try | 209 / 264 (79.2%) |
+| Model calls per recipe | 3.2 |
+| Cost per recipe (USD), r-100 / r-200 | 0.0097 / 0.0079 |
+| Gold steps / ingredients matched | 99.6% / 93.3% |
+| Data edge precision / recall / F1 | 81.7% / 81.4% / 81.5 |
+| Order (partial) precision / recall | 78.3% / 95.4% |
+| Plausible step times | 73.8% |
+
+The published baselines (edge F1 71.1 with gold entities, 43.3 end to end; Yamakata 2020) aren't like for like: they score word-level r-FG edges over all labels. There is **no ingredient-parser baseline**, and quantity, unit, and Product accuracy are unmeasured: the corpus has no ingredient lines, and ingredient-parser is Python. [#162](https://github.com/richard-berg/honest-onions/issues/162) measures them on the hand-converted gold set.
+
+## Failure taxonomy
+
+Counts are over the 264 conversions. Edge errors are counted by label, not read one by one. Examples are paraphrased.
+
+| Failure | Count | Example | Stage that should fix it |
+| --- | --- | --- | --- |
+| Missed direct edge | 743 of 4264 (17%) | A step doesn't take a food its source step names | build |
+| Missed identity edge (same food again) | 166 of 711 (23%) | "The mixture" isn't tied to the step that made it | analyze, plus review UI highlighting |
+| Missed part-of edge (splits) | 77 of 315 (24%) | "The rest of the flour" isn't tied to the flour | analyze |
+| Data edge that gold lacks | 946 of 5156 (18%) | Counted as an extra edge; causes not examined | build |
+| Ingredient not matched | 171 of 2541 (7%) | A food named only in passing has no input node | analyze |
+| Step with no `time` | 815 of 3195 steps, in 89 recipes (16 have none at all) | "Add", "stir", "mix", and "place" steps mostly; also 34 preheats | build: the validator should require it |
+| Wait step with no hold window | 162 of 162, in 115 recipes | "Chill" with no longest safe wait | build: the prompt never mentions `hold` |
+| Heat step with no `settings` | 408 of 669 | A simmer with no heat level | build |
+| Drain or strain with no output ports | 71 of 78 | The cooking water disappears instead of being kept or discarded | build |
+| `params` left out (repaired) | 40 recipes, 38 for that alone | The whole `params` object is missing | pipeline: stamp it, with no model call |
+| Other schema or graph errors (repaired) | the rest of the 55 repaired recipes | An unknown node or span id, a cycle, a food taken whole twice | the repair loop already does |
+
+- **Implicit steps.** Stage 3 and stage 2 marked 198 nodes `inferred`, in 143 recipes: mostly transfers (26), cleaning (18), taking something out of the oven (17), and draining (14). Only one oven recipe ended without a preheat. No gold says whether the inferred steps are right.
+- **Multi-output steps** are the split-port row above: the graph has ports, but drains rarely use them.
+- **Missing equipment** is rare: 2 recipes have none, and 7 of 669 heat steps name none.
+- **`after` edges** can't be compared: gold has 8 and the conversions have 232, none shared. Conversions use them for preheats and cleaning.
+
+## Recommendations (*Proposed*)
+
+**Prompt stages.** Keep the three. Before the model eval ([#162](https://github.com/richard-berg/honest-onions/issues/162)), make prompt version 2:
+
+1. The pipeline sets `params` itself. That alone would take first-try validity from 79% to about 94%.
+2. The validator requires `time` on every op, so the repair loop fills it.
+3. The build prompt asks for hold windows on wait steps, settings on heat steps, and ports on drains.
+
+Whether stage 3 earns its call is open: compare with and without it on the gold set.
+
+**Python ([#56](https://github.com/richard-berg/honest-onions/issues/56)): no sidecar for M0.** JSON-LD and Paprika extraction are already TypeScript (`packages/converters`), and the model reads ingredient lines in stage 1. Revisit with a TS port of the needed parts if #162 shows quantity or unit errors that a parser would catch. This rests on no measurement of ingredient lines yet.
 
 ## Gold graphs from r-FG (*Proposed*, #51)
 
