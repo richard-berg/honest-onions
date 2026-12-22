@@ -1,6 +1,6 @@
 # App store additional permission (AGPL-3.0 §7)
 
-**Status: Proposed draft, not in force** ([#78](https://github.com/richard-berg/honest-onions/issues/78)). It grants nothing until the operator adopts it. No lawyer has reviewed it.
+**Status: Adopted by the operator 2026-12-22** ([#78](https://github.com/richard-berg/honest-onions/issues/78)). The text in force is [`LICENSE.app-store`](../../LICENSE.app-store). No lawyer has reviewed it.
 
 Some app stores make their users accept terms (usage rules, device limits, a bar on redistributing the download) that AGPL-3.0 §10 counts as "further restrictions", and a store-signed app may not be replaceable with a modified build on a locked device. This permission lets the app be distributed that way anyway, while the source stays fully under the AGPL. It is why roadmap D2 and [ADR-008](../technical-design.md#adr-008-licensing-mechanics-settled-2026-10-11-roadmap-d2-d5) require it before app-store distribution and before outside contributions.
 
@@ -20,23 +20,19 @@ Some app stores make their users accept terms (usage rules, device limits, a bar
 >
 > This permission does not change any obligation under section 13 (remote network interaction), and it does not apply to any part of the work whose copyright holders have not granted it. As section 7 of the License allows, you may remove this additional permission from your copy, or from any part of it.
 
-## Where it goes
+## Where it lives
 
-`LICENSE` stays the unmodified AGPL text. On adoption:
-
-1. Add the text above, without the quote marks, as `LICENSE.app-store` at the repository root.
-2. Add one line under "License" in `README.md`, linking that file: "The app (`apps/`) and the other AGPL-3.0 packages carry an additional permission for app store distribution under AGPL §7."
-3. Record the adoption in ADR-008.
+`LICENSE` stays the unmodified AGPL text. The text above is in `LICENSE.app-store` at the repository root, `README.md` links it under "License", and ADR-008 records the adoption.
 
 The MIT, MPL-2.0, CC0, and CC BY parts need no such permission.
 
 ## What it depends on
 
 - **Who can grant it.** Only copyright holders. Contributions under the [CLA](cla.md) (§2) let the owner license them with this permission, so the CLA must be in force before the first outside contribution ([#77](https://github.com/richard-berg/honest-onions/issues/77)).
-- **Borrowed AGPL or GPL code.** The permission can't cover someone else's code unless they grant it too (ADR-016). Today the only borrowed AGPL code is from the operator's own Tactus repository (`packages/db/THIRD_PARTY.md`), so it is covered if the operator holds all of its copyright. A later port from another AGPL app (ADR-016 lists Mealie and Tandoor importers) would have to stay out of the store builds, or be permitted by its authors.
+- **Borrowed AGPL or GPL code.** The permission can't cover someone else's code unless they grant it too (ADR-016). Today the only borrowed AGPL code is from the operator's own Tactus repository (`packages/db/THIRD_PARTY.md`), and the operator confirmed on 2026-12-22 that they hold all of its copyright, so it is covered. A later port from another AGPL app (ADR-016 lists Mealie and Tandoor importers) would have to stay out of the store builds, or be permitted by its authors.
 
-## Choices for the operator
+## Choices made at adoption
 
-1. **Condition 1's three years.** It mirrors §6(b)'s written-offer period. Recommended: keep.
-2. **Forks may use it too.** It is granted to "you", so anyone can publish a fork to a store under the same conditions; a fork may also remove it. Trademarks, not copyright, stop a fork from using the name. Recommended: keep.
-3. **Any app store.** The text doesn't name Apple or Google. Recommended: keep it general.
+1. **Condition 1's three years.** It mirrors §6(b)'s written-offer period. Kept.
+2. **Forks may use it too.** It is granted to "you", so anyone can publish a fork to a store under the same conditions; a fork may also remove it. Trademarks, not copyright, stop a fork from using the name. Kept.
+3. **Any app store.** The text doesn't name Apple or Google. Kept general.

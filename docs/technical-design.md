@@ -191,7 +191,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 - **Commons data:** CC0 (recipes and reference data). The Technique lexicon is CC BY 4.0.
 - **Data contributor terms:** a CC0 dedication on publish, plus a **relicense clause** that lets the operator relicense contributions under any other free and open license (the OSM contributor-terms model).
 - **Contributor terms (D2):**
-  1. an AGPL §7 additional permission for app-store distribution;
+  1. an AGPL §7 additional permission for app-store distribution (adopted 2026-12-22: [`LICENSE.app-store`](../LICENSE.app-store), [rationale](legal/app-store-permission.md));
   2. a **CLA**: a lightweight, Apache-style individual agreement through CLA-assistant, which keeps relicensing or sale possible.
 - Tactus should adopt the same.
 - **License for each public surface** (D5; see ADR-013):

@@ -34,7 +34,9 @@ Not accepting code contributions yet. When we do, contributors will sign a CLA.
 
 ## License
 
-[AGPL-3.0](LICENSE) for the app and servers. Planned licenses for the other parts:
+[AGPL-3.0](LICENSE) for the app and servers. The app (`apps/`) and the other AGPL-3.0 packages carry an [additional permission for app store distribution](LICENSE.app-store) under AGPL §7.
+
+Planned licenses for the other parts:
 - recipe format spec, schema, and converters: MIT;
 - engines: MPL-2.0;
 - public recipe data and reference data (Products, conversion facts, equipment types): CC0;
