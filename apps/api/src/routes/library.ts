@@ -9,7 +9,7 @@ import {
   expand,
   extractSubRecipe,
   graphIssues,
-  inlineSubRecipe,
+  inlineWithLineage,
   nodeOfRef,
   productName,
   type Expansion,
@@ -782,7 +782,7 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
     if (head === undefined) return problem(c, "not-found");
 
     const childId = await freeNameOf(db, householdId, productId);
-    let made: { parent: Implementation; child: Implementation } | undefined;
+    let made: { parent: Implementation; child: Implementation; lineage: Version["lineage"] } | undefined;
     try {
       made = extractSubRecipe(head.implementation, nodes, productId, childId);
     } catch {
@@ -807,6 +807,7 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
       implementation: made.parent,
       parents: [expected],
       lock: { ...parentLock, [useNode.id]: childVersionId },
+      lineage: made.lineage,
     };
     const parentId = versionId(parentVersion);
 
@@ -854,9 +855,9 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
     if (loaded === undefined) return problem(c, "not-found");
     const head = loaded.version;
 
-    let inlined: Implementation | undefined;
+    let inlined: { implementation: Implementation; lineage: Version["lineage"] } | undefined;
     try {
-      inlined = inlineSubRecipe(head.implementation, node, loaded.library);
+      inlined = inlineWithLineage(head.implementation, node, loaded.library);
     } catch {
       return problem(c, "validation-failed", { errors: [{ pointer: "/body/node", code: "custom" }] });
     }
@@ -877,7 +878,13 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
       lock[parentIds.has(named) ? `${node}_${named}${suffix}` : key] = id;
     }
 
-    const version: Version = { format: head.format, implementation: inlined, parents: [expected], lock };
+    const version: Version = {
+      format: head.format,
+      implementation: inlined.implementation,
+      parents: [expected],
+      lock,
+      lineage: inlined.lineage,
+    };
     const id = versionId(version);
     if (!(await putVersion(db, householdId, id, version)).ok) return problem(c, "internal-error");
     const moved = await moveRef(db, householdId, { name: ref.name, expected, target: id });
