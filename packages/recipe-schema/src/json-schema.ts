@@ -1,8 +1,8 @@
 import * as z from "zod";
 import { Bundle } from "./schema.ts";
 
-/** Where the published JSON Schema for format 0 lives (ADR-013). */
-export const JSON_SCHEMA_ID = "https://honestonions.org/schema/recipe-graph-0.schema.json";
+/** Where the published JSON Schema for format 1 lives (ADR-013). */
+export const JSON_SCHEMA_ID = "https://honestonions.org/schema/recipe-graph-1.schema.json";
 
 /** The rules the Zod schema checks that the JSON Schema can't express, in the order the `$comment` lists them. */
 export const UNEXPRESSED_RULES: readonly string[] = [
@@ -18,7 +18,7 @@ export function bundleJsonSchema(): Record<string, unknown> {
   return {
     $schema,
     $id: JSON_SCHEMA_ID,
-    title: "Honest Onions recipe-graph bundle, format 0",
+    title: "Honest Onions recipe-graph bundle, format 1",
     $comment: `Generated from packages/recipe-schema/src/schema.ts by \`pnpm schema\`; don't edit by hand. Checked by Zod but not here: ${UNEXPRESSED_RULES.join(" ")}`,
     ...rest,
   };

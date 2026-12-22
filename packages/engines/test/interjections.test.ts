@@ -44,7 +44,7 @@ const soup = (interject: unknown, attention = "passive", chop = "5 min") =>
   });
 
 const run = (interject: unknown, attention?: string) => {
-  const l = buildLibrary([{ format: "recipe-graph/0-draft", implementations: [soup(interject, attention)] }]);
+  const l = buildLibrary([{ format: "recipe-graph/1.0", implementations: [soup(interject, attention)] }]);
   const exp = expand(l, "soup");
   return { l, exp, tl: schedule(exp, l) };
 };

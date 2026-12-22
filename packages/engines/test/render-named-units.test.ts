@@ -116,7 +116,7 @@ describe("synthetic names", () => {
   const l = buildLibrary([
     ...bundles,
     {
-      format: "recipe-graph/0-draft",
+      format: "recipe-graph/1.0",
       products: [product("t-garlic-clove", "garlic clove"), product("t-egg-white", "egg white")],
       implementations: [
         recipe("t-ends", "t-garlic-clove", "3 {clove}"),

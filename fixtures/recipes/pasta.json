@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/0.1",
+  "format": "recipe-graph/1.0",
   "fixture": {
     "id": "pasta",
     "status": "draft-2: R4c F1; rebuilt from the source after the operator review (#2)",

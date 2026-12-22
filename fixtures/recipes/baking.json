@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/0.1",
+  "format": "recipe-graph/1.0",
   "fixture": {
     "id": "baking",
     "status": "draft-2: R4c F3; checked against the source and operator-reviewed (#5)",

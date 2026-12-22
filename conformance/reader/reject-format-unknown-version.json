@@ -2,7 +2,7 @@
   "description": "A version the Reader doesn't know is refused.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/1.0",
+    "format": "recipe-graph/1.1",
     "products": [
       {
         "id": "water",

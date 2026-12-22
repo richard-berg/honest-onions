@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/0-draft",
+  "format": "recipe-graph/1.0",
   "provenance": {
     "status": "original",
     "note": "Authored defaults (2026-12-21, #65, #66, #123): the verbs are the ones the fixtures name, the ones the R3 conversion runs emit (#54), and common kitchen verbs; attention, duration models, polling, equipment, and conditions are estimates, not measurements. Ids are slugs until opaque ids (#59)."

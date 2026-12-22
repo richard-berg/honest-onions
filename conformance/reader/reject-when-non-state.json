@@ -2,7 +2,7 @@
   "description": "`when` names a param that isn't a state param.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/0.1",
+    "format": "recipe-graph/1.0",
     "products": [
       {
         "id": "water",

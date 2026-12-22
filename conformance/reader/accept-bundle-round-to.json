@@ -1,9 +1,8 @@
 {
-  "description": "`round_to` is new in 0.2.",
-  "reject": "needs-0.2",
+  "description": "A Bundle may use `round_to`.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/0.1",
+    "format": "recipe-graph/1.0",
     "products": [
       {
         "id": "water",

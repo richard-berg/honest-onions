@@ -2,7 +2,7 @@
   "description": "An interjection's point is past the end of the step.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/0.1",
+    "format": "recipe-graph/1.0",
     "products": [
       {
         "id": "water",

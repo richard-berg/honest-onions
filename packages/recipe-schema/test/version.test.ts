@@ -17,7 +17,7 @@ const version = (extra: Record<string, unknown> = {}) =>
 describe("Version", () => {
   it("hashes the JCS text of its canonical form", () => {
     const text =
-      `{"format":"recipe-graph/0.1","implementation":{"id":"t","nodes":[],"outputs":{},"params":{},` +
+      `{"format":"recipe-graph/1","implementation":{"id":"t","nodes":[],"outputs":{},"params":{},` +
       `"produces":[{"port":"out","product":"p"}]},"lock":{},"parents":[]}`;
     expect(versionId(version())).toBe(`sha-256:${createHash("sha256").update(text).digest("hex")}`);
   });
@@ -69,5 +69,19 @@ describe("Ref", () => {
     ["a zero counter", { name: "main", target: A, seq: 0 }],
   ])("rejects %s", (_name, ref) => {
     expect(Ref.safeParse(ref).success).toBe(false);
+  });
+});
+
+describe("format versions (spec §2, §20)", () => {
+  it.each(["recipe-graph/0.1", "recipe-graph/0.2", "recipe-graph/0-draft", "recipe-graph/1.1", "recipe-graph/2.0"])(
+    "rejects a document that declares %s",
+    (format) => {
+      expect(() => version({ format })).toThrow("unknown format version");
+    },
+  );
+
+  it("hashes only the major version, so a minor version keeps a document's ids", () => {
+    const v = version();
+    expect(implementationId("recipe-graph/1.7", v.implementation)).toBe(implementationId(FORMAT, v.implementation));
   });
 });

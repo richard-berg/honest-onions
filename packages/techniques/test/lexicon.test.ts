@@ -90,7 +90,7 @@ describe("parseLexicon", () => {
     duration_model: "constant",
   };
   const file = (...techniques: object[]) => ({
-    format: "recipe-graph/0-draft",
+    format: "recipe-graph/1.0",
     provenance: { status: "original", note: "test" },
     techniques,
   });

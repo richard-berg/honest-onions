@@ -2,7 +2,7 @@
   "description": "A cycle through data edges, `after`, and start-when edges.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/0.1",
+    "format": "recipe-graph/1.0",
     "products": [
       {
         "id": "water",

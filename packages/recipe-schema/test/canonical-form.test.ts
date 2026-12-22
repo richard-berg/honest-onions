@@ -220,9 +220,10 @@ describe("implementationId", () => {
   it("hashes the canonical form inside an envelope with the format", () => {
     const impl = parse(shuffle(full(), [2, 1]));
     expect(implementationId(FORMAT, impl)).toBe(
-      contentId({ format: "recipe-graph/0.1", implementation: canonicalForm(impl) }),
+      contentId({ format: "recipe-graph/1", implementation: canonicalForm(impl) }),
     );
-    expect(implementationId("recipe-graph/1", impl)).not.toBe(implementationId(FORMAT, impl));
+    expect(implementationId("recipe-graph/1.1", impl)).toBe(implementationId(FORMAT, impl));
+    expect(implementationId("recipe-graph/2.0", impl)).not.toBe(implementationId(FORMAT, impl));
   });
 });
 

@@ -11,6 +11,7 @@ import {
   canonicalProduct,
   canonicalVersion,
   contentId,
+  formatMajor,
   parseStrictJson,
 } from "../src/index.ts";
 
@@ -47,11 +48,13 @@ function canonicalText(kind: z.infer<typeof base.kind>, input: string): string {
     case "value":
       return canonicalJson(value);
     case "implementation":
-      return canonicalJson({ format: FORMAT, implementation: canonicalForm(Implementation.parse(value)) });
+      return canonicalJson({ format: formatMajor(FORMAT), implementation: canonicalForm(Implementation.parse(value)) });
     case "product":
       return canonicalJson(canonicalProduct(Product.parse(value)));
-    case "version":
-      return canonicalJson(canonicalVersion(Version.parse(value)));
+    case "version": {
+      const version = canonicalVersion(Version.parse(value));
+      return canonicalJson({ ...version, format: formatMajor(version.format) });
+    }
   }
 }
 

@@ -2,9 +2,9 @@
   "@context": {
     "@version": 1.1,
     "@protected": true,
-    "@vocab": "https://honestonions.org/ns/recipe-graph/0#",
+    "@vocab": "https://honestonions.org/ns/recipe-graph/1#",
 
-    "hon": "https://honestonions.org/ns/recipe-graph/0#",
+    "hon": "https://honestonions.org/ns/recipe-graph/1#",
     "schema": "https://schema.org/",
     "prov": "http://www.w3.org/ns/prov#",
     "qudt": "http://qudt.org/schema/qudt/",

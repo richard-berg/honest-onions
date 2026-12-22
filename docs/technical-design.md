@@ -49,8 +49,8 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
     - reject duplicate keys before parsing;
     - sort set-like arrays (`tags`, `after`, `uses`, `control`, `storage`, `conversions`, `is_a`, `aliases`, `allergens`, `purchase_units`, a choice option's `inputs`, `provenance.spans` and `authored`, and the value lists in a `state` or `when` requirement) by each element's canonical JSON, compared by UTF-16 code units; a duplicate element is an error. Arrays whose order an engine reads stay as authored: `nodes`, `in`, `produces`, a Product's `state` `values`, `raw_ingredients`, and `notes`. Arrays inside loose records stay as authored;
     - omit defaults: `false` for `optional`, `utility`, `open`, `as_needed`, and `progressive`; `scaling: "linear"`; empty optional arrays and records; an empty `provenance`. An `in` item with only `from` is written as the string where a string form allows it, and an `attention` with only `class` as the class;
-    - an Implementation is hashed inside an envelope, `{ "format": …, "implementation": … }`, so the format version is part of its id;
-    - a Version's id (*Proposed*, #18) is the hash of its canonical form: its Implementation canonical, an empty `meta` omitted, and `parents` in authored order;
+    - an Implementation is hashed inside an envelope, `{ "format": …, "implementation": … }`, so the format's major version is part of its id (`recipe-graph/1`);
+    - a Version's id (*Proposed*, #18) is the hash of its canonical form, with `format` cut to its major version: its Implementation canonical, an empty `meta` omitted, and `parents` in authored order;
     - publish golden vectors (document → canonical bytes → digest) in the conformance suite (`conformance/canonical/`);
     - library: `canonicalize` (Apache-2.0; keep its NOTICE).
   - **Pretty-printed JSON** for fixtures and the GitHub mirror.

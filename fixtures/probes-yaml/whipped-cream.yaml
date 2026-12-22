@@ -39,7 +39,7 @@
 # Status (2026-10-31, #8): Q6-Q10 are settled by use in fixtures/recipes (see domain-model.md › Open
 # questions); Q11 is deferred to #120.
 
-format: recipe-graph/0-draft
+format: recipe-graph/1.0
 fixture: whipped-cream
 
 sources:

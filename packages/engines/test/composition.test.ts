@@ -41,8 +41,8 @@ describe("fixtures", () => {
   });
 
   it("hash identically to the independent Python canonicalizer (cross-implementation check)", () => {
-    expect(implementationId("recipe-graph/0-draft", lib.implementations.get("chocolate-pots-de-creme")!)).toBe(
-      "sha-256:dd2d86d42c24057bfd322f6c8ba8980d355ef88c81fe2541ea623eaea61634cb",
+    expect(implementationId("recipe-graph/1.0", lib.implementations.get("chocolate-pots-de-creme")!)).toBe(
+      "sha-256:6dbb06b7a920bf298a10ce41d88789b0099703331d608c815385223a874d640d",
     );
   });
 });
@@ -89,7 +89,7 @@ describe("pasta: data edges, no-wait storage, and interjections", () => {
       ],
       outputs: { out: { from: "plate" } },
     };
-    const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [sync] }]);
+    const l = buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [sync] }]);
     const exp = expand(l, "sync");
     expect(exp.issues).toEqual([]);
     expect(exp.nodes.find((n) => n.path === "chicken")?.control).toEqual([{ type: "finish-together", with: "rice" }]);
@@ -436,7 +436,7 @@ describe("whipped-cream composition", () => {
     const l = buildLibrary([
       ...bundles,
       {
-        format: "recipe-graph/0-draft",
+        format: "recipe-graph/1.0",
         products: [{ id: "terrine-x", name: "terrine" }],
         implementations: [terrine, plate("small", "1/4 {terrine}"), plate("big", "5/2 {terrine}")],
       },
@@ -519,7 +519,7 @@ describe("buttermilk composition", () => {
     const issuesFor = (select: Pin) =>
       buildLibrary([
         ...bundles,
-        { format: "recipe-graph/0-draft", implementations: [{ ...repin(select), id: "pots-repinned" }] },
+        { format: "recipe-graph/1.0", implementations: [{ ...repin(select), id: "pots-repinned" }] },
       ]).issues;
     expect(issuesFor({ implementation: "any" })).toEqual(["pots-repinned/cream: unknown implementation any"]);
     expect(issuesFor({ implementation: "buttermilk-from-powder" })).toEqual([
@@ -532,7 +532,7 @@ describe("buttermilk composition", () => {
   });
 
   it("a version lock must match the pinned recipe's content hash", () => {
-    const mixer = implementationId("recipe-graph/0.1", lib.implementations.get("whipped-cream-electric-mixer")!);
+    const mixer = implementationId("recipe-graph/1.0", lib.implementations.get("whipped-cream-electric-mixer")!);
     const pots = lib.implementations.get("chocolate-pots-de-creme")!;
     const lock = (version: string) => ({
       ...pots,
@@ -542,7 +542,7 @@ describe("buttermilk composition", () => {
       ),
     });
     const issuesFor = (version: string) =>
-      buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [lock(version)] }]).issues;
+      buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [lock(version)] }]).issues;
     expect(issuesFor(mixer)).toEqual([]);
     const stale = "sha-256:" + "0".repeat(64);
     expect(issuesFor(stale)).toEqual([
@@ -675,7 +675,7 @@ describe("pie-dough composition", () => {
       id: "pots-optional",
       nodes: pots.nodes.map((n) => (n.kind === "use" ? { ...n, optional: true } : n)),
     };
-    const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [optionalCream] }]);
+    const l = buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [optionalCream] }]);
     const exp = expand(l, "pots-optional");
     expect(exp.selections).toEqual([]);
     expect(shoppingList(exp).optional.map((o) => o.product)).toContain("whipped-cream");
@@ -716,7 +716,7 @@ describe("pie-dough composition", () => {
       id: "gooey-loose",
       nodes: gooey.nodes.map((n) => (n.kind === "use" ? { ...n, hold: { max: "3 d" } } : n)),
     };
-    const issues = buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [loose] }]).issues;
+    const issues = buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [loose] }]).issues;
     expect(issues).toEqual(["gooey-loose/dough: hold 3 d loosens pie-dough's 2 d"]);
   });
 });
@@ -726,7 +726,7 @@ describe("stock composition", () => {
     displayQuantity(exp.nodes.find((n) => n.path === path)!.qty!);
   const decided = (exp: ReturnType<typeof expand>, path: string) => exp.decisions.find((d) => d.path === path);
   const withImpls = (...implementations: Implementation[]) =>
-    buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations }]);
+    buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations }]);
 
   it("a choice option can be a pinned use: the demi-glace makes 1300 g of brown beef stock by default", () => {
     const exp = expand(lib, "demi-glace-beef");
@@ -1021,7 +1021,7 @@ describe("stock composition", () => {
     const l = buildLibrary([
       ...bundles,
       {
-        format: "recipe-graph/0-draft",
+        format: "recipe-graph/1.0",
         products: [{ id: "peanut-butter-crunchy", name: "crunchy peanut butter", is_a: ["peanut-butter"] }],
         implementations: [crunchy],
       },
@@ -1039,7 +1039,7 @@ describe("menu composition", () => {
   const node = (exp: ReturnType<typeof expand>, path: string) => exp.nodes.find((n) => n.path === path);
   const sel = (exp: ReturnType<typeof expand>, at: string) => exp.selections.find((s) => s.at === at)!;
   const withImpls = (...implementations: Implementation[]) =>
-    buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations }]);
+    buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations }]);
 
   it("a meal is an Implementation with one output per dish; only the dessert has an assembly step", () => {
     const exp = expand(lib, MENU);
@@ -1238,7 +1238,7 @@ describe("menu composition", () => {
     };
     const l = buildLibrary([
       ...bundles,
-      { format: "recipe-graph/0-draft", products: [{ id: "stew", name: "stew" }], implementations: [stew] },
+      { format: "recipe-graph/1.0", products: [{ id: "stew", name: "stew" }], implementations: [stew] },
     ]);
     expect(l.issues).toEqual(["product stew: counted in {serving} but has no serving fact"]);
   });
@@ -1350,7 +1350,7 @@ describe("menu composition", () => {
     const l = buildLibrary([
       ...bundles,
       {
-        format: "recipe-graph/0-draft",
+        format: "recipe-graph/1.0",
         products: ["px", "py", "pr"].map((id) => ({ id, name: id })),
         implementations: [leaf("y-make", "py"), x, root],
       },
@@ -1510,7 +1510,7 @@ describe("complex composition (#10): depth, fan-in, and partly used sub-recipes"
         ? { ...n, in: [...n.in!.filter((i) => i !== "duck.crumble"), "duck.skin"] }
         : n,
     );
-    const l = buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [bad] }]);
+    const l = buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [bad] }]);
     expect(expand(l, "duck-bad-port").issues).toEqual(["duck.skin: the sub-recipe has no output skin"]);
   });
 

@@ -41,7 +41,7 @@
 | **Cooklang** + cooklang-rs extensions ✅ | Plain-text authoring markup | [EBNF + tests](https://github.com/cooklang/spec), active | MIT parsers, CLI, apps | MIT | 11 |
 | **schema.org/Recipe** v30.1 ✅ | Web markup for SEO and interchange | RDFS / JSON-LD | Ubiquitous | CC BY-SA 3.0 | 7 |
 | **RecipeMD** v2.4.0 ✅ | Markdown recipes | Spec + JSON Schema | Python reference | LGPL-3.0 | 3 |
-| **Honest Onions `recipe-graph/0.1`** ✅ (self-scored 2026-12-21) | Versioned, composable, typed recipe DAGs | [Normative spec](../spec/recipe-graph-0.md) + JSON Schema + [conformance suite](../../conformance/README.md) | TypeScript schema and engines | MIT schema, MPL-2.0 engines | 33 |
+| **Honest Onions `recipe-graph/0.1`** ✅ (self-scored 2026-12-21) | Versioned, composable, typed recipe DAGs | [Normative spec](../spec/recipe-graph-1.md) + JSON Schema + [conformance suite](../../conformance/README.md) | TypeScript schema and engines | MIT schema, MPL-2.0 engines | 33 |
 | **UQAC action graphs** (2026) ⚠️ | Gesture-transition graphs for activity recognition | ⚠️ | ⚠️ | Paper CC BY-NC | 1 |
 
 **Per-feature scores** (2 explicit, 1 implicit, 0 missing).

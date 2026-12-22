@@ -11,7 +11,7 @@ const bundles = readdirSync(dir)
   .filter((f) => f.endsWith(".json"))
   .map((f) => Bundle.parse(parseStrictJson(readFileSync(join(dir, f), "utf8"))));
 const withRecipes = (...implementations: Implementation[]) =>
-  buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations }]);
+  buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations }]);
 
 describe("refactor lineage", () => {
   const original = buildLibrary(bundles).implementations.get("beets-pickled-quick")!;

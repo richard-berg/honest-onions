@@ -52,7 +52,7 @@ const twoPots = Implementation.parse({
   nodes: [boil("first", "a", []), boil("second", "b", ["first"]), boil("finish", "a", ["first", "second"])],
   outputs: { out: { from: "finish" } },
 });
-const boilLib = buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [twoPots] }]);
+const boilLib = buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [twoPots] }]);
 const boiling = expand(boilLib, "two-pots");
 
 // The granola heats three oils, each in a pot until it is fried in, in two recipe slots.

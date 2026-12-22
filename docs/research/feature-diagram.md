@@ -1,6 +1,6 @@
 # Feature diagram of recipe-graph 0.1, and ideas from CWL and PDDL (2026-12-21)
 
-The FODA pass that R4a left undone ([#12](https://github.com/richard-berg/honest-onions/issues/12)): what the format as ratified can express, which parts are required, and where we lack or over-model something. The source is the [0.1 spec](../spec/recipe-graph-0.md); the usage counts are from the fixtures (101 Implementations, 829 ops) and the engines on 2026-12-21.
+The FODA pass that R4a left undone ([#12](https://github.com/richard-berg/honest-onions/issues/12)): what the format as ratified can express, which parts are required, and where we lack or over-model something. The source is the [0.1 spec](../spec/recipe-graph-1.md); the usage counts are from the fixtures (101 Implementations, 829 ops) and the engines on 2026-12-21.
 
 **Notation.** An arrow points from a feature to a part of it:
 

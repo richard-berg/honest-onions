@@ -2,7 +2,7 @@
   "description": "An L0 recipe has non-blank `raw_ingredients`.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/0.1",
+    "format": "recipe-graph/1.0",
     "products": [
       {
         "id": "water",

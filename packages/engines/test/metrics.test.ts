@@ -22,7 +22,7 @@ function expandInline(nodes: unknown[]) {
     nodes,
     outputs: { out: { from: "last" } },
   });
-  return expand(buildLibrary([...bundles, { format: "recipe-graph/0-draft", implementations: [impl] }]), "t");
+  return expand(buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [impl] }]), "t");
 }
 const op = (id: string, inputs: unknown[], minutes?: number) => ({
   id,

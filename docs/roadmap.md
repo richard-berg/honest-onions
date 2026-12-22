@@ -98,6 +98,10 @@ The Project is a copy of the Tactus project layout.
   - Cheap builders take any task or bug a brief can pin down with tests, app code included (ADR-017's scope, widened). Pair is kept for copying from another repo, cloud and credentials, designs, docs, decisions, evals, research, fixtures, the harness, and the foundations later app issues copy (#145, #150).
   - The driver runs on Sonnet (`DRIVE_MODEL`). `scripts/drive.sh` runs `review-build` on Opus (`DRIVE_REVIEW_MODEL`) in its own session between iterations: when 10 builds by Pi or the driver have landed since the last review, and for any build that failed twice (label `needs-review`). The driver's own builds and briefs are reviewed too.
 - **Backlog moved to GitHub [2026-10-23]:** the R/H task lists in this file became issues in the Project. Concrete todos no longer live in the docs.
+- **D9 [settled 2026-12-22] `recipe-graph/1.0` and semantic versioning (#366, #404):**
+  - the format is versioned by semantic versioning, starting at 1.0, and content ids hash only the major version;
+  - 1.0 replaced the `0.x` drafts, breaking every earlier recipe and Version id once, before anyone depended on them;
+  - the deployed app's stored data (all raw L0 imports) is wiped, not migrated.
 
 ## Working mode
 - A few hours per week of operator time; agents do most of the work.
