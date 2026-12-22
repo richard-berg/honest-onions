@@ -149,6 +149,18 @@ export function stationOf(slots: readonly (readonly string[])[], data: StationDa
   return undefined;
 }
 
+/** The station of the slot types of the equipment a step uses, in order. */
+function stationFor(x: XNode, lib: Library, data: StationData): string | undefined {
+  if (x.node.kind !== "op") return undefined;
+  const impl = lib.implementations.get(x.impl);
+  if (!impl) return undefined;
+  const slots = (x.node.uses ?? []).flatMap((slot) => {
+    const spec = impl.equipment?.[slot];
+    return spec === undefined ? [] : [slotTypes(spec)];
+  });
+  return stationOf(slots, data);
+}
+
 /** @experimental */
 export interface Task {
   /** Expanded node path. */
@@ -343,6 +355,10 @@ interface Op {
   stored?: true;
   /** Added by the scheduler, not a step of the recipe: a cleaning (#348). */
   readonly cleaning?: true;
+  /** The station the step works at, when stations are given. */
+  readonly station?: string | undefined;
+  /** The step's technique keeps the cook at its station (#396). */
+  readonly tethered?: true | undefined;
 }
 
 interface Placed {
@@ -357,6 +373,10 @@ interface Placed {
   readonly hold?: true;
   /** An addition to another task: a slice of the cook inside it. */
   readonly addition?: { readonly to: string; readonly from: string; readonly at: number; readonly cost: number };
+  /** The station the step works at, when stations are given. */
+  readonly station?: string | undefined;
+  /** The step's technique keeps the cook at its station (#396). */
+  readonly tethered?: true | undefined;
 }
 
 /** Whether an expanded edge interjects. */
@@ -407,6 +427,8 @@ function additionsOf(op: Op, start: number, end: number): Placed[] {
         needs: [],
         heat: [],
         addition: { to: op.x.path, from, at, cost },
+        station: op.station,
+        tethered: op.tethered,
       };
     });
 }
@@ -923,6 +945,8 @@ function buildOps(
     const { needs, heat } = opts.equipment
       ? needsOf(x, lib, opts.equipment, pools, stateful, issues)
       : { needs: [], heat: [] };
+    const station = opts.stations ? stationFor(x, lib, opts.stations) : undefined;
+    const tethered = opts.stations?.tetheredTechniques.includes(x.node.technique) ? (true as const) : undefined;
     let r = t?.duration === undefined ? undefined : remainingDuration(x, t.duration, byPath, issues);
     // A preheat with no time takes its equipment type's.
     const lane = heat.find((h) => h.exclusive)?.lane;
@@ -947,6 +971,8 @@ function buildOps(
       preds: [],
       succs: [],
       control: [],
+      station,
+      tethered,
     });
   }
   // Control edges name ops (the graph checks it), wherever in the expansion they land.
@@ -1623,7 +1649,16 @@ function buildGroups(ops: Map<string, Op>, forced: Map<string, number>, pools: P
       const placed = [...local.values()];
       const at = (c: number): Placed | undefined => {
         const needs = bindNeeds(placed, c, c + op.dur, op.needs, pools);
-        const own = needs && { path: next, start: c, end: c + op.dur, load: op.load, needs, heat: [] };
+        const own = needs && {
+          path: next,
+          start: c,
+          end: c + op.dur,
+          load: op.load,
+          needs,
+          heat: [],
+          station: op.station,
+          tethered: op.tethered,
+        };
         return own && free(placed, c, c + op.dur, own) ? own : undefined;
       };
       const starts = [upper, ...placed.map((x) => x.start - op.dur)].filter((c) => c <= upper).sort((a, b) => b - a);
@@ -1760,10 +1795,29 @@ function place(
         const ctx = [...all, ...out];
         const avoid = reserve ? awaited(ops, placed, op) : undefined;
         const needs = bindNeeds(ctx, start, end, op.needs, pools, preferred(op, placed), avoid);
-        if (!needs || !free(ctx, start, end, { load: op.load, needs })) return undefined;
+        if (
+          !needs ||
+          !free(ctx, start, end, {
+            path: op.x.path,
+            load: op.load,
+            needs,
+            station: op.station,
+            tethered: op.tethered,
+          })
+        )
+          return undefined;
         const heat = bindHeat(ctx, { path: op.x.path, start, end }, op.heat, stateful);
         if (!heat) return undefined;
-        const own = { path: op.x.path, start, end, load: op.load, needs, heat };
+        const own = {
+          path: op.x.path,
+          start,
+          end,
+          load: op.load,
+          needs,
+          heat,
+          station: op.station,
+          tethered: op.tethered,
+        };
         out.push(own);
         for (const slice of additionsOf(op, start, end)) {
           // The cook has to be there for it, even in a step that could be left.
@@ -1819,6 +1873,8 @@ function place(
         end: first + off + op.dur,
         load: op.load,
         needs: overbooked([], first + off, first + off + op.dur, op.needs, pools),
+        station: op.station,
+        tethered: op.tethered,
         heat: op.heat.map((h) => ({
           lane: h.lane,
           item: 0,
@@ -1918,12 +1974,32 @@ function heads(ops: Map<string, Op>): Map<string, number> {
   return memo;
 }
 
-/** Whether [start, end) fits the cook and every pool the op needs, given what's placed. */
+interface TetherTask {
+  readonly path?: string | undefined;
+  readonly load: number;
+  readonly station?: string | undefined;
+  readonly tethered?: true | undefined;
+  readonly addition?: { readonly to: string } | undefined;
+}
+
+/** The step a task belongs to: an interjection's slice belongs to the step it enters. */
+const stepOfTask = (t: TetherTask): string | undefined => t.addition?.to ?? t.path;
+
+/** Whether two overlapping tasks break a tethered technique's station restriction (#396). */
+function breaksTether(a: TetherTask, b: TetherTask): boolean {
+  const [stepA, stepB] = [stepOfTask(a), stepOfTask(b)];
+  if (stepA !== undefined && stepA === stepB) return false;
+  if (!(a.tethered === true && b.load > 0) && !(b.tethered === true && a.load > 0)) return false;
+  return a.station === undefined || b.station === undefined || a.station !== b.station;
+}
+
+/** Whether [start, end) fits the cook, every pool the op needs, and any tether, given what's placed. */
 function free(
   placed: readonly Placed[],
   start: number,
   end: number,
-  op: { readonly load: number; readonly needs: readonly Need[] },
+  op: TetherTask & { readonly needs: readonly Need[] },
+  checkTether = true,
 ): boolean {
   if (end <= start) return true;
   const over = placed.filter((x) => x.start < end && x.end > start && x.end > x.start);
@@ -1931,6 +2007,7 @@ function free(
   const points = [start, ...over.map((x) => x.start).filter((s) => s > start)];
   for (const t of points) {
     const at = over.filter((x) => x.start <= t && x.end > t);
+    if (checkTether && at.some((x) => breaksTether(op, x))) return false;
     if (op.load > 0 && at.reduce((s, x) => s + x.load, 0) + op.load > 100) return false;
     for (const need of op.needs) {
       const used = at.reduce(
@@ -2160,8 +2237,33 @@ function validate(
   // Loads only rise when a task starts, so checking each task against those that started before it covers every instant.
   const order = [...placed].sort((a, b) => a.start - b.start || cmpStr(a.path, b.path));
   order.forEach((p, i) => {
-    if (!free(order.slice(0, i), p.start, p.end, p)) out.push(`${p.path}: over-books the cook or equipment`);
+    if (!free(order.slice(0, i), p.start, p.end, p, false)) out.push(`${p.path}: over-books the cook or equipment`);
   });
+  const tetherSeen = new Set<string>();
+  const running = placed.filter((p) => p.end > p.start).sort((a, b) => a.start - b.start || cmpStr(a.path, b.path));
+  for (let i = 0; i < running.length; i++) {
+    const a = running[i];
+    if (a === undefined) continue;
+    for (let j = i + 1; j < running.length; j++) {
+      const b = running[j];
+      if (b === undefined) continue;
+      if (b.start >= a.end) break;
+      if (!breaksTether(a, b)) continue;
+      const aTethered = a.tethered === true;
+      const tethered = aTethered ? a : b;
+      const other = aTethered ? b : a;
+      const otherPath = other.addition?.to ?? other.path;
+      const tetheredPath = tethered.addition?.to ?? tethered.path;
+      const key = [otherPath, tetheredPath].sort(cmpStr).join("\u0000");
+      if (tetherSeen.has(key)) continue;
+      tetherSeen.add(key);
+      out.push(
+        tethered.station === undefined
+          ? `${otherPath}: needs the cook while ${tetheredPath} keeps them there`
+          : `${otherPath}: needs the cook while ${tetheredPath} keeps them at the ${tethered.station}`,
+      );
+    }
+  }
   out.push(...vesselProblems(ops, placed, at));
   for (const [lane, { items }] of stateful) {
     items.forEach((holds, item) =>
@@ -2394,7 +2496,16 @@ function placedOf(ops: Map<string, Op>, timeline: Timeline, stateful: StatefulLa
       return named.length ? { ...w, lanes: named } : w;
     });
     const needs = overbooked(bound, t.start, t.end, wants, pools);
-    const own = { path: t.node, start: t.start, end: t.end, load: t.load, needs, heat };
+    const own = {
+      path: t.node,
+      start: t.start,
+      end: t.end,
+      load: t.load,
+      needs,
+      heat,
+      station: op?.station,
+      tethered: op?.tethered,
+    };
     bound.push(own);
     return [own, ...(op ? additionsOf(op, t.start, t.end) : [])];
   });
