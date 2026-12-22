@@ -154,7 +154,8 @@ describe("schedule (#32): serve-by rules", () => {
     expect(tl.issues).toEqual(
       expect.arrayContaining(['serve-by: no output "soup"', 'serve-by: "salad" is after the deadline']),
     );
-    expect(task(tl, "salad").end).toBe(0);
+    // Both are then served at T, so the timeline is the one without serveBy.
+    expect(tl.tasks).toEqual(schedule(two.exp, two.lib).tasks);
   });
 });
 
