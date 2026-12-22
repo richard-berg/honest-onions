@@ -133,6 +133,8 @@ export interface ScheduleOptions {
   readonly lexicon?: PollingLexicon;
   /** Stations (#349); read by later station rules, ignored for now. */
   readonly stations?: StationData;
+  /** When each output is served, by output port: integer seconds relative to the deadline T = 0 (negative = before). An output not named is served at T. */
+  readonly serveBy?: Readonly<Record<string, number>>;
 }
 
 /**
@@ -281,6 +283,11 @@ interface Limit {
   readonly imputed: boolean;
 }
 
+/** An output's deadline: its storage limit and its serve-by time in seconds relative to T = 0. */
+interface Deadline extends Limit {
+  readonly at: number;
+}
+
 /** What an op needs of a stateful lane (an oven), as its slots say: the state (if named), whether it sets it, and how many places (racks). */
 interface RawHeat {
   readonly lane: string;
@@ -347,8 +354,8 @@ interface Op {
   readonly preds: Edge[];
   readonly succs: Edge[];
   control: Control[];
-  /** Set when the op makes a root output: that output's storage limit. */
-  deadline?: Limit;
+  /** Set when the op makes a root output: that output's storage limit and serve-by time. */
+  deadline?: Deadline;
   /** The longest a listed condition keeps the output, when that is longer than it keeps as made (#30). */
   ahead?: Limit;
   /** The output may wait that long: its edges and deadline carry `ahead` instead of the as-made limit. */
@@ -609,7 +616,9 @@ function keptAhead(ops: ReadonlyMap<string, Op>, paths: ReadonlySet<string>): Ma
           ...op,
           preds: op.preds.map((e) => relimit(e, limitFor(e.op))),
           succs: op.succs.map((e) => relimit(e, mine)),
-          ...(mine ? { stored: true as const, ...(op.deadline ? { deadline: mine } : {}) } : {}),
+          ...(mine
+            ? { stored: true as const, ...(op.deadline ? { deadline: { ...mine, at: op.deadline.at } } : {}) }
+            : {}),
         },
       ];
     }),
@@ -664,7 +673,7 @@ function imputedKeep(op: Op, ops: Map<string, Op>, placed: readonly Placed[]): n
   const matters = (wait: number, max: number) => wait > 0 && wait >= max / 2;
   const keeps = [
     ...op.succs.filter((s) => s.imputed && matters(waitFor(s), s.max!)).map((s) => s.max!),
-    ...(op.deadline?.imputed && matters(-end, op.deadline.max!) ? [op.deadline.max!] : []),
+    ...(op.deadline?.imputed && matters(op.deadline.at - end, op.deadline.max!) ? [op.deadline.max!] : []),
   ];
   return keeps.length ? Math.min(...keeps) : undefined;
 }
@@ -696,7 +705,7 @@ function storedIn(
   const asMade = storage?.find((s) => !s.condition);
   if (!storage || (asMade && !op.stored)) return undefined;
   const { end, waitFor } = waitsOf(op, ops, placed);
-  const wait = Math.max(0, ...op.succs.map(waitFor), ...(op.deadline ? [-end] : []));
+  const wait = Math.max(0, ...op.succs.map(waitFor), ...(op.deadline ? [op.deadline.at - end] : []));
   if (wait <= (asMade ? limitOfEntry(asMade).max : IMPUTED(undefined))) return undefined;
   const fits = storage
     .flatMap((s) =>
@@ -741,7 +750,7 @@ function storageSteps(
     const entry =
       t.stored === undefined || !op ? undefined : storageFor(op.x, lib)?.find((s) => s.condition === t.stored);
     if (!op || !entry) return [];
-    const ends = [...op.succs.map((s) => at.get(s.op)?.start), ...(op.deadline ? [0] : [])].filter(
+    const ends = [...op.succs.map((s) => at.get(s.op)?.start), ...(op.deadline ? [op.deadline.at] : [])].filter(
       (n): n is number => n !== undefined,
     );
     const consumer = Math.min(...ends);
@@ -1023,9 +1032,22 @@ function buildOps(
     }
   }
   bridgeHeat(ops, raw, stateful, limit);
-  for (const out of new Set(Object.values(exp.outputs))) {
-    for (const p of opPreds(nodeOfRef(out))) ops.get(p)!.deadline = limit(p);
+  for (const port of Object.keys(opts.serveBy ?? {}).sort(cmpStr))
+    if (!Object.prototype.hasOwnProperty.call(exp.outputs, port)) issues.push(`serve-by: no output "${port}"`);
+  const outputTimes = new Map<string, number>();
+  for (const [port, out] of Object.entries(exp.outputs)) {
+    const asked = opts.serveBy?.[port];
+    let at = 0;
+    if (asked !== undefined) {
+      if (asked > 0) issues.push(`serve-by: "${port}" is after the deadline`);
+      else at = asked;
+    }
+    for (const p of opPreds(nodeOfRef(out))) {
+      const previous = outputTimes.get(p);
+      if (previous === undefined || at < previous) outputTimes.set(p, at);
+    }
   }
+  for (const [p, at] of outputTimes) ops.get(p)!.deadline = { ...limit(p), at };
   return { ops, pools, untimed, intermittent };
 }
 
@@ -1761,8 +1783,8 @@ function place(
     let upper = Infinity;
     let lower = -Infinity;
     for (const { op, off } of members) {
-      if (!op.succs.length || op.deadline) upper = Math.min(upper, -off - op.dur);
-      if (op.deadline?.max !== undefined) lower = Math.max(lower, -op.deadline.max - off - op.dur);
+      if (!op.succs.length || op.deadline) upper = Math.min(upper, (op.deadline?.at ?? 0) - off - op.dur);
+      if (op.deadline?.max !== undefined) lower = Math.max(lower, op.deadline.at - op.deadline.max - off - op.dur);
       for (const s of op.succs) {
         if (groupOf.get(s.op) === g) continue;
         const c = must(placed, s.op);
@@ -2170,7 +2192,7 @@ function measure(ops: Map<string, Op>, placed: readonly Placed[]): Goals {
       const c = must(at, s.op);
       if (s.max) F += (c.start + lagOf(s, must(ops, s.op), c.end - c.start).last - me.end) / s.max;
     }
-    if (op.deadline?.max) F += -me.end / op.deadline.max;
+    if (op.deadline?.max) F += (op.deadline.at - me.end) / op.deadline.max;
   }
   const loaded = placed.filter((p) => p.load > 0 && p.end > p.start);
   const S = loaded.length ? -Math.min(...loaded.map((p) => p.start)) : 0;
@@ -2227,10 +2249,10 @@ function validate(
         );
     }
     if (op.deadline) {
-      if (me.end > 0) out.push(`${op.x.path}: ends after serving`);
-      else if (op.deadline.max !== undefined && -me.end > op.deadline.max)
+      if (me.end > op.deadline.at) out.push(`${op.x.path}: ends after serving`);
+      else if (op.deadline.max !== undefined && op.deadline.at - me.end > op.deadline.max)
         out.push(
-          `${op.x.path}: ready ${fmt(-me.end)} before serving, but keeps ${fmt(op.deadline.max)}${op.deadline.imputed ? IMPUTED_NOTE : ""}`,
+          `${op.x.path}: ready ${fmt(op.deadline.at - me.end)} before serving, but keeps ${fmt(op.deadline.max)}${op.deadline.imputed ? IMPUTED_NOTE : ""}`,
         );
     }
   }
@@ -2593,7 +2615,10 @@ export function replan(
     const late = /^(.*): ends after serving$/.exec(issue);
     const node = late?.[1];
     const end = node === undefined ? undefined : ends.get(node);
-    return node === undefined || end === undefined ? issue : `${node}: ends ${fmt(end)} after serving`;
+    const at = node === undefined ? undefined : ops.get(node)?.deadline?.at;
+    return node === undefined || end === undefined || at === undefined
+      ? issue
+      : `${node}: ends ${fmt(end - at)} after serving`;
   });
   const tasks = all
     .flatMap((p): Task[] => {

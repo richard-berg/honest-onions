@@ -56,6 +56,7 @@ options:
   --fixtures <dir>             default: fixtures/recipes
   --reference <dir>            default: packages/reference-data
   --serve-by HH:MM             schedule: the deadline (default 18:00)
+  --serve-by port=HH:MM        schedule: one output's serve-by; repeatable (latest time given is the deadline)
   --start HH:MM                schedule: the cook is free from then (the day before if after --serve-by)
   --mode jit|relaxed           schedule: just in time (default) or relaxed (70% of the cook per 20 min)
   --equipment <file.json>      schedule: the kitchen (default <reference>/kitchens/typical-us-apartment.json)
@@ -87,7 +88,7 @@ function main(argv: string[]): number {
   const opts = {
     dir: "fixtures/recipes",
     reference: "packages/reference-data",
-    serveBy: "18:00",
+    serveBy: [] as string[],
     start: undefined as string | undefined,
     mode: "jit" as string,
     equipment: undefined as string | undefined,
@@ -106,7 +107,7 @@ function main(argv: string[]): number {
     };
     if (a === "--fixtures") opts.dir = rest[++i]!;
     else if (a === "--reference") opts.reference = rest[++i]!;
-    else if (a === "--serve-by") opts.serveBy = rest[++i]!;
+    else if (a === "--serve-by") opts.serveBy.push(rest[++i]!);
     else if (a === "--start") opts.start = rest[++i]!;
     else if (a === "--mode") opts.mode = rest[++i] ?? "";
     else if (a === "--equipment") opts.equipment = rest[++i]!;
@@ -294,7 +295,15 @@ function main(argv: string[]): number {
       };
       const mode = opts.mode;
       if (mode !== "jit" && mode !== "relaxed") return (console.error(`unknown mode ${mode}`), 1);
-      const serveBy = minutes(opts.serveBy);
+      let plain: number | undefined;
+      const named = new Map<string, number>();
+      for (const text of opts.serveBy) {
+        const eq = text.indexOf("=");
+        if (eq < 0) plain = minutes(text);
+        else named.set(text.slice(0, eq), minutes(text.slice(eq + 1)));
+      }
+      const given = [...named.values(), ...(plain === undefined ? [] : [plain])];
+      const serveBy = given.length ? Math.max(...given) : 18 * 60;
       const kitchenProblems: string[] = [];
       const file = opts.equipment ?? join(resolve(opts.reference), "kitchens", "typical-us-apartment.json");
       const snapshot = EquipmentSnapshot.safeParse(readJson(file, file, kitchenProblems));
@@ -316,6 +325,10 @@ function main(argv: string[]): number {
         includeOptional: opts.optional,
         ...(opts.prefs ? { prefs: opts.prefs } : {}),
       });
+      const outputServeBy: Record<string, number> = {};
+      for (const [port, at] of named) outputServeBy[port] = (at - serveBy) * 60;
+      if (plain !== undefined)
+        for (const port of Object.keys(exp.outputs)) if (!named.has(port)) outputServeBy[port] = (plain - serveBy) * 60;
       // The cook's window opens at --start; a start after the deadline's clock time means the day before.
       const start =
         opts.start === undefined
@@ -328,6 +341,7 @@ function main(argv: string[]): number {
         mode,
         equipment: { kitchen, registry: ref.registry },
         lexicon: loadLexicon(),
+        serveBy: outputServeBy,
         ...(start !== undefined ? { available: [[start, 0]] } : {}),
       });
       const extra = [...exp.issues, ...kitchen.issues];
