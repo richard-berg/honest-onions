@@ -110,6 +110,19 @@ export interface PollingLexicon {
 }
 
 /** @experimental */
+export interface StationData {
+  readonly stations: readonly { readonly id: string; readonly equipment: readonly string[] }[];
+  /** Default move time, a quantity string ("~30 s"). */
+  readonly move: string;
+  /** Default hand-wash time. */
+  readonly wash: string;
+  /** Raw Product ids. */
+  readonly rawProducts: readonly string[];
+  /** Technique ids whose steps keep the cook at their station. */
+  readonly tetheredTechniques: readonly string[];
+}
+
+/** @experimental */
 export interface ScheduleOptions {
   readonly mode?: Mode;
   /** The kitchen, resolved (#63), and the registry that says which types serve which slots. Without it, equipment is unconstrained. */
@@ -118,6 +131,22 @@ export interface ScheduleOptions {
   readonly available?: readonly Window[];
   /** The Technique lexicon whose polling defaults an intermittent step may take. Without it, intermittent steps are hands-off. */
   readonly lexicon?: PollingLexicon;
+  /** Stations (#349); read by later station rules, ignored for now. */
+  readonly stations?: StationData;
+}
+
+/**
+ * The station of the first used slot that has one.
+ * @experimental
+ */
+export function stationOf(slots: readonly (readonly string[])[], data: StationData): string | undefined {
+  for (const names of slots) {
+    for (const name of names) {
+      const station = data.stations.find((s) => s.equipment.includes(name));
+      if (station !== undefined) return station.id;
+    }
+  }
+  return undefined;
 }
 
 /** @experimental */
