@@ -1,5 +1,5 @@
 // Target: packages/engines/test/stations.test.ts
-// Stations (#394): the CC0 data, the loader argument, and `stationOf`. No scheduling behavior changes yet.
+// Stations (#394): the CC0 data, the loader argument, and `stationOf`.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -108,7 +108,8 @@ describe("schedule() with stations (#394)", () => {
     for (const impl of lib.implementations.values()) {
       if (impl.maturity === "L0") continue;
       const exp = expand(lib, impl.id);
-      const stations = load();
+      // Tethered techniques do change timelines (#396, tethered.test.ts); nothing else in the data does.
+      const stations = { ...load(), tetheredTechniques: [] };
       expect(schedule(exp, lib, { equipment, stations }), impl.id).toEqual(schedule(exp, lib, { equipment }));
       expect(schedule(exp, lib, { stations }), impl.id).toEqual(schedule(exp, lib));
       checked++;

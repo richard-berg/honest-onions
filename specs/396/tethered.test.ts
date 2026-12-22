@@ -51,7 +51,7 @@ const overlaps = (tl: Timeline, a: string, b: string) => {
 };
 const tether = (issues: readonly string[]) => issues.filter((i) => i.includes("needs the cook while"));
 
-// The shallots caramelize at the stove (`cooker`, `burner`) while the bouillon is strained (`sieve`, no station).
+// The shallots caramelize at the stove (`cooker`, `burner`) while the bouillon is strained (`fine-mesh-strainer`, no station).
 const exp = expand(lib, "quail-jelly-fat-duck");
 const STRAIN = "bouillon/strain";
 
@@ -67,12 +67,12 @@ describe("tethered steps (#396)", () => {
   });
 
   it("lets a hands-on step at the same station run during a tethered step", () => {
-    const tl = schedule(exp, lib, { equipment, stations: stations(["sieve"]) });
+    const tl = schedule(exp, lib, { equipment, stations: stations(["fine-mesh-strainer"]) });
     expect(overlaps(tl, "caramelize", STRAIN)).toBe(true);
   });
 
   it("blocks every other hands-on step when the tethered step has no station", () => {
-    const tl = schedule(exp, lib, { equipment, stations: stations(["sieve"], ["burner"]) });
+    const tl = schedule(exp, lib, { equipment, stations: stations(["fine-mesh-strainer"], ["burner"]) });
     expect(overlaps(tl, "caramelize", STRAIN)).toBe(false);
   });
 
@@ -84,9 +84,9 @@ describe("tethered steps (#396)", () => {
     expect(tether(validateTimeline(exp, lib, tl, { equipment, stations: stations([], ["burner"]) }))).toContain(
       "bouillon/strain: needs the cook while caramelize keeps them there",
     );
-    expect(tether(validateTimeline(exp, lib, tl, { equipment, stations: stations(["sieve"]) }))).not.toContain(
-      "bouillon/strain: needs the cook while caramelize keeps them at the stove",
-    );
+    expect(
+      tether(validateTimeline(exp, lib, tl, { equipment, stations: stations(["fine-mesh-strainer"]) })),
+    ).not.toContain("bouillon/strain: needs the cook while caramelize keeps them at the stove");
     expect(tether(validateTimeline(exp, lib, tl, { equipment }))).toEqual([]);
   });
 
