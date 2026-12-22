@@ -1,6 +1,6 @@
 # Data contributor terms
 
-**Status: Proposed draft, not in force** ([#77](https://github.com/richard-berg/honest-onions/issues/77)). No lawyer has reviewed it. The publish action does not exist yet.
+**Status: Text approved by the operator 2026-12-22, not yet in force** ([#77](https://github.com/richard-berg/honest-onions/issues/77)). The owner's legal name is still to be filled in. No lawyer has reviewed it. The publish action does not exist yet.
 
 These terms apply when you **publish** a recipe or other content to the Honest Onions commons, or submit data to our reference data or Technique lexicon. Publishing is always a separate action that you take yourself. Code is covered by the [contributor license agreement](cla.md) instead.
 
@@ -21,7 +21,7 @@ Media under noncommercial (NC) or no-derivatives (ND) terms, or with no license,
 
 ## 3. Relicensing
 
-Law in some places limits public domain dedications, and not everything here is CC0. So you also grant [project owner: legal name], and any successor who takes over Honest Onions, a perpetual, worldwide, royalty-free, irrevocable license to use your contribution and to release it under any other **free and open** license. This does not allow releasing it only under terms that are not free and open.
+Law in some places limits public domain dedications, and not everything here is CC0. So you also grant [project owner: legal name], and any successor who takes over Honest Onions, a perpetual, worldwide, royalty-free, irrevocable license to use your contribution and to release it under any other **free and open** license. This does not allow releasing it only under terms that are not free and open. This section does not cover a media file that someone else made (section 2), which stays under its own license.
 
 ## 4. What you confirm
 
