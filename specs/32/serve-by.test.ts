@@ -11,7 +11,7 @@ import {
   parseStrictJson,
 } from "@honestonions/recipe-schema";
 import { buildEquipmentRegistry, buildLibrary, expand, resolveEquipment } from "../src/core/index.ts";
-import { type Timeline, schedule, validateTimeline } from "../src/schedule/index.ts";
+import { type Timeline, replan, schedule, validateTimeline } from "../src/schedule/index.ts";
 
 const root = join(import.meta.dirname, "../../..");
 const read = (path: string) => parseStrictJson(readFileSync(path, "utf8"));
@@ -72,14 +72,15 @@ describe("schedule (#32): a serve-by time for each output of the menu", () => {
   });
 });
 
-/** A two-output recipe: a stew that keeps 1 h, and a salad. */
+/** A two-output recipe: a stew that keeps 30 min, and a salad. */
 const twoOutputs = () => {
-  const op = (id: string) => ({
+  const op = (id: string, extra: object = {}) => ({
     id,
     kind: "op",
     technique: "mix",
     text: id,
     time: { attention: "active", duration: "10 min" },
+    ...extra,
   });
   const impl = Implementation.parse({
     id: "two",
@@ -88,7 +89,7 @@ const twoOutputs = () => {
       { port: "salad", product: "water" },
     ],
     params: {},
-    nodes: [op("stew"), op("salad")],
+    nodes: [op("stew", { storage: [{ max: "30 min" }] }), op("salad")],
     outputs: { stew: { from: "stew" }, salad: { from: "salad" } },
   });
   const own = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
@@ -107,6 +108,45 @@ describe("schedule (#32): serve-by rules", () => {
   it("validateTimeline reports a step that ends after its output is served", () => {
     const tl = schedule(two.exp, two.lib);
     expect(validateTimeline(two.exp, two.lib, tl, { serveBy: { stew: -H } })).toEqual(["stew: ends after serving"]);
+  });
+
+  it("a storage limit counts from the output's own time", () => {
+    const serveBy = { stew: -H };
+    const tl = schedule(two.exp, two.lib, { serveBy });
+    // 1 h before T, past the 30 min it keeps, but served as soon as it's made.
+    expect(tl.issues).toEqual([]);
+    expect(validateTimeline(two.exp, two.lib, tl, { serveBy })).toEqual([]);
+    expect(validateTimeline(two.exp, two.lib, tl)).toEqual(["stew: ready 1 h before serving, but keeps 30 min"]);
+  });
+
+  it("replan counts lateness from the output's own time", () => {
+    const serveBy = { stew: -H };
+    const tl = schedule(two.exp, two.lib, { serveBy });
+    const late = replan(two.exp, two.lib, tl, { now: -H, done: [], running: [] }, { serveBy });
+    expect(task(late, "stew").end).toBe(-50 * M);
+    expect(late.issues).toEqual(["stew: ends 10 min after serving"]);
+  });
+
+  it("a step that makes two outputs ends by the earlier one's time", () => {
+    const impl = Implementation.parse({
+      id: "shared",
+      produces: [
+        { port: "first", product: "water" },
+        { port: "second", product: "water" },
+      ],
+      params: {},
+      nodes: [
+        { id: "both", kind: "op", technique: "mix", text: "both", time: { attention: "active", duration: "10 min" } },
+      ],
+      outputs: { first: { from: "both" }, second: { from: "both" } },
+    });
+    const own = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+    const exp = expand(own, "shared");
+    for (const serveBy of [
+      { first: -H, second: -30 * M },
+      { first: -30 * M, second: -H },
+    ])
+      expect(task(schedule(exp, own, { serveBy }), "both").end).toBe(-H);
   });
 
   it("an output name the recipe doesn't have, or a time after T, is an issue", () => {
