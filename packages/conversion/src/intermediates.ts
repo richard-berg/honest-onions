@@ -161,6 +161,21 @@ export function singletonShare(ranked: readonly Ranked[]): number {
   return ranked.length === 0 ? 0 : ranked.filter((r) => r.uses === 1).length / ranked.length;
 }
 
+/** A name without its state: "butter, melted" is "butter". */
+export function baseOf(name: string): string {
+  return name.split(", ")[0] ?? name;
+}
+
+/**
+ * The share of every second recipe's uses that the other recipes already name: how much of an unseen recipe a
+ * registry built from a corpus this size would know. Counts each name once per recipe, like `rank`.
+ */
+export function heldOutShare(recipes: readonly Iterable<string>[]): number {
+  const known = new Set(recipes.filter((_, i) => i % 2 === 0).flatMap((names) => [...names]));
+  const unseen = recipes.filter((_, i) => i % 2 === 1).flatMap((names) => [...new Set(names)]);
+  return unseen.length === 0 ? 0 : unseen.filter((name) => known.has(name)).length / unseen.length;
+}
+
 /** The ranked list as CSV: rank, base, state, recipes, and the cumulative share of uses. Names only. */
 export function rankedCsv(ranked: readonly Ranked[], minUses = 2): string {
   const total = ranked.reduce((sum, r) => sum + r.uses, 0);
