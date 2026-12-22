@@ -269,6 +269,11 @@ erDiagram
 - **Equipment state:**
   - ops declare equipment with properties (oven @ 425 °F, burner ≥ medium, 12" skillet);
   - the scheduler inserts **preheat** and **cleaning** ops and detects conflicts, such as two oven temperatures at once or not enough clean spatulas.
+  - **Cleaning** (*Proposed*, driver 2026-12-22, [#348](https://github.com/richard-berg/honest-onions/issues/348); the scheduler doesn't implement it yet): a type with a `clean` time that an op uses is **dirty** when the op ends.
+    - **One physical item per slot.** A recipe slot (`skillet`, `bowl`) is one item through every step that uses it, so it needs no cleaning between those steps (the vessel rule above already holds it). A *different* slot of the same type is another item or the same one washed.
+    - **Reuse needs a clean item.** When a step starts a slot and every kitchen item of its type is busy or dirty, the scheduler inserts a **cleaning op** right before it: active (cook load 1), as long as the type's `clean`, marked inferred, named `clean@<type>`, and holding the item. A type with a free clean item gets none.
+    - **Residue is not dirt to wash.** A step that draws residue from the output port of the step that dirtied the item (`pour_off.residue`, the bacon fat in the tortillas) reuses the item as it is: no cleaning, and the item stays dirty for the next different slot.
+    - **When the cook can't fit it**, the scheduler reports the cleaning step as it reports any over-booked step; it never drops it. Cleaning is off without a kitchen (nothing says how many items there are). Consumable types are never cleaned.
   - **Oven state** ([#26](https://github.com/richard-berg/honest-onions/issues/26); the scheduler implements it; *Proposed* until the operator ratifies it):
     - an equipment type with a `preheat` time is **stateful** (the oven, the waffle iron). The scheduler tracks each item on its own: one oven has one state at a time, and its `holds` (two racks) is its capacity;
     - an op's state on such a slot is its `effects` value, else its `settings` value (`{ "oven": "375 [degF]" }`, `"broil"`). Ops in one item at once must share the state; two sheets at 400 °F share the oven, a 350 °F and a 450 °F bake take turns;
