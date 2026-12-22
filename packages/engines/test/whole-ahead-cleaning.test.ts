@@ -1,4 +1,3 @@
-// Target: packages/engines/test/whole-ahead-cleaning.test.ts
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -33,8 +32,9 @@ describe("a whole-ahead timeline in a kitchen that adds cleanings (#398)", () =>
   const exp = expand(lib, "beet-caviar-blini-chefsteps");
   const tl = schedule(exp, lib, opts);
 
-  it("validateTimeline returns the timeline's own issues instead of throwing", () => {
-    expect(validateTimeline(exp, lib, tl, opts)).toEqual(tl.issues.filter((i) => !i.startsWith("doesn't fit")));
+  it("validateTimeline finds the timeline sound instead of throwing", () => {
+    // validateTimeline reports constraint violations only, not the build issues schedule() adds (a missing juicer).
+    expect(validateTimeline(exp, lib, tl, opts)).toEqual([]);
   });
 
   it("replan does not throw", () => {
