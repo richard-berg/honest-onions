@@ -231,7 +231,7 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
     - Treat the "v1" list as a **v1.0 store launch**, staged after M0.
     - Move voice and video per step to v1.x unless a cheap path appears. Video drives storage and egress cost.
   - **Settled by roadmap D1 (2026-10-11):** M0 dogfood → v1.0 store launch → v1.x (voice, video per step).
-- **G2. Legal review** ([#88](https://github.com/richard-berg/honest-onions/issues/88), [#89](https://github.com/richard-berg/honest-onions/issues/89)) of the crawl posture, EU database right, ToS (including the CC0 publish dedication and the relicense clause), and the paraphrase-and-publish flow. Get a cheap, scoped consult before crawling anything at scale.
+- **G2. Legal review** ([#88](https://github.com/richard-berg/honest-onions/issues/88), [#89](https://github.com/richard-berg/honest-onions/issues/89)) of the crawl posture, EU database right, ToS (including the CC0 publish dedication and the relicense clause), and the paraphrase-and-publish flow. Get a cheap, scoped consult before crawling anything at scale. The questions are in [legal-posture.md](legal-posture.md).
 - **G3. Licensing:** *Settled* (roadmap D2): a CLA plus an AGPL §7 app-store permission. Tactus should follow.
 - **G4. Shared mutable household state** ([#105](https://github.com/richard-berg/honest-onions/issues/105)).
   - Grocery lists, pantry, and meal plans are edited concurrently, e.g. two people in a store, so they need near-real-time sync.
