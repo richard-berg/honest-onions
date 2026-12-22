@@ -412,6 +412,13 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
     const other = search(kept);
     if (other.broken < best.broken) [ops, best] = [kept, other];
   }
+  // Still broken: a recipe too long for the last window is made whole early and its output stored, not split (#388).
+  if (best.broken > 0) {
+    const stored = new Set([...ops.keys()].filter((p) => storageFor(must(ops, p).x, lib)?.some((e) => e.condition)));
+    const whole = stored.size ? wholeAhead(ops, stored) : undefined;
+    const third = whole && search(whole);
+    if (whole && third && third.broken < best.broken) [ops, best] = [whole, third];
+  }
   const { goals, forced } = best;
   const placed = [...best.placed, ...preheats(best.placed, stateful)];
   issues.push(...validate(ops, placed, forced, stateful, windows));
@@ -546,6 +553,37 @@ function keptAhead(ops: ReadonlyMap<string, Op>, paths: ReadonlySet<string>): Ma
         },
       ];
     }),
+  );
+}
+
+/**
+ * The ops with every step that feeds a stored output inside its own sub-recipe tied to it by no-wait edges, so the
+ * sub-recipe is placed as one block (early, in a window that holds it) rather than split at an unstored edge (#388).
+ */
+function wholeAhead(ops: ReadonlyMap<string, Op>, paths: ReadonlySet<string>): Map<string, Op> {
+  const tied = new Set<string>();
+  for (const root of paths) {
+    const prefix = root.slice(0, root.lastIndexOf("/") + 1);
+    const queue = [root];
+    for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+      const op = must(ops, next);
+      for (const e of op.preds)
+        if (e.op.startsWith(prefix) && !paths.has(e.op) && !tied.has(`${e.op}→${op.x.path}`)) {
+          tied.add(`${e.op}→${op.x.path}`);
+          queue.push(e.op);
+        }
+    }
+  }
+  const tie = (from: string, edge: Edge, to: string): Edge => (tied.has(`${from}→${to}`) ? { ...edge, max: 0 } : edge);
+  return new Map(
+    [...ops].map(([path, op]): [string, Op] => [
+      path,
+      {
+        ...op,
+        preds: op.preds.map((e) => tie(e.op, e, path)),
+        succs: op.succs.map((e) => tie(path, e, e.op)),
+      },
+    ]),
   );
 }
 
