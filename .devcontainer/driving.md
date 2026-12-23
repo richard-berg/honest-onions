@@ -45,7 +45,7 @@ pwsh scripts/agent-queue.ps1 -Blocked                 # what waits on what
 Pi's builds:
 
 ```bash
-pgrep -af "node scripts/pi-runs.ts"                   # builds running now (the driver starts at most two, detached)
+pgrep -af "^node scripts/pi-runs.ts"                  # builds running now, detached (at most --parallel, 2 by default)
 pgrep -af "pi -p"                                     # attempts running now
 cat ~/.pi/agent/runs/launch-<issue>.log               # a detached build's own output
 ls -t ~/.pi/agent/runs/ | head                        # latest runs

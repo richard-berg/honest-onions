@@ -1,35 +1,55 @@
 #!/usr/bin/env bash
 # The M0 driver (roadmap D7, D8, D10): one `/drive` iteration per fresh Claude Code session, repeated until stopped.
 # Run it in the devcontainer, in a VS Code terminal (git and gh borrow VS Code's forwarded credentials):
-#   pnpm drive [--workflow hybrid|claude]     # stop with: touch ~/.claude/drive-logs/STOP  (it finishes the session)
+#   pnpm drive [--workflow hybrid|claude] [--parallel 2]
+# Stop it with: touch ~/.claude/drive-logs/STOP  (it finishes the session). Only one runs at a time: a second exits 1.
 # The workflow says who builds Agent issues: hybrid (the default) briefs them for Pi (pnpm pi:runs); claude hands them to
 # Claude Code's own subagents (.claude/agents/builder.md, build-reviewer.md), on the driver's model, with no briefs.
+# --parallel is how many Agent issues build at once: Pi builds in hybrid, builder subagents in claude.
 # Between iterations, when a review is due (scripts/agent-merge.ts --review-due: 10 builds by Pi or the driver since
 # the last one) or a build is labeled needs-review, it runs one `/review-build` session on the review model instead.
-# Env: DRIVE_WORKFLOW (the same choice; the option wins), DRIVE_MODEL (default sonnet), DRIVE_REVIEW_MODEL (default
+# Env: DRIVE_WORKFLOW and DRIVE_PARALLEL (the same choices; the options win), DRIVE_MODEL (default sonnet), DRIVE_REVIEW_MODEL (default
 # opus), DRIVE_MAX_USD (per-session API cap; only applies to API-key billing).
 # Each session runs with permissions bypassed: the container is the sandbox, and scripts/driver-guard.ts
 # (loaded through .claude/driver-settings.json) refuses pushes to main, force-pushes, and operator-only gh calls.
 set -u
 
 usage() {
-  echo "usage: pnpm drive [--workflow hybrid|claude]" >&2
+  echo "usage: pnpm drive [--workflow hybrid|claude] [--parallel <builds at once, 1 to 9>]" >&2
   exit 2
 }
+args=("$@")
 workflow="${DRIVE_WORKFLOW:-hybrid}"
+parallel="${DRIVE_PARALLEL:-2}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --workflow) [ $# -ge 2 ] || usage; workflow="$2"; shift 2 ;;
     --workflow=*) workflow="${1#*=}"; shift ;;
+    --parallel) [ $# -ge 2 ] || usage; parallel="$2"; shift 2 ;;
+    --parallel=*) parallel="${1#*=}"; shift ;;
     *) usage ;;
   esac
 done
 case "$workflow" in hybrid | claude) ;; *) usage ;; esac
-
-cd "$(git rev-parse --show-toplevel)"
+case "$parallel" in [1-9]) ;; *) usage ;; esac
 
 LOGS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/drive-logs"
 mkdir -p "$LOGS"
+
+# One driver at a time: two would share this checkout, the STOP file, and the same issues. flock runs this script
+# again and holds the lock until it ends, however it ends. -o keeps the lock from the detached Pi builds, which
+# outlive the driver and would otherwise block the next one.
+if [ -z "${DRIVE_LOCKED:-}" ]; then
+  DRIVE_LOCKED=1 flock --nonblock --close --conflict-exit-code 75 "$LOGS/lock" bash "$0" ${args[@]+"${args[@]}"}
+  code=$?
+  [ "$code" -eq 75 ] || exit "$code"
+  echo "drive: another driver is already running. To stop it after its session: touch $LOGS/STOP" >&2
+  exit 1
+fi
+unset DRIVE_LOCKED # or a driver started from inside a session would skip the lock
+
+cd "$(git rev-parse --show-toplevel)"
+
 STOP="$LOGS/STOP"
 rm -f "$STOP"
 
@@ -95,7 +115,7 @@ idle() {
   done
 }
 
-say "workflow: $workflow"
+say "workflow: $workflow, up to $parallel builds at once"
 failed_scope="" failures=0
 while [ ! -e "$STOP" ]; do
   # A session can end mid-edit (the usage limit ends it at any moment). Keep what it left, out of the way, so main
@@ -127,7 +147,7 @@ while [ ! -e "$STOP" ]; do
     continue
   fi
 
-  session "${DRIVE_MODEL:-sonnet}" "/drive $workflow" ""
+  session "${DRIVE_MODEL:-sonnet}" "/drive $workflow $parallel" ""
   # The skill ends every iteration with one DRIVE: line (.claude/skills/drive/SKILL.md, "End").
   status=$(grep -o 'DRIVE: [A-Z]*' <<<"$tail_text" | tail -1)
   say "exit $code, ${status:-no DRIVE line}"
