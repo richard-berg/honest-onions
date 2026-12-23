@@ -54,6 +54,16 @@ describe("fromPaprika size limits", () => {
     expect(() => read(zipOf(new Uint8Array(30_000)))).toThrow(ArchiveTooLargeError);
   });
 
+  test("counts what a stored entry copies, not the original size it declares", () => {
+    const bytes = zipSync({ "000.paprikarecipe": new Uint8Array(30_000) }, { level: 0 });
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+    // The central directory's one record: its offset is in the end record, its original size 24 bytes in.
+    const record = view.getUint32(bytes.length - 6, true);
+    expect(view.getUint32(record + 24, true)).toBe(30_000);
+    view.setUint32(record + 24, 0, true);
+    expect(() => read(bytes)).toThrow(ArchiveTooLargeError);
+  });
+
   test("doesn't count entries that hold no recipe", () => {
     const bytes = zipSync({ "000.paprikarecipe": packed(recipe("One")), "readme.txt": new Uint8Array(30_000) });
     expect(read(bytes).bundles).toHaveLength(1);

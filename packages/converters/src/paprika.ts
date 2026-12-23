@@ -132,9 +132,10 @@ export function fromPaprika(
   const limits = source.limits ?? DEFAULT_LIMITS;
   let declaredTotal = 0;
   const archive = unzipSync(bytes, {
-    filter: ({ name, originalSize }) => {
+    filter: ({ name, size, originalSize }) => {
       if (!name.endsWith(ENTRY)) return false;
-      declaredTotal += originalSize;
+      // fflate copies a stored entry by its `size`, whatever `originalSize` claims.
+      declaredTotal += Math.max(size, originalSize);
       if (declaredTotal > limits.totalBytes) throw new ArchiveTooLargeError();
       return true;
     },
