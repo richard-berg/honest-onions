@@ -212,7 +212,7 @@ A Reader MUST reject a recipe in which:
 4. `when` names something other than a state param;
 5. a param ref names no param;
 6. a `bind` entry has neither `from` nor `product`;
-7. there is a cycle through data edges, `after`, and start-when edges.
+7. there is a cycle through data edges (a `bind`'s `from` included), `after`, and start-when edges.
 
 Loops in cooking ("sear in batches", "baste every 15 min") are durations on one op (section 11), never cycles.
 
