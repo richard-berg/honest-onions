@@ -66,3 +66,26 @@ Build the same grocery list both ways and compare:
 2. A second household never receives the first one's rows.
 3. The code we own for one more kind of state (a pantry table).
 4. What must run, and what it costs a month, on Cloud Run and Neon.
+
+## Prototype: hand-rolled ([#478](https://github.com/richard-berg/honest-onions/issues/478), 2026-12-23)
+
+`packages/household-sync` is the grocery list on hand-rolled LWW per field. No app imports it. PowerSync is not yet prototyped ([#479](https://github.com/richard-berg/honest-onions/issues/479)).
+
+**The design.** A device queues operations, `put` (the fields it changed) and `delete`, with ids it chose. One request pushes the queue and pulls the rows changed since the device's cursor, in one transaction under RLS. A list, such as the recipes that added an item, is one field per entry.
+
+**What the tests show,** against a real Postgres:
+
+1. Three devices editing offline, syncing in any order, lose nothing, and end up equal. A tick does not undo a rename. A resent request is applied once.
+2. A second household gets none of the first one's rows, even when it reuses a row id.
+3. A pantry needed no code of its own, because every kind of state shares one table of JSON fields.
+4. It needs only the API and Postgres: no replication and no extra service, so ⚠️ (inference) no new monthly cost.
+
+**Findings.**
+
+- A household's syncs must be serialized (a row lock on its sequence number). Without it, a test with concurrent writers loses rows: a reader's cursor passes a sequence number that is not yet committed.
+- "Last" means last to arrive. A device that comes back after a day overwrites a newer edit to the same field.
+- A delete wins over a concurrent edit.
+- Two devices that add the same Product offline make two items. The list would have to merge them when it shows them, or derive an item's id from its Product.
+- One generic table is not the current `grocery_items` table. Adopting this means either moving household state into it, losing typed columns, or giving each real table a sequence number and delete markers, which makes item 3 no longer free.
+
+**Not built:** an HTTP route, a device store (SQLite), telling devices to sync, checking field values at the boundary, pruning delete markers and operation ids, and versioning the fields between old and new clients.

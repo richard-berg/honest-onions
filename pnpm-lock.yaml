@@ -363,6 +363,15 @@ importers:
         specifier: 4.10.2
         version: 4.10.2
 
+  packages/household-sync:
+    dependencies:
+      '@honestonions/db':
+        specifier: workspace:*
+        version: link:../db
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.10)(pg@8.23.1)
+
   packages/recipe-schema:
     dependencies:
       '@noble/hashes':
