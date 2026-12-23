@@ -108,6 +108,13 @@ export function dependencies(node: Node): string[] {
   if (node.kind === "op" && node.after) deps.push(...node.after);
   if (node.kind === "op")
     deps.push(...(node.control ?? []).flatMap((edge) => (edge.type === "start-when" ? [edge.from] : [])));
+  const binds =
+    node.kind === "use"
+      ? [node.bind]
+      : node.kind === "choice"
+        ? Object.values(node.options).map((o) => ("bind" in o ? o.bind : undefined))
+        : [];
+  for (const b of binds.flatMap((x) => Object.values(x ?? {}))) if (b.from) deps.push(nodeOfRef(b.from));
   return deps;
 }
 
@@ -154,7 +161,16 @@ export function graphIssues(impl: Implementation): string[] {
     }
   }
   for (const n of nodes) {
-    for (const d of dependencies(n)) if (!ids.has(d)) at(n, `unknown dependency ${JSON.stringify(d)}`);
+    const bindSources = new Set(
+      (n.kind === "use"
+        ? [n.bind]
+        : n.kind === "choice"
+          ? Object.values(n.options).map((o) => ("bind" in o ? o.bind : undefined))
+          : []
+      ).flatMap((x) => Object.values(x ?? {}).flatMap((b) => (b.from ? [nodeOfRef(b.from)] : []))),
+    );
+    for (const d of dependencies(n))
+      if (!ids.has(d) && !bindSources.has(d)) at(n, `unknown dependency ${JSON.stringify(d)}`);
     if (n.kind === "choice" && !Object.hasOwn(n.options, n.default))
       at(n, `default ${JSON.stringify(n.default)} is not an option`);
     if (n.kind === "op") {
