@@ -33,7 +33,7 @@ import { and, eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Context } from "hono";
 import type { AppEnv } from "../context.ts";
-import { getRef, getVersion, listRefs, moveRef, putVersion } from "../objects.ts";
+import { getRef, getVersion, listRefs, moveRef, moveRefIn, putVersion, putVersionIn } from "../objects.ts";
 import { problem, problemResponses, toValidationErrors } from "../problems.ts";
 import { type LoadedRecipe, loadDraft, loadRecipe } from "../recipes.ts";
 import { membershipOf } from "./household.ts";
@@ -396,6 +396,13 @@ function productSlugOf(name: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+/** Unwinds the extract transaction with the error answer it owes the client. */
+class ExtractRollback extends Error {
+  constructor(readonly answer: "conflict" | "internal-error") {
+    super(answer);
+  }
 }
 
 /** The node a Lock key names: the part before a `:option` suffix. */
@@ -836,19 +843,34 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
       return problem(c, "validation-failed", { errors: [{ pointer: "/body/product", code: "custom" }] });
     }
 
-    if (!(await putVersion(db, householdId, parentId, parentVersion)).ok) return problem(c, "internal-error");
-    if (!(await putVersion(db, householdId, childVersionId, childVersion)).ok) return problem(c, "internal-error");
-    const movedParent = await moveRef(db, householdId, { name: ref.name, expected, target: parentId });
-    if (!movedParent.ok)
-      return movedParent.reason === "conflict" ? problem(c, "conflict") : problem(c, "internal-error");
-    const movedChild = await moveRef(db, householdId, { name: childId, expected: null, target: childVersionId });
-    if (!movedChild.ok) return movedChild.reason === "conflict" ? problem(c, "conflict") : problem(c, "internal-error");
+    let movedParent: { ok: true; seq: number };
+    try {
+      movedParent = await withNamespace(db, householdId, async (tx) => {
+        if (!(await putVersionIn(tx, householdId, parentId, parentVersion)).ok)
+          throw new ExtractRollback("internal-error");
+        if (!(await putVersionIn(tx, householdId, childVersionId, childVersion)).ok)
+          throw new ExtractRollback("internal-error");
+        const parentMove = await moveRefIn(tx, householdId, { name: ref.name, expected, target: parentId });
+        if (!parentMove.ok) throw new ExtractRollback(parentMove.reason === "conflict" ? "conflict" : "internal-error");
+        const movedChild = await moveRefIn(tx, householdId, {
+          name: childId,
+          expected: null,
+          target: childVersionId,
+        });
+        if (!movedChild.ok) throw new ExtractRollback(movedChild.reason === "conflict" ? "conflict" : "internal-error");
 
-    // A Product the household lacks is added only once both Versions and both refs are in place.
-    if (held === undefined)
-      await withNamespace(db, householdId, (tx) =>
-        tx.insert(schema.products).values({ namespaceId: householdId, id: productId, body: { id: productId, name } }),
-      );
+        // A Product the household lacks is added only once both Versions and both refs are in place.
+        if (held === undefined)
+          await tx
+            .insert(schema.products)
+            .values({ namespaceId: householdId, id: productId, body: { id: productId, name } })
+            .onConflictDoNothing();
+        return parentMove;
+      });
+    } catch (error) {
+      if (error instanceof ExtractRollback) return problem(c, error.answer);
+      return problem(c, "internal-error");
+    }
     return c.json({ ref: childId, id: parentId, seq: movedParent.seq }, 201);
   });
 
