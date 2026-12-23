@@ -884,7 +884,7 @@ export interface components {
                 [key: string]: string;
             };
             /**
-             * @description A preheat or temperature change the scheduler added.
+             * @description A preheat, temperature change, or cleaning the scheduler added.
              * @enum {boolean}
              */
             inferred?: true;

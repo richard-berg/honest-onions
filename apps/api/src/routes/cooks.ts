@@ -62,7 +62,7 @@ export const CookTaskSchema = z
     inferred: z
       .literal(true)
       .optional()
-      .openapi({ description: "A preheat or temperature change the scheduler added." }),
+      .openapi({ description: "A preheat, temperature change, or cleaning the scheduler added." }),
     imputedKeep: z.number().int().optional(),
     polls: z.array(z.number().int()).optional().openapi({
       description: "When the cook checks an intermittent step, in seconds relative to serving, ascending.",
@@ -296,9 +296,11 @@ function invalidField(c: Context<AppEnv>, field: string): Response {
   return problem(c, "validation-failed", { errors: [{ pointer: `/body/${field}`, code: "custom" }] });
 }
 
-/** What a preheat the scheduler added says: the equipment type and the state it heats to. */
-function preheatStep(task: z.infer<typeof CookTaskSchema>): z.infer<typeof CookStepSchema> {
-  const name = task.node.replace(/^preheat@/, "").replace(/#\d+$/, "");
+/** What an inferred task the scheduler added says: a preheat's equipment type and state, or a cleaning. */
+function inferredStep(task: z.infer<typeof CookTaskSchema>): z.infer<typeof CookStepSchema> {
+  const name = task.node.replace(/^(preheat|clean)@/, "").replace(/#\d+$/, "");
+  if (task.node.startsWith("clean@"))
+    return { node: task.node, text: `Clean the ${name.replace(/-/g, " ")}.`, ingredients: [], recipe: null };
   const settings = task.settings ?? {};
   const state = settings[name] ?? Object.values(settings)[0];
   const to = state === undefined ? "" : ` to ${setting(state)}`;
@@ -389,7 +391,7 @@ function cookSteps(
   const expansion = expand(loaded.library, loaded.root, { params, choose });
   const at = new Map(expansion.nodes.map((node) => [node.path, node]));
   return timeline.tasks.map((task): z.infer<typeof CookStepSchema> => {
-    if (task.inferred) return preheatStep(task);
+    if (task.inferred) return inferredStep(task);
     const node = at.get(task.node);
     if (node === undefined) return { node: task.node, text: "", ingredients: [], recipe: null };
     const recipe = node.path.includes("/") ? (loaded.library.implementations.get(node.impl)?.name ?? node.impl) : null;
