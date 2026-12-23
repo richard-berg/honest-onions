@@ -3,6 +3,7 @@
 // row-level security admits only the import's own household. The routes are in routes/; the worker that runs
 // these is in main.ts.
 import {
+  ArchiveTooLargeError,
   findRecipes,
   fromPaprika,
   fromSchemaOrg,
@@ -151,8 +152,10 @@ async function runPaprikaImport(db: NodePgDatabase, payload: unknown): Promise<v
       takenStems,
       skipUids: held.skipUids,
     });
-  } catch {
-    await setImport(db, namespaceId, importId, { status: "failed", error: "not a Paprika export", archive: null });
+  } catch (error) {
+    const errorMessage =
+      error instanceof ArchiveTooLargeError ? "the Paprika export is too large to import" : "not a Paprika export";
+    await setImport(db, namespaceId, importId, { status: "failed", error: errorMessage, archive: null });
     return;
   }
 
