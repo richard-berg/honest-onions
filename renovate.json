@@ -1,0 +1,37 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "schedule:weekly"],
+  "enabledManagers": ["npm", "github-actions", "dockerfile"],
+  "dependencyDashboard": { "enabled": false },
+  "fetchChangeLogs": "off",
+  "automerge": false,
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
+  "prConcurrentLimit": 3,
+  "semanticCommits": "disabled",
+  "commitMessagePrefix": "deps:",
+  "labels": ["dependencies"],
+  "packageRules": [
+    {
+      "description": "Dev tools move together; Prettier and TypeScript can touch the whole repo, so they come alone",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["devDependencies"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchPackageNames": ["!prettier", "!typescript"],
+      "groupName": "dev tools"
+    },
+    {
+      "description": "ESLint and the API client generator each need their own older TypeScript (AGENTS.md)",
+      "matchFileNames": ["tooling/**"],
+      "matchPackageNames": ["typescript"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "Node and Postgres majors are planned migrations",
+      "matchPackageNames": ["node", "embedded-postgres"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
+}
