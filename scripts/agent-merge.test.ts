@@ -1,5 +1,15 @@
 import { expect, test } from "vitest";
-import { branchIssue, ciState, holds, REVIEW_EVERY, reviewDue, verdict } from "./agent-merge.ts";
+import {
+  branchIssue,
+  builderOf,
+  ciState,
+  countBuilds,
+  holds,
+  mergeArgs,
+  REVIEW_EVERY,
+  reviewDue,
+  verdict,
+} from "./agent-merge.ts";
 
 test("only a builder's pi/<n> branch is an agent PR", () => {
   expect(branchIssue("pi/41")).toBe(41);
@@ -46,4 +56,39 @@ test("a review is due at the cadence, from the last review or the start", () => 
   expect(reviewDue(REVIEW_EVERY - 1, "abc123")).toBe("");
   expect(reviewDue(REVIEW_EVERY, "abc123")).toBe("abc123");
   expect(reviewDue(REVIEW_EVERY + 5, "")).toBe("start");
+});
+
+const OPERATOR = "operator@example.test";
+const squashed = (who: string) =>
+  `scale: rounding (#41)\n\n- rounds\n\nCo-authored-by: Pi <noreply@pi.dev>\n\n---------\n\nCo-authored-by: ${who}\nCo-authored-by: Pi <noreply@pi.dev>\n`;
+
+test("a build is known by its author, or once squashed by its co-author trailer", () => {
+  expect(builderOf("driver@honestonions.org", "x")).toBe("driver@honestonions.org");
+  expect(builderOf(OPERATOR, squashed("Honest Onions agent (Pi) <agent@honestonions.org>"))).toBe(
+    "agent@honestonions.org",
+  );
+  expect(builderOf(OPERATOR, "x\n\nCo-authored-by: Claude <noreply@anthropic.com>\n")).toBeUndefined();
+  expect(builderOf(OPERATOR, "mentions agent@honestonions.org in prose")).toBeUndefined();
+});
+
+test("the cadence counts rebased and squashed builds, once each, and nobody else's commits", () => {
+  const log = [
+    "agent@honestonions.org\nrebased (#1)\n",
+    `${OPERATOR}\n${squashed("Honest Onions driver (Claude) <driver@honestonions.org>")}`,
+    `${OPERATOR}\nby hand\n`,
+  ].join("\0");
+  expect(countBuilds(log)).toBe(2);
+  expect(countBuilds("")).toBe(0);
+});
+
+test("a merge squashes, and keeps the title ending in the issue's number", () => {
+  expect(mergeArgs({ number: 460, title: "scale: rounding (#41)" })).toEqual([
+    "pr",
+    "merge",
+    "460",
+    "--squash",
+    "--subject",
+    "scale: rounding (#41)",
+    "--delete-branch",
+  ]);
 });

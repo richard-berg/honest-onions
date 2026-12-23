@@ -63,7 +63,7 @@ docker volume rm honest-onions-agent-workspace
 Don't `/login` inside the container: a saved key (`~/.pi/agent/auth.json`) takes precedence over `OPENROUTER_API_KEY`, and usage would land on that key instead. Pi on the host keeps its own `/login` key for ad-hoc work.
 
 ## Merging
-`pnpm agent:merge` merges every open `pi/<n>` PR, in order, whose CI is green, that has no conflict, and that matches its brief, and sets the issue Done. It prints a HOLD line, with the reasons, for each one it leaves. Then it says how many builds have landed since the last strong-model review.
+`pnpm agent:merge` merges every open `pi/<n>` PR, in order, whose CI is green, that has no conflict, and that matches its brief, as one squashed commit, and sets the issue Done. It prints a HOLD line, with the reasons, for each one it leaves. Then it says how many builds have landed since the last strong-model review.
 - `--dry-run` prints what it would merge, and merges nothing.
 - `--review-due` merges nothing and prints only the last review's commit (or `start`) when 10 builds have landed since, else nothing. `drive.sh` uses it.
 

@@ -1,7 +1,7 @@
 // The operator's batch merge for agent builds (technical-design ADR-017). Run it on the host:
 //   pnpm agent:merge [--dry-run]
 // Each open PR from a builder's branch (pi/<issue>) is checked against its brief (scripts/review-check.ts, before
-// merge) and merged, in PR order, when its CI is green, it doesn't conflict, and nothing in the check holds it.
+// merge) and merged as one squashed commit, in PR order, when its CI is green, it doesn't conflict, and nothing in the check holds it.
 // A "Spec adaptations:" note doesn't hold a PR; it's listed for the sampled review. Merged issues are set to Done.
 // Last, it says how many builds (Pi's and the driver's) have landed since the last strong-model review (review-build's
 // cadence). `--review-due` prints only that: the last review's sha (or "start") when a review is due, else nothing.
@@ -19,6 +19,29 @@ export const BUILDER_EMAILS = [
   "agent@users.noreply.github.com",
   "driver@users.noreply.github.com",
 ] as const;
+
+/**
+ * Which builder a commit on main is by, or undefined. PRs land squashed: GitHub makes the PR's opener (the operator's
+ * account) the author, and lists each commit's author in a Co-authored-by trailer. Rebased commits, from before
+ * 2026-12-23, keep the builder as author.
+ */
+export function builderOf(author: string, message: string): (typeof BUILDER_EMAILS)[number] | undefined {
+  const coauthors = [...message.matchAll(/^Co-authored-by:.*<([^<>]+)>\s*$/gim)].map((m) => m[1]);
+  return BUILDER_EMAILS.find((e) => e === author || coauthors.includes(e));
+}
+
+/** How many commits are builds, from `git log -z --format=%ae%n%B`. */
+export function countBuilds(log: string): number {
+  return log.split("\0").filter((entry) => {
+    const [author = "", ...message] = entry.split("\n");
+    return builderOf(author, message.join("\n")) !== undefined;
+  }).length;
+}
+
+/** `gh` arguments that land a PR as one commit. The subject is given because GitHub's own adds the PR's number. */
+export function mergeArgs(pr: { number: number; title: string }): string[] {
+  return ["pr", "merge", String(pr.number), "--squash", "--subject", pr.title, "--delete-branch"];
+}
 
 /** What `--review-due` prints: the last review's sha, or "start", when `builds` reached the cadence; else "". */
 export function reviewDue(builds: number, last: string): string {
@@ -79,8 +102,7 @@ const run = (cmd: string, args: string[]) =>
 function sinceReview(): { builds: number; last: string } {
   const last = run("git", ["log", "-1", "--format=%H", "--grep=^Reviewed-through:", "origin/main"]);
   const range = last ? `${last}..origin/main` : "origin/main";
-  const authors = BUILDER_EMAILS.map((e) => `--author=${e}`);
-  return { builds: Number(run("git", ["rev-list", "--count", ...authors, range])), last };
+  return { builds: countBuilds(run("git", ["log", "-z", "--format=%ae%n%B", range])), last };
 }
 
 function main(): number {
@@ -120,7 +142,7 @@ function main(): number {
     let line = `${v.merge ? (dryRun ? "WOULD MERGE" : "MERGE") : "HOLD"}  PR #${String(pr.number)} (${pr.headRefName}) ${pr.title}: ${v.why}`;
     if (v.merge && !dryRun) {
       try {
-        run("gh", ["pr", "merge", String(pr.number), "--rebase", "--delete-branch"]);
+        run("gh", mergeArgs(pr));
         try {
           run("pwsh", ["scripts/agent-queue.ps1", "-Issue", String(issue), "-SetStatus", "Done"]);
         } catch {

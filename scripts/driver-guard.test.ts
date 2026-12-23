@@ -14,7 +14,7 @@ test("the driver's ordinary work is allowed", () => {
     "git pull --rebase",
     'gh pr create --base main --head drive/145 --title "x" --body "Closes #145"',
     "gh pr checks 12 --watch",
-    "gh pr merge 12 --rebase --delete-branch",
+    'gh pr merge 12 --squash --subject "app: scaffold (#145)" --delete-branch',
     "gh issue comment 145 --body x",
     "gh issue edit 145 --add-label needs-operator",
     "gh api -X POST repos/richard-berg/honest-onions/issues/145/sub_issues -F sub_issue_id=1",
