@@ -869,7 +869,7 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
       });
     } catch (error) {
       if (error instanceof ExtractRollback) return problem(c, error.answer);
-      return problem(c, "internal-error");
+      throw error;
     }
     return c.json({ ref: childId, id: parentId, seq: movedParent.seq }, 201);
   });

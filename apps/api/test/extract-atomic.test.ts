@@ -59,7 +59,8 @@ const breadId = versionId(bread);
 async function setup() {
   const database = await server.freshDatabase();
   const auth = createAuth({ db: database.db, secret: "test-secret-that-is-at-least-32-characters", baseURL: ORIGIN });
-  const app = createApp({ logger: { error: () => undefined }, auth, db: database.db });
+  const logged: string[] = [];
+  const app = createApp({ logger: { error: (_fields, message) => logged.push(message) }, auth, db: database.db });
   const owner = async (name: string) => {
     const id = await createHousehold(database.db, name);
     const expiresAt = new Date(Date.now() + 3_600_000);
@@ -115,7 +116,7 @@ async function setup() {
     );
     return rows.map((row) => Product.parse(row.body));
   };
-  return { app, database, mine, theirs, store, post, headOf, view, products };
+  return { app, database, mine, theirs, store, post, headOf, view, products, logged };
 }
 
 const extract = { expected: breadId, nodes: ["shape"], product: "Shaped Loaf" };
@@ -145,8 +146,8 @@ describe("extracting is all or nothing", () => {
     expect(await getRef(database.db, mine.id, "shaped-loaf")).toBeDefined();
   });
 
-  test("moves no ref when storing the Product fails", async () => {
-    const { post, headOf, mine, database } = await setup();
+  test("moves no ref when storing the Product fails, and logs the failure", async () => {
+    const { post, headOf, mine, database, logged } = await setup();
     await database.migrator.query(
       `create function refuse_product() returns trigger language plpgsql as $$ begin raise exception 'refused'; end $$`,
     );
@@ -155,6 +156,7 @@ describe("extracting is all or nothing", () => {
     );
     const res = await post("extract", extract);
     expect(res.status).toBe(500);
+    expect(logged).toEqual(["unhandled error"]);
     expect((await headOf("bread")).id).toBe(breadId);
     expect(await getRef(database.db, mine.id, "shaped-loaf")).toBeUndefined();
   });
