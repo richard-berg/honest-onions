@@ -864,6 +864,11 @@ export interface components {
             issues: string[];
             /** @description The content id of the Technique lexicon the schedule took its defaults from. */
             lexicon?: string;
+            /**
+             * @description Present when the schedule used the station data.
+             * @enum {boolean}
+             */
+            stations?: true;
         };
         /** @description One step of a Cook, when it starts and ends, and what it occupies. */
         CookTask: {
@@ -884,7 +889,7 @@ export interface components {
                 [key: string]: string;
             };
             /**
-             * @description A preheat, temperature change, or cleaning the scheduler added.
+             * @description A preheat, temperature change, cleaning, move, or hand-wash the scheduler added.
              * @enum {boolean}
              */
             inferred?: true;

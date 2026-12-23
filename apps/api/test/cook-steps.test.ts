@@ -121,7 +121,9 @@ describe("a cook's steps", () => {
     const pie = await cook("apple-pie");
     const { library, expansion } = await expanded();
     const rendered = renderExpansion(expansion, library);
-    for (const step of pie.steps) {
+    // The scheduler words its own moves and washes, so only the recipe's steps are in the rendering.
+    const inferred = new Set(pie.timeline.tasks.filter((task) => task.inferred).map((task) => task.node));
+    for (const step of pie.steps.filter((each) => !inferred.has(each.node))) {
       expect(step.text).not.toContain("{");
       expect(rendered).toContain(step.text);
     }

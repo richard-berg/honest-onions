@@ -8,7 +8,7 @@ import {
   resolveEquipment,
   wrapLibrary,
 } from "@honestonions/engines/core";
-import { type Progress, replan, schedule } from "@honestonions/engines/schedule";
+import { type Progress, replan, schedule, stationDataOf } from "@honestonions/engines/schedule";
 import { Bundle, EquipmentSnapshot, EquipmentTypes, type Version, versionId } from "@honestonions/recipe-schema";
 import { loadLexicon } from "@honestonions/techniques";
 import { readFileSync } from "node:fs";
@@ -46,7 +46,8 @@ const reference = (path: string): unknown =>
   JSON.parse(readFileSync(new URL(`../../../packages/reference-data/${path}`, import.meta.url), "utf8"));
 const registry = buildEquipmentRegistry(EquipmentTypes.parse(reference("equipment-types.json")).equipment_types);
 const kitchen = resolveEquipment(EquipmentSnapshot.parse(reference("kitchens/typical-us-apartment.json")), registry);
-const opts = { mode: "jit" as const, equipment: { kitchen, registry }, lexicon: loadLexicon() };
+const stations = stationDataOf(reference("stations.json"));
+const opts = { mode: "jit" as const, equipment: { kitchen, registry }, lexicon: loadLexicon(), stations };
 
 interface Replan {
   serveBy: string;
