@@ -82,11 +82,13 @@ touch ~/.claude/drive-logs/STOP     # stop after the current session
 | Option or variable | Default | |
 |---|---|---|
 | `--workflow hybrid\|claude` | `hybrid` | Who builds the Agent issues. Pair issues are the driver's own in both. |
-| `DRIVE_WORKFLOW` | `hybrid` | The same choice, as a variable. The option wins. |
+| `--parallel <n>` | 2 | How many Agent issues build at once, 1 to 9. Each build runs the full checks, so watch the CPU as you raise it: tests time out on an overloaded machine. With `claude`, more builds also use up your plan's limit sooner. |
+| `DRIVE_WORKFLOW`, `DRIVE_PARALLEL` | | The same two choices, as variables. The options win. |
 | `DRIVE_MODEL` | `sonnet` | The driver's model, and its subagents'. |
 | `DRIVE_REVIEW_MODEL` | `opus` | The model for the reviews between iterations. |
 | `DRIVE_MAX_USD` | none | A spending cap per session. It only applies when Claude Code is billed by API key, not to a plan. |
 
+- **One driver at a time:** a second `pnpm drive` in this container exits 1 and leaves the first alone. To go faster, raise `--parallel`.
 - **One attempt, one retry (D10):** an Agent issue that fails both is labeled `needs-review` for the Opus review.
 - **Reviews:** between iterations, `drive.sh` runs `review-build` on Opus when 10 builds by Pi or the driver have landed since the last review (`node scripts/agent-merge.ts --review-due`), or when an issue is labeled `needs-review` (a build that failed twice). A review lands through its own PR. One that fails twice on the same scope is skipped until the scope changes: `drive.log` says so.
 - Logs: `~/.claude/drive-logs/drive.log` (one line per session) and one `.jsonl` transcript per session (`-review` in the name for reviews).

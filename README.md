@@ -83,7 +83,7 @@ The API reads these variables. It says so at startup when a required one is miss
 
 | Command | What it does |
 |---|---|
-| `pnpm drive` | The autonomous driver: works through the backlog until you stop it. `--workflow hybrid` has Pi build, `--workflow claude` has Claude Code's subagents build ([guide](.devcontainer/README.md#driving-m0-roadmap-d7), [watching it](.devcontainer/driving.md)). |
+| `pnpm drive` | The autonomous driver: works through the backlog until you stop it. `--workflow hybrid` has Pi build, `--workflow claude` has Claude Code's subagents build, and `--parallel <n>` sets how many build at once ([guide](.devcontainer/README.md#driving-m0-roadmap-d7), [watching it](.devcontainer/driving.md)). |
 | `pnpm bakeoff <model A> <model B>` | Has two models build the same issues and says which did better ([guide](.devcontainer/README.md#bakeoffs-roadmap-d10)). |
 | `pnpm pi:runs <issue> …` | Builds briefed issues with Pi, unattended, and opens a PR for each ([guide](.devcontainer/README.md#unattended-runs)). |
 | `pnpm agent:merge` | On the host or in the container: merges the green agent PRs that match their briefs. `--dry-run` looks first ([guide](.devcontainer/README.md#merging)). |

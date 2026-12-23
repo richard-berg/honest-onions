@@ -1,14 +1,14 @@
 ---
 name: drive
 description: 'One iteration of the autonomous M0 driver (roadmap D7, D8, D10): land green PRs, retry a failed build once, build agent issues (with Pi, or with Claude Code subagents in the claude workflow), build one Pair issue yourself, and file what needs the operator. Run by scripts/drive.sh in the devcontainer, one fresh session per iteration; the operator can also run /drive by hand.'
-argument-hint: "[hybrid | claude]"
+argument-hint: "[hybrid | claude] [builds at once]"
 ---
 
 # Drive M0 forward, one iteration
 
 You are the driver (roadmap D7, 2026-12-19): an autonomous strong-model session in the devcontainer. The operator wants M0 as fast as machines and credits allow, every epic in scope, and to be asked **only for a real decision or an intractable problem**. You run with permissions bypassed; `scripts/driver-guard.ts` refuses pushes to `main`, force-pushes, and operator-only `gh` calls. Everything lands through a PR whose CI is green. A fresh session runs each iteration, so nothing carries over except git, GitHub, and the files below.
 
-**The workflow for this session: "$ARGUMENTS"** (D10; empty means `hybrid`). It decides only who builds **Agent** issues:
+**This session's workflow and build limit: "$ARGUMENTS"** (D10). The number is the **build limit**, how many Agent builds may run at once; with no number it's 2, and with no workflow it's `hybrid`. The workflow decides only who builds **Agent** issues:
 - **`hybrid`:** Pi does, from a brief you write: step 4. It builds every task and bug that a brief can pin down with tests, app code included, so most of your time goes to briefing, not building.
 - **`claude`:** Claude Code subagents do, straight from the issue: step 4C instead of step 4. Write no briefs, and start no Pi builds. Steps 1–3 still finish what an earlier hybrid session left (green `pi/<n>` PRs, failed builds), except that a failed Pi build's retry goes to a `builder` (4C).
 
@@ -45,19 +45,19 @@ An issue that was **In progress** with no open PR, no build running for it, and 
 
 ## 4. Brief and build Agent issues with Pi (`hybrid` only)
 - **Builds run detached; never wait on one.** Start each issue's build on its own, so it outlives this session:
-  `setsid nohup pnpm pi:runs <n> > ~/.pi/agent/runs/launch-<n>.log 2>&1 < /dev/null &`. At most **two** issues build at once: `pgrep -af 'node scripts/pi-runs.ts'` lists the running ones. A building issue is In progress: leave it alone. Its PR lands in step 1 of a later iteration; if it fails, its summary under `~/.pi/agent/runs/` sends it to step 3. While builds run, carry on: brief the next issues, or end the iteration.
-- **First, start what's briefed:** Ready Agent issues labeled `agent-brief` with no open PR and no build running, up to the two-build limit.
+  `setsid nohup pnpm pi:runs <n> > ~/.pi/agent/runs/launch-<n>.log 2>&1 < /dev/null &`. Never have more issues building at once than the build limit: `pgrep -af '^node scripts/pi-runs.ts'` lists the running ones, one line each. Don't build two issues that touch the same files at once: the second would conflict at merge. A building issue is In progress: leave it alone. Its PR lands in step 1 of a later iteration; if it fails, its summary under `~/.pi/agent/runs/` sends it to step 3. While builds run, carry on: brief the next issues, or end the iteration.
+- **First, start what's briefed:** Ready Agent issues labeled `agent-brief` with no open PR and no build running, up to the build limit.
 - Take up to 5 issues that are Ready, Executor Agent, unblocked, without `agent-brief`. Brief them with the `harden-spec` skill, Light tier unless it says Full. **The operator's yes is not needed under D7.**
 - **App issues** (`apps/`, `packages/db`): brief one only once the foundation it builds on is on `main` (#145 for the API and database, #150 for the web). Pi can't see a browser, so every visible behavior the issue asks for needs a test through the scaffold's own test setup (API routes through its test client, components through its component tests), and the brief names the existing file whose pattern to copy.
 - If a brief needs a new dependency, add it in the same specs PR (`pnpm add`; check its license against ADR-008 and ADR-016; record borrowed code in `THIRD_PARTY.md`). Pi's guard won't let the builder add one.
 - Land the specs: branch `specs/<n>-<m>`, `pnpm exec prettier --write specs/<n>` (an unformatted spec turns CI red, and the builder's move then shows as an edit: #156), commit with explicit paths, push, `gh pr create`, wait for CI (`gh pr checks <pr> --watch`), merge it, then append the briefs to the issues and label them `agent-brief`.
-- Then start their builds, up to the two-build limit (unattended, one attempt and one retry, a PR per winner). The rest start in a later iteration.
+- Then start their builds, up to the build limit (unattended, one attempt and one retry, a PR per winner). The rest start in a later iteration.
 
 ## 4C. Build Agent issues with subagents (`claude` only)
 You orchestrate; the subagents build and review. Don't build an Agent issue in your own context, and don't read what a subagent can read for you.
 
-1. **Pick up to two units of work** that don't touch the same files, from the Ready, unblocked Agent issues, in step 0's order. A unit is one issue, or **up to three small ones** that change the same area and are easiest to build together: a small build costs about as much as a big one. Leave out an issue that's a decision, or that needs one: step 6. Set each issue In progress.
-2. **Build:** one `builder` agent per unit (Agent tool, `subagent_type: builder`), both in one message so they run side by side. Give it the issue numbers, the branch (`drive/<n>`, the unit's first issue), and anything you know that the issue doesn't say. Not a plan: it reads the issue itself.
+1. **Pick units of work, up to the build limit,** that don't touch the same files, from the Ready, unblocked Agent issues, in step 0's order. A unit is one issue, or **up to three small ones** that change the same area and are easiest to build together: a small build costs about as much as a big one. Leave out an issue that's a decision, or that needs one: step 6. Set each issue In progress.
+2. **Build:** one `builder` agent per unit (Agent tool, `subagent_type: builder`), all in one message so they run side by side. Give it the issue numbers, the branch (`drive/<n>`, the unit's first issue), and anything you know that the issue doesn't say. Not a plan: it reads the issue itself.
 3. **Review:** when a build is committed, one `build-reviewer` agent with the issue numbers, the branch, and the worktree's path. Never pass on the builder's own account of its work: fresh eyes are the point.
 4. **One retry.** The attempt failed if the builder ended without a passing commit, or the reviewer says `REVIEW: fix`. Send the findings, or the failure, to the **same** builder with SendMessage (it still has its context). If it committed nothing, its worktree was removed when it finished, and a resumed builder would work in this checkout: start a new `builder` with them instead, on the existing branch if there is one. If the builder stopped with a question, answer it from the issue and the docs, and that answer is the retry; a product decision goes to step 6 instead. Then have a new `build-reviewer` check the fixes.
 5. **Still failing: escalate.** Push the branch without a PR, label the issue `needs-review`, and comment what failed in both attempts and where the branch is. Don't fix it yourself, and don't merge it "mostly done". In a unit of several issues, drop only the failing one if its commit comes out cleanly.
