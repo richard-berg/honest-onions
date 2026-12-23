@@ -6,6 +6,8 @@ coverage/
 .turbo/
 # Worktrees Claude Code makes for its subagents (pnpm drive --agent claude).
 .claude/worktrees/
+# pnpm puts its store here when it installs in one of those worktrees in the devcontainer: the clone is its own volume.
+.pnpm-store/
 
 # Local-only corpora and recipe text (ADR-016): never committed.
 research/data/
