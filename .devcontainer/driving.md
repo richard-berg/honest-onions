@@ -49,7 +49,7 @@ pgrep -af "node scripts/pi-runs.ts"                   # builds running now (the 
 pgrep -af "pi -p"                                     # attempts running now
 cat ~/.pi/agent/runs/launch-<issue>.log               # a detached build's own output
 ls -t ~/.pi/agent/runs/ | head                        # latest runs
-cat ~/.pi/agent/runs/<issue>-<time>/summary.txt       # the winner, or why none; each attempt's final message is <k>.out
+cat ~/.pi/agent/runs/<issue>-<time>/summary.txt       # the PR, or why none and what's next; each attempt's final message is <k>.out
 ```
 
 ## Progress and spend
@@ -65,5 +65,6 @@ In the container, `pnpm claude:usage` reads the driver's sessions; on the host, 
 ## Steering
 
 - **Stop:** `touch ~/.claude/drive-logs/STOP`. It finishes the current session first. Ctrl+C stops it at once, but can leave a branch half done.
+- **Change the workflow:** stop it, then `pnpm drive --workflow claude` (Claude Code subagents build) or `--workflow hybrid` (Pi builds, the default). Either one finishes what the other left open.
 - **Change models:** stop it, then `DRIVE_MODEL=… DRIVE_REVIEW_MODEL=… pnpm drive`.
 - **Keep the VS Code window attached:** git and `gh` borrow its credentials. Detached, the log says `couldn't update main` every 10 minutes until you reattach.

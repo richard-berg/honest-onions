@@ -1,14 +1,31 @@
 #!/usr/bin/env bash
-# The M0 driver (roadmap D7, D8): one `/drive` iteration per fresh Claude Code session, repeated until stopped.
+# The M0 driver (roadmap D7, D8, D10): one `/drive` iteration per fresh Claude Code session, repeated until stopped.
 # Run it in the devcontainer, in a VS Code terminal (git and gh borrow VS Code's forwarded credentials):
-#   pnpm drive            # stop with: touch ~/.claude/drive-logs/STOP  (it finishes the current session)
+#   pnpm drive [--workflow hybrid|claude]     # stop with: touch ~/.claude/drive-logs/STOP  (it finishes the session)
+# The workflow says who builds Agent issues: hybrid (the default) briefs them for Pi (pnpm pi:runs); claude hands them to
+# Claude Code's own subagents (.claude/agents/builder.md, build-reviewer.md), on the driver's model, with no briefs.
 # Between iterations, when a review is due (scripts/agent-merge.ts --review-due: 10 builds by Pi or the driver since
 # the last one) or a build is labeled needs-review, it runs one `/review-build` session on the review model instead.
-# Env: DRIVE_MODEL (default sonnet), DRIVE_REVIEW_MODEL (default opus), DRIVE_MAX_USD (per-session API cap; only
-# applies to API-key billing).
+# Env: DRIVE_WORKFLOW (the same choice; the option wins), DRIVE_MODEL (default sonnet), DRIVE_REVIEW_MODEL (default
+# opus), DRIVE_MAX_USD (per-session API cap; only applies to API-key billing).
 # Each session runs with permissions bypassed: the container is the sandbox, and scripts/driver-guard.ts
 # (loaded through .claude/driver-settings.json) refuses pushes to main, force-pushes, and operator-only gh calls.
 set -u
+
+usage() {
+  echo "usage: pnpm drive [--workflow hybrid|claude]" >&2
+  exit 2
+}
+workflow="${DRIVE_WORKFLOW:-hybrid}"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --workflow) [ $# -ge 2 ] || usage; workflow="$2"; shift 2 ;;
+    --workflow=*) workflow="${1#*=}"; shift ;;
+    *) usage ;;
+  esac
+done
+case "$workflow" in hybrid | claude) ;; *) usage ;; esac
+
 cd "$(git rev-parse --show-toplevel)"
 
 LOGS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/drive-logs"
@@ -20,6 +37,10 @@ export HO_DRIVER=1
 # The driver's commits are told apart from Pi's; agent:merge counts both toward the review cadence.
 export GIT_AUTHOR_NAME="Honest Onions driver (Claude)" GIT_AUTHOR_EMAIL="driver@honestonions.org"
 export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+
+# By default `claude -p` drops a subagent that is still working 10 minutes after the main session has nothing else to do.
+# A build takes longer; an hour still ends one that hangs.
+export CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=3600000
 
 say() { echo "$(date -u +%FT%TZ) drive: $*" | tee -a "$LOGS/drive.log"; }
 
@@ -74,6 +95,7 @@ idle() {
   done
 }
 
+say "workflow: $workflow"
 failed_scope="" failures=0
 while [ ! -e "$STOP" ]; do
   # A session can end mid-edit (the usage limit ends it at any moment). Keep what it left, out of the way, so main
@@ -105,7 +127,7 @@ while [ ! -e "$STOP" ]; do
     continue
   fi
 
-  session "${DRIVE_MODEL:-sonnet}" "/drive" ""
+  session "${DRIVE_MODEL:-sonnet}" "/drive $workflow" ""
   # The skill ends every iteration with one DRIVE: line (.claude/skills/drive/SKILL.md, "End").
   status=$(grep -o 'DRIVE: [A-Z]*' <<<"$tail_text" | tail -1)
   say "exit $code, ${status:-no DRIVE line}"

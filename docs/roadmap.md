@@ -103,6 +103,11 @@ The Project is a copy of the Tactus project layout.
   - 1.0 replaced the `0.x` drafts, breaking every earlier recipe and Version id once, before anyone depended on them;
   - the deployed app's stored data (all raw L0 imports) is wiped, not migrated.
 
+- **D10 [settled 2026-12-22] Two driver workflows, one attempt and one retry, and bakeoffs:**
+  - `pnpm drive --workflow hybrid` (the default) is D8: the driver briefs, Pi builds. `--workflow claude` builds Agent issues with Claude Code's own subagents instead: a `builder` in its own worktree, straight from the issue, then a `build-reviewer` with fresh context. It needs no briefs and no OpenRouter credit, but uses more of the Claude plan.
+  - Every build is one attempt and one retry, then `needs-review`. This replaces best of three: in 45 of the first 60 funded runs all three attempts passed, and in 8 none did, mostly for one shared cause in the brief or the guard. Picking the smallest passing diff chose the wrong build in #168 (both rejected attempts handled the case that became #262) and the worst of three in #395.
+  - `pnpm bakeoff <model A> <model B>` compares any two models, each on Pi or Claude Code, on the same 8 issues, with a blind review. Workflow and model choices rest on its results.
+
 ## Working mode
 - A few hours per week of operator time; agents do most of the work.
 - Research and engine code live in this repo until the public `recipe-graph` repo exists.
