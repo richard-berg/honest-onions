@@ -204,6 +204,15 @@ test("old text that its replacement keeps (a line added after it) isn't flagged"
   );
 });
 
+test("old text in a provided test moved unchanged isn't flagged (#430)", () => {
+  const findings = review({
+    ...good,
+    contentAt: (path: string) =>
+      path === "packages/engines/test/rounding.test.ts" ? "`unconsumed-rest`)" : files[path],
+  });
+  expect(findings.filter((f) => !f.ok)).toEqual([]);
+});
+
 test("Contracts lines match through Prettier's wrapping and the builder's notes (#218, #157)", () => {
   const contracts = [
     "## Agent brief",
