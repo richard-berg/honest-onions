@@ -65,7 +65,13 @@ export const CookTaskSchema = z
       .literal(true)
       .optional()
       .openapi({ description: "A preheat, temperature change, cleaning, move, or hand-wash the scheduler added." }),
+    defaulted: z.literal(true).optional().openapi({
+      description: "The step says nothing about time, and its attention is the Technique's default from the lexicon.",
+    }),
     imputedKeep: z.number().int().optional(),
+    stored: z.string().optional().openapi({
+      description: "The listed storage condition the output waits in, when it waits longer than it keeps as made.",
+    }),
     polls: z.array(z.number().int()).optional().openapi({
       description: "When the cook checks an intermittent step, in seconds relative to serving, ascending.",
     }),
@@ -435,7 +441,9 @@ function timelineOf(stored: z.infer<typeof CookTimelineSchema>): Timeline {
       range: task.range.max === undefined ? { min: task.range.min } : { min: task.range.min, max: task.range.max },
       ...(task.settings === undefined ? {} : { settings: task.settings }),
       ...(task.inferred === undefined ? {} : { inferred: task.inferred }),
+      ...(task.defaulted === undefined ? {} : { defaulted: task.defaulted }),
       ...(task.imputedKeep === undefined ? {} : { imputedKeep: task.imputedKeep }),
+      ...(task.stored === undefined ? {} : { stored: task.stored }),
       ...(task.polls === undefined ? {} : { polls: task.polls }),
       ...(task.additions === undefined ? {} : { additions: task.additions }),
     })),

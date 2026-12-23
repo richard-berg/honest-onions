@@ -893,7 +893,14 @@ export interface components {
              * @enum {boolean}
              */
             inferred?: true;
+            /**
+             * @description The step says nothing about time, and its attention is the Technique's default from the lexicon.
+             * @enum {boolean}
+             */
+            defaulted?: true;
             imputedKeep?: number;
+            /** @description The listed storage condition the output waits in, when it waits longer than it keeps as made. */
+            stored?: string;
             /** @description When the cook checks an intermittent step, in seconds relative to serving, ascending. */
             polls?: number[];
             /** @description When food is added while the step runs: from which node, when (seconds relative to serving), and the cook's seconds. */
