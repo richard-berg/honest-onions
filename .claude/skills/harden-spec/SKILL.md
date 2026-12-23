@@ -112,7 +112,7 @@ Briefed against `<short sha of origin/main>` on <YYYY-MM-DD>. This brief wins ov
 - move: `specs/<n>/<file>` → `<target>`
 - New private helpers and small edits inside these files are fine.
 
-**Contracts:** <only the new exports the tests import, as signatures in a `ts` fence; omit the line when there are none>
+**Contracts:** <only the new exports the tests import, as signatures in a `ts` fence; omit the line when there are none. `agent:merge` holds a PR when a fenced line isn't in the code word for word, so end a class line at its `{` (`export class XError extends Error {`, never `{}`) and describe a Zod shape in prose (#174, #166, #446)>
 
 **Call, don't re-derive:** `<canonical function>` for <rule>; …
 
