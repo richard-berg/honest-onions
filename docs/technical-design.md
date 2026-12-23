@@ -344,7 +344,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 | Evaluation only (local, never committed) | Anything we may lawfully access, including NC/ND and unlicensed research data | — |
 
 - **Always excluded:** RecipeSage code (ADR-014).
-- **AGPL-sourced code limits relicensing:** our CLA can't relicense borrowed AGPL code. Prefer permissive sources even in the app tier, and keep any AGPL-derived code (e.g. importers ported from Mealie or Tandoor) in **separable modules**.
+- **AGPL-sourced code limits relicensing:** our CLA can't relicense borrowed AGPL code. Prefer permissive sources even in the app tier, and keep any AGPL-derived code (e.g. importers ported from Mealie) in **separable modules**.
 - **Porting counts as copying:** a Python → TypeScript port is still a derivative work and keeps the source's license.
 - **Provenance for borrowed code and data:**
   - each package keeps a `THIRD_PARTY.md` listing the source URL, commit or version, and license;
@@ -357,7 +357,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   | URL import quirks | `recipe-scrapers` | MIT ✅ | converters (port) or Python worker |
   | Ingredient-line parsing | `ingredient-parser` (model plus training data ⚠️) | MIT ✅ code | converters / worker |
   | Cooklang interop | the official Cooklang parser ⚠️ | ⚠️ | converters |
-  | Paprika and other app importers | Mealie, Tandoor importers ⚠️ | AGPL ⚠️ | app tier, separable module |
+  | Paprika and other app importers | Mealie importers; Tandoor for ideas only | Mealie: AGPL-3.0 ✅. Tandoor: AGPL-3.0 **plus the Commons Clause** ✅ (2026-12-23), a restriction our AGPL tier can't carry | app tier, separable module; copy no Tandoor code (*Proposed*) |
   | Product registry seed | Wikidata food items | CC0 ✅ | reference data |
   | Conversion facts, nutrition | USDA FoodData Central | public domain ✅ | reference data |
   | Food and process ontology (for G13) | FoodOn ⚠️ | ⚠️ | lexicon if CC BY; ideas only for CC0 reference data |
