@@ -127,10 +127,12 @@
   "products": [
     {
       "id": "stock-chicken",
+      "purchase_units": ["{carton}"],
       "storage": [{ "condition": "fridge, opened", "max": "4 d", "note": "a bought carton, once opened; USDA FoodKeeper: 3 to 4 days" }],
       "name": "chicken stock",
       "aliases": ["chicken broth"],
       "conversions": [
+        { "qty": "1 {carton}", "equals": "32 [foz_us]", "provenance": { "authored": ["equals"], "note": "US retail package size, ⚠️ unverified (#42)" } },
         {
           "qty": "1 [cup_us]",
           "equals": "240 g",
@@ -144,6 +146,7 @@
     },
     {
       "id": "stock-chicken-low-sodium",
+      "purchase_units": ["{carton}"],
       "name": "low-sodium chicken stock",
       "is_a": ["stock-chicken"],
       "aliases": ["low-sodium chicken broth"],
@@ -157,11 +160,13 @@
     },
     {
       "id": "stock-beef",
+      "purchase_units": ["{carton}"],
       "storage": [{ "condition": "fridge, opened", "max": "4 d", "note": "a bought carton, once opened; USDA FoodKeeper: 3 to 4 days" }],
       "name": "beef stock",
       "aliases": ["beef broth"],
       "allergens": ["beef"],
       "conversions": [
+        { "qty": "1 {carton}", "equals": "32 [foz_us]", "provenance": { "authored": ["equals"], "note": "US retail package size, ⚠️ unverified (#42)" } },
         {
           "qty": "1 [cup_us]",
           "equals": "240 g",
@@ -178,10 +183,12 @@
     },
     {
       "id": "stock-vegetable",
+      "purchase_units": ["{carton}"],
       "storage": [{ "condition": "fridge, opened", "max": "4 d", "note": "a bought carton, once opened; USDA FoodKeeper: 3 to 4 days" }],
       "name": "vegetable stock",
       "aliases": ["vegetable broth"],
       "conversions": [
+        { "qty": "1 {carton}", "equals": "32 [foz_us]", "provenance": { "authored": ["equals"], "note": "US retail package size, ⚠️ unverified (#42)" } },
         {
           "qty": "32 [foz_us]",
           "equals": "926 g",
@@ -195,6 +202,7 @@
     },
     {
       "id": "stock-vegetable-low-sodium",
+      "purchase_units": ["{carton}"],
       "name": "low-sodium vegetable stock",
       "is_a": ["stock-vegetable"],
       "aliases": ["low-sodium vegetable broth"],

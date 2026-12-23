@@ -22,10 +22,26 @@
       "retrieved": "2026-10-15",
       "via": "fdc-api",
       "license_status": "public-domain"
+    },
+    {
+      "id": "src-fdc-cream",
+      "title": "Cream, fluid, heavy whipping (FDC ID 170859, SR Legacy)",
+      "publisher": "USDA FoodData Central",
+      "retrieved": "2026-12-23",
+      "via": "fdc-api",
+      "license_status": "public-domain"
+    },
+    {
+      "id": "src-fdc-milk",
+      "title": "Milk, whole, 3.25% milkfat, with added vitamin D (FDC ID 171265, SR Legacy)",
+      "publisher": "USDA FoodData Central",
+      "retrieved": "2026-12-23",
+      "via": "fdc-api",
+      "license_status": "public-domain"
     }
   ],
   "products": [
-    { "id": "heavy-cream", "name": "heavy cream", "allergens": ["dairy"] },
+    { "id": "heavy-cream", "name": "heavy cream", "allergens": ["dairy"], "purchase_units": ["[cup_us]", "[pt_us]", "[qt_us]"], "conversions": [{ "qty": "1 [cup_us]", "equals": "238 g", "provenance": { "spans": ["src-fdc-cream portion cup"], "note": "verified against the FDC API 2026-12-23" } }] },
     { "id": "half-and-half", "name": "half-and-half", "allergens": ["dairy"] },
     { "id": "sugar-granulated", "name": "granulated sugar" },
     { "id": "salt-table", "name": "table salt", "conversions": [{ "qty": "1 {pinch}", "equals": "1/16 [tsp_us]", "provenance": { "authored": ["equals"], "note": "the US kitchen convention (#41)" } }] },
@@ -182,7 +198,7 @@
     { "id": "mushrooms-buna-shimeji", "name": "buna-shimeji mushrooms" },
     { "id": "emmental", "name": "Emmental", "allergens": ["dairy"] },
     { "id": "cheddar-white-aged", "name": "aged white cheddar", "allergens": ["dairy"] },
-    { "id": "milk-whole", "name": "whole milk", "allergens": ["dairy"] },
+    { "id": "milk-whole", "name": "whole milk", "allergens": ["dairy"], "purchase_units": ["[qt_us]", "[gal_us]"], "conversions": [{ "qty": "1 [cup_us]", "equals": "244 g", "provenance": { "spans": ["src-fdc-milk portion cup"], "note": "verified against the FDC API 2026-12-23" } }] },
     { "id": "sodium-citrate", "name": "sodium citrate" },
     { "id": "sodium-hexametaphosphate", "name": "sodium hexametaphosphate" },
     { "id": "potatoes-russet", "name": "russet potatoes" },
