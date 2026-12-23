@@ -1,0 +1,15 @@
+{
+  "name": "@honestonions/household-sync",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A prototype (R6 spike, ADR-005) of household-state sync: last-write-wins per field, ordered by the server. No app imports it.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@honestonions/db": "workspace:*",
+    "drizzle-orm": "^0.45.4"
+  }
+}
