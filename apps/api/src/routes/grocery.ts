@@ -6,7 +6,7 @@ import { schema, withNamespace } from "@honestonions/db";
 import { type Expansion, type Library, expand, productName } from "@honestonions/engines/core";
 import { shoppingList } from "@honestonions/engines/scale";
 import { Ref } from "@honestonions/recipe-schema";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, ne, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Context } from "hono";
 import type { AppEnv } from "../context.ts";
@@ -172,6 +172,14 @@ interface ExpandedSource {
   readonly expansion: Expansion;
 }
 
+/** A Drizzle transaction opened by `withNamespace()`. */
+type Transaction = Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0];
+
+/** Serializes one household's grocery writes in Postgres until the transaction ends, across API processes. */
+async function lockGroceryList(tx: Transaction, householdId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${householdId}), hashtext('grocery-list'))`);
+}
+
 /**
  * An item's amounts: the shopping-list line for its Product over the recipes that added it, each expanded at
  * the params and choices it was added at. A recipe added twice contributes twice, and a manual item has none.
@@ -326,6 +334,7 @@ export function registerGrocery(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
     const source: schema.GrocerySource = { ref: ref.name, version: ref.target, params, choose };
 
     const ids = await withNamespace(db, householdId, async (tx) => {
+      await lockGroceryList(tx, householdId);
       const added: string[] = [];
       for (const line of lines) {
         // One unchecked item per Product: a checked one is never reopened, so a later add starts a new item.
@@ -385,14 +394,52 @@ export function registerGrocery(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
     const parsed = CheckGroceryItemSchema.safeParse(body);
     if (!parsed.success) return problem(c, "validation-failed", { errors: toValidationErrors("json", parsed.error) });
 
-    const updated = await withNamespace(db, householdId, (tx) =>
-      tx
-        .update(schema.groceryItems)
-        .set({ checked: parsed.data.checked })
+    const updated = await withNamespace(db, householdId, async (tx) => {
+      await lockGroceryList(tx, householdId);
+      const [item] = await tx
+        .select({
+          id: schema.groceryItems.id,
+          product: schema.groceryItems.product,
+          source: schema.groceryItems.source,
+        })
+        .from(schema.groceryItems)
         .where(and(eq(schema.groceryItems.namespaceId, householdId), eq(schema.groceryItems.id, itemId)))
-        .returning({ id: schema.groceryItems.id }),
-    );
-    if (updated.length === 0) return problem(c, "not-found");
+        .limit(1);
+      if (item === undefined) return false;
+
+      if (parsed.data.checked || item.product === null) {
+        await tx
+          .update(schema.groceryItems)
+          .set({ checked: parsed.data.checked })
+          .where(and(eq(schema.groceryItems.namespaceId, householdId), eq(schema.groceryItems.id, itemId)));
+        return true;
+      }
+
+      // Unticking a Product's item takes in any other unchecked item for it, keeping this item and its id.
+      const others = await tx
+        .select({ id: schema.groceryItems.id, source: schema.groceryItems.source })
+        .from(schema.groceryItems)
+        .where(
+          and(
+            eq(schema.groceryItems.namespaceId, householdId),
+            eq(schema.groceryItems.product, item.product),
+            eq(schema.groceryItems.checked, false),
+            ne(schema.groceryItems.id, itemId),
+          ),
+        )
+        .orderBy(asc(schema.groceryItems.createdAt), asc(schema.groceryItems.id));
+      await tx
+        .update(schema.groceryItems)
+        .set({ checked: false, source: [...item.source, ...others.flatMap((other) => other.source)] })
+        .where(and(eq(schema.groceryItems.namespaceId, householdId), eq(schema.groceryItems.id, itemId)));
+      for (const other of others) {
+        await tx
+          .delete(schema.groceryItems)
+          .where(and(eq(schema.groceryItems.namespaceId, householdId), eq(schema.groceryItems.id, other.id)));
+      }
+      return true;
+    });
+    if (!updated) return problem(c, "not-found");
     return c.body(null, 204);
   });
 
