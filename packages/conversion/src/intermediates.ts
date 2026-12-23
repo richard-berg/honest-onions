@@ -2,7 +2,7 @@
 // which results one step hands to another, but seldom what to call them, so a standardize pass names them.
 import { parseStrictJson, type Implementation } from "@honestonions/recipe-schema";
 import * as z from "zod";
-import type { Message } from "./prompts.ts";
+import { PROMPT_VERSION, type Message } from "./prompts.ts";
 import { jsonOf } from "./validate.ts";
 
 /** States a name may use, so one intermediate gets one spelling. "none" is a mixture that is itself the food. */
@@ -218,4 +218,9 @@ export function coverageSvg(ranked: readonly Ranked[]): string {
     "</svg>",
     "",
   ].join("\n");
+}
+
+/** Where one model's cached conversions from one prompt version are, under the data directory. */
+export function conversionsDirectory(data: string, model: string, prompt: string = PROMPT_VERSION): string {
+  return `${data}conversions/${model}/prompt-${prompt}`;
 }

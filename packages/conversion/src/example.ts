@@ -23,7 +23,6 @@ export const EXAMPLE_BUNDLE = {
       id: "garlic-toast",
       name: "Garlic toast",
       produces: [{ port: "out", product: "garlic-toast", qty: "2 {slice}" }],
-      params: { slices: { kind: "scale", default: "2 {slice}" } },
       equipment: {
         oven: { type: "oven" },
         bowl: { type: "mixing-bowl", size: "small" },
@@ -90,6 +89,7 @@ export const EXAMPLE_BUNDLE = {
           in: ["spread"],
           after: ["preheat"],
           uses: ["sheet", "oven"],
+          settings: { oven: "400 [degF]" },
           text: "Bake until golden.",
           time: { attention: "passive", duration: "5-7 min", endpoint: { sensory: "golden" } },
           provenance: { spans: ["src-garlic-toast step 2"] },
