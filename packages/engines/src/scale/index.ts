@@ -7,6 +7,7 @@ import {
   add,
   ceil,
   cmp,
+  compareQuantities,
   convertQuantity,
   displayQuantity,
   displayRational,
@@ -25,7 +26,8 @@ import {
   termToBase,
   unitDef,
 } from "@honestonions/recipe-schema";
-import type { Expansion, XNode } from "../core/expand.ts";
+import { type ExpandOptions, type Expansion, type XNode, demandParam, expand } from "../core/expand.ts";
+import { refOf } from "../core/graph.ts";
 import { shownQuantity } from "../core/amounts.ts";
 import { type Library, conversionsOf } from "../core/library.ts";
 import { compareCodeUnits } from "../core/order.ts";
@@ -90,6 +92,106 @@ export function panAreaScale(source: RoundPanSet, target: RoundPanSet, requested
         suggestion: `scale the batter ${displayScale(factor)} for ${pans(target)}`,
         warning: `the batter scale (${displayScale(requested)}) doesn't match ${pans(target)} (they'd want ${displayScale(factor)}); batter depth will change and bake time needs reassessment. The selected pans are kept.`,
       };
+}
+
+/** @experimental */
+export interface BatchSize {
+  /** What is made: the parent's demand when nothing is left over and the two compare, else in the param's units. */
+  readonly made: Quantity;
+  /** How many of the sub-recipe's own batches that is. */
+  readonly batches: Rational;
+  /** The waste: what is made and not drawn, in the parent's units (a shared batch's: the param's). */
+  readonly left?: Quantity;
+}
+
+/** @experimental */
+export interface TrimSuggestion {
+  /** The use's path, or the shared batch's. */
+  readonly at: string;
+  readonly product: string;
+  readonly impl: string;
+  /** As the recipe is written. */
+  readonly before: BatchSize;
+  /** Made only as large as the meal draws. */
+  readonly after: BatchSize;
+  /** Why something is still left over: whole batches (the param's `step`) or `applies.min`. */
+  readonly limit?: "step" | "min";
+  /** Byproduct ports a parent also draws: a smaller batch makes less of them, so check there is enough. */
+  readonly alsoDraws: readonly string[];
+}
+
+/** @experimental */
+export interface TrimResult {
+  readonly suggestions: readonly TrimSuggestion[];
+  /** Problems that only the smaller batches have. */
+  readonly issues: readonly string[];
+}
+
+/**
+ * Suggests how large to make each sub-recipe so the least is wasted (#129). Advisory: it changes no pin,
+ * requested scale, or recipe; the cook or author confirms.
+ * @experimental
+ */
+export function trimBatches(lib: Library, rootId: string, opts: Omit<ExpandOptions, "trim"> = {}): TrimResult {
+  const before = expand(lib, rootId, opts);
+  const after = expand(lib, rootId, { ...opts, trim: true });
+  /** One sub-recipe's batch in an expansion, with the recipe's param that sizes it. */
+  const batchOf = (exp: Expansion, at: string) => {
+    const sel = exp.selections.find((x) => x.at === at);
+    const impl = sel && lib.implementations.get(sel.impl);
+    const node = exp.nodes.find((n) => n.path.startsWith(`${at}/`) && !n.path.slice(at.length + 1).includes("/"));
+    const found = impl && demandParam(impl, sel.measured);
+    if (!sel || !node || !found) return undefined;
+    const [pname, param] = found;
+    const whole = scaleQuantity(parseQuantity(param.default), node.factor);
+    const approx = sel.demand.terms.some((t) => t.approx);
+    const inParam = approx ? { terms: whole.terms.map((t) => ({ ...t, approx })) } : whole;
+    // With nothing left over, the parent's demand is what's made: "48 g" reads better than the same in kg.
+    const asked = !sel.surplus && compareQuantities(sel.demand, inParam) !== undefined;
+    const size: BatchSize = {
+      made: asked ? sel.demand : inParam,
+      batches: node.factor,
+      ...(sel.surplus ? { left: sel.surplus } : {}),
+    };
+    const limit = param.step ? "step" : impl.applies?.[pname]?.min ? "min" : undefined;
+    return { size, limit } as const;
+  };
+  const drawn = byproductDraws(after);
+  const suggestions = after.selections.flatMap((s): TrimSuggestion[] => {
+    // A batch member's amounts are its batch's.
+    if (s.batch !== undefined) return [];
+    const [was, now] = [batchOf(before, s.at), batchOf(after, s.at)];
+    if (!was || !now) return [];
+    return [
+      {
+        at: s.at,
+        product: s.product,
+        impl: s.impl,
+        before: was.size,
+        after: now.size,
+        ...(now.size.left && now.limit ? { limit: now.limit } : {}),
+        alsoDraws: [...(drawn.get(s.at) ?? [])].sort(compareCodeUnits),
+      },
+    ];
+  });
+  return { suggestions, issues: after.issues.filter((i) => !before.issues.includes(i)) };
+}
+
+/** Sub-recipe path (a shared batch's for its members) -> the byproduct ports steps draw as "use.port". */
+function byproductDraws(exp: Expansion): Map<string, Set<string>> {
+  const uses = new Map(exp.selections.map((s) => [s.at, s.batch ?? s.at]));
+  const draws = new Map<string, Set<string>>();
+  for (const n of exp.nodes) {
+    if (!("in" in n.node) || !n.node.in) continue;
+    const prefix = n.path.slice(0, n.path.lastIndexOf("/") + 1);
+    for (const item of n.node.in) {
+      const ref = refOf(item);
+      const dot = ref.lastIndexOf(".");
+      const at = dot < 0 ? undefined : uses.get(prefix + ref.slice(0, dot));
+      if (at !== undefined) draws.set(at, (draws.get(at) ?? new Set()).add(ref.slice(dot + 1)));
+    }
+  }
+  return draws;
 }
 
 interface Acc {

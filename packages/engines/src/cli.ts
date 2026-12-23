@@ -33,8 +33,8 @@ import {
   techniqueIssues,
 } from "./core/index.ts";
 import { criticalPath, renderTimeline, schedule, stationDataOf } from "./schedule/index.ts";
-import { shoppingList } from "./scale/index.ts";
-import { renderExpansion, renderImplementation, renderReview, renderShopping } from "./render/index.ts";
+import { shoppingList, trimBatches } from "./scale/index.ts";
+import { renderExpansion, renderImplementation, renderReview, renderShopping, renderTrim } from "./render/index.ts";
 import { formatSuggestion, lintImplementation, renderLint, renderMetrics, structureMetrics } from "./lint/index.ts";
 
 const USAGE = `usage: pnpm hon <command> [options]
@@ -50,6 +50,7 @@ const USAGE = `usage: pnpm hon <command> [options]
                                for every structured recipe (not L0) at its defaults, or one [opts]
   schema                       write the JSON Schema to packages/recipe-schema/schema/recipe-graph-1.schema.json
                                ('pnpm schema' also formats it)
+  trim <impl> [opts]           suggest sub-recipe batch sizes that waste the least (advisory)
   deps <product>               recipes that depend on a Product (directly or through pinned sub-recipes) [first pin]
   schedule <impl> [opts]       a timeline backward from the deadline, for one cook in a kitchen
 options:
@@ -230,6 +231,19 @@ function main(argv: string[]): number {
           lints,
       );
       return exp.issues.length ? 1 : 0;
+    }
+    case "trim": {
+      const id = opts.args[0] ?? "";
+      if (!lib.implementations.has(id)) return (console.error(`unknown implementation ${id}`), 1);
+      const result = trimBatches(lib, id, {
+        params: opts.set,
+        select: opts.select,
+        choose: opts.choose,
+        includeOptional: opts.optional,
+        ...(opts.prefs ? { prefs: opts.prefs } : {}),
+      });
+      console.log(renderTrim(result, lib));
+      return result.issues.length ? 1 : 0;
     }
     case "lint": {
       const one = opts.args[0];
