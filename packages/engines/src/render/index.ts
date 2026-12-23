@@ -10,8 +10,11 @@ import {
   ZERO,
   cmp,
   sub,
+  div,
+  eq,
   displayQuantity,
   displayScale,
+  isKitchen,
   parseQuantity,
   parseRate,
   pluralizeNamed,
@@ -29,6 +32,7 @@ import {
   upstream,
   withDefaultSteps,
 } from "../core/index.ts";
+import type { BatchSize, TrimResult } from "../scale/index.ts";
 import { type ShoppingList, shoppingList } from "../scale/index.ts";
 
 const rateText = (q: string) => {
@@ -512,4 +516,29 @@ export function renderReview(exp: Expansion, lib: Library): string {
     }
   }
   return L.join("\n");
+}
+
+/**
+ * Waste-minimizing batch sizes (#129): each sub-recipe that would change or still has leftovers, as
+ * written and as suggested. A batch count is shown only when it is a kitchen fraction.
+ * @experimental
+ */
+export function renderTrim(result: TrimResult, lib: Library): string {
+  const size = (b: BatchSize) => `${displayQuantity(b.made)}${b.left ? ` (${displayQuantity(b.left)} left over)` : ""}`;
+  const lines = result.suggestions.flatMap((s) => {
+    const changed = !eq(s.before.batches, s.after.batches);
+    if (!changed && !s.after.left) return [];
+    const ratio = div(s.after.batches, s.before.batches);
+    const scale = changed && isKitchen(ratio) ? `, ${displayScale(ratio)}` : "";
+    const why = s.limit === "step" ? "; made in whole batches" : s.limit === "min" ? "; its smallest batch" : "";
+    const head = changed ? `make ${size(s.after)} instead of ${size(s.before)}${scale}` : `keep ${size(s.after)}`;
+    const draws = changed && s.alsoDraws.length ? `; check there is still enough ${s.alsoDraws.join(", ")}` : "";
+    return [`  ${s.at} (${productName(lib, s.product)}): ${head}${why}${draws}`];
+  });
+  const issues = result.issues.length
+    ? ["", "problems with the smaller batches:", ...result.issues.map((i) => `  ${i}`)]
+    : [];
+  return lines.length
+    ? ["suggested batch sizes (nothing changes until you confirm):", ...lines, ...issues].join("\n")
+    : "no sub-recipe batch to resize";
 }

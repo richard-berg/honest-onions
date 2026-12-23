@@ -49,6 +49,11 @@ export interface ExpandOptions {
   /** The cook includes every optional node not otherwise decided. */
   readonly includeOptional?: boolean;
   readonly prefs?: Preferences;
+  /**
+   * Makes each sub-recipe only as large as the meal draws: a use's `step` is ignored, and a demand under
+   * the child's `applies.min` is made at that minimum. The child's own param `step` still applies.
+   */
+  readonly trim?: boolean;
 }
 
 /**
@@ -905,7 +910,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
 
   /** A use's `step` in its demand's units; undefined (with an issue) when the two don't compare. */
   function stepOf(use: UseNode, child: Implementation, demand: Quantity, path: string): Quantity | undefined {
-    if (!use.step) return undefined;
+    if (!use.step || opts.trim) return undefined;
     const port = portFor(lib, child, use.product);
     if (!port) return undefined;
     const step = convertQuantity(parseQuantity(use.step), demand, outputFacts(use, child, port.port));
@@ -927,7 +932,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     approxIn: boolean,
   ): Quantity | undefined {
     const [pname, param] = demandParam(child, measured)!;
-    const made = param.step ? roundUp(measure, parseQuantity(param.step)) : measure;
+    const made = batchMade(child, pname, param, measure);
     const factor = quantityRatio(made, parseQuantity(param.default))!;
     const approx = approxIn || made.terms[0]!.approx;
     const quantities = new Map<string, Quantity>([[pname, made === measure ? shown : made]]);
@@ -949,6 +954,14 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     port: string,
   ): Quantity | undefined {
     return convertQuantity(demand, parseQuantity(paramDefault), outputFacts(use, child, port));
+  }
+
+  /** What a child makes for a demand in its param units: whole steps, and under `trim` at least its `applies.min`. */
+  function batchMade(impl: Implementation, pname: string, param: { step?: string | undefined }, measure: Quantity) {
+    const min = opts.trim ? impl.applies?.[pname]?.min : undefined;
+    const floor = min === undefined ? undefined : parseQuantity(min);
+    const least = floor && (compareQuantities(measure, floor) ?? 0) < 0 ? floor : measure;
+    return param.step ? roundUp(least, parseQuantity(param.step)) : least;
   }
 
   function outputFacts(use: UseNode, child: Implementation, port: string) {
@@ -982,7 +995,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     }
     const bounds = impl.applies?.[pname];
     // Bounds apply to what is made: a demand below the min that the child's whole-batch step rounds up to it is fine (operator, 2026-11-01, #126).
-    const made = param.step ? roundUp(measure, parseQuantity(param.step)) : measure;
+    const made = batchMade(impl, pname, param, measure);
     const makes = made === measure ? "" : ` (makes ${formatQuantity(made)})`;
     return [
       bounds?.min && compareQuantities(made, parseQuantity(bounds.min))! < 0
@@ -1140,7 +1153,11 @@ function stateKey(name: string, of: string | undefined): string {
   return of ? of.slice(of.lastIndexOf(".") + 1) : name;
 }
 
-function demandParam(impl: Implementation, measured: "before" | "after") {
+/**
+ * The param a parent's demand sets: the recipe's input or output measure, by how the use measures it.
+ * @experimental
+ */
+export function demandParam(impl: Implementation, measured: "before" | "after") {
   const want = measured === "before" ? "input" : "output";
   return Object.entries(impl.params).find(
     ([, p]) => p.kind !== "state" && (p.measures ?? (p.kind === "scale" ? "output" : "input")) === want,
