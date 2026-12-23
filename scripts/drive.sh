@@ -12,6 +12,8 @@
 # opus), DRIVE_MAX_USD (per-session API cap; only applies to API-key billing).
 # Each session runs with permissions bypassed: the container is the sandbox, and scripts/driver-guard.ts
 # (loaded through .claude/driver-settings.json) refuses pushes to main, force-pushes, and operator-only gh calls.
+# That file also keeps what the driver never uses out of its context (claude.ai connectors, synced plugins and skills,
+# bundled skills, spare tools and agents). A Claude feature a skill starts to need has to come off its lists.
 set -u
 
 usage() {

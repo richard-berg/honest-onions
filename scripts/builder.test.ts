@@ -50,6 +50,14 @@ test("each harness gets its own command, and both load a guard", () => {
   expect(commandFor({ harness: "pi", id: undefined }, "x", "/s").args).not.toContain("--model");
 });
 
+test("a Claude build starts with the driver's trimmed context, and no memory, skills, subagents, or web", () => {
+  const { args } = commandFor(parseModel("claude:opus"), "Build it", "/s");
+  const settings = JSON.parse(args[args.indexOf("--settings") + 1] ?? "") as Record<string, unknown>;
+  expect(settings).toMatchObject({ syncClaudeAiPlugins: false, disableBundledSkills: true, autoMemoryEnabled: false });
+  expect(args).toContain("--disable-slash-commands");
+  expect(args[args.indexOf("--disallowedTools") + 1]).toBe("Agent,WebFetch,WebSearch");
+});
+
 test("an attempt wins with one commit, passing checks, and nothing rejected", () => {
   expect(outcomeOf(attempt(1))).toBe("won");
   for (const over of [{ verifyOk: false }, { commits: 0 }, { commits: 2 }, { timedOut: true }, { rejected: "x" }])
