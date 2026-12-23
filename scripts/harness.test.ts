@@ -117,6 +117,94 @@ echo "DRIVE: CONTINUE"
     }
   });
 
+  /** Runs a Claude driver whose first session hits a usage limit, on a clock that only `sleep` moves. */
+  function limitedDriver(opts: { args?: string[]; mainRed?: boolean; next?: number[]; stopAfter?: number } = {}) {
+    const dir = mkdtempSync(join(tmpdir(), "drive-limit-"));
+    const stub = (name: string, body: string) => {
+      writeFileSync(join(dir, name), `#!/bin/bash\n${body}\n`, { mode: 0o755 });
+    };
+    try {
+      const stop = `touch "$HOME/.honest-onions/drive/STOP"`;
+      writeFileSync(join(dir, "clock"), "1000000\n");
+      writeFileSync(join(dir, "next"), (opts.next ?? []).map((n) => `${String(n)}\n`).join(""));
+      stub("git", "exit 0");
+      stub("gh", "exit 0");
+      stub("date", `case "$*" in "-u +%s") cat "$HOME/clock" ;; *) exec /usr/bin/date "$@" ;; esac`);
+      stub(
+        "sleep",
+        `echo "sleep $1" >> "$HOME/calls"; echo $(($(cat "$HOME/clock") + $1)) > "$HOME/clock"
+[ "$(grep -c '^sleep' "$HOME/calls")" -lt ${String(opts.stopAfter ?? 1000)} ] || ${stop}`,
+      );
+      stub("setsid", 'shift; echo "build $*" >> "$HOME/calls"');
+      stub("pnpm", "exit 0");
+      stub(
+        "node",
+        `case "$*" in
+  *drive-wait.ts\\ main) exit ${opts.mainRed === true ? "1" : "0"} ;;
+  *drive-wait.ts\\ next*) echo "next \${*: -1}" >> "$HOME/calls"; head -1 "$HOME/next"; sed -i 1d "$HOME/next" ;;
+  *agent-merge.ts\\ --drive-prs) echo merge >> "$HOME/calls"; echo "HOLD  PR #8: CI is red"; echo "MERGE  PR #9 (pi/9) x: green" ;;
+esac`,
+      );
+      stub(
+        "claude",
+        `echo session >> "$HOME/calls"
+if [ "$(grep -c '^session' "$HOME/calls")" = 1 ]; then echo "You've hit your session limit"; else ${stop}; echo "DRIVE: CONTINUE"; fi`,
+      );
+      const done = run(opts.args ?? [], { PATH: `${dir}:${process.env["PATH"] ?? ""}`, HOME: dir });
+      const calls = readFileSync(join(dir, "calls"), "utf8").trim().split("\n");
+      return { code: done.status, out: done.stdout, calls };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  const slept = (calls: readonly string[]) =>
+    calls.reduce((sum, c) => sum + Number(/^sleep (\d+)$/.exec(c)?.[1] ?? 0), 0);
+
+  test("while a usage limit lasts, a Claude driver merges and starts builds, then goes on when it ends", () => {
+    const r = limitedDriver({ args: ["--parallel", "3"], next: [41, 42] });
+    expect(r.code).toBe(0);
+    // Builds start a minute apart, and then it looks every 5 minutes.
+    const start = [
+      "session",
+      "merge",
+      "next 3",
+      "sleep 60",
+      "merge",
+      "next 3",
+      "sleep 60",
+      "merge",
+      "next 3",
+      "sleep 300",
+    ];
+    expect(r.calls.filter((c) => !c.startsWith("build ")).slice(0, start.length)).toEqual(start);
+    expect(r.calls.filter((c) => c.startsWith("build ")).sort()).toEqual([
+      "build pnpm pi:runs 41",
+      "build pnpm pi:runs 42",
+    ]);
+    // An hour, since the message gave no time, and not a second more.
+    expect(slept(r.calls)).toBe(3600);
+    expect(r.calls.at(-1)).toBe("session");
+    expect(r.out).toContain("MERGE  PR #9");
+    expect(r.out).not.toContain("HOLD");
+    expect(r.out).toContain("building #41");
+  });
+
+  test("with a red main it merges and builds nothing, and with Claude's builders it starts no Pi build", () => {
+    const red = limitedDriver({ mainRed: true, next: [41] });
+    expect(red.calls.filter((c) => !c.startsWith("sleep"))).toEqual(["session", "session"]);
+    expect(slept(red.calls)).toBe(3600);
+    const claude = limitedDriver({ args: ["--agent", "claude"], next: [41] });
+    expect(claude.calls).toContain("merge");
+    expect(claude.calls.filter((c) => /^(next|build)/.test(c))).toEqual([]);
+  });
+
+  test("STOP ends the wait", () => {
+    const r = limitedDriver({ stopAfter: 2 });
+    expect(r.code).toBe(0);
+    expect(slept(r.calls)).toBe(600);
+    expect(r.calls.filter((c) => c === "session")).toHaveLength(1);
+  });
+
   /** Runs the Pi driver in a stubbed container: `sessions` are what Pi says in turn, the last one again and again. */
   function piDriver(sessions: readonly string[], opts: { notes?: string[]; checks?: number[]; args?: string[] } = {}) {
     const dir = mkdtempSync(join(tmpdir(), "drive-pi-"));
