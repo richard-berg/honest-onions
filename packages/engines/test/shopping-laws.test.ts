@@ -64,13 +64,22 @@ const servings = fc
     return { root, params: { [key]: formatQuantity(scaleQuantity(parseQuantity(dflt), rat(k, 4))) } };
   });
 
-/** The leaf amounts the list totals for a Product (plain bought inputs, as today's fixtures have them). */
+/** The amounts the list totals for a Product: bought inputs, bought uses, and chosen options. */
 function leaves(exp: Expansion, product: string) {
-  return exp.nodes.flatMap((x) =>
-    x.node.kind === "input" && !x.node.utility && !x.boundFrom && (x.product ?? x.node.product) === product && x.qty
-      ? [x.qty]
-      : [],
-  );
+  return exp.nodes.flatMap((x) => {
+    const node = x.node;
+    if (node.kind === "input")
+      return !node.utility && !x.boundFrom && (x.product ?? node.product) === product && x.qty ? [x.qty] : [];
+    if (node.kind === "use") return (x.bought || x.unresolved) && node.product === product && x.qty ? [x.qty] : [];
+    if (node.kind !== "choice" || !x.option) return [];
+    const opt = node.options[x.option];
+    if (!opt || "select" in opt) return [];
+    if (opt.inputs)
+      return opt.inputs
+        .filter((i) => !i.utility && i.product === product)
+        .map((i) => scaleQuantity(parseQuantity(i.qty), x.factor));
+    return opt.product === product && x.qty ? [x.qty] : [];
+  });
 }
 
 /** The exact need in `unit`, summing the top of every range; undefined if some amount doesn't convert. */

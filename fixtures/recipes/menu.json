@@ -162,7 +162,7 @@
     "shopping": [
       { "case": "butter", "then": "risotto, biscuits, pie dough (in sticks), and the caramel merge through butter's facts (FDC: 1 stick = 1/2 cup = 4 oz) to about 5 1/2 sticks; butter's purchase units are pounds and sticks, and 2 lb would waste more than a stick, so: 6 sticks" },
       { "case": "buttermilk", "then": "the soup's 9/10 cup and the biscuits' 1 2/3 cups, both bought, on one line" },
-      { "case": "heavy cream", "then": "the risotto's whipped cream, the pie's egg wash and caramel, and the pie cream on one line" }
+      { "case": "heavy cream", "then": "the risotto's whipped cream, the pie's egg wash and caramel, and the pie cream on one line, bought by the cup, pint, or quart: 3 cups" }
     ],
     "allergens": [
       { "case": "soup", "then": "dairy (buttermilk), mustard (ground mustard; EU allergens, operator 2026-11-01, #126); the homemade stock adds none" },
@@ -179,7 +179,7 @@
     ],
     "open": [
       "Serving times (not now, operator 2026-10-14): with outputs instead of courses, a Cook would carry a serve-by time per output (soup 7:00, risotto and biscuits 7:25, dessert 8:00), and the scheduler works backward from each (R5). Plating and coursing get demonstrated with Alinea-style imports (H4). (#32)",
-      "Purchase units (not now, operator 2026-10-14): only butter declares them so far (pounds, sticks). Other staples later (cream in pints, flour in 5 lb bags). (#42)"
+      "Purchase units (not now, operator 2026-10-14): butter (pounds, sticks), cream, milk, and stock declare them. Flour in 5 lb bags, sugar, and eggs by the dozen wait on how the list states a small need of a big package. (#42)"
     ],
     "resolved": [
       "Serving sizes (operator, 2026-11-01, #13): risotto 1 1/4 cups, French onion soup 1 1/2 cups, pancakes 3, tortillas 2, and biscuits 1 are confirmed; the sources give only counts or 'serves N'.",
