@@ -3028,7 +3028,8 @@ function placedOf(ops: Map<string, Op>, timeline: Timeline, stateful: StatefulLa
  * The timeline re-placed from `progress.now`: done and running steps keep their times, and every other step,
  * inferred preheats included, keeps its planned duration and starts at the latest of now, its planned start,
  * the end of what it draws from or comes after, the preheat for the state it needs, and a free cook and
- * equipment. Control edges are not re-solved: `issues` reports the ones the new times break.
+ * equipment. Steps are not moved into the kitchen's availability windows: `issues` reports a step
+ * outside them. Control edges are not re-solved: `issues` reports the ones the new times break.
  * @experimental
  */
 export function replan(
@@ -3255,6 +3256,7 @@ function firstFree(
     readonly load: number;
     readonly needs: readonly Need[];
     readonly station?: string | undefined;
+    readonly tethered?: true | undefined;
     readonly raw?: true | undefined;
   },
   op: Op | undefined,
@@ -3264,13 +3266,22 @@ function firstFree(
 ): number {
   let start = from;
   for (;;) {
-    const own = { path: "", load: shape.load, needs: shape.needs, heat: [], start, end: start + dur };
+    const own = {
+      path: "",
+      load: shape.load,
+      needs: shape.needs,
+      heat: [],
+      start,
+      end: start + dur,
+      station: shape.station,
+      tethered: shape.tethered,
+    };
     const spans = [own, ...(op ? additionsOf(op, start, start + dur) : [])];
     const blocked = spans.find((s, i) => s.end > s.start && !free(i ? [...placed, own] : placed, s.start, s.end, s));
     if (blocked) {
       const over = placed.filter((x) => x.start < blocked.end && x.end > blocked.start);
       if (over.length) {
-        start += Math.max(...over.map((x) => x.end)) - blocked.start;
+        start += Math.min(...over.map((x) => x.end)) - blocked.start;
         continue;
       }
     }
@@ -3316,7 +3327,6 @@ function firstFree(
         continue;
       }
     }
-    if (!blocked) return start;
     return start;
   }
 }
