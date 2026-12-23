@@ -5,6 +5,9 @@ import { canonicalVersion, Ref, Version, versionId } from "@honestonions/recipe-
 import { and, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
+/** A Drizzle transaction opened by `withNamespace()`. */
+type Transaction = Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0];
+
 /** A Version's id when it's stored, or the id its body actually has when the claimed one is wrong. */
 export type PutResult = { ok: true; id: string } | { ok: false; reason: "mismatch"; id: string };
 
@@ -13,6 +16,23 @@ export type MoveResult =
   | { ok: true; seq: number }
   | { ok: false; reason: "conflict"; current: string | null }
   | { ok: false; reason: "missing-object" };
+
+/**
+ * Stores `body` under `claimedId` if the two agree on `tx`; a mismatch stores nothing and returns the id the
+ * body really has. Storing a Version the namespace already has is `ok`.
+ */
+export async function putVersionIn(
+  tx: Transaction,
+  namespaceId: string,
+  claimedId: string,
+  body: unknown,
+): Promise<PutResult> {
+  const canonical = canonicalVersion(Version.parse(body));
+  const id = versionId(canonical);
+  if (id !== claimedId) return { ok: false, reason: "mismatch", id };
+  await tx.insert(schema.objects).values({ namespaceId, id, kind: "version", body: canonical }).onConflictDoNothing();
+  return { ok: true, id };
+}
 
 /**
  * Stores `body` under `claimedId` if the two agree; a mismatch stores nothing and returns the id the body
@@ -24,13 +44,7 @@ export async function putVersion(
   claimedId: string,
   body: unknown,
 ): Promise<PutResult> {
-  const canonical = canonicalVersion(Version.parse(body));
-  const id = versionId(canonical);
-  if (id !== claimedId) return { ok: false, reason: "mismatch", id };
-  await withNamespace(db, namespaceId, (tx) =>
-    tx.insert(schema.objects).values({ namespaceId, id, kind: "version", body: canonical }).onConflictDoNothing(),
-  );
-  return { ok: true, id };
+  return withNamespace(db, namespaceId, (tx) => putVersionIn(tx, namespaceId, claimedId, body));
 }
 
 /** Reads a Version the namespace holds, or `undefined` when it doesn't. */
@@ -47,6 +61,52 @@ export async function getVersion(db: NodePgDatabase, namespaceId: string, id: st
 }
 
 /**
+ * Moves `name` from `expected` to `target` in one statement on `tx`, so of two moves from one target exactly
+ * one wins. `expected: null` creates the ref; the first `seq` is 1 and each move adds 1.
+ */
+export async function moveRefIn(
+  tx: Transaction,
+  namespaceId: string,
+  move: { name: string; expected: string | null; target: string },
+): Promise<MoveResult> {
+  const name = Ref.shape.name.parse(move.name);
+  const held = await tx
+    .select({ id: schema.objects.id })
+    .from(schema.objects)
+    .where(and(eq(schema.objects.namespaceId, namespaceId), eq(schema.objects.id, move.target)))
+    .limit(1);
+  if (held.length === 0) return { ok: false, reason: "missing-object" };
+
+  const moved =
+    move.expected === null
+      ? await tx
+          .insert(schema.refs)
+          .values({ namespaceId, name, target: move.target, seq: 1 })
+          .onConflictDoNothing()
+          .returning({ seq: schema.refs.seq })
+      : await tx
+          .update(schema.refs)
+          .set({ target: move.target, seq: sql`${schema.refs.seq} + 1`, updatedAt: sql`now()` })
+          .where(
+            and(
+              eq(schema.refs.namespaceId, namespaceId),
+              eq(schema.refs.name, name),
+              eq(schema.refs.target, move.expected),
+            ),
+          )
+          .returning({ seq: schema.refs.seq });
+  const won = moved[0];
+  if (won !== undefined) return { ok: true, seq: won.seq };
+
+  const current = await tx
+    .select({ target: schema.refs.target })
+    .from(schema.refs)
+    .where(and(eq(schema.refs.namespaceId, namespaceId), eq(schema.refs.name, name)))
+    .limit(1);
+  return { ok: false, reason: "conflict", current: current[0]?.target ?? null };
+}
+
+/**
  * Moves `name` from `expected` to `target` in one statement, so of two moves from one target exactly one wins.
  * `expected: null` creates the ref; the first `seq` is 1 and each move adds 1.
  */
@@ -55,43 +115,7 @@ export async function moveRef(
   namespaceId: string,
   move: { name: string; expected: string | null; target: string },
 ): Promise<MoveResult> {
-  const name = Ref.shape.name.parse(move.name);
-  return withNamespace(db, namespaceId, async (tx) => {
-    const held = await tx
-      .select({ id: schema.objects.id })
-      .from(schema.objects)
-      .where(and(eq(schema.objects.namespaceId, namespaceId), eq(schema.objects.id, move.target)))
-      .limit(1);
-    if (held.length === 0) return { ok: false, reason: "missing-object" };
-
-    const moved =
-      move.expected === null
-        ? await tx
-            .insert(schema.refs)
-            .values({ namespaceId, name, target: move.target, seq: 1 })
-            .onConflictDoNothing()
-            .returning({ seq: schema.refs.seq })
-        : await tx
-            .update(schema.refs)
-            .set({ target: move.target, seq: sql`${schema.refs.seq} + 1`, updatedAt: sql`now()` })
-            .where(
-              and(
-                eq(schema.refs.namespaceId, namespaceId),
-                eq(schema.refs.name, name),
-                eq(schema.refs.target, move.expected),
-              ),
-            )
-            .returning({ seq: schema.refs.seq });
-    const won = moved[0];
-    if (won !== undefined) return { ok: true, seq: won.seq };
-
-    const current = await tx
-      .select({ target: schema.refs.target })
-      .from(schema.refs)
-      .where(and(eq(schema.refs.namespaceId, namespaceId), eq(schema.refs.name, name)))
-      .limit(1);
-    return { ok: false, reason: "conflict", current: current[0]?.target ?? null };
-  });
+  return withNamespace(db, namespaceId, (tx) => moveRefIn(tx, namespaceId, move));
 }
 
 /** One ref the namespace holds, the Version it points at, and when it last moved. */
