@@ -271,6 +271,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
   batchShared();
 
   const present = new Set(nodes.map((n) => n.path));
+  const nodeOf = (ref: string) => (present.has(ref) ? ref : ref.slice(0, ref.lastIndexOf(".")));
   const resolve = (ref: string): string | undefined => {
     let cur = ref;
     for (let hops = 0; hops < 64; hops++) {
@@ -297,19 +298,21 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       const from = resolve(e.from);
       return from === undefined ? [] : [{ ...e, from }];
     });
-    n.after = n.after.flatMap((a) => resolve(a) ?? []);
+    n.after = n.after.flatMap((a) => {
+      const path = resolve(a);
+      return path === undefined ? [] : [nodeOf(path)];
+    });
     if (n.control) {
       n.control = n.control.flatMap((edge): XControlEdge[] => {
         if (edge.type === "start-when") {
           const from = resolve(edge.from);
-          return from === undefined ? [] : [{ ...edge, from }];
+          return from === undefined ? [] : [{ ...edge, from: nodeOf(from) }];
         }
         const withPath = resolve(edge.with);
-        return withPath === undefined ? [] : [{ ...edge, with: withPath }];
+        return withPath === undefined ? [] : [{ ...edge, with: nodeOf(withPath) }];
       });
     }
   }
-  const nodeOf = (ref: string) => (present.has(ref) ? ref : ref.slice(0, ref.lastIndexOf(".")));
   const byPath = new Map(nodes.map((n) => [n.path, n]));
   const depsOf = (n: XNode) => [
     ...n.inputs.map((e) => nodeOf(e.from)),
