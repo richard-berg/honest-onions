@@ -8,6 +8,7 @@ import {
   Implementation,
   parseStrictJson,
 } from "@honestonions/recipe-schema";
+import { loadLexicon } from "@honestonions/techniques";
 import { buildEquipmentRegistry, buildLibrary, expand, resolveEquipment } from "../src/core/index.ts";
 import {
   type Goals,
@@ -603,5 +604,26 @@ describe("schedule: multi-day plated dishes (plated.json, #126)", () => {
     expect(task(tl, "sauce/stock/second").start).toBeGreaterThanOrEqual(task(tl, "sauce/stock/first_strain").end);
     // The source says only "reserve"; the operator put it in the fridge (2026-11-01), so the 8-hour wait is within its imputed 3 days.
     expect(keeps(tl)).toEqual([]);
+  });
+});
+
+describe("schedule: the tortillas pipeline (#440)", () => {
+  const exp = expand(lib, "tortillas-buttermilk-bacon-fat");
+  // Without the technique lexicon an intermittent step costs the cook nothing.
+  const opts = { equipment, lexicon: loadLexicon() };
+  const tl = schedule(exp, lib, opts);
+
+  it("rolls the next tortilla while one cooks", () => {
+    const roll = task(tl, "roll");
+    const cook = task(tl, "cook");
+    // 2-3 min of rolling and 2 min in the pan per tortilla, two 15 s checks of it: one
+    // leaves every 181 s (3 min, plus the second that keeps the rounded loads within one cook).
+    expect(cook.start - roll.start).toBe(2.5 * M);
+    expect(roll.end - roll.start).toBe(7 * 181 + 2.5 * M);
+    expect(cook.end - cook.start).toBe(7 * 181 + 2 * M);
+    expect([roll.load, cook.load]).toEqual([83, 17]);
+    expect(cook.end).toBe(0);
+    expect(tl.issues).toEqual([]);
+    expect(validateTimeline(exp, lib, tl, opts)).toEqual([]);
   });
 });

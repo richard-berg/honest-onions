@@ -834,6 +834,10 @@
       "slots": ["target"],
       "attention": "active",
       "duration_model": "batched",
+      "polling": {
+        "every": "1 min",
+        "cost": "15 s"
+      },
       "equipment": ["burner", "skillet"],
       "postconditions": ["surface browned"]
     },

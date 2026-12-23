@@ -1304,7 +1304,8 @@
         "counter": { "type": "work-surface" },
         "pin": { "type": "rolling-pin", "note": "or a palote" },
         "skillet": { "type": "skillet", "material": "cast-iron" },
-        "cloth": { "type": "kitchen-towel" }
+        "cloth": { "type": "kitchen-towel" },
+        "warmer": { "type": "kitchen-towel", "note": "for the cooked ones" }
       },
       "nodes": [
         {
@@ -1398,6 +1399,7 @@
           "in": ["rest"],
           "uses": ["counter"],
           "text": "Divide into 8 pieces and roll each into a ball.",
+          "out": { "balls": { "qty": "8 {tortilla}" } },
           "time": { "attention": "active", "duration": "3-5 min" },
           "provenance": { "spans": ["src-tortillas step 3"], "authored": ["time.duration"] }
         },
@@ -1405,10 +1407,10 @@
           "id": "roll",
           "kind": "op",
           "technique": "roll",
-          "in": ["divide", "bench_flour"],
+          "in": ["divide.balls", "bench_flour"],
           "uses": ["counter", "pin", "cloth"],
           "text": "One at a time, pat a ball into a 4-inch round on a floured surface, then roll from the center out until thin and about 8 inches across. Keep the rolled tortillas covered, side by side.",
-          "time": { "attention": "active", "duration": "16-24 min" },
+          "time": { "attention": "active", "duration": { "per": "1 {tortilla}", "batch": "2-3 min" } },
           "provenance": { "spans": ["src-tortillas step 3"], "authored": ["time.duration"], "note": "2-3 min each" }
         },
         {
@@ -1428,13 +1430,21 @@
           "technique": "griddle",
           "in": ["roll"],
           "after": ["heat"],
-          "uses": ["skillet", "burner", "cloth"],
+          "uses": ["skillet", "burner", "warmer"],
           "text": "Cook each tortilla 30 seconds, flip and cook 1 minute (it should start to puff), then flip and cook 30 seconds more. Keep the cooked ones under a cloth.",
-          "time": { "attention": "active", "duration": "16 min", "endpoint": { "sensory": "starting to puff" } },
-          "provenance": { "spans": ["src-tortillas step 4"], "note": "2 min each; the source rolls the next one while one cooks" }
+          "time": {
+            "attention": { "class": "intermittent", "poll_every": "1 min", "poll_cost": "15 s" },
+            "duration": { "per": "1 {tortilla}", "batch": "2 min" },
+            "endpoint": { "sensory": "starting to puff" }
+          },
+          "provenance": {
+            "spans": ["src-tortillas step 4"],
+            "authored": ["time.attention.poll_every", "time.attention.poll_cost"],
+            "note": "2 min each, turned twice; the source rolls the next one while one cooks"
+          }
         }
       ],
-      "outputs": { "out": { "from": "cook", "vessel": "cloth", "storage": [{ "condition": "covered with a cloth", "note": "until serving" }] } }
+      "outputs": { "out": { "from": "cook", "vessel": "warmer", "storage": [{ "condition": "covered with a cloth", "note": "until serving" }] } }
     }
   ],
   "expect": {
@@ -1457,7 +1467,7 @@
     "schedule": [
       { "case": "pancakes-light-fluffy, serve by T", "then": "the dry mix can be made up to 3 months before T" },
       { "case": "waffles, serve by T", "then": "the batter (before leaveners) may be made up to 2 days ahead" },
-      { "case": "tortillas", "then": "roll and cook interleave per tortilla (roll the next while one cooks); needs batched or pipelined ops" },
+      { "case": "tortillas", "then": "roll and cook interleave per tortilla (roll the next while one cooks): both are per-item steps, so they pipeline" },
       { "case": "soup", "then": "one oven, two temperatures: roast at 375 °F, then lower to 350 °F for the pepitas while the soup simmers and blends" }
     ],
     "lint": [
