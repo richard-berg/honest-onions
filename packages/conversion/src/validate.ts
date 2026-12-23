@@ -5,6 +5,7 @@ import {
   FORMAT,
   StrictJsonError,
   canonicalProblems,
+  isCanonicalQuantity,
   parseStrictJson,
   type Implementation,
 } from "@honestonions/recipe-schema";
@@ -22,7 +23,17 @@ export function jsonOf(reply: string): string {
   return start === -1 || end < start ? reply : reply.slice(start, end + 1);
 }
 
-/** Sets the fields the pipeline owns, not the model: format, ids, maturity, and the source. */
+/** The one scale param: the recipe's yield, or one batch of it when `produces` states none. */
+function paramsOf(impl: object): Implementation["params"] {
+  const produces: unknown = "produces" in impl ? impl.produces : undefined;
+  const first: unknown = Array.isArray(produces) ? produces[0] : undefined;
+  const qty = typeof first === "object" && first !== null && "qty" in first ? first.qty : undefined;
+  // Anything else wrong with the yield is reported at produces, where the model can fix it.
+  const yields = typeof qty === "string" && isCanonicalQuantity(qty) ? qty : "1 {recipe}";
+  return { servings: { kind: "scale", default: yields } };
+}
+
+/** Sets the fields the pipeline owns, not the model: format, ids, maturity, params, and the source. */
 function stamp(value: unknown, source: ConversionSource): unknown {
   if (typeof value !== "object" || value === null || !("implementations" in value)) return value;
   const { implementations } = value;
@@ -39,7 +50,9 @@ function stamp(value: unknown, source: ConversionSource): unknown {
       },
     ],
     implementations: implementations.map((impl: unknown) =>
-      typeof impl === "object" && impl !== null ? { ...impl, id: source.id, maturity: "L2" } : impl,
+      typeof impl === "object" && impl !== null
+        ? { ...impl, id: source.id, maturity: "L2", params: paramsOf(impl) }
+        : impl,
     ),
   };
 }
@@ -56,6 +69,13 @@ function provenanceProblems(impl: Implementation, source: ConversionSource): str
     }
     return unknown;
   });
+}
+
+/** Every step has a `time`, which the scheduler needs. */
+function timeProblems(impl: Implementation): string[] {
+  return impl.nodes
+    .filter((node) => node.kind === "op" && node.time === undefined)
+    .map((node) => `${impl.id}/${node.id}: needs time, with attention and duration`);
 }
 
 /** Products that nodes and outputs name but the bundle doesn't define. */
@@ -75,7 +95,7 @@ function productProblems(bundle: Bundle): string[] {
   return [...new Set(used)].filter((id) => !defined.has(id)).map((id) => `products: "${id}" is used but not defined`);
 }
 
-/** Checks a model's reply as a one-recipe draft bundle: strict JSON, schema, graph, provenance, lint, expansion. */
+/** Checks a model's reply as a one-recipe draft bundle: strict JSON, schema, graph, provenance, times, lint, expansion. */
 export function validateDraft(reply: string, source: ConversionSource): Validation {
   let value: unknown;
   try {
@@ -106,7 +126,11 @@ export function validateDraft(reply: string, source: ConversionSource): Validati
   // Lint and expansion assume a sound graph.
   if (problems.length > 0) return { ok: false, problems };
   const findings = lintImplementation(impl, library);
-  const errors = findings.filter((f) => f.severity === "error").map((f) => formatSuggestion(f));
+  // Missing times don't unsettle the graph, so one repair covers them and the lint errors.
+  const errors = [
+    ...timeProblems(impl),
+    ...findings.filter((f) => f.severity === "error").map((f) => formatSuggestion(f)),
+  ];
   if (errors.length > 0) return { ok: false, problems: errors };
   try {
     const { issues } = expand(library, impl.id);

@@ -3,7 +3,7 @@
 import { EXAMPLE_BUNDLE, EXAMPLE_SOURCE } from "./example.ts";
 import { renderSource, type ConversionSource } from "./source.ts";
 
-export const PROMPT_VERSION = "1";
+export const PROMPT_VERSION = "2";
 
 export interface Message {
   readonly role: "system" | "user" | "assistant";
@@ -27,18 +27,27 @@ A range is "5-7 min"; approximate is "~1 min"; two amounts add with " + ". Units
 braces ({clove} {slice} {egg} {can} {pinch} {serving}). A count of whole items uses a named unit, never a bare number.
 
 Implementation: {"id", "name", "produces": [{"port": "out", "product", "qty"?}],
-"params": {"servings": {"kind": "scale", "default": "<the yield, in the produced qty's unit>"}}, "equipment": {"<slot>": {"type": "<kind>"}},
+"equipment": {"<slot>": {"type": "<kind>"}},
 "nodes": [...], "outputs": {"out": {"from": "<node id>"}}}
+The produced "qty" is the recipe's yield. Recipe scaling is set from it, so write no parameters.
 
 Nodes. Node ids are unique within the recipe.
 - input (an ingredient): {"id", "kind": "input", "product", "qty"?, "prep"?, "provenance"}
 - op (a step): {"id", "kind": "op", "technique": "<one verb>", "in": [...], "after"?: [node ids], "uses"?: [slot ids],
   "settings"?: {"<slot>": "..."}, "text", "time": {"attention": "active" | "passive" | "intermittent",
   "duration": "<quantity>", "endpoint"?: {"sensory": "..."}}, "out"?: {"<port>": {"product", "vessel"?}}, "provenance"}
+- discard (food thrown away): {"id", "kind": "discard", "in": [...], "provenance"}
 - "in" lists what goes into the op: a node id, "node.port" for one of its "out" ports, or
   {"from": "<node>", "qty": "<amount>" | "remainder"} for part of it. Each node's output is taken in full by
   exactly one later node, unless it is split with "qty". "after" is for ordering that moves no food (a preheat).
 - "text" refers to what goes in as {node_id}.
+- Every op has "time", with a "duration": estimate it where the source gives none, including quick steps
+  (add, stir, place) and preheats.
+- Every op that applies heat has "settings": the slot's temperature or level, such as {"oven": "400 [degF]"}
+  or {"burner": "medium"}, and names that slot in "uses".
+- A drain or strain has an "out" port for each part, such as "out": {"solids": {"product": "<id>"},
+  "liquid": {"product": "<id>"}}. A later step takes a part as "<node>.<port>"; a part thrown away goes to a
+  discard node.
 
 provenance: {"spans": ["<source id> ingredient 2", "<source id> step 1"]} citing where the node comes from, or
 {"inferred": true} for a step the source doesn't say.`;

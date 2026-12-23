@@ -1,4 +1,4 @@
-// `pnpm --filter @honestonions/conversion intermediates --model <id> --conversions <model-slug> [--concurrency n] [--limit n]`:
+// `pnpm --filter @honestonions/conversion intermediates --model <id> --conversions <model-slug> [--prompt 1] [--concurrency n] [--limit n]`:
 // names the intermediates of the cached conversions (research/data/, one reply per recipe, so a run resumes),
 // then writes research/products/candidates.csv and coverage.svg and prints the numbers. Only Product names
 // and counts leave research/data/ (ADR-016). Needs OPENROUTER_API_KEY.
@@ -12,6 +12,7 @@ import * as z from "zod";
 import {
   baseOf,
   candidates,
+  conversionsDirectory,
   coverageSvg,
   fitZipf,
   heldOutShare,
@@ -23,7 +24,6 @@ import {
   singletonShare,
 } from "./intermediates.ts";
 import { openRouter } from "./openrouter.ts";
-import { PROMPT_VERSION } from "./prompts.ts";
 import { meter, SpendLimitError } from "./spend.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -35,6 +35,8 @@ const { values } = parseArgs({
   options: {
     model: { type: "string" },
     conversions: { type: "string" },
+    // A prompt version whose cache to name, when not the current one.
+    prompt: { type: "string" },
     concurrency: { type: "string", default: "1" },
     limit: { type: "string" },
   },
@@ -65,7 +67,7 @@ const fixtureProducts = await Promise.all(
 );
 const bases = [...new Set(fixtureProducts.flatMap((b) => (b.products ?? []).map((p) => p.id)))].sort();
 
-const source = `${DATA}conversions/${values.conversions}/prompt-${PROMPT_VERSION}`;
+const source = conversionsDirectory(DATA, values.conversions, values.prompt);
 const out = `${DATA}intermediates/${values.conversions}`;
 await mkdir(out, { recursive: true });
 
