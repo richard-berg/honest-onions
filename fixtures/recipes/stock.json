@@ -1837,9 +1837,7 @@
       { "rule": "unquantified-input", "at": "stock-chicken-brown-pressure-cooked/oil" },
       { "rule": "unquantified-input", "at": "risotto-butternut-pressure-cooker/parmesan" }
     ],
-    "open": [
-      "Bought Products' storage (an opened carton keeps days, not months): add when a fixture needs it. (#131)"
-    ],
+    "open": [],
     "resolved": [
       "Low-sodium stock is a subtype Product, like crunchy vs creamy peanut butter (operator, 2026-10-13). Whether a subtype or a homemade stock will do is the parent author's question.",
       "Brown and white chicken stock are two Products (operator). Don't over-condense the library and then complicate single recipes with variants; writing and refactoring tools may suggest wiring in a similar recipe, but that is the author's call.",
