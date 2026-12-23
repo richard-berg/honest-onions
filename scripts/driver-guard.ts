@@ -19,10 +19,13 @@ const REFUSED: readonly [RegExp, string][] = [
     "force-push and remote deletes rewrite shared history",
   ],
   [
-    /\bgit\s+push\b(?![^\n|;&]*\s(?:-u\s+)?origin\s+(?!main\b|master\b|HEAD:main\b)[\w./-]+(?=\s|$|;|&|\|))/,
+    // Exactly one plain branch name after origin: a second refspec, or HEAD, could be main.
+    /\bgit\s+push\b(?![^\n|;&]*\sorigin\s+(?!(?:refs\/heads\/)?(?:main|master|HEAD)(?=\s|$|;|&|\|))(?!-)[\w./-]+(?:\s+(?:-[\w-]+|\d*>&\d))*\s*(?:$|[\n;&|]))/,
     "push only a branch of your own by name (`git push -u origin drive/<n>`), never main: work lands through a PR",
   ],
   [/--no-verify\b/, "hooks and checks are never skipped"],
+  // The operator's token may bypass main's ruleset on a pull request, so --admin would merge with CI red.
+  [/\bgh\s+pr\s+merge\b[^\n;|&]*\s--admin\b/, "--admin merges past failing checks: merge only when all pass"],
   [
     /\bgit\s+(add\s+(-A\b|--all\b|-u\b|--update\b|\.(?=\s|$|;|&))|commit\s+[^\n]*?(?<=\s)-[a-zA-Z]*a)/,
     "commit with explicit paths, never everything",
@@ -36,8 +39,8 @@ const REFUSED: readonly [RegExp, string][] = [
     "write calls to the GitHub API are operator-only, except POST",
   ],
   [
-    /\bgh\s+api\b[^\n]*\b(admin|collaborators|hooks|keys|actions\/secrets|branches\/[^\s]+\/protection)\b/,
-    "repository settings are the operator's",
+    /\bgh\s+api\b[^\n]*\b(admin|collaborators|hooks|keys|rulesets|merges|actions\/secrets|branches\/[^\s]+\/protection)\b/,
+    "repository settings and merges through the API are the operator's",
   ],
   // #156: `gh pr checks --watch 2>&1 | tail -5; gh pr merge` merged #212 and #213 with CI red. The `;` ran the merge
   // whatever CI said, and the tail cut the failing check, which gh lists first.
