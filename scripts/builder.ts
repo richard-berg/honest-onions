@@ -176,15 +176,20 @@ export function commandFor(model: Model, prompt: string, sessionDir: string): { 
         prompt,
       ],
     };
-  // The driver's guard, by its path in this checkout: a bakeoff's old base may not have it.
+  // The driver's settings and guard, from this checkout: a bakeoff's old base may not have them. A build also needs no
+  // memory, skills, subagents, or web (Pi has no subagents or web), and each would cost context on every turn.
+  const settings = JSON.parse(readFileSync(".claude/driver-settings.json", "utf8")) as Record<string, unknown>;
   const hook = { type: "command", command: `node "${resolve("scripts/driver-guard.ts")}"` };
+  const hooks = { PreToolUse: [{ matcher: "Bash", hooks: [hook] }] };
   return {
     cmd: "claude",
     args: [
       ...["-p", prompt],
       ...(model.id === undefined ? [] : ["--model", model.id]),
       "--dangerously-skip-permissions",
-      ...["--settings", JSON.stringify({ hooks: { PreToolUse: [{ matcher: "Bash", hooks: [hook] }] } })],
+      ...["--settings", JSON.stringify({ ...settings, autoMemoryEnabled: false, hooks })],
+      "--disable-slash-commands",
+      ...["--disallowedTools", "Agent,WebFetch,WebSearch"],
       ...["--output-format", "stream-json", "--verbose"],
     ],
   };
