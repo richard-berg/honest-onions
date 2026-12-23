@@ -16,6 +16,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
+import { builderOf } from "./agent-merge.ts";
 import {
   ATTEMPTS,
   type Attempt,
@@ -85,17 +86,25 @@ export interface Landing {
   email: string;
 }
 
+const LANDING_FORMAT = "@%H %ae %(trailers:key=Co-authored-by,valueonly,separator=%x2C)";
+
 /**
- * The briefed issues that landed, newest first, from `git log --no-renames --diff-filter=D --format=@%H %ae
- * --name-only -- specs/`: an issue lands in the commit that moves its provided tests out of `specs/<n>/`.
+ * The briefed issues that landed, newest first, from `git log --no-renames --diff-filter=D --format=<LANDING_FORMAT>
+ * --name-only -- specs/`: an issue lands in the commit that moves its provided tests out of `specs/<n>/`. `email` is
+ * the builder's, also when the commit was squashed (builderOf).
  */
 export function landings(log: string): Landing[] {
   const found = new Map<number, Landing>();
   let sha = "";
   let email = "";
   for (const line of log.split("\n")) {
-    const head = /^@([0-9a-f]+) (\S+)$/.exec(line);
-    if (head) [, sha = "", email = ""] = head;
+    const head = /^@([0-9a-f]+) (\S+)(?: (.*))?$/.exec(line);
+    if (head) {
+      const [, hash = "", author = "", coauthors = ""] = head;
+      const trailers = coauthors.split(",").map((c) => `Co-authored-by: ${c}`);
+      sha = hash;
+      email = builderOf(author, trailers.join("\n")) ?? author;
+    }
     const issue = Number(/^specs\/([1-9]\d*)\//.exec(line)?.[1]);
     if (Number.isInteger(issue) && !found.has(issue)) found.set(issue, { issue, sha, email });
   }
@@ -423,7 +432,7 @@ function choose(asked: readonly number[], count: number): Results["issues"] {
       "log",
       "--no-renames",
       "--diff-filter=D",
-      "--format=@%H %ae",
+      `--format=${LANDING_FORMAT}`,
       "--name-only",
       "origin/main",
       "--",

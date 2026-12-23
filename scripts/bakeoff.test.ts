@@ -62,6 +62,12 @@ test("an issue landed where its provided tests left specs/, newest first", () =>
   ]);
 });
 
+test("a squashed landing belongs to the builder its co-author trailer names", () => {
+  const log =
+    "@ccc operator@example.test Pi <noreply@pi.dev>,Honest Onions agent (Pi) <agent@honestonions.org>\n\nspecs/9/a.test.ts\n@ddd operator@example.test \n\nspecs/8/a.test.ts\n";
+  expect(landings(log).map((l) => l.email)).toEqual(["agent@honestonions.org", "operator@example.test"]);
+});
+
 test("the default issues are split between who built them, as far as there are", () => {
   const newest = ["Pi", "Pi", "Pi", "Pi", "the driver", "the driver"].map((landedBy, n) => ({ landedBy, n }));
   expect(mixed(newest, 4).map((i) => i.n)).toEqual([0, 1, 4, 5]);
