@@ -48,6 +48,9 @@ test("each harness gets its own command, and both load a guard", () => {
   expect(claude.cmd).toBe("claude");
   expect(claude.args.join(" ")).toContain("driver-guard.ts");
   expect(commandFor({ harness: "pi", id: undefined }, "x", "/s").args).not.toContain("--model");
+  expect(commandFor(parseModel("pi:a/b"), "Build it", "/s", { tools: ["read", "bash"] }).args).toEqual(
+    expect.arrayContaining(["--tools", "read,bash"]),
+  );
 });
 
 test("a Claude build starts with the driver's trimmed context, and no memory, skills, subagents, or web", () => {

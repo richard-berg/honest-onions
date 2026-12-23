@@ -13,6 +13,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
+import { blocksPiSpecPath, decide as decideDriver } from "../../../scripts/driver-guard.ts";
 import { approveFromBrief, briefOf } from "./brief.ts";
 import { decide } from "./rules.ts";
 
@@ -58,9 +59,12 @@ function briefFromFile(): string | undefined {
 }
 
 export default function guard(pi: ExtensionAPI) {
+  const driver = process.env["HON_DRIVER"] === "1";
+  const allowPiSpecs = process.env["HON_ALLOW_PI_SPECS"] === "1";
   let brief = briefFromFile();
 
   pi.on("input", async (event) => {
+    if (driver) return { action: "continue" as const };
     const issue = /^\s*\/issue\s+(\d+)\b/.exec(event.text)?.[1];
     if (issue !== undefined && brief === undefined) brief = fetchBrief(issue);
     return { action: "continue" as const };
@@ -77,6 +81,23 @@ export default function guard(pi: ExtensionAPI) {
       content?: unknown;
     };
     const path = input.path === undefined ? undefined : repoPath(input.path);
+    if (driver) {
+      if (event.toolName === "bash" || event.toolName === "powershell") {
+        const verdict = decideDriver(input.command ?? "", { harness: "pi", allowPiSpecs });
+        if (verdict.action === "block") return { block: true, reason: verdict.reason };
+      } else if (
+        (event.toolName === "write" || event.toolName === "edit") &&
+        path !== undefined &&
+        blocksPiSpecPath(path, allowPiSpecs)
+      ) {
+        return {
+          block: true,
+          reason:
+            "Refused writing specs/: a Pi driver keeps specs/ and briefs read-only unless --allow-pi-specs is passed.",
+        };
+      }
+      return undefined;
+    }
     const decision = decide(
       {
         toolName: event.toolName,

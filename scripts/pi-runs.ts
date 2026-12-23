@@ -1,11 +1,15 @@
 // Unattended builds of briefed issues with Pi (technical-design ADR-017). Run it INSIDE the devcontainer, from the
 // clone's root, with VS Code attached (git and gh borrow its credentials):
 //   pnpm pi:runs <issue> [<issue> …] [--attempts 2] [--model <id>] [--timeout-min 45] [--no-push] [--dry-run]
+//                [--fresh-eyes]
 //   pnpm pi:runs --clean <issue> [--keep <attempt>]
 // One attempt, then one retry that is told why the first failed (scripts/builder.ts). An attempt is `pi -p` with
 // .pi/prompts/build.md in its own git worktree (~/runs/<issue>-<k>, branch run/<issue>-<k>). The guard refuses every
 // protected edit whose text isn't exactly the brief's (HON_BRIEF_FILE). It wins with one commit, a passing
 // `pnpm verify --all`, and no stop, and is pushed as pi/<issue> with a PR (unless --no-push), for `pnpm agent:merge`.
+// With --fresh-eyes (the Pi driver's default), a second Pi session reviews the committed branch before it wins; a
+// `REVIEW: fix` counts as that attempt failing. The reviewer uses PI_REVIEW_MODEL, else PI_MODEL, else
+// deepseek-flash-latest. The build model defaults to PI_BUILD_MODEL, else PI_MODEL, else deepseek-flash-latest.
 // An attempt that stops with a question isn't retried here: a retry can't help until the brief is fixed, so whoever
 // fixes it starts the retry with --attempts 1. Several issues run one after another.
 // Sessions go to ~/.pi/agent/sessions/runs/<issue>/, on the persisted volume, for review-build.
@@ -20,9 +24,11 @@ import {
   build,
   outcomeOf,
   promptFor,
+  runSession,
   sh,
   stopTogether,
 } from "./builder.ts";
+import { DEFAULT_PI_MODEL, commitIdentity } from "./identity.ts";
 
 /** A commit message's first line: the PR's title, even when no blank line follows it (#176's didn't). */
 export function titleOf(message: string): string {
@@ -97,6 +103,21 @@ interface Options {
   timeoutMin: number;
   dryRun: boolean;
   push: boolean;
+  freshEyes: boolean;
+}
+
+/** Whether a fresh-eyes reviewer passed: its final message starts with `REVIEW: pass`. */
+export function reviewPass(text: string): boolean {
+  return /^\s*REVIEW: pass\b/m.test(text);
+}
+
+/** The fresh-eyes prompt for one issue's branch and worktree. */
+export function reviewPromptFor(template: string, issue: number, branch: string, worktree: string): string {
+  return template
+    .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "")
+    .replaceAll("$1", String(issue))
+    .replaceAll("$BRANCH", branch)
+    .replaceAll("$WORKTREE", worktree);
 }
 
 /** The issue numbers among the arguments, skipping each option and the value it takes. */
@@ -112,13 +133,14 @@ export function issuesIn(args: readonly string[]): number[] {
 }
 
 /** Pushes the winner as pi/<issue>, opens its PR, and returns the summary's line about it. */
-function land(issue: number, winner: Attempt, runDir: string): string {
+function land(issue: number, winner: Attempt, runDir: string, freshEyes: boolean): string {
   const head = `pi/${String(issue)}`;
   try {
     sh("git", ["push", "origin", `${winner.branch}:refs/heads/${head}`]);
     const title = titleOf(sh("git", ["log", "-1", "--format=%B", winner.branch]));
     const report = readFileSync(join(runDir, `${String(winner.k)}.out`), "utf8").slice(-6000);
-    const body = `Unattended build (\`pnpm pi:runs\`), attempt ${String(winner.k)}.\n\n${report}\n\nCloses #${String(issue)}\n`;
+    const review = freshEyes ? "Fresh-eyes review: Pi (a cheap-model review, not a strong-model review).\n\n" : "";
+    const body = `Unattended build (\`pnpm pi:runs\`), attempt ${String(winner.k)}.\n\n${review}${report}\n\nCloses #${String(issue)}\n`;
     const url = sh("gh", ["pr", "create", "--base", "main", "--head", head, "--title", title, "--body", body]);
     try {
       sh("pwsh", ["scripts/agent-queue.ps1", "-Issue", String(issue), "-SetStatus", "In review"]);
@@ -133,7 +155,9 @@ function land(issue: number, winner: Attempt, runDir: string): string {
 
 /** Builds one issue, with a retry if it fails, and lands the winner. */
 async function runIssue(issue: number, opts: Options, briefed: readonly number[]): Promise<number> {
-  const { attempts, model, timeoutMin, dryRun } = opts;
+  const { attempts, timeoutMin, dryRun, freshEyes } = opts;
+  const model = opts.model ?? process.env["PI_BUILD_MODEL"] ?? process.env["PI_MODEL"] ?? DEFAULT_PI_MODEL;
+  const reviewModel = process.env["PI_REVIEW_MODEL"] ?? process.env["PI_MODEL"] ?? DEFAULT_PI_MODEL;
   // The issue must be on the briefed frontier, as /issue requires.
   if (!briefed.includes(issue)) {
     process.stderr.write(
@@ -147,7 +171,18 @@ async function runIssue(issue: number, opts: Options, briefed: readonly number[]
   mkdirSync(runDir, { recursive: true });
   const briefFile = join(runDir, "brief.md");
   writeFileSync(briefFile, sh("gh", ["issue", "view", String(issue), "--json", "body", "--jq", ".body"]));
+  const identity = commitIdentity("pi", model, "agent");
+  const buildEnv: NodeJS.ProcessEnv = {
+    ...process.env,
+    HON_BRIEF_FILE: briefFile,
+    GIT_AUTHOR_NAME: identity.name,
+    GIT_AUTHOR_EMAIL: identity.email,
+    GIT_COMMITTER_NAME: identity.name,
+    GIT_COMMITTER_EMAIL: identity.email,
+  };
+  delete buildEnv["HON_DRIVER"];
   const template = readFileSync(".pi/prompts/build.md", "utf8");
+  const reviewTemplate = freshEyes ? readFileSync(".pi/prompts/fresh-eyes.md", "utf8") : "";
 
   const name = (k: number) => `${String(issue)}-${String(k)}`;
   const dirOf = (k: number) => join(homedir(), "runs", name(k));
@@ -188,24 +223,47 @@ async function runIssue(issue: number, opts: Options, briefed: readonly number[]
           base,
           runDir,
           prompt: promptFor(template, issue, briefFile, branch) + note,
-          // Pi's commits are agent builds whoever runs this: the driver (scripts/drive.sh) exports its own git
-          // identity, and agent:merge counts builds by this email for the review cadence.
-          env: {
-            ...process.env,
-            HON_BRIEF_FILE: briefFile,
-            GIT_AUTHOR_NAME: "Honest Onions agent (Pi)",
-            GIT_AUTHOR_EMAIL: "agent@honestonions.org",
-            GIT_COMMITTER_NAME: "Honest Onions agent (Pi)",
-            GIT_COMMITTER_EMAIL: "agent@honestonions.org",
-          },
+          env: buildEnv,
           timeoutMin,
+          ...(freshEyes
+            ? {
+                check: async () => {
+                  const review = await runSession(
+                    { harness: "pi", id: reviewModel },
+                    reviewPromptFor(reviewTemplate, issue, branch, dir),
+                    {
+                      cwd: dir,
+                      sessionDir: join(
+                        homedir(),
+                        ".pi",
+                        "agent",
+                        "sessions",
+                        "reviews",
+                        String(issue),
+                        `${stamp}-${String(k)}`,
+                      ),
+                      log: join(runDir, `${String(k)}.review.log`),
+                      env: buildEnv,
+                      timeoutMin,
+                      tools: ["read", "bash"],
+                    },
+                  );
+                  writeFileSync(join(runDir, `${String(k)}.review.out`), review.text);
+                  if (review.outage)
+                    return `fresh-eyes review unavailable: ${review.text.trim().slice(-500) || "no answer"}`;
+                  return reviewPass(review.text)
+                    ? ""
+                    : `fresh-eyes review found problems: ${review.text.trim().slice(-1200) || "no REVIEW line"}`;
+                },
+              }
+            : {}),
         },
       );
     },
     { attempts, retryStops: false, runDir },
   );
   const winner = runs.find((a) => outcomeOf(a) === "won");
-  const landing = winner && opts.push ? land(issue, winner, runDir) : undefined;
+  const landing = winner && opts.push ? land(issue, winner, runDir, freshEyes) : undefined;
   const text = summary(issue, runs, attempts, landing);
   writeFileSync(join(runDir, "summary.txt"), `${text}\n`);
   process.stdout.write(`${text}\n(also in ${join(runDir, "summary.txt")})\n`);
@@ -223,7 +281,7 @@ async function main(): Promise<number> {
   const issues = issuesIn(args);
   if (issues.length === 0) {
     process.stderr.write(
-      "usage: pnpm pi:runs <issue> [<issue> …] [--attempts 2] [--model <id>] [--timeout-min 45] [--no-push] [--dry-run]\n",
+      "usage: pnpm pi:runs <issue> [<issue> …] [--attempts 2] [--model <id>] [--timeout-min 45] [--no-push] [--dry-run] [--fresh-eyes]\n",
     );
     return 2;
   }
@@ -233,6 +291,7 @@ async function main(): Promise<number> {
     timeoutMin: Number(option(args, "--timeout-min") ?? 45),
     dryRun: args.includes("--dry-run"),
     push: !args.includes("--no-push"),
+    freshEyes: args.includes("--fresh-eyes") || process.env["PI_FRESH_EYES"] === "1",
   };
   const queue = JSON.parse(sh("pwsh", ["scripts/agent-queue.ps1", "-Briefed", "-Json"]) || "[]") as unknown;
   const briefed = ((Array.isArray(queue) ? queue : [queue]) as { Issue?: number }[]).flatMap((r) =>

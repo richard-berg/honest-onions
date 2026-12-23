@@ -11,23 +11,20 @@ import { checkCommit, type Finding } from "./review-check.ts";
 
 /** Builds between strong-model reviews (.claude/skills/review-build, "When to review"). */
 export const REVIEW_EVERY = 10;
-/** Who builds: Pi (scripts/pi-runs.ts, the container's clone) and the driver (scripts/drive.sh). */
-// The noreply.github.com pair are the identities before 2026-12-20; they belong to unrelated GitHub accounts, so only history uses them.
-export const BUILDER_EMAILS = [
-  "agent@honestonions.org",
-  "driver@honestonions.org",
-  "agent@users.noreply.github.com",
-  "driver@users.noreply.github.com",
-] as const;
+/** Builders' addresses before 2026-12-20. They belong to unrelated GitHub accounts, so only history uses them. */
+const OLD_BUILDER_EMAILS: readonly string[] = ["agent@users.noreply.github.com", "driver@users.noreply.github.com"];
+
+/** Whether an address is a builder's or a driver's: any harness and model on this project's domain (identity.ts). */
+const isBuilder = (email: string) => email.endsWith("@honestonions.org") || OLD_BUILDER_EMAILS.includes(email);
 
 /**
  * Which builder a commit on main is by, or undefined. PRs land squashed: GitHub makes the PR's opener (the operator's
  * account) the author, and lists each commit's author in a Co-authored-by trailer. Rebased commits, from before
  * 2026-12-23, keep the builder as author.
  */
-export function builderOf(author: string, message: string): (typeof BUILDER_EMAILS)[number] | undefined {
-  const coauthors = [...message.matchAll(/^Co-authored-by:.*<([^<>]+)>\s*$/gim)].map((m) => m[1]);
-  return BUILDER_EMAILS.find((e) => e === author || coauthors.includes(e));
+export function builderOf(author: string, message: string): string | undefined {
+  const coauthors = [...message.matchAll(/^Co-authored-by:.*<([^<>]+)>\s*$/gim)].map((m) => m[1] ?? "");
+  return [author, ...coauthors].find(isBuilder);
 }
 
 /** How many commits are builds, from `git log -z --format=%ae%n%B`. */

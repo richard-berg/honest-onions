@@ -162,7 +162,12 @@ export const sh = (cmd: string, args: string[], cwd?: string) =>
   }).trim();
 
 /** The command that runs one session of `model` with `prompt`. */
-export function commandFor(model: Model, prompt: string, sessionDir: string): { cmd: string; args: string[] } {
+export function commandFor(
+  model: Model,
+  prompt: string,
+  sessionDir: string,
+  opts: { tools?: readonly string[] } = {},
+): { cmd: string; args: string[] } {
   if (model.harness === "pi")
     return {
       cmd: "pi",
@@ -173,6 +178,7 @@ export function commandFor(model: Model, prompt: string, sessionDir: string): { 
         "-p",
         ...["--session-dir", sessionDir],
         ...(model.id === undefined ? [] : ["--model", model.id]),
+        ...(opts.tools === undefined ? [] : ["--tools", opts.tools.join(",")]),
         prompt,
       ],
     };
@@ -262,10 +268,22 @@ export function run(
 export async function runSession(
   model: Model,
   prompt: string,
-  opts: { cwd: string; sessionDir: string; log: string; env: NodeJS.ProcessEnv; timeoutMin: number },
+  opts: {
+    cwd: string;
+    sessionDir: string;
+    log: string;
+    env: NodeJS.ProcessEnv;
+    timeoutMin: number;
+    tools?: readonly string[];
+  },
 ): Promise<Session> {
   mkdirSync(opts.sessionDir, { recursive: true });
-  const { cmd, args } = commandFor(model, prompt, opts.sessionDir);
+  const { cmd, args } = commandFor(
+    model,
+    prompt,
+    opts.sessionDir,
+    opts.tools === undefined ? {} : { tools: opts.tools },
+  );
   const started = Date.now();
   const { timedOut } = await run(cmd, args, opts);
   const minutes = (Date.now() - started) / 60_000;
@@ -331,7 +349,7 @@ export interface AttemptPlan {
   env: NodeJS.ProcessEnv;
   timeoutMin: number;
   /** Why a commit that passes still doesn't count, or "". */
-  check?: () => string;
+  check?: () => string | Promise<string>;
 }
 
 /** Runs one attempt in a worktree that is ready for it, then judges it. */
@@ -352,7 +370,7 @@ export async function attempt(model: Model, p: AttemptPlan): Promise<Attempt> {
     commits,
     verifyOk,
     changed: changedLines(sh("git", ["diff", "--shortstat", p.base, "HEAD"], p.dir)),
-    rejected: commits > 0 ? (p.check?.() ?? "") : "",
+    rejected: commits > 0 ? await (p.check?.() ?? "") : "",
   };
 }
 

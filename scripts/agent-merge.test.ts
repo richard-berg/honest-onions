@@ -10,6 +10,7 @@ import {
   reviewDue,
   verdict,
 } from "./agent-merge.ts";
+import { commitIdentity } from "./identity.ts";
 
 test("only a builder's pi/<n> branch is an agent PR", () => {
   expect(branchIssue("pi/41")).toBe(41);
@@ -67,6 +68,16 @@ test("a build is known by its author, or once squashed by its co-author trailer"
   expect(builderOf(OPERATOR, squashed("Honest Onions agent (Pi) <agent@honestonions.org>"))).toBe(
     "agent@honestonions.org",
   );
+  // Each harness and model has its own address (scripts/identity.ts).
+  for (const { name, email } of [
+    commitIdentity("pi", undefined, "agent"),
+    commitIdentity("claude", "opus", "driver"),
+  ]) {
+    expect(builderOf(email, "x")).toBe(email);
+    expect(builderOf(OPERATOR, squashed(`${name} <${email}>`))).toBe(email);
+  }
+  expect(builderOf("driver@users.noreply.github.com", "x")).toBe("driver@users.noreply.github.com");
+  expect(builderOf("x@nothonestonions.org", "x")).toBeUndefined();
   expect(builderOf(OPERATOR, "x\n\nCo-authored-by: Claude <noreply@anthropic.com>\n")).toBeUndefined();
   expect(builderOf(OPERATOR, "mentions agent@honestonions.org in prose")).toBeUndefined();
 });

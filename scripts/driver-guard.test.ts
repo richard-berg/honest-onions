@@ -1,6 +1,6 @@
 // Pins the driver's guard (scripts/driver-guard.ts, roadmap D7).
 import { expect, test } from "vitest";
-import { decide } from "./driver-guard.ts";
+import { blocksPiSpecPath, decide } from "./driver-guard.ts";
 
 const act = (command: string) => decide(command).action;
 
@@ -56,6 +56,35 @@ test("operator-only GitHub actions and other repositories are refused", () => {
     "rm -rf /",
   ])
     expect(act(command), command).toBe("block");
+});
+
+test("a Pi driver keeps specs and briefs read-only unless --allow-pi-specs", () => {
+  const pi = { harness: "pi" as const, allowPiSpecs: false };
+  const allowed = { harness: "pi" as const, allowPiSpecs: true };
+  for (const command of [
+    "gh issue edit 12 --body-file /tmp/body.md",
+    "gh issue edit 12 --body x",
+    "gh issue edit 12 -F /tmp/body.md",
+    "gh api repos/o/r/issues/12 -X PATCH -f body=x",
+    "echo x > specs/1/a.test.ts",
+    "sed -i 's/a/b/' specs/1/a.test.ts",
+    "git mv specs/1/a.test.ts packages/engines/test/a.test.ts",
+    "rm specs/1/a.test.ts",
+  ])
+    expect(decide(command, pi).action, command).toBe("block");
+  for (const command of [
+    "gh issue edit 12 --add-label needs-review",
+    "gh issue comment 12 --body x",
+    "git add specs/1/a.test.ts",
+    "cat specs/1/a.test.ts",
+  ])
+    expect(decide(command, pi).action, command).toBe("allow");
+  for (const command of ["gh issue edit 12 --body x", "echo x > specs/1/a.test.ts"])
+    expect(decide(command, allowed).action, command).toBe("allow");
+  expect(decide("echo x > specs/1/a.test.ts").action).toBe("allow");
+  expect(blocksPiSpecPath("specs/1/a.test.ts", false)).toBe(true);
+  expect(blocksPiSpecPath("specs/1/a.test.ts", true)).toBe(false);
+  expect(blocksPiSpecPath("specsx/a.ts", false)).toBe(false);
 });
 
 test("a merge runs on its own, after checks read whole (#156)", () => {

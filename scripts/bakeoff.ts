@@ -445,7 +445,12 @@ function choose(asked: readonly number[], count: number): Results["issues"] {
     if (specs("origin/main", issue)) return { issue, base: sh("git", ["rev-parse", "origin/main"]), landedBy: "open" };
     const l = landed.find((x) => x.issue === issue);
     if (l === undefined) return undefined;
-    const who = l.email.startsWith("agent@") ? "Pi" : l.email.startsWith("driver@") ? "the driver" : "someone else";
+    const who =
+      l.email.startsWith("pi-") || l.email.startsWith("agent@")
+        ? "Pi"
+        : l.email.startsWith("claude-") || l.email.startsWith("driver@")
+          ? "the driver"
+          : "someone else";
     return { issue, base: sh("git", ["rev-parse", `${l.sha}^`]), landedBy: who };
   };
   if (asked.length > 0)
