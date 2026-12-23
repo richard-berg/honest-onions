@@ -106,6 +106,27 @@ Over all 300 recipes: 5752 direct data edges, 1395 that need coreference (934 `e
 - Ingredient quantities and Products aren't gold: r-FG has no ingredient list and no registry.
 - The importer is in `packages/corpora` (AGPL, private). ADR-013 names an r-FG converter as a public MIT surface; it can move to `packages/converters` when that package exists (#68).
 
+## Running it
+
+Everything stays in `research/data/`, which git ignores, and a second run skips what's already there.
+
+1. `pnpm --filter @honestonions/corpora start` downloads r-100 and r-200 and prints the stats. If there's a Paprika export (`.paprikarecipes`) in `~/private/paprika/`, it reads that too and fetches about 300 of its source pages.
+2. `OPENROUTER_API_KEY=… pnpm --filter @honestonions/conversion start --model <id>` converts recipes to draft L2.
+3. `pnpm --filter @honestonions/conversion eval` scores them (next section).
+4. `OPENROUTER_API_KEY=… pnpm --filter @honestonions/conversion intermediates --model <id> --conversions <model folder>` names their intermediate Products, and writes `candidates.csv` and `coverage.svg` to `research/products/`.
+
+| Option | For | Default | |
+|---|---|---|---|
+| `--model <id>` | `start`, `intermediates` | required | An OpenRouter model id. |
+| `--corpus <name>` | `start`, `eval` | `yamakata-r-100` | A file in `research/data/normalized/`, without `.json`. |
+| `--limit <n>` | `start`, `intermediates` | 1 for `start`, else all | Only the first `n` recipes. With `intermediates` it's a smoke test: it writes no results. |
+| `--concurrency <n>` | `start`, `intermediates` | 1 | Recipes at once. |
+| `--retry-failed` | `start` | off | Tries again the recipes whose conversion failed. |
+| `--conversions <folder>` | `intermediates` | required | The model's folder in `research/data/conversions/`. |
+| `--gold <dir>` | `eval` | the corpus's flow graphs | Hand-converted bundles to score against. |
+
+Every model call is added to `research/data/spend.jsonl`. The commands warn when the total passes $50 and stop at $80.
+
 ## Eval harness (#53)
 
 `pnpm --filter @honestonions/conversion eval` scores every cached conversion in `research/data/` and prints a table with a column per model and prompt version. Gold is the corpus's flow graphs, or with `--gold <dir>` a set of hand-converted bundles, which also scores quantities, units, and Products (r-FG has none of those). Scoring is in `packages/conversion/src/eval.ts`.

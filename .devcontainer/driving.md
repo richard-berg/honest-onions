@@ -13,7 +13,7 @@ tail -f ~/.claude/drive-logs/drive.log      # one line per session
 | `exit 0, DRIVE: CONTINUE` | Normal; the next iteration starts at once. |
 | `exit 0, DRIVE: IDLE` | Everything left waits on you, on CI, or on a Pi build. It waits up to 30 minutes, less if a running build finishes first. |
 | `no DRIVE line` | The session crashed or ended early. Read its transcript (below). |
-| `usage limit or throttling; sleeping an hour` | The Claude usage window is used up. Nothing to do. |
+| `usage limit or throttling; sleeping … min` | The Claude usage window is used up; it wakes when the window resets. Nothing to do. |
 | `review exit …: landed` | An Opus review finished and its PR merged. |
 | `skipping reviews of that scope…` | A review failed twice. Read the `-review` transcripts. |
 | `couldn't update main` | The clone is stuck: a pull conflict, or VS Code's credentials went away. |
@@ -36,7 +36,7 @@ To answer a `needs-operator` issue, comment your decision on it, then `gh issue 
 ## What's stuck
 
 ```bash
-gh issue list --label needs-review                    # failed twice; Opus reviews it next
+gh issue list --label needs-review                    # failed its attempt and its retry; Opus reviews it next
 pwsh scripts/agent-queue.ps1 -Executor Any -Status 'In progress'   # In progress with no PR for a day: the build died
 gh pr list                                            # red or long-pending PRs
 pwsh scripts/agent-queue.ps1 -Blocked                 # what waits on what
@@ -66,5 +66,5 @@ In the container, `pnpm claude:usage` reads the driver's sessions; on the host, 
 
 - **Stop:** `touch ~/.claude/drive-logs/STOP`. It finishes the current session first. Ctrl+C stops it at once, but can leave a branch half done.
 - **Change the workflow:** stop it, then `pnpm drive --workflow claude` (Claude Code subagents build) or `--workflow hybrid` (Pi builds, the default). Either one finishes what the other left open.
-- **Change models:** stop it, then `DRIVE_MODEL=… DRIVE_REVIEW_MODEL=… pnpm drive`.
+- **Change models:** stop it, then `DRIVE_MODEL=… DRIVE_REVIEW_MODEL=… pnpm drive` (all its settings: `README.md`, "Driving M0").
 - **Keep the VS Code window attached:** git and `gh` borrow its credentials. Detached, the log says `couldn't update main` every 10 minutes until you reattach.
