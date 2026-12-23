@@ -914,15 +914,17 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
     const held = await getVersion(db, householdId, heldLock);
     if (held === undefined) return problem(c, "not-found");
 
-    // The child's Lock entries move up, with a node the parent already has prefixed by the use's id.
-    const parentIds = new Set(head.implementation.nodes.filter((other) => other.id !== node).map((other) => other.id));
+    // The child's Lock entries move up, keyed by the ids the lineage record says the nodes took.
+    const record = inlined.lineage?.find((entry) => entry.kind === "inline");
+    const renamed = record?.renamed ?? {};
     const lock: Record<string, string> = {};
     for (const [key, id] of Object.entries(head.lock)) if (key !== node) lock[key] = id;
     for (const [key, id] of Object.entries(held.lock)) {
       const at = key.indexOf(":");
       const named = at < 0 ? key : key.slice(0, at);
       const suffix = at < 0 ? "" : key.slice(at);
-      lock[parentIds.has(named) ? `${node}_${named}${suffix}` : key] = id;
+      const moved = Object.hasOwn(renamed, named) ? renamed[named] : undefined;
+      lock[`${moved ?? named}${suffix}`] = id;
     }
 
     const version: Version = {

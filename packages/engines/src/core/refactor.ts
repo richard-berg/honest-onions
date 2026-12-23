@@ -4,6 +4,7 @@ import {
   type InItem,
   type LineageRecord,
   type Node,
+  type OpNode,
   type Rational,
   type UseNode,
   canonicalJson,
@@ -99,36 +100,63 @@ function renameNode(node: Node, id: (s: string) => string, slot: (s: string) => 
   }
 }
 
-/** One `in` edge with its amount scaled, leaving "remainder" and a `%` share as they are. */
+/** One `in` edge with its amount converted, leaving "remainder" and a `%` share as they are. */
 function scaleEdge(item: InItem, amount: (s: string) => string): InItem {
   if (typeof item === "string" || item.qty === undefined) return item;
   if (item.qty === "remainder") return item;
+  if (item.qty.startsWith("$")) return { ...item, qty: amount(item.qty) };
   if (parseRate(item.qty) === undefined && parseQuantity(item.qty).terms.some((t) => t.unit === "%")) return item;
   return { ...item, qty: amount(item.qty) };
 }
 
+/** An op's `out` with every string `qty` converted, keeping every other field. */
+function scaleOut(out: NonNullable<OpNode["out"]>, amount: (s: string) => string): NonNullable<OpNode["out"]> {
+  return Object.fromEntries(
+    Object.entries(out).map(([port, value]) => {
+      const qty = value.qty;
+      return [port, typeof qty === "string" ? { ...value, qty: amount(qty) } : value];
+    }),
+  );
+}
+
 /**
- * One node with its amounts multiplied: an input's `qty` (unless fixed), a use's `qty`, and an
- * `in` edge's `qty`. A choice, a rate, or a `$param` amount cannot be scaled.
+ * One node with its amounts converted: a `$param` ref becomes the use's `qty` at any factor; at
+ * other than 1, an input's `qty` and `equivalent.qty` (unless fixed), a use's `qty`, and an
+ * `in` edge's or an op's `out.qty` string are scaled. A choice or a rate cannot be scaled.
  */
-function scaleNode(node: Node, factor: Rational): Node {
-  const amount = (s: string): string => {
-    if (s.startsWith("$")) throw new Error(`inline: ${s} is a param, not an amount to scale`);
+function scaleNode(node: Node, factor: Rational, param: string, qty: string): Node {
+  const one = eq(factor, ONE);
+  const scaled = (s: string): string => formatQuantity(scaleQuantity(parseQuantity(s), factor));
+  const convert = (s: string): string => {
+    if (s === `$${param}`) return qty;
+    if (s.startsWith("$")) throw new Error(`inline: ${s} is not the child's scale param ${param}`);
+    if (one) return s;
     if (parseRate(s)) throw new Error(`inline: ${s} is a rate, not an amount to scale`);
-    return formatQuantity(scaleQuantity(parseQuantity(s), factor));
+    return scaled(s);
   };
   switch (node.kind) {
     case "choice":
+      if (one) return node;
       throw new Error(`inline: ${node.id} is a choice and cannot be scaled`);
-    case "input":
-      if (node.scaling === "fixed" || node.qty === undefined) return node;
-      return { ...node, qty: amount(node.qty) };
+    case "input": {
+      if (node.scaling === "fixed") {
+        const q = node.qty;
+        return q !== undefined && q.startsWith("$") ? { ...node, qty: convert(q) } : node;
+      }
+      const withQty = node.qty === undefined ? node : { ...node, qty: convert(node.qty) };
+      if (one || node.equivalent === undefined) return withQty;
+      return { ...withQty, equivalent: { ...node.equivalent, qty: scaled(node.equivalent.qty) } };
+    }
     case "use":
-      return { ...node, qty: amount(node.qty) };
+      return { ...node, qty: convert(node.qty) };
     case "op":
-      return { ...node, ...(node.in ? { in: node.in.map((item) => scaleEdge(item, amount)) } : {}) };
+      return {
+        ...node,
+        ...(node.in ? { in: node.in.map((item) => scaleEdge(item, convert)) } : {}),
+        ...(!one && node.out !== undefined ? { out: scaleOut(node.out, convert) } : {}),
+      };
     case "discard":
-      return { ...node, in: node.in.map((item) => scaleEdge(item, amount)) };
+      return { ...node, in: node.in.map((item) => scaleEdge(item, convert)) };
   }
 }
 
@@ -224,7 +252,12 @@ export function inlineSubRecipe(impl: Implementation, useNodeId: string, lib: Li
 
 /**
  * Replaces one `use` with the nodes of the recipe it pins in `lib`, scaled to what the use asked
- * for, renaming what collides with the parent. Refuses a use it cannot reproduce or scale.
+ * for, renaming what collides with the parent. Refuses a use it cannot reproduce or scale, and a
+ * result `graphIssues()` rejects.
+ *
+ * Recorded as intended, not carried into the parent: the child's implementation `notes`, its
+ * output `conversions`, output `storage` when the result node is not an op, and Product-level
+ * storage.
  * @experimental
  */
 export function inlineWithLineage(
@@ -267,8 +300,19 @@ export function inlineWithLineage(
     throw new Error(`inline: ${qty} is not comparable with ${child.id}'s ${scale[0]} (${scale[1].default})`);
   // A child id the parent already has takes the use's name as a prefix; so does a slot it differs on.
   const parentIds = new Set(impl.nodes.filter((n) => n.id !== useNodeId).map((n) => n.id));
+  const childIds = new Set(child.nodes.map((n) => n.id));
+  const parentSlots = impl.equipment ?? {};
+  const childSlots = child.equipment ?? {};
+  const taken = new Set([...parentIds, ...childIds, ...Object.keys(parentSlots), ...Object.keys(childSlots)]);
   const renames = new Map<string, string>();
-  for (const node of child.nodes) if (parentIds.has(node.id)) renames.set(node.id, `${useNodeId}_${node.id}`);
+  for (const node of child.nodes) {
+    if (!parentIds.has(node.id)) continue;
+    const base = `${useNodeId}_${node.id}`;
+    let candidate = base;
+    for (let n = 2; taken.has(candidate); n++) candidate = `${base}_${n}`;
+    taken.add(candidate);
+    renames.set(node.id, candidate);
+  }
   const renameId = (id: string) => renames.get(id) ?? id;
   const resultId = renameId(out.from);
   // A parent reference to a port of the use cannot move to one node of the child.
@@ -283,20 +327,28 @@ export function inlineWithLineage(
       throw new Error(`inline: output ${port} draws ${o.from}, a port of the use`);
     outputs[port] = nodeOfRef(o.from) === useNodeId ? { ...o, from: resultId } : o;
   }
-  const parentSlots = impl.equipment ?? {};
   const equipment = { ...parentSlots };
   const slotRenames = new Map<string, string>();
-  for (const [slot, spec] of Object.entries(child.equipment ?? {})) {
+  for (const [slot, spec] of Object.entries(childSlots)) {
     const existing = parentSlots[slot];
     if (existing === undefined) equipment[slot] = spec;
     else if (canonicalJson(existing) !== canonicalJson(spec)) {
-      slotRenames.set(slot, `${useNodeId}_${slot}`);
-      equipment[`${useNodeId}_${slot}`] = spec;
+      const base = `${useNodeId}_${slot}`;
+      let candidate = base;
+      for (let n = 2; taken.has(candidate); n++) candidate = `${base}_${n}`;
+      taken.add(candidate);
+      slotRenames.set(slot, candidate);
+      equipment[candidate] = spec;
     }
   }
-  const childNodes = (eq(factor, ONE) ? child.nodes : child.nodes.map((n) => scaleNode(n, factor))).map((n) =>
-    renameNode(n, renameId, (slot) => slotRenames.get(slot) ?? slot),
+  const carried = child.nodes.map((n) =>
+    n.id === out.from && n.kind === "op" && n.storage === undefined && out.storage !== undefined
+      ? { ...n, storage: out.storage }
+      : n,
   );
+  const childNodes = carried
+    .map((n) => scaleNode(n, factor, scale[0], qty))
+    .map((n) => renameNode(n, renameId, (slot) => slotRenames.get(slot) ?? slot));
   const kept = impl.nodes
     .filter((n) => n.id !== useNodeId)
     .map((n) =>
@@ -315,6 +367,8 @@ export function inlineWithLineage(
   };
   if (Object.keys(equipment).length) back.equipment = equipment;
   else delete back.equipment;
+  const issues = graphIssues(back);
+  if (issues.length) throw new Error(`inline: ${issues.join("; ")}`);
   const record: LineageRecord = {
     kind: "inline",
     from: [useNodeId],
