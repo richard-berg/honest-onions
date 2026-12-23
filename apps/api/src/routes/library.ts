@@ -26,7 +26,10 @@ import {
   Product,
   Ref,
   Version,
+  ZERO,
+  cmp,
   parseQuantity,
+  quantityRatio,
   versionId,
 } from "@honestonions/recipe-schema";
 import { and, eq } from "drizzle-orm";
@@ -445,15 +448,15 @@ export async function householdOf(c: Context<AppEnv>, db: NodePgDatabase): Promi
 
 /**
  * Whether `name` is one of the Implementation's params and `value` is text it takes: any text for a state
- * param, and a quantity `parseQuantity()` reads for a quantity or scale one.
+ * param, and a non-zero quantity comparable with the param's default for a quantity or scale one.
  */
 export function paramFits(impl: Implementation, name: string, value: string): boolean {
   const spec = Object.hasOwn(impl.params, name) ? impl.params[name] : undefined;
   if (spec === undefined) return false;
   if (spec.kind !== "quantity" && spec.kind !== "scale") return true;
   try {
-    parseQuantity(value);
-    return true;
+    const ratio = quantityRatio(parseQuantity(value), parseQuantity(spec.default));
+    return ratio !== undefined && cmp(ratio, ZERO) !== 0;
   } catch {
     return false;
   }

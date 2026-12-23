@@ -1173,22 +1173,35 @@ function initParams(impl: Implementation, overrides: Readonly<Record<string, str
   const quantities = new Map<string, Quantity>();
   const state: Record<string, string> = {};
   for (const [k, p] of Object.entries(impl.params)) {
-    const value = overrides[k] ?? p.default;
+    const override = Object.hasOwn(overrides, k) ? overrides[k] : undefined;
     if (p.kind === "state") {
-      state[k] = value;
+      state[k] = override ?? p.default;
       continue;
     }
-    let q = parseQuantity(value);
-    if (overrides[k] !== undefined && p.step) {
+    if (override === undefined) continue;
+    let q = parseQuantity(override);
+    const askedRatio = quantityRatio(q, parseQuantity(p.default));
+    if (askedRatio === undefined) {
+      issues.push(`param ${k}=${override} not comparable with default ${p.default}`);
+      continue;
+    }
+    if (cmp(askedRatio, ZERO) === 0) {
+      issues.push(`param ${k}=${override} is not above zero`);
+      continue;
+    }
+    if (p.step) {
       const made = roundUp(q, parseQuantity(p.step));
       if (made !== q) [rounded, q] = [{ param: k, asked: q, made }, made];
     }
+    factor = quantityRatio(q, parseQuantity(p.default)) ?? askedRatio;
     quantities.set(k, q);
-    if (overrides[k] !== undefined) {
-      const r = quantityRatio(q, parseQuantity(p.default));
-      if (r) factor = r;
-      else issues.push(`param ${k}=${value} not comparable with default ${p.default}`);
-    }
+  }
+  for (const [k, p] of Object.entries(impl.params)) {
+    if (p.kind === "state" || quantities.has(k)) continue;
+    quantities.set(k, scaled(parseQuantity(p.default), factor, false));
+  }
+  for (const name of Object.keys(overrides)) {
+    if (!Object.hasOwn(impl.params, name)) issues.push(`unknown param ${name}`);
   }
   return { factor, quantities, state, rounded };
 }
