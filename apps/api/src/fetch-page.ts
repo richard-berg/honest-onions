@@ -34,31 +34,55 @@ const NOT_PUBLIC = "the address isn't a public web page";
 /** Why a page is too big to read. */
 const TOO_LARGE = "the page is larger than 5 MB";
 
-/** The ranges a public web page is never served from: loopback, private, link-local, and multicast. */
-const BLOCKED: BlockList = blockedAddresses();
+/** The IPv4 ranges a public web page is never served from, from the IANA special-purpose registry. */
+const BLOCKED_V4: BlockList = blockedIpv4();
 
-/** A block list of every address range the fetcher refuses. */
-function blockedAddresses(): BlockList {
+/** A block list of every IPv4 range the fetcher refuses. */
+function blockedIpv4(): BlockList {
   const list = new BlockList();
-  const v4: readonly (readonly [string, number])[] = [
+  const ranges: readonly (readonly [string, number])[] = [
     ["0.0.0.0", 8],
     ["10.0.0.0", 8],
     ["100.64.0.0", 10],
     ["127.0.0.0", 8],
     ["169.254.0.0", 16],
     ["172.16.0.0", 12],
+    ["192.0.0.0", 24],
+    ["192.0.2.0", 24],
+    ["192.88.99.0", 24],
     ["192.168.0.0", 16],
+    ["198.18.0.0", 15],
+    ["198.51.100.0", 24],
+    ["203.0.113.0", 24],
     // 224.0.0.0 and every address above it: multicast, reserved, and broadcast.
     ["224.0.0.0", 3],
   ];
-  for (const [network, prefix] of v4) list.addSubnet(network, prefix, "ipv4");
-  for (const address of ["::", "::1"]) list.addAddress(address, "ipv6");
-  const v6: readonly (readonly [string, number])[] = [
-    ["fc00::", 7],
-    ["fe80::", 10],
-    ["ff00::", 8],
+  for (const [network, prefix] of ranges) list.addSubnet(network, prefix, "ipv4");
+  return list;
+}
+
+/** The block `2000::/3`, the only IPv6 range a public web page is served from. */
+const GLOBAL_V6: BlockList = globalIpv6();
+
+/** A block list holding the global unicast IPv6 block. */
+function globalIpv6(): BlockList {
+  const list = new BlockList();
+  list.addSubnet("2000::", 3, "ipv6");
+  return list;
+}
+
+/** The special-purpose IPv6 ranges inside `2000::/3` that a public web page is never served from. */
+const BLOCKED_V6: BlockList = blockedIpv6();
+
+/** A block list of the special-purpose IPv6 ranges inside the global unicast block. */
+function blockedIpv6(): BlockList {
+  const list = new BlockList();
+  const ranges: readonly (readonly [string, number])[] = [
+    ["2001::", 23],
+    ["2001:db8::", 32],
+    ["3fff::", 20],
   ];
-  for (const [network, prefix] of v6) list.addSubnet(network, prefix, "ipv6");
+  for (const [network, prefix] of ranges) list.addSubnet(network, prefix, "ipv6");
   return list;
 }
 
@@ -92,24 +116,32 @@ function ipv6Groups(address: string): number[] | undefined {
   return [...first, ...Array.from({ length: fill }, () => 0), ...last];
 }
 
-/** The IPv4 address an IPv4-mapped IPv6 address (`::ffff:a.b.c.d`, in any form) names, else `undefined`. */
-function mappedIpv4Of(address: string): string | undefined {
+/** An IPv4 address's text from its high and low 16-bit halves. */
+function ipv4Text(high: number, low: number): string {
+  return `${String(high >> 8)}.${String(high & 0xff)}.${String(low >> 8)}.${String(low & 0xff)}`;
+}
+
+/** The IPv4 address an IPv6 address embeds (mapped, compatible, NAT64, or 6to4), else `undefined`. */
+function embeddedIpv4Of(address: string): string | undefined {
   const groups = ipv6Groups(address);
   if (groups === undefined) return undefined;
-  const high = groups[6] ?? 0;
-  const low = groups[7] ?? 0;
-  const head = groups.slice(0, 5);
-  if (groups[5] !== 0xffff || head.some((group) => group !== 0)) return undefined;
-  return `${String(high >> 8)}.${String(high & 0xff)}.${String(low >> 8)}.${String(low & 0xff)}`;
+  const [g0 = 0, g1 = 0, g2 = 0, g3 = 0, g4 = 0, g5 = 0, g6 = 0, g7 = 0] = groups;
+  const zeros = (count: number): boolean => groups.slice(0, count).every((group) => group === 0);
+  if (zeros(5) && g5 === 0xffff) return ipv4Text(g6, g7);
+  if (zeros(6)) return ipv4Text(g6, g7);
+  if (g0 === 0x0064 && g1 === 0xff9b && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0) return ipv4Text(g6, g7);
+  if (g0 === 0x2002) return ipv4Text(g1, g2);
+  return undefined;
 }
 
 /** Whether an address a host resolved to is public: anything else is refused before a request is made. */
 function isPublicAddress(address: string): boolean {
   const family = isIP(address);
   if (family === 0) return false;
-  const mapped = mappedIpv4Of(address);
-  if (mapped !== undefined) return !BLOCKED.check(mapped, "ipv4");
-  return !BLOCKED.check(address, family === 4 ? "ipv4" : "ipv6");
+  if (family === 4) return !BLOCKED_V4.check(address, "ipv4");
+  const embedded = embeddedIpv4Of(address);
+  if (embedded !== undefined) return !BLOCKED_V4.check(embedded, "ipv4");
+  return GLOBAL_V6.check(address, "ipv6") && !BLOCKED_V6.check(address, "ipv6");
 }
 
 /** A URL's hostname without the brackets an IPv6 literal is written in. */
@@ -168,7 +200,9 @@ export function createPageFetcher(
       for (let redirects = 0; ; redirects += 1) {
         if (!isPageUrl(target)) throw new PageError(UNFETCHED);
         const addresses = await lookup(hostOf(target));
-        if (addresses.some((address) => !isPublicAddress(address))) throw new PageError(NOT_PUBLIC);
+        if (addresses.length === 0 || addresses.some((address) => !isPublicAddress(address))) {
+          throw new PageError(NOT_PUBLIC);
+        }
         const response = await get(target.href, {
           redirect: "manual",
           signal,
