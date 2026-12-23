@@ -1,41 +1,56 @@
 #!/usr/bin/env bash
-# The M0 driver (roadmap D7, D8, D10): one `/drive` iteration per fresh Claude Code session, repeated until stopped.
+# The M0 driver (roadmap D7, D8, D10): one fresh driver session per iteration, repeated until stopped.
 # Run it in the devcontainer, in a VS Code terminal (git and gh borrow VS Code's forwarded credentials):
-#   pnpm drive [--workflow hybrid|claude] [--parallel 2]
-# Stop it with: touch ~/.claude/drive-logs/STOP  (it finishes the session). Only one runs at a time: a second exits 1.
-# The workflow says who builds Agent issues: hybrid (the default) briefs them for Pi (pnpm pi:runs); claude hands them to
-# Claude Code's own subagents (.claude/agents/builder.md, build-reviewer.md), on the driver's model, with no briefs.
-# --parallel is how many Agent issues build at once: Pi builds in hybrid, builder subagents in claude.
-# Between iterations, when a review is due (scripts/agent-merge.ts --review-due: 10 builds by Pi or the driver since
-# the last one) or a build is labeled needs-review, it runs one `/review-build` session on the review model instead.
-# Env: DRIVE_WORKFLOW and DRIVE_PARALLEL (the same choices; the options win), DRIVE_MODEL (default sonnet), DRIVE_REVIEW_MODEL (default
-# opus), DRIVE_MAX_USD (per-session API cap; only applies to API-key billing).
+#   pnpm drive [--driver claude|pi] [--agent pi|claude] [--parallel 2] [--allow-pi-specs]
+#   # stop with: touch ~/.honest-onions/drive/STOP  (it finishes the session)
+# --driver picks who runs the loop: claude (default) or pi. --agent picks who builds Agent issues: pi (default,
+# from a brief) or claude (Claude Code subagents). --driver pi --agent claude is not supported. --driver pi
+# keeps specs/ and issue briefs read-only unless --allow-pi-specs is passed. In Pi mode reviews are queued in
+# ~/.honest-onions/drive/review-queue.json, not skipped and never run by Pi; a Pi outage exits for the operator.
+# --parallel is how many Agent issues build at once.
+# Env: DRIVE_DRIVER, DRIVE_AGENT, DRIVE_PARALLEL, DRIVE_ALLOW_PI_SPECS (the same choices; options win), DRIVE_MODEL (default
+# sonnet), DRIVE_REVIEW_MODEL (default opus), DRIVE_MAX_USD (per-session API cap; only applies to API-key
+# billing), PI_MODEL (default deepseek-flash-latest), PI_DRIVER_MODEL, PI_BUILD_MODEL, PI_REVIEW_MODEL.
 # Each session runs with permissions bypassed: the container is the sandbox, and scripts/driver-guard.ts
-# (loaded through .claude/driver-settings.json) refuses pushes to main, force-pushes, and operator-only gh calls.
-# That file also keeps what the driver never uses out of its context (claude.ai connectors, synced plugins and skills,
-# bundled skills, spare tools and agents). A Claude feature a skill starts to need has to come off its lists.
+# refuses pushes to main, force-pushes, operator-only gh calls, and (for Pi) spec/brief edits without
+# --allow-pi-specs.
 set -u
 
 usage() {
-  echo "usage: pnpm drive [--workflow hybrid|claude] [--parallel <builds at once, 1 to 9>]" >&2
+  echo "usage: pnpm drive [--driver claude|pi] [--agent pi|claude] [--parallel <builds at once, 1 to 9>] [--allow-pi-specs]" >&2
   exit 2
 }
 args=("$@")
-workflow="${DRIVE_WORKFLOW:-hybrid}"
+driver="${DRIVE_DRIVER:-claude}"
 parallel="${DRIVE_PARALLEL:-2}"
+agent="${DRIVE_AGENT:-pi}"
+allow_pi_specs="${DRIVE_ALLOW_PI_SPECS:-0}"
 while [ $# -gt 0 ]; do
   case "$1" in
-    --workflow) [ $# -ge 2 ] || usage; workflow="$2"; shift 2 ;;
-    --workflow=*) workflow="${1#*=}"; shift ;;
+    --driver) [ $# -ge 2 ] || usage; driver="$2"; shift 2 ;;
+    --driver=*) driver="${1#*=}"; shift ;;
+    --agent) [ $# -ge 2 ] || usage; agent="$2"; shift 2 ;;
+    --agent=*) agent="${1#*=}"; shift ;;
+    --workflow) [ $# -ge 2 ] || usage; case "$2" in hybrid) agent=pi ;; claude) agent=claude ;; *) usage ;; esac; shift 2 ;;
+    --workflow=*) case "${1#*=}" in hybrid) agent=pi ;; claude) agent=claude ;; *) usage ;; esac; shift ;;
     --parallel) [ $# -ge 2 ] || usage; parallel="$2"; shift 2 ;;
     --parallel=*) parallel="${1#*=}"; shift ;;
+    --allow-pi-specs) allow_pi_specs=1; shift ;;
     *) usage ;;
   esac
 done
-case "$workflow" in hybrid | claude) ;; *) usage ;; esac
+case "$driver" in claude | pi) ;; *) usage ;; esac
+case "$agent" in pi | claude) ;; *) usage ;; esac
 case "$parallel" in [1-9]) ;; *) usage ;; esac
+if [ "$driver" = pi ] && [ "$agent" = claude ]; then
+  echo "pnpm drive: --driver pi --agent claude is not supported (Pi cannot drive Claude Code's subagents)" >&2
+  exit 2
+fi
+case "$allow_pi_specs" in 0 | 1) ;; *) allow_pi_specs=1 ;; esac
 
-LOGS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/drive-logs"
+STATE="${HOME}/.honest-onions/drive"
+LOGS="$STATE"
+QUEUE="$STATE/review-queue.json"
 mkdir -p "$LOGS"
 
 # One driver at a time: two would share this checkout, the STOP file, and the same issues. flock runs this script
@@ -56,10 +71,6 @@ STOP="$LOGS/STOP"
 rm -f "$STOP"
 
 export HO_DRIVER=1
-# The driver's commits are told apart from Pi's; agent:merge counts both toward the review cadence.
-export GIT_AUTHOR_NAME="Honest Onions driver (Claude)" GIT_AUTHOR_EMAIL="driver@honestonions.org"
-export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
-
 # By default `claude -p` drops a subagent that is still working 10 minutes after the main session has nothing else to do.
 # A build takes longer; an hour still ends one that hangs.
 export CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=3600000
@@ -67,11 +78,15 @@ export CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=3600000
 say() { echo "$(date -u +%FT%TZ) drive: $*" | tee -a "$LOGS/drive.log"; }
 
 # Runs one Claude Code session: $1 the model, $2 the prompt, $3 the log's suffix. Sets $code and $tail_text.
-session() {
-  log="$LOGS/$(date -u +%Y%m%dT%H%M%SZ)$3.jsonl"
-  say "session ($1) -> $log"
-  claude -p "$2" \
-    --model "$1" \
+session_claude() {
+  local model="$1" prompt="$2" suffix="$3" who_name who_email
+  log="$LOGS/$(date -u +%Y%m%dT%H%M%SZ)$suffix.log"
+  IFS=$'\t' read -r who_name who_email < <(node scripts/identity.ts claude driver "$model")
+  say "session (claude:$model) -> $log"
+  env GIT_AUTHOR_NAME="$who_name" GIT_AUTHOR_EMAIL="$who_email" \
+    GIT_COMMITTER_NAME="$who_name" GIT_COMMITTER_EMAIL="$who_email" \
+    claude -p "$prompt" \
+    --model "$model" \
     --dangerously-skip-permissions \
     --settings .claude/driver-settings.json \
     ${DRIVE_MAX_USD:+--max-budget-usd "$DRIVE_MAX_USD"} \
@@ -80,8 +95,39 @@ session() {
   tail_text=$(tail -c 6000 "$log")
 }
 
-# Out of credits or throttled: sleep until the reset time the message gives ("resets 2:40am (UTC)"), plus a minute,
-# or an hour when it gives none. Returns 1 when that wasn't the problem.
+# Runs one Pi driver session with a fresh session directory. Sets $code and $tail_text.
+session_pi() {
+  local model="${PI_DRIVER_MODEL:-${PI_MODEL:-deepseek-flash-latest}}" who_name who_email
+  local stamp prompt_file session_dir
+  stamp=$(date -u +%Y%m%dT%H%M%SZ)
+  log="$LOGS/$stamp-drive.log"
+  session_dir="${HOME}/.pi/agent/sessions/drive/$stamp"
+  prompt_file="$LOGS/.drive-prompt-$$.md"
+  {
+    printf 'Driver: pi. Agent: pi. Allow-pi-specs: %s.\n\n' "$allow_pi_specs"
+    node -e 'const fs=require("fs");const t=fs.readFileSync(process.argv[1],"utf8").replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/,"");process.stdout.write(t)' .pi/prompts/drive.md
+  } >"$prompt_file"
+  IFS=$'\t' read -r who_name who_email < <(node scripts/identity.ts pi driver "$model")
+  say "session (pi:$model) -> $log"
+  env HON_DRIVER=1 HON_ALLOW_PI_SPECS="$allow_pi_specs" \
+    GIT_AUTHOR_NAME="$who_name" GIT_AUTHOR_EMAIL="$who_email" \
+    GIT_COMMITTER_NAME="$who_name" GIT_COMMITTER_EMAIL="$who_email" \
+    pi --approve -e .pi/extensions/guard/index.ts -p \
+    --session-dir "$session_dir" \
+    --model "$model" \
+    "$(cat "$prompt_file")" >"$log" 2>&1
+  code=$?
+  tail_text=$(tail -c 6000 "$log")
+  rm -f "$prompt_file"
+}
+
+# A Pi outage is not a build failure: stop and tell the operator instead of looping.
+pi_outage() {
+  grep -qiE '402 Payment Required|insufficient.?credit|out of credit|credit balance|rate.?limit|too many requests|overloaded|"(errorMessage|error)":"[^"]*(402|429|5[0-9][0-9])|ENOTFOUND|ECONNREFUSED|ECONNRESET|socket hang up' <<<"$tail_text"
+}
+
+# Out of credits or throttled (Claude): sleep until the reset time the message gives ("resets 2:40am (UTC)"), plus
+# a minute, or an hour when it gives none. Returns 1 when that wasn't the problem.
 limited() {
   grep -qiE 'usage.?limit|rate.?limit|hit your [^ ]+ limit|overloaded|credit balance' <<<"$tail_text" || return 1
   local reset at now wait=3600
@@ -105,19 +151,24 @@ review_scope() {
   echo "${since:+the builds since $since}${since:+${failed:+, and }}${failed:+the failed builds of $failed}"
 }
 
+queue_add() { node scripts/drive-queue.ts add "$QUEUE" "$1"; }
+queue_list() { node scripts/drive-queue.ts list "$QUEUE" 2>/dev/null || true; }
+
+running_builds() { pgrep -fc 'node scripts/pi-runs.ts' || true; }
+
 # Nothing workable: wait up to 30 minutes, but go again as soon as one of the running Pi builds finishes, since
-# its PR is new work. Builds run detached (pnpm pi:runs, .claude/skills/drive step 4), so they outlive sessions.
+# its PR is new work. Builds run detached (pnpm pi:runs, .pi/prompts/drive.md step 4), so they outlive sessions.
 idle() {
   local before now
-  before=$(pgrep -fc 'node scripts/pi-runs.ts') || before=0
+  before=$(running_builds)
   for _ in $(seq 60); do
     sleep 30
-    now=$(pgrep -fc 'node scripts/pi-runs.ts') || now=0
+    now=$(running_builds)
     [ "$now" -lt "$before" ] && return
   done
 }
 
-say "workflow: $workflow, up to $parallel builds at once"
+say "driver: $driver, agent: $agent, up to $parallel builds at once, allow-pi-specs: $allow_pi_specs"
 failed_scope="" failures=0
 while [ ! -e "$STOP" ]; do
   # A session can end mid-edit (the usage limit ends it at any moment). Keep what it left, out of the way, so main
@@ -133,13 +184,58 @@ while [ ! -e "$STOP" ]; do
   fi
 
   scope=$(review_scope)
+  if [ "$driver" = pi ]; then
+    if [ -n "$scope" ]; then
+      queue_add "$scope"
+      say "review queued for Claude: $scope"
+    fi
+    session_pi
+    # The prompt ends every iteration with one DRIVE: line (.claude/skills/drive/SKILL.md, "End").
+    status=$(grep -o 'DRIVE: [A-Z]*' <<<"$tail_text" | tail -1)
+    say "exit $code, ${status:-no DRIVE line}"
+    case "$status" in
+      "DRIVE: CONTINUE") ;;
+      "DRIVE: OUTAGE")
+        say "Pi/OpenRouter unavailable; exiting for the operator"
+        exit 1
+        ;;
+      "DRIVE: IDLE")
+        if [ "$(running_builds)" -gt 0 ]; then
+          idle
+        else
+          pending=$(queue_list)
+          if [ -n "$pending" ]; then
+            say "only queued Claude review remains:"
+            while IFS= read -r line; do [ -n "$line" ] && say "  $line"; done <<<"$pending"
+            say "exiting for the operator; restart in Claude mode to review"
+            exit 0
+          fi
+          idle
+        fi
+        ;;
+      *)
+        if [ "$code" -eq 127 ]; then
+          say "pi command not found; exiting for the operator"
+          exit 1
+        fi
+        if pi_outage; then
+          say "Pi/OpenRouter unavailable; exiting for the operator"
+          exit 1
+        fi
+        sleep 300
+        ;;
+    esac
+    continue
+  fi
+
   # A review of the same scope that failed twice is skipped until the scope changes, so it can't burn the review model.
   if [ -n "$scope" ] && { [ "$scope" != "$failed_scope" ] || [ "$failures" -lt 2 ]; }; then
-    session "${DRIVE_REVIEW_MODEL:-opus}" \
+    session_claude "${DRIVE_REVIEW_MODEL:-opus}" \
       "/review-build $scope. You were started by scripts/drive.sh: follow \"Run by the driver\"." "-review"
     git pull -q --rebase
     if [ "$(review_scope)" != "$scope" ]; then
       say "review exit $code: landed"
+      node scripts/drive-queue.ts resolve "$QUEUE" "$scope"
     elif ! limited; then
       if [ "$scope" = "$failed_scope" ]; then failures=$((failures + 1)); else failures=1 failed_scope=$scope; fi
       say "review exit $code, but $scope still needs one (failure $failures)"
@@ -149,7 +245,7 @@ while [ ! -e "$STOP" ]; do
     continue
   fi
 
-  session "${DRIVE_MODEL:-sonnet}" "/drive $workflow $parallel" ""
+  session_claude "${DRIVE_MODEL:-sonnet}" "/drive $agent $parallel" ""
   # The skill ends every iteration with one DRIVE: line (.claude/skills/drive/SKILL.md, "End").
   status=$(grep -o 'DRIVE: [A-Z]*' <<<"$tail_text" | tail -1)
   say "exit $code, ${status:-no DRIVE line}"

@@ -1,11 +1,11 @@
 # Watching the driver
 
-How to watch `pnpm drive` (roadmap D7, D8) and find what needs you. Setup and how the loop works: `README.md`, "Driving M0". Run the log commands in a VS Code terminal attached to the container; the `gh` commands work on the host too.
+How to watch `pnpm drive` (roadmap D7, D8, D10, D11) and find what needs you. Setup and how the loop works: `README.md`, "Driving M0". Run the log commands in a VS Code terminal attached to the container; the `gh` commands work on the host too.
 
 ## Is it running, and what is it doing?
 
 ```bash
-tail -f ~/.claude/drive-logs/drive.log      # one line per session
+tail -f ~/.honest-onions/drive/drive.log    # one line per session
 ```
 
 | Line | Meaning |
@@ -14,6 +14,9 @@ tail -f ~/.claude/drive-logs/drive.log      # one line per session
 | `exit 0, DRIVE: IDLE` | Everything left waits on you, on CI, or on a Pi build. It waits up to 30 minutes, less if a running build finishes first. |
 | `no DRIVE line` | The session crashed or ended early. Read its transcript (below). |
 | `usage limit or throttling; sleeping … min` | The Claude usage window is used up; it wakes when the window resets. Nothing to do. |
+| `review queued for Claude: …` | A Pi driver recorded a due review or failed build; it will run when Claude is back. |
+| `Pi/OpenRouter unavailable; exiting for the operator` | A Pi driver hit an outage or credit limit; fix the provider and restart. |
+| `only queued Claude review remains` | A Pi driver found no more coding work; restart in `--driver claude` mode when your Claude window resets. |
 | `review exit …: landed` | An Opus review finished and its PR merged. |
 | `skipping reviews of that scope…` | A review failed twice. Read the `-review` transcripts. |
 | `couldn't update main` | The clone is stuck: a pull conflict, or VS Code's credentials went away. |
@@ -21,7 +24,8 @@ tail -f ~/.claude/drive-logs/drive.log      # one line per session
 **A session's final report** (each log line names its transcript; reviews have `-review` in the name):
 
 ```bash
-jq -r 'select(.type == "result") | .result' ~/.claude/drive-logs/<time>.jsonl
+# Claude sessions are stream-json; Pi sessions are plain text.
+jq -r 'select(.type == "result") | .result' ~/.honest-onions/drive/<time>-drive.log 2>/dev/null || tail -n 200 ~/.honest-onions/drive/<time>-drive.log
 ```
 
 ## What needs you
@@ -37,6 +41,7 @@ To answer a `needs-operator` issue, comment your decision on it, then `gh issue 
 
 ```bash
 gh issue list --label needs-review                    # failed its attempt and its retry; Opus reviews it next
+cat ~/.honest-onions/drive/review-queue.json          # reviews queued during Pi driver mode
 pwsh scripts/agent-queue.ps1 -Executor Any -Status 'In progress'   # In progress with no PR for a day: the build died
 gh pr list                                            # red or long-pending PRs
 pwsh scripts/agent-queue.ps1 -Blocked                 # what waits on what
@@ -64,7 +69,7 @@ In the container, `pnpm claude:usage` reads the driver's sessions; on the host, 
 
 ## Steering
 
-- **Stop:** `touch ~/.claude/drive-logs/STOP`. It finishes the current session first. Ctrl+C stops it at once, but can leave a branch half done.
-- **Change the workflow:** stop it, then `pnpm drive --workflow claude` (Claude Code subagents build) or `--workflow hybrid` (Pi builds, the default). Either one finishes what the other left open.
-- **Change models:** stop it, then `DRIVE_MODEL=… DRIVE_REVIEW_MODEL=… pnpm drive` (all its settings: `README.md`, "Driving M0").
+- **Stop:** `touch ~/.honest-onions/drive/STOP`. It finishes the current session first. Ctrl+C stops it at once, but can leave a branch half done.
+- **Change modes:** stop it, then `pnpm drive --driver claude|pi --agent pi|claude`. The default is `--driver claude --agent pi`; `--driver pi --agent claude` is refused. When Claude is back, restart with `--driver claude`: it runs the queued reviews first. A Pi driver does not run or drop reviews.
+- **Change models:** stop it, then `DRIVE_MODEL=… DRIVE_REVIEW_MODEL=… PI_MODEL=… pnpm drive` (all its settings: `README.md`, "Driving M0").
 - **Keep the VS Code window attached:** git and `gh` borrow its credentials. Detached, the log says `couldn't update main` every 10 minutes until you reattach.

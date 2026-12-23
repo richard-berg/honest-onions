@@ -35,7 +35,8 @@ Because the credentials come from VS Code, **this container is VS Code-only**. W
 | Option | Default | |
 |---|---|---|
 | `--attempts <n>` | 2 | The most attempts per issue. `1` means no retry. |
-| `--model <id>` | from Pi's settings | The model, as `<provider/model>`. |
+| `--model <id>` | `deepseek-flash-latest` (`PI_BUILD_MODEL`, else `PI_MODEL`) | The model, as `<provider/model>`. |
+| `--fresh-eyes` | | Runs a second Pi session, with `.pi/prompts/fresh-eyes.md`, to review the committed branch before it wins; a `REVIEW: fix` counts as that attempt failing. The Pi driver passes it. |
 | `--timeout-min <n>` | 45 | Stops an attempt after this many minutes. |
 | `--no-push` | | Leaves the passing build on its local branch, with no PR. |
 | `--dry-run` | | Prints the prompt without running Pi. |
@@ -43,6 +44,7 @@ Because the credentials come from VS Code, **this container is VS Code-only**. W
 | `--keep <k>` | | With `--clean`: keeps attempt `k`. |
 
 - A SPEC QUESTION in an attempt's `<k>.out` goes to `/fix-spec <issue>` in Claude Code on the host; once the fixed spec is on `main`, clean up and run the retry with `--attempts 1`.
+- Pi model defaults: builds use `PI_BUILD_MODEL`, else `PI_MODEL`, else `deepseek-flash-latest`; fresh-eyes reviews use `PI_REVIEW_MODEL`, else `PI_MODEL`, else `deepseek-flash-latest`. Commits use the harness-and-model identity (`pi-deepseek-flash@honestonions.org` with the default).
 
 **Inside the container, after pulling others' work:** `git pull --rebase && pnpm install --frozen-lockfile`. `/issue` pulls before it starts, but only you run `pnpm install`.
 
@@ -67,34 +69,46 @@ Don't `/login` inside the container: a saved key (`~/.pi/agent/auth.json`) takes
 - `--dry-run` prints what it would merge, and merges nothing.
 - `--review-due` merges nothing and prints only the last review's commit (or `start`) when 10 builds have landed since, else nothing. `drive.sh` uses it.
 
-## Driving M0 (roadmap D7)
-An autonomous Claude Code session, the **driver**, works through the M0 issues without you: it briefs Agent issues and runs Pi on them (`pnpm pi:runs`), builds the Pair issues itself, merges green PRs (`pnpm agent:merge` and its own), and files what needs you. Each iteration is a fresh `claude -p "/drive"` session (`.claude/skills/drive`), so context never fills up. The driver runs on Sonnet; the reviews run on Opus in sessions of their own (roadmap D8). To watch it and find what needs you: [driving.md](driving.md).
+## Driving M0 (roadmap D7, D8, D10, D11)
+An autonomous session, the **driver**, works through the M0 issues without you: it briefs Agent issues and runs Pi on them (`pnpm pi:runs`), builds the Pair issues itself, merges green PRs (`pnpm agent:merge` and its own), and files what needs you. Each iteration is a fresh session, so context never fills up. A Claude driver runs `claude -p "/drive ..."` on Sonnet (`.claude/skills/drive`); a Pi driver runs `pi -p` with `.pi/prompts/drive.md` (which reads the same shared skill) on `PI_DRIVER_MODEL`, else `PI_MODEL`, else `deepseek-flash-latest`. Reviews run on Claude Opus in sessions of their own (roadmap D8). To watch it and find what needs you: [driving.md](driving.md).
 
-**Once:** rebuild the container (it installs Claude Code and adds the `honest-onions-claude-home` volume), then run `claude` in a container terminal and `/login` with your Claude account. The login lives on the volume, so it survives rebuilds.
+**Once:** rebuild the container (it installs Claude Code and adds the `honest-onions-claude-home` volume), then run `claude` in a container terminal and `/login` with your Claude account. The login lives on the volume, so it survives rebuilds. Pi uses its own login or `OPENROUTER_API_KEY`.
 
 **Run it** in a VS Code terminal attached to the container (git and gh borrow VS Code's forwarded credentials, so the window must stay open):
 ```
-pnpm drive                          # hybrid: Claude briefs, Pi builds (roadmap D8)
-pnpm drive --workflow claude        # Claude Code subagents build, with no briefs and no Pi (roadmap D10)
-touch ~/.claude/drive-logs/STOP     # stop after the current session
+pnpm drive                         # driver claude, agent pi (the default / old hybrid)
+pnpm drive --driver claude --agent claude   # Claude Code subagents build, no briefs and no Pi
+pnpm drive --driver pi --agent pi            # all-Pi: Claude reviews are queued for later
+pnpm drive --driver pi --allow-pi-specs      # Pi driver may also write specs and briefs
+touch ~/.honest-onions/drive/STOP            # stop after the current session
 ```
 
 | Option or variable | Default | |
 |---|---|---|
-| `--workflow hybrid\|claude` | `hybrid` | Who builds the Agent issues. Pair issues are the driver's own in both. |
+| `--driver claude\|pi` | `claude` | Who runs the driver loop. A Pi driver queues reviews for Claude, keeps specs and briefs read-only unless `--allow-pi-specs`, builds only code-shaped Pair issues, leaves failed builds and SPEC QUESTIONs for Claude or the operator, prefers Ready coding work over review work, and counts itself toward the two-Pi-session cap. `--driver pi --agent claude` is refused. |
+| `--agent pi\|claude` | `pi` | Who builds Agent issues: Pi from a brief, or Claude Code subagents straight from the issue. |
+| `--allow-pi-specs` | off | Lets a Pi driver write `specs/` and issue briefs (the guard refuses them otherwise). |
+| `DRIVE_DRIVER` | `claude` | The same as `--driver`, as a variable. The option wins. |
+| `DRIVE_AGENT` | `pi` | The same as `--agent`, as a variable. The option wins. |
+| `DRIVE_ALLOW_PI_SPECS` | `0` | `1` is the same as `--allow-pi-specs`. |
+| `DRIVE_MODEL` | `sonnet` | The Claude driver's model, and its subagents'. |
+| `DRIVE_REVIEW_MODEL` | `opus` | The Claude model for the reviews between iterations. |
+| `DRIVE_MAX_USD` | none | A spending cap per Claude session. It only applies when Claude Code is billed by API key, not to a plan. |
+| `PI_MODEL` | `deepseek-flash-latest` | The default Pi model for the driver, Agent builds, and fresh-eyes reviews. |
+| `PI_DRIVER_MODEL` | `PI_MODEL` | The Pi driver session's model. |
+| `PI_BUILD_MODEL` | `PI_MODEL` | The Pi Agent build model (`pnpm pi:runs`). |
+| `PI_REVIEW_MODEL` | `PI_MODEL` | The fresh-eyes Pi reviewer model. |
 | `--parallel <n>` | 2 | How many Agent issues build at once, 1 to 9. Each build runs the full checks, so watch the CPU as you raise it: tests time out on an overloaded machine. With `claude`, more builds also use up your plan's limit sooner. |
-| `DRIVE_WORKFLOW`, `DRIVE_PARALLEL` | | The same two choices, as variables. The options win. |
-| `DRIVE_MODEL` | `sonnet` | The driver's model, and its subagents'. |
-| `DRIVE_REVIEW_MODEL` | `opus` | The model for the reviews between iterations. |
-| `DRIVE_MAX_USD` | none | A spending cap per session. It only applies when Claude Code is billed by API key, not to a plan. |
+| `DRIVE_PARALLEL` | `2` | The same as `--parallel`, as a variable. The option wins. |
 
 - **One driver at a time:** a second `pnpm drive` in this container exits 1 and leaves the first alone. To go faster, raise `--parallel`.
 - **One attempt, one retry (D10):** an Agent issue that fails both is labeled `needs-review` for the Opus review.
-- **Reviews:** between iterations, `drive.sh` runs `review-build` on Opus when 10 builds by Pi or the driver have landed since the last review (`node scripts/agent-merge.ts --review-due`), or when an issue is labeled `needs-review` (a build that failed twice). A review lands through its own PR. One that fails twice on the same scope is skipped until the scope changes: `drive.log` says so.
-- Logs: `~/.claude/drive-logs/drive.log` (one line per session) and one `.jsonl` transcript per session (`-review` in the name for reviews).
-- It runs with permissions bypassed: the container is the sandbox, and `scripts/driver-guard.ts` refuses pushes to `main`, force-pushes, operator-only `gh` calls, and other repositories. Your general `gh` token still reaches your other repos for reads.
+- **Reviews:** in Claude driver mode, between iterations `drive.sh` runs `review-build` on Opus when 10 builds by Pi or the driver have landed since the last review (`node scripts/agent-merge.ts --review-due`), or when an issue is labeled `needs-review` (a build that failed twice). A review lands through its own PR. One that fails twice on the same scope is skipped until the scope changes: `drive.log` says so. In Pi driver mode, reviews are **never** run or skipped: due batches and `needs-review` issues go to `~/.honest-onions/drive/review-queue.json` (also visible with `node scripts/drive-queue.ts list ~/.honest-onions/drive/review-queue.json`), and the driver exits when only queued Claude review remains. A Pi outage also exits and tells the operator; it does not sleep through it.
+- **Attribution:** commits use harness-and-model identities on `@honestonions.org`, e.g. `pi-deepseek-flash@honestonions.org` and `claude-opus@honestonions.org` (versions and `-latest` omitted). Pi fresh-eyes pre-PR reviews are cheap reviews, never full strong-model reviews, and never write `Reviewed-through:`.
+- Logs and state are harness-neutral: `~/.honest-onions/drive/drive.log` (one line per session), `review-queue.json`, and one `.log` transcript per session (`-review` in the name for reviews; Pi transcripts also stay under `~/.pi/agent/sessions/drive/`).
+- It runs with permissions bypassed: the container is the sandbox, and `scripts/driver-guard.ts` (also imported by the Pi guard in driver mode) refuses pushes to `main`, force-pushes, operator-only `gh` calls, and other repositories; a Pi driver also refuses spec/brief edits without `--allow-pi-specs`. Your general `gh` token still reaches your other repos for reads.
 - **What it asks you:** issues labeled `needs-operator` (`gh issue list --label needs-operator`), each with a question, options, and a recommendation, plus the Operator-executor issues (`pwsh scripts/agent-queue.ps1 -Executor Operator`). It never waits on them; it works on something else.
-- When your usage limit is reached it sleeps until the limit resets (an hour, if the message gives no time) and tries again. When nothing is workable it waits up to 30 minutes, less if a running Pi build finishes.
+- In Claude driver mode, when your usage limit is reached it sleeps until the limit resets (an hour, if the message gives no time) and tries again. When nothing is workable it waits up to 30 minutes, less if a running Pi build finishes.
 
 ## Bakeoffs (roadmap D10)
 `pnpm bakeoff <model A> <model B>` has two models build the same 8 issues and says which did better. A model is `claude:<model>` or `pi:<provider/model>` (names: `pi --list-models <search>`), in any pairing:
@@ -128,7 +142,7 @@ pi -e ./.pi/extensions/guard/index.ts --no-session --model "openrouter/deepseek/
 ```
 It should report the guard's refusal. Never test the guard with a refused command that would do harm if it ran, such as a force-push.
 
-Pi talks to OpenRouter. Pin dated or versioned IDs; the `~…-latest` aliases can change under you mid-epic. Put this in `~/.pi/agent/settings.json`, which is on the persisted `honest-onions-pi-home` volume, not in the repo:
+Pi talks to OpenRouter. The scripts default to the `deepseek-flash-latest` alias (override with `PI_MODEL`, `PI_DRIVER_MODEL`, `PI_BUILD_MODEL`, or `PI_REVIEW_MODEL`); pin dated or versioned IDs in `~/.pi/agent/settings.json` when you want an ad-hoc session to stay fixed mid-epic. Put settings in `~/.pi/agent/settings.json`, which is on the persisted `honest-onions-pi-home` volume, not in the repo:
 
 ```json
 {

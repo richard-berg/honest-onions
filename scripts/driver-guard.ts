@@ -1,6 +1,7 @@
-// The driver's guard (roadmap D7): a Claude Code PreToolUse hook for the autonomous driver session, which runs with
-// permissions bypassed (scripts/drive.sh loads it through .claude/driver-settings.json). Pi has its own guard
-// (.pi/extensions/guard). The driver may push its own branches and merge green PRs; these it may never do.
+// The driver's guard (roadmap D7): the shared rules for both driver harnesses. Claude Code loads it as a
+// PreToolUse hook (.claude/driver-settings.json); Pi's guard (.pi/extensions/guard) imports it in driver mode.
+// The driver may push its own branches and merge green PRs; these it may never do. A Pi driver also cannot
+// touch specs/ or issue briefs unless --allow-pi-specs was passed (scripts/drive.sh).
 // The container's GitHub token is the operator's general one (.devcontainer/README.md), so the rules also keep the
 // driver inside this repo.
 
@@ -51,8 +52,21 @@ const OTHER_REPO = /\bgh\b[^\n]*\s(?:--repo|-R)[\s=]+(\S+)/g;
 
 export type Verdict = { action: "allow" } | { action: "block"; reason: string };
 
+export interface DriverOptions {
+  /** Which harness is driving; a Pi driver has the extra spec/brief restriction unless allowed. */
+  harness?: "claude" | "pi";
+  /** --allow-pi-specs: let a Pi driver write specs/ and issue briefs like the Claude driver. */
+  allowPiSpecs?: boolean;
+}
+
+const SHELL_WRITES =
+  /(>|\btee\b|\bsed\s+-i|\bmv\b|\brm\b|\bcp\b|\btruncate\b|\bperl\s+-i|\bprettier\s+[^\n]*--write|writeFile|appendFile|unlinkSync|renameSync|rmSync|cpSync)/;
+const SPEC_PATH = /(?:^|[\s"'(=])specs\//;
+const BRIEF_EDIT = /\bgh\s+issue\s+edit\b[^\n]*(?:--body(?:-file)?(?:\s|=)|\s-[bF]\b)/;
+const API_BODY_EDIT = /\bgh\s+api\b[^\n]*(?:-f|--field)\s+body=/;
+
 /** Decides one Bash command for the driver. */
-export function decide(command: string): Verdict {
+export function decide(command: string, options: DriverOptions = {}): Verdict {
   for (const [pattern, why] of REFUSED) {
     const match = pattern.exec(command)?.[0];
     if (match !== undefined) return { action: "block", reason: `Refused \`${match.trim()}\`: ${why}.` };
@@ -62,7 +76,26 @@ export function decide(command: string): Verdict {
     if (repo !== REPO)
       return { action: "block", reason: `Refused \`--repo ${repo}\`: the driver works in ${REPO} only.` };
   }
+  if (options.harness === "pi" && options.allowPiSpecs !== true) {
+    if (BRIEF_EDIT.test(command) || API_BODY_EDIT.test(command))
+      return {
+        action: "block",
+        reason:
+          "Refused editing an issue brief: a Pi driver keeps specs/ and briefs read-only unless --allow-pi-specs is passed.",
+      };
+    if (SHELL_WRITES.test(command) && SPEC_PATH.test(command))
+      return {
+        action: "block",
+        reason:
+          "Refused writing specs/: a Pi driver keeps specs/ and briefs read-only unless --allow-pi-specs is passed.",
+      };
+  }
   return { action: "allow" };
+}
+
+/** Whether a Pi driver's file tool may change this path without --allow-pi-specs. */
+export function blocksPiSpecPath(path: string, allowPiSpecs: boolean): boolean {
+  return !allowPiSpecs && (path === "specs" || path.startsWith("specs/"));
 }
 
 /** The hook: reads Claude Code's PreToolUse JSON on stdin; exit 2 blocks the call and shows the reason to the model. */

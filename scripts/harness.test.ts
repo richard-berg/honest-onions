@@ -89,13 +89,13 @@ if (process.platform === "linux") {
         writeFileSync(join(dir, name), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
       const session = `#!/bin/bash
 echo "$2" >> "${dir}/sessions"
-touch "${dir}/drive-logs/STOP"
+touch "${dir}/.honest-onions/drive/STOP"
 bash "${drive}" 2> "${dir}/second"
 echo "$?" >> "${dir}/second"
 echo "DRIVE: CONTINUE"
 `;
       writeFileSync(join(dir, "claude"), session, { mode: 0o755 });
-      const env = { PATH: `${dir}:${process.env["PATH"] ?? ""}`, CLAUDE_CONFIG_DIR: dir };
+      const env = { PATH: `${dir}:${process.env["PATH"] ?? ""}`, HOME: dir };
 
       expect(run(["--workflow", "claude", "--parallel", "3"], env).status).toBe(0);
       expect(readFileSync(join(dir, "sessions"), "utf8")).toBe("/drive claude 3\n");
@@ -103,7 +103,7 @@ echo "DRIVE: CONTINUE"
 
       // The lock went with the first driver.
       expect(run([], { ...env, DRIVE_PARALLEL: "4" }).status).toBe(0);
-      expect(readFileSync(join(dir, "sessions"), "utf8")).toBe("/drive claude 3\n/drive hybrid 4\n");
+      expect(readFileSync(join(dir, "sessions"), "utf8")).toBe("/drive claude 3\n/drive pi 4\n");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

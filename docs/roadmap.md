@@ -104,9 +104,14 @@ The Project is a copy of the Tactus project layout.
   - the deployed app's stored data (all raw L0 imports) is wiped, not migrated.
 
 - **D10 [settled 2026-12-22] Two driver workflows, one attempt and one retry, and bakeoffs:**
-  - `pnpm drive --workflow hybrid` (the default) is D8: the driver briefs, Pi builds. `--workflow claude` builds Agent issues with Claude Code's own subagents instead: a `builder` in its own worktree, straight from the issue, then a `build-reviewer` with fresh context. It needs no briefs and no OpenRouter credit, but uses more of the Claude plan.
+  - `pnpm drive` with `--agent pi` (the default, now `--driver claude --agent pi`) is D8: the driver briefs, Pi builds. With `--agent claude` (requires `--driver claude`) the driver builds Agent issues with Claude Code's own subagents instead: a `builder` in its own worktree, straight from the issue, then a `build-reviewer` with fresh context. It needs no briefs and no OpenRouter credit, but uses more of the Claude plan.
   - Every build is one attempt and one retry, then `needs-review`. This replaces best of three: in 45 of the first 60 funded runs all three attempts passed, and in 8 none did, mostly for one shared cause in the brief or the guard. Picking the smallest passing diff chose the wrong build in #168 (both rejected attempts handled the case that became #262) and the worst of three in #395.
   - `pnpm bakeoff <model A> <model B>` compares any two models, each on Pi or Claude Code, on the same 8 issues, with a blind review. Workflow and model choices rest on its results.
+- **D11 [settled 2026-12-23] Pi driver mode; separate driver and agent choices:**
+  - `pnpm drive --driver claude|pi --agent pi|claude` separates who runs the loop from who builds Agent issues (defaults: `claude`, `pi`; `--driver pi --agent claude` is refused). No automatic fallback between harnesses.
+  - A Pi driver handles all driver duties except strong-model review: reviews are queued in `~/.honest-onions/drive/review-queue.json` and processed when Claude is back, never skipped or run by Pi. It stays clear that Pi fresh-eyes pre-PR reviews are cheap reviews, never full strong-model review.
+  - A Pi driver keeps `specs/` and issue briefs read-only unless `--allow-pi-specs` is passed, builds only code-shaped Pair issues, leaves failed builds and SPEC QUESTIONs for Claude or the operator, always prefers Ready coding work over review or oversight work, and counts its own session toward the global two-Pi-session cap. A Pi outage exits and informs the operator.
+  - Commits use harness-and-model identities on `@honestonions.org` (versions and `-latest` omitted), for both harnesses; the STOP file and logs are harness-neutral under `~/.honest-onions/drive/`.
 
 ## Working mode
 - A few hours per week of operator time; agents do most of the work.

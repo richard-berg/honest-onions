@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import type { Attempt } from "./builder.ts";
-import { issuesIn, summary, titleOf } from "./pi-runs.ts";
+import { issuesIn, reviewPass, reviewPromptFor, summary, titleOf } from "./pi-runs.ts";
 
 const attempt = (k: number, over: Partial<Attempt> = {}): Attempt => ({
   k,
@@ -49,4 +50,16 @@ test("reads the issue numbers, skipping options and their values", () => {
 test("a PR's title is the commit message's first line, even with no blank line after it", () => {
   expect(titleOf("apps: web grocery list (#176)\n- a bullet\n  wrapped\n")).toBe("apps: web grocery list (#176)");
   expect(titleOf("apps: x (#1)\n\n- a bullet\n")).toBe("apps: x (#1)");
+});
+
+test("the fresh-eyes prompt asks for an explicit pass or fix line and names the branch and worktree", () => {
+  const prompt = reviewPromptFor(readFileSync(".pi/prompts/fresh-eyes.md", "utf8"), 41, "run/41-1", "/runs/41-1");
+  expect(prompt).toContain("issue #41");
+  expect(prompt).toContain("run/41-1");
+  expect(prompt).toContain("/runs/41-1");
+  expect(prompt).toMatch(/REVIEW: pass/);
+  expect(prompt).not.toContain("$1");
+  expect(reviewPass("REVIEW: pass\nall good")).toBe(true);
+  expect(reviewPass("REVIEW: fix (1)\nbad")).toBe(false);
+  expect(reviewPass("no verdict")).toBe(false);
 });
