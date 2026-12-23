@@ -2960,7 +2960,10 @@ export function replan(
   ];
   const moves = movesFor(steps, move, windows).filter((m) => m.start >= progress.now);
   const washes = washesFor([...steps, ...moves], wash, move, windows).filter((w) => w.start >= progress.now);
-  const all = [...steps, ...moves, ...washes];
+  const seen = new Set([...progress.done, ...progress.running].map((p) => p.node));
+  // A move or wash the cook has already started isn't added again.
+  const transitions = plannedNames([...moves, ...washes], steps, timeline).filter((p) => !seen.has(p.path));
+  const all = [...steps, ...transitions];
   const added = additionsByTask(all);
   const ends = new Map(all.map((p) => [p.path, p.end] as const));
   const issues = validate(ops, all, forced, stateful, windows).map((issue) => {
@@ -3014,6 +3017,42 @@ export function replan(
     ...(timeline.lexicon !== undefined ? { lexicon: timeline.lexicon } : {}),
   };
 }
+
+/**
+ * A replan's moves and washes under the names the plan gave them: the same task at the same station before the
+ * same hands-on step keeps its name, and one the plan didn't have takes a number the plan didn't use.
+ */
+function plannedNames(transitions: readonly Placed[], steps: readonly Placed[], timeline: Timeline): Placed[] {
+  const inferred = new Set(timeline.tasks.filter((t) => t.inferred).map((t) => t.node));
+  const handsOn = (tasks: readonly TimedStep[]) =>
+    tasks
+      .filter((t) => t.load > 0 && t.end > t.start && !inferred.has(t.path))
+      .sort((a, b) => a.start - b.start || cmpStr(a.path, b.path));
+  const kind = (path: string) => path.replace(/#\d+$/, "");
+  const key = (t: TimedStep, after: readonly TimedStep[]) =>
+    `${kind(t.path)} ${after.find((s) => s.start >= t.end)?.path ?? ""}`;
+  const planned = timeline.tasks.map((t) => ({ path: t.node, start: t.start, end: t.end, load: t.load }));
+  const plannedSteps = handsOn(planned);
+  const names = new Map<string, string[]>();
+  for (const t of planned.filter((p) => isTransition(p.path))) {
+    const k = key(t, plannedSteps);
+    names.set(k, [...(names.get(k) ?? []), t.path]);
+  }
+  const used = new Set(planned.map((t) => t.path));
+  const now = handsOn(steps.filter((s) => !s.addition));
+  return transitions.map((t) => {
+    const name = names.get(key(t, now))?.shift();
+    if (name !== undefined) return { ...t, path: name };
+    const base = kind(t.path);
+    let path = base;
+    for (let n = 2; used.has(path); n++) path = `${base}#${n}`;
+    used.add(path);
+    return { ...t, path };
+  });
+}
+
+/** What naming a move or wash reads of a task. */
+type TimedStep = Pick<Placed, "path" | "start" | "end" | "load">;
 
 /**
  * Which inferred preheats each step waits for: the ones at its state on its resource that end by its planned
