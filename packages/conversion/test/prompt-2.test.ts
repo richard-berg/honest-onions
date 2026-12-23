@@ -109,6 +109,21 @@ describe("prompts", () => {
     }
   });
 
+  test("ask for a wait step's storage limit, only as the source states it", () => {
+    for (const prompt of [build, infer]) {
+      expect(prompt).toContain('"storage"?: [{"condition"?: "fridge" | "freezer" | "counter", "max": "<quantity>"');
+      expect(prompt).toContain('A wait step (chill, rest, proof, marinate) has "storage"');
+      expect(prompt).toContain("only when the source states that limit. Never estimate one");
+      expect(prompt).not.toContain('"hold"');
+    }
+  });
+
+  test("a wait step's storage written as the prompt asks passes the checks", () => {
+    for (const storage of [[{ condition: "fridge", max: "2 d" }], [{ max: "30 min" }]]) {
+      expect(problemsOf(reply((_, nodes) => Object.assign(nodes[4] ?? {}, { storage })))).toEqual([]);
+    }
+  });
+
   test("the example leaves params out and sets every heat step", () => {
     expect(EXAMPLE_BUNDLE.implementations[0]).not.toHaveProperty("params");
     const heat = EXAMPLE_BUNDLE.implementations[0]?.nodes.filter((n) => ["preheat", "bake"].includes(n.id));

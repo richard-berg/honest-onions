@@ -35,7 +35,8 @@ Nodes. Node ids are unique within the recipe.
 - input (an ingredient): {"id", "kind": "input", "product", "qty"?, "prep"?, "provenance"}
 - op (a step): {"id", "kind": "op", "technique": "<one verb>", "in": [...], "after"?: [node ids], "uses"?: [slot ids],
   "settings"?: {"<slot>": "..."}, "text", "time": {"attention": "active" | "passive" | "intermittent",
-  "duration": "<quantity>", "endpoint"?: {"sensory": "..."}}, "out"?: {"<port>": {"product", "vessel"?}}, "provenance"}
+  "duration": "<quantity>", "endpoint"?: {"sensory": "..."}}, "out"?: {"<port>": {"product", "vessel"?}},
+  "storage"?: [{"condition"?: "fridge" | "freezer" | "counter", "max": "<quantity>"}], "provenance"}
 - discard (food thrown away): {"id", "kind": "discard", "in": [...], "provenance"}
 - "in" lists what goes into the op: a node id, "node.port" for one of its "out" ports, or
   {"from": "<node>", "qty": "<amount>" | "remainder"} for part of it. Each node's output is taken in full by
@@ -45,6 +46,9 @@ Nodes. Node ids are unique within the recipe.
   (add, stir, place) and preheats.
 - Every op that applies heat has "settings": the slot's temperature or level, such as {"oven": "400 [degF]"}
   or {"burner": "medium"}, and names that slot in "uses".
+- A wait step (chill, rest, proof, marinate) has "storage" with "max", the longest its result may wait, but
+  only when the source states that limit. Never estimate one. Give "condition" where the source names the
+  place; without one it means where the food already is. A range for the step itself stays in "duration".
 - A drain or strain has an "out" port for each part, such as "out": {"solids": {"product": "<id>"},
   "liquid": {"product": "<id>"}}. A later step takes a part as "<node>.<port>"; a part thrown away goes to a
   discard node.
