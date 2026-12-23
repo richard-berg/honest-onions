@@ -7,8 +7,8 @@
 // .pi/prompts/build.md in its own git worktree (~/runs/<issue>-<k>, branch run/<issue>-<k>). The guard refuses every
 // protected edit whose text isn't exactly the brief's (HON_BRIEF_FILE). It wins with one commit, a passing
 // `pnpm verify --all`, and no stop, and is pushed as pi/<issue> with a PR (unless --no-push), for `pnpm agent:merge`.
-// With --fresh-eyes (the Pi driver's default), a second Pi session reviews the committed branch before it wins; a
-// `REVIEW: fix` counts as that attempt failing. The reviewer uses PI_REVIEW_MODEL, else PI_MODEL, else
+// With --fresh-eyes (the Pi driver's default), a second Pi session reviews a passing build before it wins. `REVIEW: fix`,
+// or no verdict in two tries, counts as that attempt failing; an outage doesn't. The reviewer uses PI_REVIEW_MODEL, else PI_MODEL, else
 // deepseek-flash-latest. The build model defaults to PI_BUILD_MODEL, else PI_MODEL, else deepseek-flash-latest.
 // An attempt that stops with a question isn't retried here: a retry can't help until the brief is fixed, so whoever
 // fixes it starts the retry with --attempts 1. Several issues run one after another.
@@ -19,6 +19,7 @@ import { join } from "node:path";
 import {
   ATTEMPTS,
   type Attempt,
+  type Session,
   attempt,
   attemptRow,
   build,
@@ -106,9 +107,33 @@ interface Options {
   freshEyes: boolean;
 }
 
-/** Whether a fresh-eyes reviewer passed: its final message starts with `REVIEW: pass`. */
-export function reviewPass(text: string): boolean {
-  return /^\s*REVIEW: pass\b/m.test(text);
+/** A fresh-eyes reviewer's answer. A pass is a line of its own, in a report that says `REVIEW: fix` nowhere. */
+export function reviewVerdict(text: string): "pass" | "fix" | "none" {
+  if (/REVIEW:\W*fix\b/i.test(text)) return "fix";
+  return /^\W*REVIEW:\W*pass\W*$/im.test(text) ? "pass" : "none";
+}
+
+/**
+ * Reviews the commit checked out in `dir`: why it's rejected ("" when it passes), and whether the model was out, which
+ * says nothing about the build. The reviewer has a shell, and `pnpm verify` ran before it, so whatever it did to the
+ * branch is undone: what's pushed is the commit that passed.
+ */
+export async function freshEyesReview(
+  dir: string,
+  branch: string,
+  session: (k: number) => Promise<Pick<Session, "text" | "outage" | "timedOut">>,
+): Promise<{ rejected: string; outage: boolean }> {
+  const head = sh("git", ["rev-parse", "HEAD"], dir);
+  let review = await session(1);
+  if (!review.outage && !review.timedOut && reviewVerdict(review.text) === "none") review = await session(2);
+  sh("git", ["checkout", "-q", "-f", "-B", branch, head], dir);
+  const said = review.text.trim();
+  if (review.outage)
+    return { outage: true, rejected: `fresh-eyes review unavailable: ${said.slice(-500) || "no answer"}` };
+  const verdict = reviewVerdict(review.text);
+  if (verdict === "pass") return { outage: false, rejected: "" };
+  const why = verdict === "fix" ? "found problems" : review.timedOut ? "ran out of time" : "gave no verdict";
+  return { outage: false, rejected: `fresh-eyes review ${why}: ${said.slice(-1200) || "no answer"}` };
 }
 
 /** The fresh-eyes prompt for one issue's branch and worktree. */
@@ -185,6 +210,7 @@ async function runIssue(issue: number, opts: Options, briefed: readonly number[]
   const reviewTemplate = freshEyes ? readFileSync(".pi/prompts/fresh-eyes.md", "utf8") : "";
 
   const name = (k: number) => `${String(issue)}-${String(k)}`;
+  const sessions = join(homedir(), ".pi", "agent", "sessions");
   const dirOf = (k: number) => join(homedir(), "runs", name(k));
   for (let k = 1; k <= attempts; k++) {
     if (!existsSync(dirOf(k))) continue;
@@ -219,7 +245,7 @@ async function runIssue(issue: number, opts: Options, briefed: readonly number[]
           k,
           branch,
           dir,
-          sessionDir: join(homedir(), ".pi", "agent", "sessions", "runs", String(issue), `${stamp}-${String(k)}`),
+          sessionDir: join(sessions, "runs", String(issue), `${stamp}-${String(k)}`),
           base,
           runDir,
           prompt: promptFor(template, issue, briefFile, branch) + note,
@@ -227,34 +253,24 @@ async function runIssue(issue: number, opts: Options, briefed: readonly number[]
           timeoutMin,
           ...(freshEyes
             ? {
-                check: async () => {
-                  const review = await runSession(
-                    { harness: "pi", id: reviewModel },
-                    reviewPromptFor(reviewTemplate, issue, branch, dir),
-                    {
-                      cwd: dir,
-                      sessionDir: join(
-                        homedir(),
-                        ".pi",
-                        "agent",
-                        "sessions",
-                        "reviews",
-                        String(issue),
-                        `${stamp}-${String(k)}`,
-                      ),
-                      log: join(runDir, `${String(k)}.review.log`),
-                      env: buildEnv,
-                      timeoutMin,
-                      tools: ["read", "bash"],
-                    },
-                  );
-                  writeFileSync(join(runDir, `${String(k)}.review.out`), review.text);
-                  if (review.outage)
-                    return `fresh-eyes review unavailable: ${review.text.trim().slice(-500) || "no answer"}`;
-                  return reviewPass(review.text)
-                    ? ""
-                    : `fresh-eyes review found problems: ${review.text.trim().slice(-1200) || "no REVIEW line"}`;
-                },
+                review: () =>
+                  freshEyesReview(dir, branch, async (n) => {
+                    const file = `${String(k)}.review${n === 1 ? "" : `-${String(n)}`}`;
+                    const review = await runSession(
+                      { harness: "pi", id: reviewModel },
+                      reviewPromptFor(reviewTemplate, issue, branch, dir),
+                      {
+                        cwd: dir,
+                        sessionDir: join(sessions, "reviews", String(issue), `${stamp}-${String(k)}-${String(n)}`),
+                        log: join(runDir, `${file}.log`),
+                        env: buildEnv,
+                        timeoutMin,
+                        tools: ["read", "bash"],
+                      },
+                    );
+                    writeFileSync(join(runDir, `${file}.out`), review.text);
+                    return review;
+                  }),
               }
             : {}),
         },

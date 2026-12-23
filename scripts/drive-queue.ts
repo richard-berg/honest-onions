@@ -1,71 +1,95 @@
-// Reviews that Pi mode cannot run stay queued until the Claude driver is back (scripts/drive.sh). The existing
-// signals (the review cadence and the needs-review label) remain the source of truth; this file is the visible
-// queue the operator and the next Claude session read.
-import { readFileSync, writeFileSync } from "node:fs";
+// What waits for a strong-model review while Pi drives (scripts/drive.sh, roadmap D11). `due` is a copy of the signals
+// that decide it (the review cadence and the needs-review label), rewritten every iteration so it can't go stale.
+// `notes` are the oversight items a Pi driver recorded instead of doing: only here, so each stays until the review
+// that handles it runs `done`.
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
-export interface QueuedReview {
-  /** UTC ISO time the scope was first queued. */
-  at: string;
-  /** The review_scope text scripts/drive.sh printed: the builds since <sha>, and the failed issues. */
-  scope: string;
+export interface Queue {
+  /** The review scripts/drive.sh found due, and when it first did. */
+  due: { at: string; scope: string } | null;
+  notes: { at: string; what: string }[];
 }
 
-/** Parses a queue file, dropping malformed entries rather than failing the driver loop. */
-export function parseQueue(text: string): QueuedReview[] {
+/** Reads a queue file's text, dropping malformed parts rather than failing the driver loop. */
+export function parseQueue(text: string): Queue {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
-    return [];
+    parsed = undefined;
   }
-  if (!Array.isArray(parsed)) return [];
-  return parsed.flatMap((item) => {
-    if (typeof item !== "object" || item === null) return [];
-    const { at, scope } = item as { at?: unknown; scope?: unknown };
-    if (typeof at !== "string" || typeof scope !== "string" || scope.trim() === "") return [];
-    return [{ at, scope }];
-  });
+  const { due, notes } = (typeof parsed === "object" && parsed !== null ? parsed : {}) as {
+    due?: { at?: unknown; scope?: unknown } | null;
+    notes?: unknown;
+  };
+  return {
+    due: typeof due?.at === "string" && typeof due.scope === "string" ? { at: due.at, scope: due.scope } : null,
+    notes: (Array.isArray(notes) ? (notes as unknown[]) : []).flatMap((n) => {
+      const { at, what } = (n ?? {}) as { at?: unknown; what?: unknown };
+      return typeof at === "string" && typeof what === "string" ? [{ at, what }] : [];
+    }),
+  };
 }
 
-/** Adds a scope unless it is already queued. Existing entries keep their original timestamp. */
-export function addReview(queue: readonly QueuedReview[], scope: string, at: string): QueuedReview[] {
-  const trimmed = scope.trim();
-  if (trimmed === "" || queue.some((entry) => entry.scope === trimmed)) return [...queue];
-  return [...queue, { at, scope: trimmed }];
+/** Sets the due review; "" means none is. One that hasn't changed keeps its time. */
+export function setDue(queue: Queue, scope: string, at: string): Queue {
+  if (scope.trim() === "") return { ...queue, due: null };
+  return queue.due?.scope === scope.trim() ? queue : { ...queue, due: { at, scope: scope.trim() } };
 }
 
-/** Drops the queued entry with this exact scope, leaving other queued reviews alone. */
-export function resolveReview(queue: readonly QueuedReview[], scope: string): QueuedReview[] {
-  const trimmed = scope.trim();
-  return queue.filter((entry) => entry.scope !== trimmed);
+/** Adds a note, unless it's empty or already there. */
+export function addNote(queue: Queue, what: string, at: string): Queue {
+  const text = what.trim();
+  if (text === "" || queue.notes.some((n) => n.what === text)) return queue;
+  return { ...queue, notes: [...queue.notes, { at, what: text }] };
 }
 
-export function readQueue(file: string): QueuedReview[] {
+/** Removes the note with this exact text. */
+export function doneNote(queue: Queue, what: string): Queue {
+  return { ...queue, notes: queue.notes.filter((n) => n.what !== what.trim()) };
+}
+
+/** One line for each thing that waits. */
+export function listQueue(queue: Queue): string[] {
+  return [
+    ...(queue.due === null ? [] : [`${queue.due.at}  due: ${queue.due.scope}`]),
+    ...queue.notes.map((n) => `${n.at}  note: ${n.what}`),
+  ];
+}
+
+function main([command, file, text]: readonly string[]): number {
+  const usage =
+    "usage: node scripts/drive-queue.ts <due <file> <scope> | note <file> <text> | done <file> <text> | list <file> | notes <file>>\n";
+  if (file === undefined) {
+    process.stderr.write(usage);
+    return 2;
+  }
+  let queue: Queue;
   try {
-    return parseQueue(readFileSync(file, "utf8"));
+    queue = parseQueue(readFileSync(file, "utf8"));
   } catch {
-    return [];
+    queue = parseQueue("");
   }
+  const save = (next: Queue) => {
+    // Whole or not at all: a session can end at any moment.
+    writeFileSync(`${file}.tmp`, `${JSON.stringify(next, null, 2)}\n`);
+    renameSync(`${file}.tmp`, file);
+    return 0;
+  };
+  if (command === "due" && text !== undefined) return save(setDue(queue, text, new Date().toISOString()));
+  if (command === "note" && text !== undefined) return save(addNote(queue, text, new Date().toISOString()));
+  if (command === "done" && text !== undefined) {
+    if (doneNote(queue, text).notes.length < queue.notes.length) return save(doneNote(queue, text));
+    process.stderr.write("no note has exactly that text\n");
+    return 1;
+  }
+  if (command === "list") for (const line of listQueue(queue)) process.stdout.write(`${line}\n`);
+  else if (command === "notes") process.stdout.write(`${String(queue.notes.length)}\n`);
+  else {
+    process.stderr.write(usage);
+    return 2;
+  }
+  return 0;
 }
 
-export function writeQueue(file: string, queue: readonly QueuedReview[]): void {
-  writeFileSync(file, `${JSON.stringify(queue, null, 2)}\n`);
-}
-
-if (import.meta.main) {
-  const [command, file, scope] = process.argv.slice(2);
-  if (command === "add" && file !== undefined && scope !== undefined) {
-    writeQueue(file, addReview(readQueue(file), scope, new Date().toISOString()));
-  } else if (command === "resolve" && file !== undefined && scope !== undefined) {
-    writeQueue(file, resolveReview(readQueue(file), scope));
-  } else if (command === "clear" && file !== undefined) {
-    writeQueue(file, []);
-  } else if (command === "list" && file !== undefined) {
-    for (const entry of readQueue(file)) process.stdout.write(`${entry.at}  ${entry.scope}\n`);
-  } else {
-    process.stderr.write(
-      "usage: node scripts/drive-queue.ts <add <file> <scope> | resolve <file> <scope> | clear <file> | list <file>>\n",
-    );
-    process.exit(2);
-  }
-}
+if (import.meta.main) process.exitCode = main(process.argv.slice(2));

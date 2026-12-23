@@ -1,7 +1,10 @@
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test } from "vitest";
 import type { Attempt } from "./builder.ts";
-import { issuesIn, reviewPass, reviewPromptFor, summary, titleOf } from "./pi-runs.ts";
+import { freshEyesReview, issuesIn, reviewPromptFor, reviewVerdict, summary, titleOf } from "./pi-runs.ts";
 
 const attempt = (k: number, over: Partial<Attempt> = {}): Attempt => ({
   k,
@@ -59,7 +62,61 @@ test("the fresh-eyes prompt asks for an explicit pass or fix line and names the 
   expect(prompt).toContain("/runs/41-1");
   expect(prompt).toMatch(/REVIEW: pass/);
   expect(prompt).not.toContain("$1");
-  expect(reviewPass("REVIEW: pass\nall good")).toBe(true);
-  expect(reviewPass("REVIEW: fix (1)\nbad")).toBe(false);
-  expect(reviewPass("no verdict")).toBe(false);
+});
+
+test("a review passes only on a verdict line of its own, with no fix anywhere", () => {
+  for (const text of ["REVIEW: pass\nall good", "npm warn x\n**REVIEW: pass**\n\nnot blocking: y"])
+    expect(reviewVerdict(text), text).toBe("pass");
+  for (const text of [
+    "REVIEW: fix (1)\nbad",
+    "REVIEW: fix (2)\n1. x\nOnce fixed:\nREVIEW: pass",
+    "REVIEW: pass\n**REVIEW: fix**",
+  ])
+    expect(reviewVerdict(text), text).toBe("fix");
+  for (const text of ["", "looks fine", "REVIEW: pass or not, I couldn't run the tests"])
+    expect(reviewVerdict(text), text).toBe("none");
+});
+
+test("a fresh-eyes review: an outage isn't a rejection, silence is, and the reviewer can't change what's pushed", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "review-"));
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir, encoding: "utf8" }).trim();
+  const answers = (...texts: string[]) => {
+    const asked: number[] = [];
+    const session = (k: number) => {
+      asked.push(k);
+      return Promise.resolve({ text: texts[k - 1] ?? "", outage: texts[k - 1] === "402", timedOut: false });
+    };
+    return { asked, session };
+  };
+  try {
+    git("init", "-q", "-b", "run/41-1");
+    writeFileSync(join(dir, "a.ts"), "built\n");
+    git("add", "a.ts");
+    git("commit", "-qm", "the build");
+    const built = git("rev-parse", "HEAD");
+    const review = (session: (k: number) => Promise<{ text: string; outage: boolean; timedOut: boolean }>) =>
+      freshEyesReview(dir, "run/41-1", session);
+
+    expect(await review(answers("REVIEW: pass").session)).toEqual({ rejected: "", outage: false });
+    expect(await review(answers("402").session)).toMatchObject({ outage: true });
+    expect((await review(answers("REVIEW: fix (1)\nbad sum").session)).rejected).toContain("bad sum");
+    const second = answers("hm", "REVIEW: pass");
+    expect(await review(second.session)).toEqual({ rejected: "", outage: false });
+    expect(second.asked).toEqual([1, 2]);
+    expect((await review(answers("hm", "hm").session)).rejected).toContain("gave no verdict");
+
+    const meddle = () => {
+      writeFileSync(join(dir, "a.ts"), "the reviewer's\n");
+      git("commit", "-qam", "a fix nobody checked");
+      git("switch", "-qc", "elsewhere");
+      return Promise.resolve({ text: "REVIEW: pass", outage: false, timedOut: false });
+    };
+    expect((await review(meddle)).rejected).toBe("");
+    expect(git("rev-parse", "run/41-1")).toBe(built);
+    expect(git("branch", "--show-current")).toBe("run/41-1");
+    expect(git("status", "--porcelain")).toBe("");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

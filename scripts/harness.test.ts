@@ -1,7 +1,7 @@
 // Keeps the agent harness consistent with itself (technical-design ADR-017): what AGENTS.md tells a builder
 // is protected must be exactly what the Pi guard protects, and every skill AGENTS.md names must exist.
 import { spawnSync } from "node:child_process";
-import { existsSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "vitest";
@@ -76,7 +76,15 @@ if (process.platform === "linux") {
     });
 
   test("drive.sh refuses a bad command line", () => {
-    for (const args of [["--parallel"], ["--parallel", "0"], ["--parallel=two"], ["--workflow", "x"], ["--other"]])
+    for (const args of [
+      ["--parallel"],
+      ["--parallel", "0"],
+      ["--parallel=two"],
+      ["--workflow", "x"],
+      ["--other"],
+      ["--driver", "x"],
+      ["--driver", "pi", "--agent", "claude"],
+    ])
       expect(run(args).status, args.join(" ")).toBe(2);
   });
 
@@ -107,5 +115,67 @@ echo "DRIVE: CONTINUE"
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  /** Runs the Pi driver in a stubbed container: `sessions` are what Pi says in turn, the last one again and again. */
+  function piDriver(sessions: readonly string[], opts: { notes?: string[]; checks?: number[]; args?: string[] } = {}) {
+    const dir = mkdtempSync(join(tmpdir(), "drive-pi-"));
+    const state = join(dir, ".honest-onions/drive");
+    const stub = (name: string, body: string) => {
+      writeFileSync(join(dir, name), `#!/bin/bash\n${body}\n`, { mode: 0o755 });
+    };
+    // Prints the nth line of a file on the nth call, and its last line from then on.
+    const next = (file: string, lines: readonly (string | number)[]) => {
+      writeFileSync(join(dir, file), `${lines.join("\n")}\n`);
+      return `n=$(($(cat "${dir}/${file}.n" 2>/dev/null || echo 0) + 1)); echo $n > "${dir}/${file}.n"
+t=$(wc -l < "${dir}/${file}"); sed -n "$((n < t ? n : t))p" "${dir}/${file}"`;
+    };
+    try {
+      mkdirSync(state, { recursive: true });
+      const notes = (opts.notes ?? []).map((what) => ({ at: "t", what }));
+      writeFileSync(join(state, "review-queue.json"), JSON.stringify({ due: { at: "t", scope: "stale" }, notes }));
+      stub("git", "exit 0");
+      stub("pnpm", "exit 0");
+      stub("sleep", 'echo "slept $1" >> "$HOME/slept"');
+      stub("pgrep", "echo 0; exit 1");
+      stub("gh", `[ "$1" = pr ] || exit 0\n${next("checks", opts.checks ?? [0])}`);
+      stub(
+        "node",
+        `case "$1" in *drive-queue.ts) exec "${process.execPath}" "${resolve("scripts/drive-queue.ts")}" "\${@:2}" ;; esac`,
+      );
+      stub("pi", `printf '%s\\n' "\${@: -1}" | head -1 >> "$HOME/prompts"\n${next("says", sessions)}`);
+      const done = run(["--driver", "pi", ...(opts.args ?? [])], {
+        PATH: `${dir}:${process.env["PATH"] ?? ""}`,
+        HOME: dir,
+      });
+      const read = (file: string) => (existsSync(join(dir, file)) ? readFileSync(join(dir, file), "utf8") : "");
+      return { code: done.status, out: done.stdout, prompts: read("prompts").trim().split("\n"), slept: read("slept") };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  test("a Pi driver exits once nothing but a review is left, after looking twice", () => {
+    const r = piDriver(["DRIVE: CONTINUE", "DRIVE: IDLE"], { notes: ["red-team #41"] });
+    expect(r.code).toBe(0);
+    expect(r.prompts).toHaveLength(3);
+    expect(r.prompts[0]).toBe("Driver: pi. Agent: pi. Build limit: 1. Allow-pi-specs: 0.");
+    expect(r.out).toContain("note: red-team #41");
+    // Nothing is due, so the scope an earlier session left isn't listed.
+    expect(r.out).not.toContain("stale");
+    expect(r.slept).toBe("");
+  });
+
+  test("a Pi driver waits for a PR's checks instead of exiting, and goes again when they finish", () => {
+    const r = piDriver(["DRIVE: IDLE", "DRIVE: OUTAGE"], { notes: ["x"], checks: [1, 1, 1, 0] });
+    expect(r.slept).toBe("slept 30\nslept 30\n");
+    expect(r.prompts).toHaveLength(2);
+    expect(r.out).not.toContain("only reviews are left");
+  });
+
+  test("a Pi driver exits 1 when Pi or OpenRouter is out, and passes its options on", () => {
+    for (const said of ["DRIVE: OUTAGE", "Error: 402 Payment Required"]) expect(piDriver([said]).code, said).toBe(1);
+    const r = piDriver(["DRIVE: OUTAGE"], { args: ["--parallel", "4", "--allow-pi-specs"] });
+    expect(r.prompts).toEqual(["Driver: pi. Agent: pi. Build limit: 3. Allow-pi-specs: 1."]);
   });
 }

@@ -9,11 +9,20 @@
 // with the brief. The brief is read once per session, when `/issue <n>` starts it (or from HON_BRIEF_FILE,
 // which scripts/pi-runs.ts sets for unattended runs), so a later edit to the issue can't widen it.
 // The agent can't edit these files without a human yes either (.pi/ is protected).
+// In a Pi driver's session (HON_DRIVER=1, scripts/drive.sh) the rules are scripts/driver-guard.ts's instead: the ones
+// Claude's driver has, plus the paths a Pi driver may not change. Its pushes are checked by what the branch changes.
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
-import { blocksPiSpecPath, decide as decideDriver } from "../../../scripts/driver-guard.ts";
+import {
+  type DriverOptions,
+  type Verdict,
+  decide as decideDriver,
+  lockedChanges,
+  lockedForPi,
+  pushedRef,
+} from "../../../scripts/driver-guard.ts";
 import { approveFromBrief, briefOf } from "./brief.ts";
 import { decide } from "./rules.ts";
 
@@ -58,9 +67,45 @@ function briefFromFile(): string | undefined {
   }
 }
 
+/** A push by a Pi driver: refused when the branch changes a locked path, however the change was made. */
+function checkPush(ref: string, options: DriverOptions): Verdict {
+  let changes: string;
+  try {
+    const args = ["-c", "core.quotePath=false", "diff", "--name-status", "-M100%", `origin/main...${ref}`];
+    changes = execFileSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  } catch {
+    return { action: "block", reason: `Refused the push: couldn't compare ${ref} with origin/main. Is that its name?` };
+  }
+  const locked = lockedChanges(changes, options);
+  if (locked.length === 0) return { action: "allow" };
+  const list = locked.map((l) => `${l.path} (${l.why})`).join("; ");
+  return {
+    action: "block",
+    reason: `Refused the push: ${ref} changes what a Pi driver may not: ${list}. Take it out of the branch, or leave the issue for Claude or the operator.`,
+  };
+}
+
+function decideForPiDriver(call: { toolName: string; path?: string | undefined; command?: string }): Verdict {
+  const options: DriverOptions = {
+    harness: "pi",
+    allowPiSpecs: process.env["HON_ALLOW_PI_SPECS"] === "1",
+    root: ROOT.split(sep).join("/"),
+  };
+  if (call.toolName === "bash" || call.toolName === "powershell") {
+    const command = call.command ?? "";
+    const verdict = decideDriver(command, options);
+    const ref = pushedRef(command);
+    return verdict.action === "allow" && ref !== undefined ? checkPush(ref, options) : verdict;
+  }
+  if ((call.toolName === "write" || call.toolName === "edit") && call.path !== undefined) {
+    const why = lockedForPi(call.path, options);
+    if (why !== undefined) return { action: "block", reason: `Refused writing ${call.path}: ${why}.` };
+  }
+  return { action: "allow" };
+}
+
 export default function guard(pi: ExtensionAPI) {
   const driver = process.env["HON_DRIVER"] === "1";
-  const allowPiSpecs = process.env["HON_ALLOW_PI_SPECS"] === "1";
   let brief = briefFromFile();
 
   pi.on("input", async (event) => {
@@ -82,21 +127,8 @@ export default function guard(pi: ExtensionAPI) {
     };
     const path = input.path === undefined ? undefined : repoPath(input.path);
     if (driver) {
-      if (event.toolName === "bash" || event.toolName === "powershell") {
-        const verdict = decideDriver(input.command ?? "", { harness: "pi", allowPiSpecs });
-        if (verdict.action === "block") return { block: true, reason: verdict.reason };
-      } else if (
-        (event.toolName === "write" || event.toolName === "edit") &&
-        path !== undefined &&
-        blocksPiSpecPath(path, allowPiSpecs)
-      ) {
-        return {
-          block: true,
-          reason:
-            "Refused writing specs/: a Pi driver keeps specs/ and briefs read-only unless --allow-pi-specs is passed.",
-        };
-      }
-      return undefined;
+      const verdict = decideForPiDriver({ toolName: event.toolName, path, command: input.command ?? "" });
+      return verdict.action === "block" ? { block: true, reason: verdict.reason } : undefined;
     }
     const decision = decide(
       {
