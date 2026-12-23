@@ -532,11 +532,32 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
     const third = whole && search(whole);
     if (whole && third && third.broken < best.broken) [ops, best] = [whole, third];
   }
-  const { goals, forced } = best;
-  const moves = movesFor(best.placed, move, windows);
-  const washes = washesFor([...best.placed, ...moves], wash, move, windows);
-  const placed = [...best.placed, ...preheats(best.placed, stateful), ...moves, ...washes];
-  issues.push(...validate(ops, placed, forced, stateful, windows));
+  const withTransitions = (steps: readonly Placed[]) => {
+    const moves = movesFor(steps, move, windows);
+    const washes = washesFor([...steps, ...moves], wash, move, windows);
+    return [...steps, ...preheats(steps, stateful), ...moves, ...washes];
+  };
+  let { goals, forced } = best;
+  let placed = withTransitions(best.placed);
+  // `placedOps` is what `placed` was placed from: `ops`, plus the storage steps once they are placed too.
+  let placedOps = ops;
+  const plan = storagePlan(ops, placed, lib);
+  if (plan.size) {
+    const chosen = new Map([...plan].map(([path, p]) => [path, p.condition]));
+    const stepped = withStorageSteps(limitedBy(ops, chosen, lib), plan, lib);
+    const tried = search(stepped);
+    const all = withTransitions(tried.placed);
+    // The condition was chosen from the first placement, so the second has to choose the same one.
+    const holds = [...plan].every(([path, p]) => storedIn(must(ops, path), ops, all, lib) === p.condition);
+    // What appending the steps to the first placement would report.
+    const appended: string[] = [];
+    storageSteps(tasksStored(ops, placed, lib), ops, placed, lib, windows, appended);
+    const before = validate(ops, placed, forced, stateful, windows).length + appended.length;
+    if (holds && validate(stepped, all, tried.forced, stateful, windows).length <= before) {
+      [goals, forced, placed, placedOps] = [tried.goals, tried.forced, all, stepped];
+    }
+  }
+  issues.push(...validate(placedOps, placed, forced, stateful, windows));
   const windowStart = windows[0]?.[0];
   const loaded = placed.filter((p) => p.load > 0 && p.end > p.start);
   const added = additionsByTask(placed);
@@ -551,14 +572,16 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
   const tasks = placed
     .filter((p) => !p.addition)
     .map((p): Task => {
-      const range = p.inferred?.range ?? rangeOf(ops.get(p.path)!.range);
+      const range = p.inferred?.range ?? rangeOf(placedOps.get(p.path)!.range);
+      // A placed storage step isn't a step of the recipe: it has no op of its own in `ops`.
+      const own = p.inferred ? undefined : ops.get(p.path);
       const heat = p.heat.map((h) => [resourceOf(h, stateful), h.state] as const);
       const lanes = [
         ...(p.load > 0 ? ["cook"] : []),
         ...new Set([...p.needs.map((n) => n.lane), ...heat.map(([r]) => r)]),
       ];
-      const keep = p.inferred ? undefined : imputedKeep(must(ops, p.path), ops, placed);
-      const stored = p.inferred ? undefined : storedIn(must(ops, p.path), ops, placed, lib, issues);
+      const keep = own ? imputedKeep(own, ops, placed) : undefined;
+      const stored = own ? storedIn(own, ops, placed, lib, issues) : undefined;
       const checks = polls.get(p.path);
       return {
         node: p.path,
@@ -568,8 +591,8 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
         resources: lanes,
         range,
         ...(heat.length ? { settings: Object.fromEntries(heat) } : {}),
-        ...(p.inferred || ops.get(p.path)?.cleaning ? { inferred: true as const } : {}),
-        ...(!p.inferred && ops.get(p.path)?.defaulted ? { defaulted: true as const } : {}),
+        ...(!own || own.cleaning ? { inferred: true as const } : {}),
+        ...(own?.defaulted ? { defaulted: true as const } : {}),
         ...(keep !== undefined ? { imputedKeep: keep } : {}),
         ...(stored !== undefined ? { stored } : {}),
         ...(checks !== undefined ? { polls: checks } : {}),
@@ -579,7 +602,8 @@ export function schedule(exp: Expansion, lib: Library, opts: ScheduleOptions = {
     .sort((a, b) => a.start - b.start || a.end - b.end || cmpStr(a.node, b.node));
   const chosen = new Map(tasks.flatMap((t) => (t.stored === undefined ? [] : [[t.node, t.stored] as const])));
   const fresh = chosen.size ? measure(limitedBy(ops, chosen, lib), placed) : goals;
-  const withSteps = [...tasks, ...storageSteps(tasks, ops, placed, lib, windows, issues)].sort(
+  const appended = placedOps === ops ? storageSteps(tasks, ops, placed, lib, windows, issues) : [];
+  const withSteps = [...tasks, ...appended].sort(
     (a, b) => a.start - b.start || a.end - b.end || cmpStr(a.node, b.node),
   );
   return {
@@ -649,6 +673,136 @@ function limitedBy(ops: ReadonlyMap<string, Op>, chosen: ReadonlyMap<string, str
       ];
     }),
   );
+}
+
+/** Where a stored output's written `enter` and `exit` steps go: the condition, and what the `exit` step comes before. */
+interface Storing {
+  readonly condition: string;
+  /** The consumer's path; absent when the output is next needed at serving. */
+  readonly before?: string;
+}
+
+/** Each stored output's condition in a timeline, as far as its placement says. */
+function tasksStored(ops: Map<string, Op>, placed: readonly Placed[], lib: Library): Task[] {
+  return placed.flatMap((p): Task[] => {
+    const op = p.inferred ? undefined : ops.get(p.path);
+    const stored = op ? storedIn(op, ops, placed, lib) : undefined;
+    return stored === undefined
+      ? []
+      : [{ node: p.path, start: p.start, end: p.end, load: p.load, resources: [], range: { min: 0 }, stored }];
+  });
+}
+
+/** The outputs a placement stores whose condition has steps to place; a pipelined output keeps none. */
+function storagePlan(ops: Map<string, Op>, placed: readonly Placed[], lib: Library): Map<string, Storing> {
+  const at = new Map(placed.map((p) => [p.path, p]));
+  return new Map(
+    tasksStored(ops, placed, lib).flatMap((t): [string, Storing][] => {
+      const op = must(ops, t.node);
+      const entry = storageFor(op.x, lib)?.find((e) => e.condition === t.stored);
+      if (t.stored === undefined || !entry || !(entry.enter || entry.exit)) return [];
+      if (op.succs.some((e) => e.pipelined !== undefined)) return [];
+      const [first] = op.succs
+        .filter((e) => !ops.get(e.op)?.cleaning)
+        .map((e) => ({ path: e.op, start: must(at, e.op).start }))
+        .sort((a, b) => a.start - b.start || cmpStr(a.path, b.path));
+      const before = first && first.start <= (op.deadline?.at ?? Infinity) ? first.path : undefined;
+      return [[t.node, { condition: t.stored, ...(before !== undefined ? { before } : {}) }]];
+    }),
+  );
+}
+
+/**
+ * The ops with each planned output's written `enter` and `exit` steps as ops of their own (#383), so windows and the
+ * cook's other work apply to them: the producer, at once `enter`, a wait within the condition's limit, then `exit` at
+ * once before the first consumer (or serving). Each takes its least duration, and its load is its attention.
+ */
+function withStorageSteps(
+  ops: ReadonlyMap<string, Op>,
+  plan: ReadonlyMap<string, Storing>,
+  lib: Library,
+): Map<string, Op> {
+  const out = new Map([...ops].map(([p, o]): [string, Op] => [p, { ...o, preds: [...o.preds], succs: [...o.succs] }]));
+  for (const [path, { condition, before }] of [...plan].sort((a, b) => cmpStr(a[0], b[0]))) {
+    const producer = must(out, path);
+    const entry = storageFor(producer.x, lib)?.find((e) => e.condition === condition);
+    if (!entry) continue;
+    const limit = limitOfEntry(entry);
+    const kept = { max: limit.max, ...(limit.imputed ? { imputed: true } : {}) };
+    const step = (which: "enter" | "exit"): Op | undefined => {
+      const written = entry[which];
+      if (!written) return undefined;
+      const time = written.time;
+      const d = typeof time?.duration === "string" ? span(time.duration) : undefined;
+      const attention = !time ? "active" : typeof time.attention === "string" ? time.attention : time.attention.class;
+      const node = `${path}:${which}`;
+      const op: Op = {
+        x: {
+          ...producer.x,
+          path: node,
+          node: { kind: "op", id: which, technique: written.technique, text: written.text },
+          inputs: [],
+          after: [],
+        },
+        dur: d?.min ?? 0,
+        range: d ? { min: d.min, max: d.max } : { min: 0, max: undefined },
+        load: attention === "active" ? 100 : 0,
+        poll: undefined,
+        needs: [],
+        heat: [],
+        safe: attention === "passive",
+        enters: [],
+        preds: [],
+        succs: [],
+        control: [],
+      };
+      out.set(node, op);
+      return op;
+    };
+    const join = (from: Op, to: Op, edge: Omit<Edge, "op">) => {
+      from.succs.push({ ...edge, op: to.x.path });
+      to.preds.push({ ...edge, op: from.x.path });
+    };
+    // Cleanings stay after the producer; every consumer draws the output from where it was put.
+    const consumers = producer.succs.filter((e) => !out.get(e.op)?.cleaning);
+    for (const edge of consumers) {
+      producer.succs.splice(producer.succs.indexOf(edge), 1);
+      const { preds } = must(out, edge.op);
+      for (let i = preds.length - 1; i >= 0; i--) if (preds[i]?.op === path) preds.splice(i, 1);
+    }
+    const { deadline } = producer;
+    delete producer.deadline;
+    const enter = step("enter");
+    if (enter) join(producer, enter, { max: 0 });
+    const source = enter ?? producer;
+    const exit = step("exit");
+    if (exit) join(source, exit, kept);
+    for (const edge of consumers) {
+      const consumer = must(out, edge.op);
+      const { op: _op, max: _max, imputed: _imputed, ...rest } = edge;
+      if (exit && edge.op === before) join(exit, consumer, { ...rest, max: 0 });
+      else join(source, consumer, { ...rest, ...kept });
+    }
+    if (!deadline) continue;
+    if (exit && before === undefined) exit.deadline = { at: deadline.at, max: 0, imputed: false };
+    else source.deadline = { at: deadline.at, ...limit };
+  }
+  return out;
+}
+
+/** The ops of a timeline: those of `ops`, with the storage steps it holds. */
+function heldStorageSteps(ops: Map<string, Op>, timeline: Timeline, lib: Library): Map<string, Op> {
+  const at = new Map(timeline.tasks.map((t) => [t.node, t]));
+  const plan = new Map(
+    timeline.tasks.flatMap((t): [string, Storing][] => {
+      const op = ops.get(t.node);
+      const exit = at.get(`${t.node}:exit`);
+      if (t.stored === undefined || !op || !(exit || at.has(`${t.node}:enter`))) return [];
+      const before = op.succs.find((e) => exit && at.get(e.op)?.start === exit.end)?.op;
+      return [[t.node, { condition: t.stored, ...(before !== undefined ? { before } : {}) }]];
+    }),
+  );
+  return plan.size ? withStorageSteps(ops, plan, lib) : ops;
 }
 
 /** The ops with the outputs of `paths` allowed to wait as long as their longest listed condition keeps them. */
@@ -783,10 +937,11 @@ const statesOf = (state: Readonly<Record<string, string | readonly string[]>>): 
   Object.entries(state).map(([k, v]) => `${k} ${typeof v === "string" ? v : v.join(" or ")}`);
 
 /**
- * The inferred tasks for each stored output's written `enter` step (right after its producer) and `exit` step
- * (ending when the first consumer starts, or at serving), each at its least duration; the cook's load is the step's
- * attention. They aren't counted in the goals, nor placed against the cook's other work (#372); a step outside the
- * availability windows is reported as an issue (#383), an intermittent one counting as needing the cook.
+ * The fallback where the storage steps couldn't be placed (see `withStorageSteps()`): inferred tasks for each stored
+ * output's written `enter` step (right after its producer) and `exit` step (ending when the first consumer starts,
+ * or at serving), each at its least duration. They aren't counted in the goals, nor placed against the cook's other
+ * work; a step outside the availability windows is reported as an issue, an intermittent one counting as needing the
+ * cook.
  */
 function storageSteps(
   tasks: readonly Task[],
@@ -2745,7 +2900,8 @@ export function validateTimeline(
 ): string[] {
   const stateful = statefulLanes(opts);
   const built = buildOps(exp, lib, opts, stateful, []);
-  const ops = heldCleanings(addCleanings(keptAhead(built.ops, storedBy(timeline)), opts, stateful), timeline);
+  const kept = heldCleanings(addCleanings(keptAhead(built.ops, storedBy(timeline)), opts, stateful), timeline);
+  const ops = heldStorageSteps(kept, timeline, lib);
   const { pools } = built;
   const forced = new Map<string, number>();
   buildGroups(ops, forced, pools);
@@ -2884,7 +3040,8 @@ export function replan(
 ): Timeline {
   const stateful = statefulLanes(opts);
   const built = buildOps(exp, lib, opts, stateful, []);
-  const ops = heldCleanings(addCleanings(keptAhead(built.ops, storedBy(timeline)), opts, stateful), timeline);
+  const kept = heldCleanings(addCleanings(keptAhead(built.ops, storedBy(timeline)), opts, stateful), timeline);
+  const ops = heldStorageSteps(kept, timeline, lib);
   const { pools } = built;
   const move = moveTime(opts.stations);
   const wash = washTime(opts.stations);
