@@ -20,6 +20,7 @@ import { lintImplementation } from "@honestonions/engines/lint";
 import { renderExpansion, renderImplementation, stepText } from "@honestonions/engines/render";
 import { shoppingList } from "@honestonions/engines/scale";
 import {
+  CanonicalError,
   type Implementation,
   MaturityLevel,
   Product,
@@ -34,7 +35,7 @@ import type { Context } from "hono";
 import type { AppEnv } from "../context.ts";
 import { getRef, getVersion, listRefs, moveRef, putVersion } from "../objects.ts";
 import { problem, problemResponses, toValidationErrors } from "../problems.ts";
-import { loadDraft, loadRecipe } from "../recipes.ts";
+import { type LoadedRecipe, loadDraft, loadRecipe } from "../recipes.ts";
 import { membershipOf } from "./household.ts";
 
 /**
@@ -602,7 +603,13 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
       return problem(c, "validation-failed", { errors: [{ pointer: "/body/parents/1", code: "custom" }] });
     }
 
-    const id = versionId(version);
+    let id: string;
+    try {
+      id = versionId(version);
+    } catch (error) {
+      if (!(error instanceof CanonicalError)) throw error;
+      return problem(c, "validation-failed", { errors: [{ pointer: "/body", code: "custom" }] });
+    }
     await putVersion(db, householdId, id, version);
     const moved = await moveRef(db, householdId, {
       name: params.data.ref,
@@ -732,7 +739,13 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
     // A draft belongs to a recipe the household holds; checking it stores nothing and moves no ref.
     if ((await getRef(db, householdId, params.data.ref)) === undefined) return problem(c, "not-found");
 
-    const loaded = await loadDraft(db, householdId, version);
+    let loaded: LoadedRecipe;
+    try {
+      loaded = await loadDraft(db, householdId, version);
+    } catch (error) {
+      if (!(error instanceof CanonicalError)) throw error;
+      return problem(c, "validation-failed", { errors: [{ pointer: "/body", code: "custom" }] });
+    }
     const impl = version.implementation;
     const issues = [...loaded.issues, ...graphIssues(impl)];
     // An L0 draft has no graph to expand: its card's raw lines are all there is to check.
@@ -794,7 +807,13 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
     const childNodes = new Set(child.nodes.map((node) => node.id));
     const childLock = Object.fromEntries(Object.entries(head.lock).filter(([key]) => childNodes.has(lockNodeOf(key))));
     const childVersion: Version = { format: head.format, implementation: child, parents: [], lock: childLock };
-    const childVersionId = versionId(childVersion);
+    let childVersionId: string;
+    try {
+      childVersionId = versionId(childVersion);
+    } catch (error) {
+      if (!(error instanceof CanonicalError)) throw error;
+      return problem(c, "validation-failed", { errors: [{ pointer: "/body/product", code: "custom" }] });
+    }
     const useNode = made.parent.nodes.find(
       (node) => node.kind === "use" && "implementation" in node.select && node.select.implementation === childId,
     );
@@ -809,7 +828,13 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
       lock: { ...parentLock, [useNode.id]: childVersionId },
       lineage: made.lineage,
     };
-    const parentId = versionId(parentVersion);
+    let parentId: string;
+    try {
+      parentId = versionId(parentVersion);
+    } catch (error) {
+      if (!(error instanceof CanonicalError)) throw error;
+      return problem(c, "validation-failed", { errors: [{ pointer: "/body/product", code: "custom" }] });
+    }
 
     if (!(await putVersion(db, householdId, parentId, parentVersion)).ok) return problem(c, "internal-error");
     if (!(await putVersion(db, householdId, childVersionId, childVersion)).ok) return problem(c, "internal-error");
