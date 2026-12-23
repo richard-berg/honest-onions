@@ -189,14 +189,23 @@
           "uses": ["container"],
           "text": "Pour half the marinade into a small container and set it aside for the salad.",
           "time": { "attention": "active" },
+          "storage": [
+            { "note": "on the counter for a short wait" },
+            {
+              "condition": "fridge",
+              "note": "for a long marinade",
+              "enter": { "technique": "cool", "text": "Cover the reserved marinade and refrigerate." }
+            }
+          ],
           "out": { "out": { "product": "thai-marinade", "vessel": "container" } },
-          "provenance": { "spans": ["src-thai-steak-salad step 1"] }
+          "provenance": { "spans": ["src-thai-steak-salad step 1"], "authored": ["storage"] }
         },
         {
           "id": "add_oil",
           "kind": "op",
           "technique": "whisk",
           "in": [{ "from": "mix_marinade", "qty": "remainder" }, "oil"],
+          "after": ["reserve_marinade"],
           "uses": ["bowl"],
           "text": "Whisk {oil} into the marinade left in the bowl.",
           "time": { "attention": "active" },
@@ -647,7 +656,11 @@
         "fat": {
           "from": "fry_bacon.fat",
           "vessel": "fat_bowl",
-          "provenance": { "spans": ["src-chili-con-carne step 2"], "note": "A byproduct: the bacon fat the recipe doesn't use (operator, 2026-10-31; as in the carbonara, #2)." }
+          "storage": [
+            { "note": "on the counter for a short wait" },
+            { "condition": "fridge", "note": "cover and refrigerate the fat you keep" }
+          ],
+          "provenance": { "spans": ["src-chili-con-carne step 2"], "authored": ["storage"], "note": "A byproduct: the bacon fat the recipe doesn't use (operator, 2026-10-31; as in the carbonara, #2)." }
         }
       }
     }
