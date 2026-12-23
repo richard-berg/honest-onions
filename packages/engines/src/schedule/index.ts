@@ -2290,6 +2290,8 @@ function movesFor(placed: readonly Placed[], move: number, windows: readonly Win
       [E, E + move],
     ] as const) {
       if (windows.length && !inside(windows, start, end)) continue;
+      // An addition to a step running alongside needs the cook too.
+      if (placed.some((x) => x.load > 0 && x.end > x.start && x.start < end && x.end > start)) continue;
       const candidate = { path: "move", load: 100, station, tethered: undefined };
       if (placed.some((x) => x.start < end && x.end > start && x.end > x.start && breaksTether(candidate, x))) continue;
       at = [start, end];
@@ -2784,6 +2786,18 @@ export function replan(
     if (t !== undefined && !placed.has(r.node))
       fix(r.node, r.start, Math.max(progress.now, r.start + (t.end - t.start)));
   }
+  const gapTask = (t: Task): GapTask => {
+    const op = ops.get(t.node);
+    return {
+      path: t.node,
+      start: t.start,
+      end: t.end,
+      load: t.load,
+      station: taskStation(t.node) ?? op?.station,
+      raw: op?.raw,
+    };
+  };
+  const tight = (a: Task, b: Task): boolean => closeAtStations(gapTask(a), gapTask(b), move, wash);
   const pending = timeline.tasks.filter((t) => !placed.has(t.node) && !isTransition(t.node));
   while (pending.length) {
     const ready = pending
@@ -2806,7 +2820,9 @@ export function replan(
       }),
     );
     const op = ops.get(t.node);
-    const start = firstFree([...placed.values()], after, dur, shape, op, move, wash);
+    // Steps the plan already leaves closer than the gap they need (a no-wait group, a control edge) stay that close.
+    const close = new Set(timeline.tasks.filter((x) => tight(x, t)).map((x) => x.node));
+    const start = firstFree([...placed.values()], after, dur, shape, op, move, wash, close);
     fix(t.node, start, start + dur);
     pending.splice(pending.indexOf(t), 1);
   }
@@ -2909,6 +2925,7 @@ function firstFree(
   op: Op | undefined,
   move: number,
   wash: number,
+  close: ReadonlySet<string>,
 ): number {
   let start = from;
   for (;;) {
@@ -2950,7 +2967,8 @@ function firstFree(
       move > 0 || wash > 0
         ? gapSpans.flatMap((span) =>
             placed.flatMap((x) => {
-              if (stepOfTask(x) === self || !closeAtStations(x, span, move, wash)) return [];
+              if (stepOfTask(x) === self || close.has(stepOfTask(x) ?? "") || !closeAtStations(x, span, move, wash))
+                return [];
               const needed = gapNeeded(x, span, move, wash);
               return [{ x, offset: span.offset, needed }];
             }),
