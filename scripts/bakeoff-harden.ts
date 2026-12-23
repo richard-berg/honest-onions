@@ -328,10 +328,7 @@ export async function runHardenIssue(r: Results, index: number, dir: string, kee
       throw new Outage(`${builder}: ${tried.at(-1)?.text.trim().slice(-300) ?? ""}`);
     const win = tried.find((t) => outcomeOf(t) === "won");
     if (win)
-      writeFileSync(
-        join(runDir, `${side}.patch`),
-        `${sh("git", ["diff", "--binary", "HEAD~1", "HEAD"], win.dir)}\n`,
-      );
+      writeFileSync(join(runDir, `${side}.patch`), `${sh("git", ["diff", "--binary", "HEAD~1", "HEAD"], win.dir)}\n`);
     entry.passed = win !== undefined;
     entry.first = win?.k === 1;
     entry.attempts = [...briefed.attempts, ...tried.map(attemptRow)];
