@@ -84,6 +84,7 @@ import { fmt, setting } from "./fmt.ts";
 
 export { fmt, setting } from "./fmt.ts";
 export { clock, renderTimeline } from "./text.ts";
+export { combineCooks, type PlannedCook } from "./cooks.ts";
 
 /** @experimental */
 export type Mode = "jit" | "relaxed";
