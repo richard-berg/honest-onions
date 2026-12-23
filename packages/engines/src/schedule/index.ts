@@ -60,7 +60,9 @@ import {
   type Quantity,
   type StorageEntry,
   ONE,
+  eq,
   isCanonicalQuantity,
+  isNamedUnit,
   parsePer,
   parseQuantity,
   termToBase,
@@ -300,6 +302,8 @@ interface Edge {
   readonly enters?: readonly Enter[];
   /** The state the consumer needs the food in when it starts ("temp 65-70 [degF]"), as its `in` item says (#29). */
   readonly requires?: readonly string[];
+  /** When pipelining: seconds into the consumer when the producer's last item is needed ((n − 1) × cycle). */
+  readonly pipelined?: number;
 }
 
 /** One input that interjects into an op. */
@@ -370,9 +374,9 @@ interface Poll {
 
 interface Op {
   readonly x: XNode;
-  readonly dur: number;
-  readonly range: { readonly min: number; readonly max: number | undefined };
-  readonly load: number;
+  dur: number;
+  range: { readonly min: number; readonly max: number | undefined };
+  load: number;
   readonly poll: Poll | undefined;
   /** The attention came from the lexicon, not the step. */
   readonly defaulted?: true;
@@ -444,6 +448,7 @@ function pointsOf(interject: Interjection, typical: number, actual: number): num
 
 /** When an edge's food is first and last needed, in seconds after the consumer starts: both 0 unless it interjects. */
 function lagOf(edge: Edge, consumer: Op, actual: number): { readonly first: number; readonly last: number } {
+  if (edge.pipelined !== undefined) return { first: edge.pipelined, last: edge.pipelined };
   const points = (edge.enters ?? []).flatMap((e) => pointsOf(e.interject, consumer.dur, actual));
   return points.length ? { first: Math.min(...points), last: Math.max(...points) } : { first: 0, last: 0 };
 }
@@ -988,6 +993,7 @@ function buildOps(
   const intermittent: string[] = [];
   const untimed: string[] = [];
   const raw = new Map<string, RawHeat[]>();
+  const perItems = new Map<string, PerItem>();
   for (const x of exp.nodes) {
     if (x.node.kind !== "op") continue;
     const t = x.node.time;
@@ -1010,6 +1016,9 @@ function buildOps(
     // A step that takes no time can't hold an oven at a temperature.
     if (dur > 0 && heat.length) raw.set(x.path, heat);
     const load = cls === "active" ? 100 : (polling?.load ?? 0);
+    const per =
+      r !== undefined && t?.duration !== undefined ? perItemShape(x, t.duration, r.typ, load, byPath) : undefined;
+    if (per) perItems.set(x.path, per);
     const rawFood =
       opts.stations !== undefined && washTime(opts.stations) > 0 && load > 0 && takesRaw(x, byPath, lib, opts.stations);
     ops.set(x.path, {
@@ -1095,6 +1104,7 @@ function buildOps(
     }
   }
   for (const [p, at] of outputTimes) ops.get(p)!.deadline = { ...limit(p), at };
+  applyPipelines(ops, perItems, outputTimes, pools, opPreds);
   return { ops, pools, untimed, intermittent };
 }
 
@@ -1335,7 +1345,7 @@ function durationOf(x: XNode, d: string | Record<string, string>, byPath: Map<st
     return base;
   }
   // Batched ("per" capacity with a "batch" time): whole batches, each with any "overhead" (unloading, reheating
-  // the pan). Linear ("per" amount): proportional. Pipelining is not modeled.
+  // the pan). Linear ("per" amount): proportional. Pipelining is applied after the ops are built.
   const batched = d["batch"] !== undefined;
   const k = batched ? Math.max(1, Math.ceil(amount - 1e-9)) : amount;
   const extra = (batched && d["overhead"] !== undefined && span(d["overhead"])) || { min: 0, typ: 0, max: 0 };
@@ -1414,6 +1424,119 @@ function amountIn(x: XNode, per: Quantity, byPath: Map<string, XNode>): number |
     if (v !== undefined) return v / unit.v;
   }
   return undefined;
+}
+
+/** A per-item step's timing: its count, food time per item, and hands time per item. */
+interface PerItem {
+  readonly n: number;
+  readonly food: number;
+  readonly hands: number;
+}
+
+/**
+ * A step's per-item timing when its duration is a batched one whose `per` is one named unit, with no overhead;
+ * `total` is its whole duration and `load` its attention share.
+ */
+function perItemShape(
+  x: XNode,
+  duration: string | Readonly<Record<string, string>>,
+  total: number,
+  load: number,
+  byPath: Map<string, XNode>,
+): PerItem | undefined {
+  if (typeof duration === "string") return undefined;
+  const perText = duration["per"];
+  if (perText === undefined || duration["batch"] === undefined || duration["overhead"] !== undefined) return undefined;
+  const per = parseQuantity(perText);
+  const [term, extra] = per.terms;
+  if (
+    term === undefined ||
+    extra !== undefined ||
+    term.approx ||
+    term.bound !== undefined ||
+    term.hi !== undefined ||
+    term.unit === undefined ||
+    !isNamedUnit(term.unit) ||
+    !eq(term.lo, ONE)
+  )
+    return undefined;
+  const amount = amountIn(x, per, byPath);
+  if (amount === undefined) return undefined;
+  const n = Math.ceil(amount - 1e-9);
+  if (n < 2) return undefined;
+  const food = total / n;
+  return { n, food, hands: Math.round((food * load) / 100) };
+}
+
+/**
+ * Overlaps each eligible pair of per-item steps, A feeding B: their durations, loads, ranges and the edge's lag
+ * take the pipeline's cycle. Mutates the ops in place.
+ */
+function applyPipelines(
+  ops: Map<string, Op>,
+  perItems: ReadonlyMap<string, PerItem>,
+  outputTimes: ReadonlyMap<string, number>,
+  pools: Pools,
+  opPreds: (path: string) => readonly string[],
+): void {
+  const dataSources = new Map<string, Set<string>>();
+  for (const op of ops.values())
+    dataSources.set(op.x.path, new Set(op.x.inputs.flatMap((e) => opPreds(nodeOfRef(e.from)))));
+  const dataSuccs = new Map<string, Set<string>>();
+  for (const [path, sources] of dataSources)
+    for (const source of sources) {
+      const set = dataSuccs.get(source) ?? new Set<string>();
+      set.add(path);
+      dataSuccs.set(source, set);
+    }
+  const controlled = new Set<string>();
+  for (const op of ops.values())
+    for (const edge of op.control) {
+      controlled.add(op.x.path);
+      controlled.add(edge.op);
+    }
+  for (const aPath of [...ops.keys()].sort(cmpStr)) {
+    const a = must(ops, aPath);
+    const pa = perItems.get(aPath);
+    if (!pa || controlled.has(aPath) || a.tethered === true || a.enters.length) continue;
+    if (outputTimes.has(aPath) || a.succs.length !== 1) continue;
+    const succ = a.succs[0];
+    if (succ === undefined) continue;
+    const bPath = succ.op;
+    const b = ops.get(bPath);
+    const pb = perItems.get(bPath);
+    if (!b || !pb || pb.n !== pa.n) continue;
+    if (controlled.has(bPath) || b.tethered === true || b.enters.length) continue;
+    const sources = dataSources.get(bPath);
+    if (!sources || sources.size !== 1 || !sources.has(aPath)) continue;
+    const before = dataSources.get(aPath);
+    const after = dataSuccs.get(bPath);
+    if ([...(before ?? [])].some((p) => perItems.has(p)) || [...(after ?? [])].some((p) => perItems.has(p))) continue;
+    let cycle = Math.max(pa.food, pb.food, pa.hands + pb.hands);
+    if (cycle <= 0) continue;
+    const loads = () => [Math.ceil((100 * pa.hands) / cycle), Math.ceil((100 * pb.hands) / cycle)] as const;
+    let [loadA, loadB] = loads();
+    while (loadA + loadB > 100) {
+      cycle += 1;
+      [loadA, loadB] = loads();
+    }
+    const lag = (pa.n - 1) * cycle;
+    const slots = new Set(a.needs.map((n) => n.slot));
+    if (b.needs.some((n) => slots.has(n.slot))) continue;
+    if (bindNeeds([], 0, lag, [...a.needs, ...b.needs], pools) === undefined) continue;
+    const durA = lag + pa.food;
+    const durB = lag + pb.food;
+    a.dur = durA;
+    a.range = { min: durA, max: durA };
+    a.load = loadA;
+    b.dur = durB;
+    b.range = { min: durB, max: durB };
+    b.load = loadB;
+    a.succs[0] = { ...succ, pipelined: lag };
+    const predIndex = b.preds.findIndex((e) => e.op === aPath);
+    const pred = b.preds[predIndex];
+    if (pred !== undefined) b.preds[predIndex] = { ...pred, pipelined: lag };
+  }
 }
 
 function poolsOf(equipment: ScheduleOptions["equipment"]): Pools {
@@ -1697,7 +1820,7 @@ function buildGroups(ops: Map<string, Op>, forced: Map<string, number>, pools: P
     while (queue.length) {
       const op = ops.get(queue.shift()!)!;
       for (const e of [...op.succs, ...op.preds])
-        if (e.max === 0 && !members.has(e.op)) {
+        if ((e.max === 0 || e.pipelined !== undefined) && !members.has(e.op)) {
           members.add(e.op);
           queue.push(e.op);
         }
