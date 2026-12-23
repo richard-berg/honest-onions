@@ -13,10 +13,17 @@
 // Each build runs in a repository of its own that holds only the history before the issue landed, with no remote and
 // no GitHub login, so the real solution isn't at hand. Nothing is pushed, and no issue changes.
 // Results: ~/.claude/bakeoffs/<time>/ (report.md, results.json, and each issue's logs and patches).
+//
+// A harden bakeoff compares two models at writing the Agent brief instead (scripts/bakeoff-harden.ts):
+//   pnpm bakeoff --harden <model A> <model B> [--builder pi:<provider/model>] [the options above]
+// Each model gets the same issue without its brief and writes the brief and the tests in specs/<n>/. One cheap
+// builder (--builder, default PI_BUILD_MODEL, else PI_MODEL, else deepseek-flash-latest) then builds each brief,
+// and the reviewer compares the two briefs and builds blind.
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { builderOf } from "./agent-merge.ts";
+import { baseWithoutSpecs, runHardenIssue } from "./bakeoff-harden.ts";
 import {
   ATTEMPTS,
   type Attempt,
@@ -31,6 +38,7 @@ import {
   sh,
   stopTogether,
 } from "./builder.ts";
+import { modelFor } from "./identity.ts";
 import { briefOf, type Change, review } from "./review-check.ts";
 
 export type Side = "A" | "B";
@@ -59,6 +67,8 @@ export interface Entry {
   changed: number;
   /** Files it changed that the brief doesn't name, and other flags from review-check: for reading, not scoring. */
   flags: string[];
+  /** A harden bakeoff's briefing: the fields above are then about the cheap builder's build of that brief. */
+  hardened?: { ok: boolean; costUSD: number; minutes: number };
 }
 
 export interface IssueResult {
@@ -75,6 +85,8 @@ export interface IssueResult {
 export interface Results {
   models: Record<Side, string>;
   reviewer: string;
+  /** Set in a harden bakeoff: the model that builds both sides' briefs. */
+  builder?: string | undefined;
   timeoutMin: number;
   issues: { issue: number; base: string; landedBy: string }[];
   done: IssueResult[];
@@ -158,10 +170,11 @@ export function readReview(text: string, x: Side): Review | undefined {
   }
 }
 
-/** Who won an issue: the only side that passed, else the reviewer's choice. Undefined when it wasn't reviewed. */
+/** Who won an issue: the only side that passed, else the reviewer's choice. Undefined when two passes weren't reviewed. */
 export function winner(r: IssueResult): Side | "tie" | undefined {
   if (r.A.passed !== r.B.passed) return r.A.passed ? "A" : "B";
-  return r.A.passed ? r.review?.better : "tie";
+  // Two failures are reviewed only in a harden bakeoff, where there are still two briefs to compare.
+  return r.review?.better ?? (r.A.passed ? undefined : "tie");
 }
 
 /** The chance of a split at least this lopsided between two equal models (two-sided sign test; ties left out). */
@@ -195,15 +208,27 @@ export function report(r: Results): string {
     r.done.reduce((t, i) => t + (i.review?.bugs[side].filter((x) => x.severity === severity).length ?? 0), 0);
   const row = (label: string, f: (side: Side) => string) => `| ${label} | ${f("A")} | ${f("B")} |`;
   const claude = SIDES.filter((s) => parseModel(r.models[s]).harness === "claude");
+  const builderClaude = r.builder !== undefined && parseModel(r.builder).harness === "claude";
+  const listPrice = (yes: boolean) => (yes ? " (list price)" : "");
+  const briefing = (s: Side, f: (h: NonNullable<Entry["hardened"]>) => number) =>
+    sum(s, (e) => (e.hardened ? f(e.hardened) : 0));
   const p = signTest(a, b);
   const lines = [
-    `# Bakeoff: ${r.models.A} against ${r.models.B}`,
+    `# ${r.builder === undefined ? "Bakeoff" : "Harden bakeoff"}: ${r.models.A} against ${r.models.B}`,
     "",
     `${String(n)} of ${String(r.issues.length)} issues done, one attempt and one retry each. Reviewer: ${r.reviewer}, without model names.`,
+    ...(r.builder === undefined ? [] : [`Each side wrote the briefs; ${r.builder} built them.`]),
     "",
     `| | A: ${r.models.A} | B: ${r.models.B} |`,
     "|---|---|---|",
     row("Issues won", (s) => String(won(s))),
+    ...(r.builder === undefined
+      ? []
+      : [
+          row("Briefs that passed the checks", (s) => `${String(briefing(s, (h) => Number(h.ok)))} of ${String(n)}`),
+          row("Briefing cost", (s) => `$${briefing(s, (h) => h.costUSD).toFixed(2)}${listPrice(claude.includes(s))}`),
+          row("Briefing time", (s) => `${briefing(s, (h) => h.minutes).toFixed(0)} min`),
+        ]),
     row("Passed", (s) => `${String(sum(s, (e) => Number(e.passed)))} of ${String(n)}`),
     row("Passed on the first attempt", (s) => `${String(sum(s, (e) => Number(e.first)))} of ${String(n)}`),
     row("Bugs found in review (high / medium / low)", (s) =>
@@ -211,7 +236,8 @@ export function report(r: Results): string {
     ),
     row(
       "Cost, failed attempts included",
-      (s) => `$${sum(s, (e) => e.costUSD).toFixed(2)}${claude.includes(s) ? " (list price)" : ""}`,
+      (s) =>
+        `$${sum(s, (e) => e.costUSD).toFixed(2)}${listPrice(r.builder === undefined ? claude.includes(s) : builderClaude)}`,
     ),
     row("Building time", (s) => `${sum(s, (e) => e.minutes).toFixed(0)} min`),
     "",
@@ -219,7 +245,7 @@ export function report(r: Results): string {
     p > 0.05
       ? `**Not a clear result:** two equal models would split ${String(a)}–${String(b)} or further apart ${(p * 100).toFixed(0)}% of the time.`
       : `Two equal models would split ${String(a)}–${String(b)} or further apart only ${(p * 100).toFixed(1)}% of the time.`,
-    ...(claude.length > 0
+    ...(claude.length > 0 || builderClaude
       ? ["Claude's cost is the API list price. On a subscription it's paid in plan usage instead, not dollars."]
       : []),
     ...((claude.length === 1 && r.reviewer.startsWith("claude:")) || SIDES.some((x) => r.models[x] === r.reviewer)
@@ -231,10 +257,11 @@ export function report(r: Results): string {
   ];
   const first = new Map<string, number>();
   for (const i of r.issues) first.set(i.landedBy, (first.get(i.landedBy) ?? 0) + 1);
-  lines.push(
-    `First built by: ${[...first].map(([who, count]) => `${who} ${String(count)}`).join(", ")}. An issue Pi landed is one Pi is known to manage.`,
-    "",
-  );
+  if (r.builder === undefined)
+    lines.push(
+      `First built by: ${[...first].map(([who, count]) => `${who} ${String(count)}`).join(", ")}. An issue Pi landed is one Pi is known to manage.`,
+      "",
+    );
   for (const i of r.done) {
     const w = winner(i);
     lines.push(`## #${String(i.issue)}: ${w === undefined ? "not reviewed" : w === "tie" ? "tie" : `${w} won`}`);
@@ -279,7 +306,7 @@ End your final message with exactly one block like this (an empty list for no bu
 }
 
 /** A repository at `dir` that holds only `base` and its history, as origin/main, with a branch to build on. */
-function isolate(dir: string, base: string, branch: string): void {
+export function isolate(dir: string, base: string, branch: string): void {
   mkdirSync(dir, { recursive: true });
   sh("git", ["init", "-q"], dir);
   // Pushing from here copies only what `base` can reach, so the landed solution isn't in there to be found.
@@ -288,7 +315,7 @@ function isolate(dir: string, base: string, branch: string): void {
   sh("pnpm", ["install", "--frozen-lockfile", "--prefer-offline", "--silent"], dir);
 }
 
-function findingsFor(issue: number, brief: string, dir: string, base: string): { ok: boolean; what: string }[] {
+export function findingsFor(issue: number, brief: string, dir: string, base: string): { ok: boolean; what: string }[] {
   const changes = sh("git", ["diff", "-M", "--name-status", base, "HEAD"], dir)
     .split("\n")
     .filter(Boolean)
@@ -309,7 +336,7 @@ function findingsFor(issue: number, brief: string, dir: string, base: string): {
 }
 
 /** A builder's environment: no GitHub login, no driver identity, and the same author for both sides. */
-function builderEnv(briefFile: string): NodeJS.ProcessEnv {
+export function builderEnv(briefFile: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     HO_DRIVER: "1", // turns scripts/driver-guard.ts on for the Claude side
@@ -326,7 +353,7 @@ function builderEnv(briefFile: string): NodeJS.ProcessEnv {
   return env;
 }
 
-class Outage extends Error {}
+export class Outage extends Error {}
 
 async function runIssue(r: Results, index: number, dir: string, keep: boolean): Promise<IssueResult> {
   const plan = r.issues[index];
@@ -426,7 +453,7 @@ async function runIssue(r: Results, index: number, dir: string, keep: boolean): 
 }
 
 /** The issues to build: the ones asked for, or `count` briefed ones that landed lately. */
-function choose(asked: readonly number[], count: number): Results["issues"] {
+function choose(asked: readonly number[], count: number, harden: boolean): Results["issues"] {
   const landed = landings(
     sh("git", [
       "log",
@@ -442,9 +469,11 @@ function choose(asked: readonly number[], count: number): Results["issues"] {
   const specs = (rev: string, issue: number) =>
     sh("git", ["ls-tree", "-r", "--name-only", rev, `specs/${String(issue)}/`]) !== "";
   const one = (issue: number): Results["issues"][number] | undefined => {
-    if (specs("origin/main", issue)) return { issue, base: sh("git", ["rev-parse", "origin/main"]), landedBy: "open" };
+    const open = () => ({ issue, base: sh("git", ["rev-parse", "origin/main"]), landedBy: "open" });
+    if (specs("origin/main", issue)) return open();
     const l = landed.find((x) => x.issue === issue);
-    if (l === undefined) return undefined;
+    // Briefing needs no provided tests, so a harden bakeoff takes any issue that has none yet.
+    if (l === undefined) return harden ? open() : undefined;
     const who =
       l.email.startsWith("pi-") || l.email.startsWith("agent@")
         ? "Pi"
@@ -453,20 +482,22 @@ function choose(asked: readonly number[], count: number): Results["issues"] {
           : "someone else";
     return { issue, base: sh("git", ["rev-parse", `${l.sha}^`]), landedBy: who };
   };
+  // A hardener must not see the tests that were written for the issue, so it starts from before them.
+  const unseen = (i: Results["issues"][number]) => (harden ? { ...i, base: baseWithoutSpecs(i.issue, i.base) } : i);
   if (asked.length > 0)
     return asked.map((issue) => {
       const found = one(issue);
       if (!found)
         throw new Error(`#${String(issue)} never had provided tests in specs/${String(issue)}/: brief it first`);
-      return found;
+      return unseen(found);
     });
   const replays = landed.flatMap(({ issue }) => (specs("origin/main", issue) ? [] : (one(issue) ?? [])));
   const chosen = mixed(replays.slice(0, count * 4), count);
   if (chosen.length < count) throw new Error(`only ${String(chosen.length)} briefed issues have landed`);
-  return chosen;
+  return chosen.map(unseen);
 }
 
-const TAKES_VALUE = ["--count", "--issues", "--reviewer", "--timeout-min", "--resume"];
+const TAKES_VALUE = ["--count", "--issues", "--reviewer", "--builder", "--timeout-min", "--resume"];
 
 export interface Args {
   models: string[];
@@ -477,6 +508,8 @@ export interface Args {
   resume: string | undefined;
   keep: boolean;
   dryRun: boolean;
+  /** The model that builds both sides' briefs; set only with --harden. */
+  builder: string | undefined;
 }
 
 /** Parses the command line; throws on anything it doesn't know, before a long run starts. */
@@ -490,7 +523,7 @@ export function readArgs(args: readonly string[]): Args {
       const value = args[++i];
       if (value === undefined) throw new Error(`${arg} needs a value`);
       values.set(arg, value);
-    } else if (arg === "--keep" || arg === "--dry-run") flags.add(arg);
+    } else if (arg === "--keep" || arg === "--dry-run" || arg === "--harden") flags.add(arg);
     else if (arg.startsWith("--")) throw new Error(`unknown option ${arg}`);
     else models.push(arg);
   }
@@ -503,7 +536,11 @@ export function readArgs(args: readonly string[]): Args {
   if (resume === undefined ? models.length !== 2 : models.length !== 0)
     throw new Error("name two models (claude:<model> or pi:<provider/model>), or only --resume <results dir>");
   const reviewer = values.get("--reviewer") ?? "claude:opus";
-  for (const m of [...models, reviewer]) parseModel(m);
+  if (values.has("--builder") && !flags.has("--harden")) throw new Error("--builder goes with --harden");
+  const builder = flags.has("--harden")
+    ? (values.get("--builder") ?? `pi:${modelFor("pi", process.env["PI_BUILD_MODEL"] ?? process.env["PI_MODEL"])}`)
+    : undefined;
+  for (const m of [...models, reviewer, ...(builder === undefined ? [] : [builder])]) parseModel(m);
   return {
     models,
     count: positive("--count", values.get("--count") ?? "8"),
@@ -513,6 +550,7 @@ export function readArgs(args: readonly string[]): Args {
     resume,
     keep: flags.has("--keep"),
     dryRun: flags.has("--dry-run"),
+    builder,
   };
 }
 
@@ -533,8 +571,9 @@ async function main(): Promise<number> {
     r = {
       models: { A, B },
       reviewer: args.reviewer,
+      builder: args.builder,
       timeoutMin: args.timeoutMin,
-      issues: choose(args.issues, args.count),
+      issues: choose(args.issues, args.count, args.builder !== undefined),
       done: [],
     };
     dir = join(root, new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19));
@@ -543,6 +582,7 @@ async function main(): Promise<number> {
     r = JSON.parse(readFileSync(join(dir, "results.json"), "utf8")) as Results;
   }
   process.stdout.write(`A: ${r.models.A}\nB: ${r.models.B}\nReviewer: ${r.reviewer}\n`);
+  if (r.builder !== undefined) process.stdout.write(`Builder: ${r.builder}\n`);
   for (const i of r.issues) process.stdout.write(`  #${String(i.issue)} from ${i.base.slice(0, 7)} (${i.landedBy})\n`);
   if (args.dryRun) return 0;
 
@@ -554,7 +594,8 @@ async function main(): Promise<number> {
   save();
   process.stdout.write(`Results: ${dir}\n`);
   stopTogether();
-  const names = [...new Set([r.models.A, r.models.B, r.reviewer])];
+  const builders = r.builder === undefined ? [] : [r.builder];
+  const names = [...new Set([r.models.A, r.models.B, r.reviewer, ...builders])];
   const answers = await Promise.all(names.map((m, i) => ping(parseModel(m), join(dir, `ping-${String(i)}`))));
   const silent = names.flatMap((m, i) => (answers[i] ? [`${m} didn't answer: ${answers[i]}`] : []));
   if (silent.length > 0) {
@@ -564,7 +605,7 @@ async function main(): Promise<number> {
   for (const [index, { issue }] of r.issues.entries()) {
     if (r.done.some((d) => d.issue === issue)) continue;
     try {
-      const result = await runIssue(r, index, dir, args.keep);
+      const result = await (r.builder === undefined ? runIssue : runHardenIssue)(r, index, dir, args.keep);
       r.done.push(result);
       save();
       const said = (s: Side) => `${s} ${result[s].passed ? "passed" : "failed"}`;
