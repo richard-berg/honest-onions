@@ -104,7 +104,7 @@ describe("tethered steps (#396)", () => {
   });
 
   it("changes nothing when no technique is tethered", () => {
-    const none = { ...stations(), tetheredTechniques: [], move: "0 s" };
+    const none = { ...stations(), tetheredTechniques: [], move: "0 s", wash: "0 s" };
     expect(schedule(exp, lib, { equipment, stations: none })).toEqual(schedule(exp, lib, { equipment }));
   });
 });
