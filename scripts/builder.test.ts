@@ -1,7 +1,11 @@
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test } from "vitest";
 import {
   type Attempt,
+  attempt,
   build,
   changedLines,
   commandFor,
@@ -15,7 +19,7 @@ import {
   retryNote,
 } from "./builder.ts";
 
-const attempt = (k: number, over: Partial<Attempt> = {}): Attempt => ({
+const made = (k: number, over: Partial<Attempt> = {}): Attempt => ({
   k,
   branch: `run/41-${String(k)}`,
   dir: `/home/vscode/runs/41-${String(k)}`,
@@ -53,6 +57,36 @@ test("each harness gets its own command, and both load a guard", () => {
   );
 });
 
+test("a review runs only for a build that would win, and its answer counts", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "attempt-"));
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir, encoding: "utf8" }).trim();
+  try {
+    git("init", "-q");
+    git("commit", "-q", "--allow-empty", "-m", "base");
+    const base = git("rev-parse", "HEAD");
+    let reviews = 0;
+    // The model's program doesn't exist, so the session is an outage: nothing to review.
+    const a = await attempt(
+      { harness: "pi", id: "none" },
+      {
+        ...{ k: 1, branch: "run/1-1", dir, sessionDir: join(dir, "s"), base, runDir: dir, prompt: "", timeoutMin: 1 },
+        env: { ...process.env, PATH: "" },
+        review: () => {
+          reviews++;
+          return Promise.resolve({ rejected: "", outage: false });
+        },
+      },
+    );
+    expect(outcomeOf(a)).toBe("outage");
+    expect(reviews).toBe(0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  // An outage in the review isn't the build's failure, so it uses up no attempt.
+  expect(outcomeOf({ ...made(1), rejected: "fresh-eyes review unavailable", outage: true })).toBe("outage");
+});
+
 test("a Claude build starts with the driver's trimmed context, and no memory, skills, subagents, or web", () => {
   const { args } = commandFor(parseModel("claude:opus"), "Build it", "/s");
   const settings = JSON.parse(args[args.indexOf("--settings") + 1] ?? "") as Record<string, unknown>;
@@ -62,12 +96,12 @@ test("a Claude build starts with the driver's trimmed context, and no memory, sk
 });
 
 test("an attempt wins with one commit, passing checks, and nothing rejected", () => {
-  expect(outcomeOf(attempt(1))).toBe("won");
+  expect(outcomeOf(made(1))).toBe("won");
   for (const over of [{ verifyOk: false }, { commits: 0 }, { commits: 2 }, { timedOut: true }, { rejected: "x" }])
-    expect(outcomeOf(attempt(1, over)), JSON.stringify(over)).toBe("failed");
-  expect(outcomeOf(attempt(1, { specQuestion: true }))).toBe("stopped");
-  expect(outcomeOf(attempt(1, { result: "RESULT: stopped at step 4: guard" }))).toBe("stopped");
-  expect(outcomeOf(attempt(1, { outage: true, commits: 0 }))).toBe("outage");
+    expect(outcomeOf(made(1, over)), JSON.stringify(over)).toBe("failed");
+  expect(outcomeOf(made(1, { specQuestion: true }))).toBe("stopped");
+  expect(outcomeOf(made(1, { result: "RESULT: stopped at step 4: guard" }))).toBe("stopped");
+  expect(outcomeOf(made(1, { outage: true, commits: 0 }))).toBe("outage");
 });
 
 test("one retry after a failure; a stop is retried only when nobody will fix the brief; an outage never is", () => {
@@ -85,7 +119,7 @@ test("build() tells the retry why the first attempt failed, and stops when one w
   const done = await build(
     (k, note) => {
       notes.push(note);
-      return Promise.resolve(attempt(k, k === 1 ? { commits: 3, text: "I made three commits" } : {}));
+      return Promise.resolve(made(k, k === 1 ? { commits: 3, text: "I made three commits" } : {}));
     },
     { attempts: 2, retryStops: false, runDir: "/nowhere" },
   );
@@ -93,7 +127,7 @@ test("build() tells the retry why the first attempt failed, and stops when one w
   expect(notes[0]).toBe("");
   expect(notes[1]).toContain("It left 3 commits");
   expect(notes[1]).toContain("I made three commits");
-  expect(retryNote(attempt(1, { verifyOk: false }), "FAIL  lint")).toContain("FAIL  lint");
+  expect(retryNote(made(1, { verifyOk: false }), "FAIL  lint")).toContain("FAIL  lint");
 });
 
 test("fills the build prompt's placeholders and drops its frontmatter", () => {

@@ -14,9 +14,8 @@ export interface ToolCall {
   command?: string | undefined;
 }
 
-/** Need the operator's yes: the harness, the gates, licenses, settled docs, and the golden contract. */
-export const OPERATOR_PATHS = [
-  // The agent harness and the gates.
+/** The agent harness and the gates: frozen, for a Pi driver too (scripts/driver-guard.ts). */
+export const HARNESS_PATHS = [
   "AGENTS.md",
   ".agents/",
   ".claude/",
@@ -32,18 +31,27 @@ export const OPERATOR_PATHS = [
   ".prettierrc.json",
   ".prettierignore",
   "pnpm-workspace.yaml",
+] as const;
+
+/** The golden contract, fixtures and CC0 reference data (fixture-authoring.md), and the format: canonical form and
+ * hashing are frozen within a format major version (hard rules). */
+export const GOLDEN_PATHS = [
+  "fixtures/",
+  "packages/reference-data/",
+  "packages/recipe-schema/src/canonical.ts",
+  "packages/recipe-schema/src/schema.ts",
+] as const;
+
+/** Need the operator's yes: the harness, the gates, licenses, settled docs, and the golden contract. */
+export const OPERATOR_PATHS = [
+  ...HARNESS_PATHS,
   "package.json",
   // Licenses and borrowed-source records (ADR-008, ADR-016).
   "LICENSE",
   "THIRD_PARTY.md",
   // Design docs hold Settled decisions; a brief gives the exact text for any doc edit.
   "docs/",
-  // The golden contract: fixtures and CC0 reference data (fixture-authoring.md).
-  "fixtures/",
-  "packages/reference-data/",
-  // The format: canonical form and hashing are frozen within a format major version (hard rules).
-  "packages/recipe-schema/src/canonical.ts",
-  "packages/recipe-schema/src/schema.ts",
+  ...GOLDEN_PATHS,
 ] as const;
 
 /** Paths that match by basename anywhere: every package has its own. */
@@ -55,6 +63,26 @@ const MAX_FIXTURE_LINES = 400;
 const UNREADABLE: readonly [RegExp, string][] = [
   [/^pnpm-lock\.yaml$/, "The lockfile is generated. Use `pnpm why <pkg>` or the package.json files."],
   [/^\.mypy_cache\//, "Python's cache; nothing here uses it."],
+];
+
+/** Never allowed, for a builder or a driver (scripts/driver-guard.ts), on either harness. */
+export const SHARED_REFUSED: readonly [RegExp, string][] = [
+  [
+    // `2>&1` is fine. A pipe or a redirect to a file shows nothing until the run exits, so a hang looks
+    // like silence (Tactus #58's builder piped it into tail and waited 20 minutes).
+    /\bpnpm\s+(?:run\s+)?verify\b(?:[^\n|;&>]|\d*>&\d)*(?:\||&>|>(?!&))/,
+    "run `pnpm verify` as is: it already prints only failures, and a pipe or a redirect hides its progress until it exits",
+  ],
+  [
+    // A pipe hands on tail's exit code, so `git pull --rebase | tail && git push | tail` pushes after a failed
+    // rebase and reports success either way (#137's and #138's builders). `||` and `2>&1` are fine.
+    /\bgit\s+(?:push|pull)\b(?:[^\n|;&>]|\d*>&\d)*(?:\|(?!\|)|&>|>(?!&))/,
+    "run `git pull` and `git push` as is: a pipe or a redirect hides their exit code, so a failed pull or push looks like success",
+  ],
+  [
+    /--suppress-(all|rule)\b|--prune-suppressions\b/,
+    "lint suppressions are the operator's (eslint-suppressions.json); fix the code or stop and ask",
+  ],
 ];
 
 /** Never allowed. */
@@ -77,22 +105,7 @@ const BASH_REFUSED: readonly [RegExp, string][] = [
     /\bgh\s+(secret|auth\s+(token|login|logout|refresh|switch|setup-git)|repo\s+(delete|edit|rename)|pr\s+merge)\b/,
     "operator-only GitHub action",
   ],
-  [
-    // `2>&1` is fine. A pipe or a redirect to a file shows nothing until the run exits, so a hang looks
-    // like silence (Tactus #58's builder piped it into tail and waited 20 minutes).
-    /\bpnpm\s+(?:run\s+)?verify\b(?:[^\n|;&>]|\d*>&\d)*(?:\||&>|>(?!&))/,
-    "run `pnpm verify` as is: it already prints only failures, and a pipe or a redirect hides its progress until it exits",
-  ],
-  [
-    // A pipe hands on tail's exit code, so `git pull --rebase | tail && git push | tail` pushes after a failed
-    // rebase and reports success either way (#137's and #138's builders). `||` and `2>&1` are fine.
-    /\bgit\s+(?:push|pull)\b(?:[^\n|;&>]|\d*>&\d)*(?:\|(?!\|)|&>|>(?!&))/,
-    "run `git pull` and `git push` as is: a pipe or a redirect hides their exit code, so a failed pull or push looks like success",
-  ],
-  [
-    /--suppress-(all|rule)\b|--prune-suppressions\b/,
-    "lint suppressions are the operator's (eslint-suppressions.json); fix the code or stop and ask",
-  ],
+  ...SHARED_REFUSED,
   [
     /\b(cat|less|more|type)\s+[^\n|;&]*fixtures\/recipes\/[\w.-]+\.json/,
     "fixtures run to 350 KB. Find the part you need with `grep -n` or `pnpm hon show <impl>`, then read that range",

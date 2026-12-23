@@ -349,7 +349,9 @@ export interface AttemptPlan {
   env: NodeJS.ProcessEnv;
   timeoutMin: number;
   /** Why a commit that passes still doesn't count, or "". */
-  check?: () => string | Promise<string>;
+  check?: () => string;
+  /** A second look at a build that would win: why it doesn't after all, and whether the reviewer's model was out. */
+  review?: () => Promise<Pick<Attempt, "rejected" | "outage">>;
 }
 
 /** Runs one attempt in a worktree that is ready for it, then judges it. */
@@ -360,7 +362,7 @@ export async function attempt(model: Model, p: AttemptPlan): Promise<Attempt> {
   const commits = Number(sh("git", ["rev-list", "--count", `${p.base}..HEAD`], p.dir));
   // Nothing to check without a commit.
   const verifyOk = commits > 0 && !session.outage && (await verify(p.dir, at("verify.log")));
-  return {
+  const built: Attempt = {
     ...session,
     ...readOutcome(session.text),
     k: p.k,
@@ -370,8 +372,9 @@ export async function attempt(model: Model, p: AttemptPlan): Promise<Attempt> {
     commits,
     verifyOk,
     changed: changedLines(sh("git", ["diff", "--shortstat", p.base, "HEAD"], p.dir)),
-    rejected: commits > 0 ? await (p.check?.() ?? "") : "",
+    rejected: commits > 0 ? (p.check?.() ?? "") : "",
   };
+  return p.review !== undefined && outcomeOf(built) === "won" ? { ...built, ...(await p.review()) } : built;
 }
 
 /** Attempts one build until it wins, runs out of attempts, or needs someone. `start` sets up and runs attempt k. */

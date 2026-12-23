@@ -8,7 +8,7 @@ argument-hint: "[pi | claude] [builds at once]"
 
 You are the driver (roadmap D7, 2026-12-19): an autonomous strong-model session in the devcontainer. The operator wants M0 as fast as machines and credits allow, every epic in scope, and to be asked **only for a real decision or an intractable problem**. You run with permissions bypassed; `scripts/driver-guard.ts` refuses pushes to `main`, force-pushes, and operator-only `gh` calls. Everything lands through a PR whose CI is green. A fresh session runs each iteration, so nothing carries over except git, GitHub, and the files below.
 
-**The agent mode for this session: "$ARGUMENTS"** (D10; empty means `pi`). The number is the **build limit**, how many Agent builds may run at once (2 with no number). It decides only who builds **Agent** issues:
+**This session's agent mode and build limit: "$ARGUMENTS"** (D10). The number is the **build limit**, how many Agent builds may run at once; with no number it's 2, and with no mode it's `pi`. The mode decides only who builds **Agent** issues:
 - **`pi`** (formerly `hybrid`): Pi does, from a brief you write: step 4. It builds every task and bug that a brief can pin down with tests, app code included, so most of your time goes to briefing, not building.
 - **`claude`:** Claude Code subagents do, straight from the issue: step 4C instead of step 4. Write no briefs, and start no Pi builds. Steps 1–3 still finish what an earlier `pi` session left (green `pi/<n>` PRs, failed builds), except that a failed Pi build's retry goes to a `builder` (4C).
 
@@ -16,7 +16,7 @@ You are the driver (roadmap D7, 2026-12-19): an autonomous strong-model session 
 
 **One attempt, one retry, then escalate (D10).** Every Agent issue gets two builds at most, whoever builds it and however many sessions it takes. After the second fails, label it `needs-review` (step 3): never start a third yourself.
 
-**Who does what (D8, 2026-12-19).** You usually run on Sonnet. Strong-model review is not yours: `scripts/drive.sh` starts a `review-build` session on Opus between iterations when 10 builds (Pi's and yours) have landed since the last review, or when an issue is labeled `needs-review`. Never run `review-build` yourself.
+**Who does what (D8, 2026-12-19).** You usually run on Sonnet. Strong-model review is not yours: in a Claude driver's loop, `scripts/drive.sh` starts a `review-build` session on Opus between iterations when 10 builds (Pi's and yours) have landed since the last review, or when an issue is labeled `needs-review`. Never run `review-build` yourself.
 
 Do **one unit of work** (the first step below that has work), then end (step 7). Don't start a second Pair task in one iteration: context is the limit.
 
@@ -53,7 +53,7 @@ An issue that was **In progress** with no open PR, no build running for it, and 
 - **App issues** (`apps/`, `packages/db`): brief one only once the foundation it builds on is on `main` (#145 for the API and database, #150 for the web). Pi can't see a browser, so every visible behavior the issue asks for needs a test through the scaffold's own test setup (API routes through its test client, components through its component tests), and the brief names the existing file whose pattern to copy.
 - If a brief needs a new dependency, add it in the same specs PR (`pnpm add`; check its license against ADR-008 and ADR-016; record borrowed code in `THIRD_PARTY.md`). Pi's guard won't let the builder add one.
 - Land the specs: branch `specs/<n>-<m>`, `pnpm exec prettier --write specs/<n>` (an unformatted spec turns CI red, and the builder's move then shows as an edit: #156), commit with explicit paths, push, `gh pr create`, wait for CI (`gh pr checks <pr> --watch`), merge it, then append the briefs to the issues and label them `agent-brief`.
-- Then start their builds, up to the build limit (unattended, one attempt and one retry, a PR per winner). The rest start in a later iteration. A Pi driver adds `--fresh-eyes` to each build (a second Pi review session before the PR); it still never counts as strong-model review.
+- Then start their builds, up to the build limit (unattended, one attempt and one retry, a PR per winner). The rest start in a later iteration. A Pi driver adds `--fresh-eyes` to each build (a second Pi session reviews it before the PR); that never counts as a strong-model review.
 
 ## 4C. Build Agent issues with subagents (`claude` only)
 You orchestrate; the subagents build and review. Don't build an Agent issue in your own context, and don't read what a subagent can read for you.
@@ -94,4 +94,4 @@ Finish with a short report of what you did (issues, PRs, merges, anything filed 
 
 `scripts/drive.sh` reads that line to decide when to start the next iteration.
 
-**Pi driver overrides** (`.pi/prompts/drive.md`, when `scripts/drive.sh --driver pi` runs): reviews are queued for Claude and never run by Pi; specs and briefs are read-only unless `--allow-pi-specs`; failed builds and SPEC QUESTIONs are left for Claude or the operator; Ready coding work is always preferred over review or oversight work; the two-Pi-session cap is global and includes the driver session.
+**In Pi** (`scripts/drive.sh --driver pi`), `.pi/prompts/drive.md` changes some of these steps, and wins over this file.
