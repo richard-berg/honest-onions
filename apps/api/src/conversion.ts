@@ -2,13 +2,13 @@
 // recording what the pipeline did and what a reviewer should know. The routes and the worker wiring are in
 // #161; every namespaced read and write runs inside `withNamespace`, so row-level security admits only the
 // household's own rows.
-import { convert, type Complete, type Conversion, type ConversionSource } from "@honestonions/conversion";
+import { convert, type Complete, type ConversionSource } from "@honestonions/conversion";
 import { enqueueJob, schema, tasks, withNamespace } from "@honestonions/db";
 import type { runDueJobs } from "@honestonions/db";
 import { compareCodeUnits } from "@honestonions/engines/core";
 import { versionId } from "@honestonions/recipe-schema";
 import type { Implementation, Version } from "@honestonions/recipe-schema";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
 import { LlmCapExceededError } from "./llm/llm.ts";
@@ -45,24 +45,29 @@ async function setConversion(
   );
 }
 
-/** The conversion's row when the job should run it, marked `running`; `undefined` when it's missing or finished. */
+/** A job's claim on a conversion: its `queued` row, the row's earlier job died while `running`, or nothing to do. */
+type StartConversion =
+  { kind: "claimed"; row: typeof schema.conversions.$inferSelect } | { kind: "interrupted" } | { kind: "skip" };
+
+/** Claims a `queued` conversion row as `running`; a `running` row means its earlier job died, and a finished one is skipped. */
 async function startConversion(
   db: NodePgDatabase,
   namespaceId: string,
   conversionId: string,
-): Promise<typeof schema.conversions.$inferSelect | undefined> {
+): Promise<StartConversion> {
   return withNamespace(db, namespaceId, async (tx) => {
     const [row] = await tx
       .select()
       .from(schema.conversions)
       .where(and(eq(schema.conversions.namespaceId, namespaceId), eq(schema.conversions.id, conversionId)))
       .limit(1);
-    if (row === undefined || row.status === "done" || row.status === "failed") return undefined;
+    if (row === undefined || row.status === "done" || row.status === "failed") return { kind: "skip" };
+    if (row.status === "running") return { kind: "interrupted" };
     await tx
       .update(schema.conversions)
       .set({ status: "running", updatedAt: sql`now()` })
       .where(and(eq(schema.conversions.namespaceId, namespaceId), eq(schema.conversions.id, conversionId)));
-    return row;
+    return { kind: "claimed", row };
   });
 }
 
@@ -137,31 +142,77 @@ function conversionSourceOf(
 /** Runs one conversion: read the L0 recipe and its source, convert it, then store the draft it made. */
 async function runConversion(db: NodePgDatabase, options: ConversionOptions, payload: unknown): Promise<void> {
   const { namespaceId, conversionId } = ConversionPayload.parse(payload);
-  const row = await startConversion(db, namespaceId, conversionId);
-  if (row === undefined) return;
-
-  const ref = await getRef(db, namespaceId, row.ref);
-  const head = ref === undefined ? undefined : await getVersion(db, namespaceId, ref.target);
-  if (ref === undefined || head === undefined) {
-    await failConversion(db, namespaceId, conversionId, "no such recipe");
+  const started = await startConversion(db, namespaceId, conversionId);
+  if (started.kind === "skip") return;
+  if (started.kind === "interrupted") {
+    await failConversion(db, namespaceId, conversionId, "conversion was interrupted");
     return;
   }
-  if (head.implementation.maturity !== "L0") {
-    await failConversion(db, namespaceId, conversionId, "not an L0 recipe");
-    return;
-  }
+  const row = started.row;
 
-  const sourceRow = await sourceRowOf(db, namespaceId, row.ref);
-  if (sourceRow === undefined) {
-    await failConversion(db, namespaceId, conversionId, "no source text");
-    return;
-  }
-  const source = conversionSourceOf(sourceRow, head.implementation, SourceBody.parse(sourceRow.body));
-  const knownProducts = await knownProductsOf(db, namespaceId);
-
-  let conversion: Conversion;
   try {
-    conversion = await convert(source, { complete: options.complete(namespaceId, row.model), knownProducts });
+    const ref = await getRef(db, namespaceId, row.ref);
+    const head = ref === undefined ? undefined : await getVersion(db, namespaceId, ref.target);
+    if (ref === undefined || head === undefined) {
+      await failConversion(db, namespaceId, conversionId, "no such recipe");
+      return;
+    }
+    if (head.implementation.maturity !== "L0") {
+      await failConversion(db, namespaceId, conversionId, "not an L0 recipe");
+      return;
+    }
+
+    const sourceRow = await sourceRowOf(db, namespaceId, row.ref);
+    if (sourceRow === undefined) {
+      await failConversion(db, namespaceId, conversionId, "no source text");
+      return;
+    }
+    const source = conversionSourceOf(sourceRow, head.implementation, SourceBody.parse(sourceRow.body));
+    const knownProducts = await knownProductsOf(db, namespaceId);
+
+    const conversion = await convert(source, { complete: options.complete(namespaceId, row.model), knownProducts });
+
+    const failures = conversion.failures.map(({ stage, problems }) => ({ stage, problems: [...problems] }));
+    const [implementation] = conversion.bundle?.implementations ?? [];
+    if (conversion.bundle === undefined || implementation === undefined) {
+      await setConversion(db, namespaceId, conversionId, {
+        status: "failed",
+        error: "the model's replies didn't pass the checks",
+        failures,
+      });
+      return;
+    }
+
+    const draft: Version = {
+      format: conversion.bundle.format,
+      parents: [ref.target],
+      lock: {},
+      implementation: draftOf(head.implementation, implementation),
+    };
+    const stored = await putVersion(db, namespaceId, versionId(draft), draft);
+    if (!stored.ok) throw new Error("stored Version id disagrees with its body");
+
+    const products = conversion.bundle.products ?? [];
+    if (products.length > 0) {
+      await withNamespace(db, namespaceId, (tx) =>
+        tx
+          .insert(schema.products)
+          .values(products.map((product) => ({ namespaceId, id: product.id, body: product })))
+          .onConflictDoNothing(),
+      );
+    }
+
+    const draftRef = `draft/${row.ref}`;
+    const held = await getRef(db, namespaceId, draftRef);
+    const moved = await moveRef(db, namespaceId, { name: draftRef, expected: held?.target ?? null, target: stored.id });
+    if (!moved.ok) throw new Error("draft ref did not move");
+
+    await setConversion(db, namespaceId, conversionId, {
+      status: "done",
+      draft: stored.id,
+      warnings: [...conversion.warnings],
+      failures,
+    });
   } catch (error) {
     if (error instanceof LlmCapExceededError) {
       await failConversion(db, namespaceId, conversionId, "the monthly LLM cap is spent");
@@ -170,57 +221,28 @@ async function runConversion(db: NodePgDatabase, options: ConversionOptions, pay
     await failConversion(db, namespaceId, conversionId, "conversion failed");
     throw error;
   }
-
-  const failures = conversion.failures.map(({ stage, problems }) => ({ stage, problems: [...problems] }));
-  const [implementation] = conversion.bundle?.implementations ?? [];
-  if (conversion.bundle === undefined || implementation === undefined) {
-    await setConversion(db, namespaceId, conversionId, {
-      status: "failed",
-      error: "the model's replies didn't pass the checks",
-      failures,
-    });
-    return;
-  }
-
-  const draft: Version = {
-    format: conversion.bundle.format,
-    parents: [ref.target],
-    lock: {},
-    implementation: draftOf(head.implementation, implementation),
-  };
-  const stored = await putVersion(db, namespaceId, versionId(draft), draft);
-  if (!stored.ok) throw new Error("stored Version id disagrees with its body");
-
-  const products = conversion.bundle.products ?? [];
-  if (products.length > 0) {
-    await withNamespace(db, namespaceId, (tx) =>
-      tx
-        .insert(schema.products)
-        .values(products.map((product) => ({ namespaceId, id: product.id, body: product })))
-        .onConflictDoNothing(),
-    );
-  }
-
-  const draftRef = `draft/${row.ref}`;
-  const held = await getRef(db, namespaceId, draftRef);
-  const moved = await moveRef(db, namespaceId, { name: draftRef, expected: held?.target ?? null, target: stored.id });
-  if (!moved.ok) throw new Error("draft ref did not move");
-
-  await setConversion(db, namespaceId, conversionId, {
-    status: "done",
-    draft: stored.id,
-    warnings: [...conversion.warnings],
-    failures,
-  });
 }
 
-/** Stores a queued row and enqueues "convert.l2" in one transaction (see routes/imports.ts). */
+/** Stores a queued row and enqueues "convert.l2" in one transaction, or returns the ref's conversion already in progress. */
 export function queueConversion(
   db: NodePgDatabase,
   namespaceId: string,
   request: { ref: string; model: string },
 ): Promise<{ id: string }> {
   return withNamespace(db, namespaceId, async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${namespaceId}), hashtext(${request.ref}))`);
+    const [existing] = await tx
+      .select({ id: schema.conversions.id })
+      .from(schema.conversions)
+      .where(
+        and(
+          eq(schema.conversions.namespaceId, namespaceId),
+          eq(schema.conversions.ref, request.ref),
+          inArray(schema.conversions.status, ["queued", "running"]),
+        ),
+      )
+      .limit(1);
+    if (existing !== undefined) return existing;
     const [row] = await tx
       .insert(schema.conversions)
       .values({ namespaceId, ref: request.ref, model: request.model, status: "queued" })
