@@ -127,6 +127,38 @@ describe("schedule: replanning a pipeline", () => {
     expect(out.issues).toEqual(["cook: ends 5 min after serving"]);
   });
 
+  it("ends a running second step one item's time after a first step that overruns", () => {
+    const made = tortillas();
+    const tl = plan(made);
+    const cook = { node: "cook", start: -720 };
+    // Planned to end at -120, the rolling is still going at -20: the last tortilla then needs its 2 min in the pan.
+    const late = replan(made.exp, made.lib, tl, { now: -20, done: [], running: [{ node: "roll", start: -780 }, cook] });
+    expect(times(late)).toEqual({
+      roll: { start: -780, end: -20, load: 50 },
+      cook: { start: -720, end: 100, load: 0 },
+    });
+    expect(late.issues).toEqual(["cook: ends 1 min after serving"]);
+
+    const rolled = replan(made.exp, made.lib, tl, {
+      now: -10,
+      done: [{ node: "roll", start: -780, end: -30 }],
+      running: [cook],
+    });
+    expect(times(rolled)["cook"]).toEqual({ start: -720, end: 90, load: 0 });
+  });
+
+  it("keeps a running second step's planned end when the first step finishes early", () => {
+    const made = tortillas();
+    const tl = plan(made);
+    const out = replan(made.exp, made.lib, tl, {
+      now: -300,
+      done: [{ node: "roll", start: -780, end: -310 }],
+      running: [{ node: "cook", start: -720 }],
+    });
+    expect(times(out)["cook"]).toEqual({ start: -720, end: 0, load: 0 });
+    expect(out.issues).toEqual([]);
+  });
+
   it("changes nothing before the first step starts", () => {
     const made = tortillas();
     const tl = plan(made);
