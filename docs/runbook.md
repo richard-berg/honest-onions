@@ -64,7 +64,7 @@ Without a local OpenTofu, run the same commands in its image, mounting `infra/` 
 DATABASE_URL="$(gcloud secrets versions access latest --secret=database-url --project honest-onions)" pnpm db:seed
 ```
 
-It prints an invite token once. The link is `<base_url>/invite#<token>`, where `base_url` is in `infra/m0/terraform.tfvars`; it lasts a week.
+It prints an invite token once. The link is `<base_url>/invite#<token>`, where `base_url` is in `infra/m0/terraform.tfvars`; it lasts a week. The household is called "Home" unless you set `HOUSEHOLD_NAME`. Once it has an owner, running it again only prints the household's id.
 
 ## The hostname
 

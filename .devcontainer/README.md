@@ -30,7 +30,18 @@ Because the credentials come from VS Code, **this container is VS Code-only**. W
 - When an attempt has finished (or hit `--timeout-min 45`), it's checked with `pnpm verify --all`, twice if the first run fails, since tests time out on a busy machine. It passes with one commit, a passing verify, and no question. If it failed, the retry starts afresh from the same commit, told why; if it stopped with a question, there's no retry until someone answers it. The summary (`~/.pi/agent/runs/<issue>-<time>/summary.txt`, with each attempt's final message beside it as `<k>.out`) links the PR, or says what to do next. Merge green PRs in batches with `pnpm agent:merge` on the host; it checks each against its brief first (`scripts/review-check.ts`) and says when a strong-model batch review is due.
 - Sessions are in `~/.pi/agent/sessions/runs/<issue>/`, for `review-build`.
 - **Several issues:** `pnpm pi:runs 140 141 142`. Each branches from `origin/main` as it was when that issue started, so two issues that touch the same files conflict at merge: `agent:merge` holds the second; rebuild it once the first is on `main`.
-- `--model <id>` picks the model (Flash is the default from your settings; Pro costs more per attempt). `--dry-run` prints the prompt without running Pi. `pnpm pi:runs --clean <issue>` removes the worktrees and branches (`--keep <k>` keeps one).
+- It exits 0 when every issue got a passing build, 1 when one didn't, and 2 for a wrong command line.
+
+| Option | Default | |
+|---|---|---|
+| `--attempts <n>` | 2 | The most attempts per issue. `1` means no retry. |
+| `--model <id>` | from Pi's settings | The model, as `<provider/model>`. |
+| `--timeout-min <n>` | 45 | Stops an attempt after this many minutes. |
+| `--no-push` | | Leaves the passing build on its local branch, with no PR. |
+| `--dry-run` | | Prints the prompt without running Pi. |
+| `--clean <issue>` | | Builds nothing: removes that issue's worktrees and branches. Needed before building it again. |
+| `--keep <k>` | | With `--clean`: keeps attempt `k`. |
+
 - A SPEC QUESTION in an attempt's `<k>.out` goes to `/fix-spec <issue>` in Claude Code on the host; once the fixed spec is on `main`, clean up and run the retry with `--attempts 1`.
 
 **Inside the container, after pulling others' work:** `git pull --rebase && pnpm install --frozen-lockfile`. `/issue` pulls before it starts, but only you run `pnpm install`.
@@ -51,6 +62,11 @@ docker volume rm honest-onions-agent-workspace
 
 Don't `/login` inside the container: a saved key (`~/.pi/agent/auth.json`) takes precedence over `OPENROUTER_API_KEY`, and usage would land on that key instead. Pi on the host keeps its own `/login` key for ad-hoc work.
 
+## Merging
+`pnpm agent:merge` merges every open `pi/<n>` PR, in order, whose CI is green, that has no conflict, and that matches its brief, and sets the issue Done. It prints a HOLD line, with the reasons, for each one it leaves. Then it says how many builds have landed since the last strong-model review.
+- `--dry-run` prints what it would merge, and merges nothing.
+- `--review-due` merges nothing and prints only the last review's commit (or `start`) when 10 builds have landed since, else nothing. `drive.sh` uses it.
+
 ## Driving M0 (roadmap D7)
 An autonomous Claude Code session, the **driver**, works through the M0 issues without you: it briefs Agent issues and runs Pi on them (`pnpm pi:runs`), builds the Pair issues itself, merges green PRs (`pnpm agent:merge` and its own), and files what needs you. Each iteration is a fresh `claude -p "/drive"` session (`.claude/skills/drive`), so context never fills up. The driver runs on Sonnet; the reviews run on Opus in sessions of their own (roadmap D8). To watch it and find what needs you: [driving.md](driving.md).
 
@@ -60,14 +76,23 @@ An autonomous Claude Code session, the **driver**, works through the M0 issues w
 ```
 pnpm drive                          # hybrid: Claude briefs, Pi builds (roadmap D8)
 pnpm drive --workflow claude        # Claude Code subagents build, with no briefs and no Pi (roadmap D10)
-DRIVE_MODEL=opus DRIVE_REVIEW_MODEL=sonnet pnpm drive    # other models; subagents use DRIVE_MODEL too
 touch ~/.claude/drive-logs/STOP     # stop after the current session
 ```
+
+| Option or variable | Default | |
+|---|---|---|
+| `--workflow hybrid\|claude` | `hybrid` | Who builds the Agent issues. Pair issues are the driver's own in both. |
+| `DRIVE_WORKFLOW` | `hybrid` | The same choice, as a variable. The option wins. |
+| `DRIVE_MODEL` | `sonnet` | The driver's model, and its subagents'. |
+| `DRIVE_REVIEW_MODEL` | `opus` | The model for the reviews between iterations. |
+| `DRIVE_MAX_USD` | none | A spending cap per session. It only applies when Claude Code is billed by API key, not to a plan. |
+
+- **One attempt, one retry (D10):** an Agent issue that fails both is labeled `needs-review` for the Opus review.
 - **Reviews:** between iterations, `drive.sh` runs `review-build` on Opus when 10 builds by Pi or the driver have landed since the last review (`node scripts/agent-merge.ts --review-due`), or when an issue is labeled `needs-review` (a build that failed twice). A review lands through its own PR. One that fails twice on the same scope is skipped until the scope changes: `drive.log` says so.
 - Logs: `~/.claude/drive-logs/drive.log` (one line per session) and one `.jsonl` transcript per session (`-review` in the name for reviews).
 - It runs with permissions bypassed: the container is the sandbox, and `scripts/driver-guard.ts` refuses pushes to `main`, force-pushes, operator-only `gh` calls, and other repositories. Your general `gh` token still reaches your other repos for reads.
 - **What it asks you:** issues labeled `needs-operator` (`gh issue list --label needs-operator`), each with a question, options, and a recommendation, plus the Operator-executor issues (`pwsh scripts/agent-queue.ps1 -Executor Operator`). It never waits on them; it works on something else.
-- When your usage limit is reached it sleeps an hour and tries again; when nothing is workable it sleeps 30 minutes.
+- When your usage limit is reached it sleeps until the limit resets (an hour, if the message gives no time) and tries again. When nothing is workable it waits up to 30 minutes, less if a running Pi build finishes.
 
 ## Bakeoffs (roadmap D10)
 `pnpm bakeoff <model A> <model B>` has two models build the same 8 issues and says which did better. A model is `claude:<model>` or `pi:<provider/model>` (names: `pi --list-models <search>`), in any pairing:
@@ -76,10 +101,21 @@ pnpm bakeoff claude:sonnet pi:openrouter/deepseek/deepseek-v4.1-flash-1214
 pnpm bakeoff claude:sonnet claude:opus
 pnpm bakeoff pi:openrouter/deepseek/deepseek-v4.1-flash-1214 pi:openrouter/z-ai/glm-5.3
 ```
-- **The issues** already landed, half of them built by Pi and half by the driver, and are replayed from the commit before. `--issues 168,395,…` picks your own, `--count` changes the number, and `--dry-run` lists them without building.
-- **Each side** gets the same brief and prompt, one attempt, and one retry, then fails that issue. When both pass, `--reviewer` (`claude:opus` by default) looks for bugs in both without being told whose is whose.
+
+| Option | Default | |
+|---|---|---|
+| `--count <n>` | 8 | How many issues to build. |
+| `--issues <a,b,…>` | | Your own choice of issues instead. Each needs a brief with provided tests. |
+| `--reviewer <model>` | `claude:opus` | Who compares two passing builds. Best a model that isn't competing. |
+| `--timeout-min <n>` | 45 | Stops an attempt, or a review, after this many minutes. |
+| `--keep` | | Keeps the builds' folders in `~/runs/` to look at; otherwise only logs and patches stay. |
+| `--dry-run` | | Lists the issues and builds nothing. |
+| `--resume <results dir>` | | Carries on a bakeoff that stopped. Give no models: it has them. |
+
+- **The issues** already landed, half of them built by Pi and half by the driver, and are replayed from the commit before. An issue that's still open starts from `origin/main`.
+- **Each side** gets the same brief and prompt, one attempt, and one retry, then fails that issue. When both pass, the reviewer looks for bugs in both without being told whose is whose.
 - **Results** are in `~/.claude/bakeoffs/<time>/report.md`: issues won, first-try passes, bugs, cost, and time. Claude's cost is the list price, which a plan doesn't bill; Pi's is what OpenRouter charged. Eight issues show a big difference, not a small one, and the report says how likely chance is.
-- **Nothing is pushed.** It takes hours and uses the same Claude plan and CPU as the driver, so stop the driver first. If a model hits a usage limit it stops there; `pnpm bakeoff --resume <results dir>` carries on.
+- **Nothing is pushed.** It takes hours and uses the same Claude plan and CPU as the driver, so stop the driver first. If a model doesn't answer at the start, or hits a usage limit, it stops with exit code 1 and prints the `--resume` command. A wrong command line exits 2.
 
 ## Model setup (first run, inside the container)
 
@@ -109,8 +145,8 @@ Pi talks to OpenRouter. Pin dated or versioned IDs; the `~…-latest` aliases ca
 
 ## Usage
 
-`pnpm pi:usage` reports cost, tokens, and cache-hit rate per issue, model, and day, from Pi's session logs (`--since YYYY-MM-DD`, `--all` for every project). Container sessions live on the `honest-onions-pi-home` volume, so run it inside the container. It counts unattended builds by the issue they built. If the cache-hit rate drops sharply, something changed the prompt prefix (for example, an edit to `AGENTS.md`), or OpenRouter is routing away from DeepSeek.
+`pnpm pi:usage` reports cost, tokens, and cache-hit rate per issue, model, and day, from Pi's session logs (`--since YYYY-MM-DD` for calls from that UTC date on, `--all` for every project on the machine). Container sessions live on the `honest-onions-pi-home` volume, so run it inside the container. It counts unattended builds by the issue they built. If the cache-hit rate drops sharply, something changed the prompt prefix (for example, an edit to `AGENTS.md`), or OpenRouter is routing away from DeepSeek.
 
-The strong-model half of each issue's cost (hardening, review, spec fixes) is `pnpm claude:usage`, run on the host: Claude Code's own cost per session, with the issues each session wrote to.
+The strong-model half of each issue's cost (hardening, review, spec fixes) is `pnpm claude:usage` (`--since YYYY-MM-DD` for sessions from that UTC date on): Claude Code's own cost per session, with the issues each session wrote to. On the host it reads your sessions, in the container the driver's. The dollars are list prices; on a plan they show relative use, not a bill.
 
 **For a strong-model review of a build,** copy the session log out on the host: `docker cp <container>:/home/vscode/.pi/agent/sessions <scratch dir>` (`docker ps` names the container).

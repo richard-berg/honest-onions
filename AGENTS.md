@@ -24,6 +24,8 @@ These instructions are the same for every session. Follow them exactly. When som
 
 ## Commands (run from the repo root)
 
+The ones a build needs. `README.md`, "Developing", lists every command; a new `package.json` script gets a row there.
+
 | Command | Use |
 |---|---|
 | `pnpm verify` | **The** check. It formats your changed files, then runs typecheck, lint, tests, `hon check`, and the format check, printing only failures. It lists changed golden files first. Run it after every step. |
