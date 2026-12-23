@@ -161,7 +161,7 @@ Contact details appear in the papers themselves. Don't copy personal emails into
   - **Borrow:**
     - the action vocabulary as a seed for our technique lexicon;
     - their validation design for our LLM importer.
-  - **Caveat:** Recipe1M comes with research-only terms ⚠️.
+  - **Caveat:** Recipe1M is for non-commercial research (the Recipe1M+ paper's repository lists [CC BY-NC-SA](https://dspace.mit.edu/handle/1721.1/130340); access needs an account that accepts its terms) ✅ (2026-12-23). The paper calls the dataset "freely available" but names no dataset license ([publisher page](https://ebooks.iospress.nl/volumearticle/79502)); CC BY-NC covers the article.
   - **Relevant to accessibility:** one-step-at-a-time focus mode is an assistive feature.
 
 ### Adjacent work (found via citation graphs; metadata verified)
@@ -180,14 +180,14 @@ Contact details appear in the papers themselves. Don't copy personal emails into
 - **Pan et al. (ACM MM 2020), "Multi-modal Cooking Workflow Construction for Food Recipes"** (NUS).
 - **Ohsugi & Matsushita (CEA@IJCAI 2018), "Presentation of failure-prone processes in a cooking recipe"**. Relevant to focus-mode warnings at risky steps.
 - **Kagawa et al. (ICADL 2023, with Yamakata).** Studies how document structure affects users' decisions about recipes. Relevant to how we render recipes.
-- ⚠️ To verify ([#94](https://github.com/richard-berg/honest-onions/issues/94)):
-  - Jermsurawong & Habash (EMNLP 2015) SIMMR, ingredient–instruction dependency trees;
-  - Kiddon et al. (EMNLP 2015) "Mise en Place";
-  - Tasse & Smith (2008) MILK/SOUR CREAM;
-  - Bagler (2022) "A Generative Grammar of Cooking", plus Diwan, Batra, Bagler (2020);
-  - Hamada et al. (ACM MM 2005) "Cooking Navi", the earliest multi-dish cooking navigation;
-  - Schumacher/Bergmann (Trier), extracting workflows from recipes and adapting them with case-based reasoning (CookingCAKE);
-  - Papadopoulos et al. (CVPR 2022), recipes as program representations.
+- **Earlier work**, citations checked 2026-12-23 ✅ (abstracts and citing papers, not full reads):
+  - [Jermsurawong & Habash (EMNLP 2015)](https://aclanthology.org/D15-1090/), SIMMR: ingredient–instruction dependency trees;
+  - [Kiddon et al. (EMNLP 2015)](https://aclanthology.org/D15-1114/), "Mise en Place": unsupervised extraction of action graphs;
+  - [Tasse & Smith (2008)](https://www.cs.cmu.edu/~ark/CURD), the MILK language and its annotated corpus (CURD);
+  - [Bagler (2022)](https://arxiv.org/abs/2211.09059), "A Generative Grammar of Cooking", and [Diwan, Batra, Bagler (2020)](https://arxiv.org/abs/2004.12184), recipe entities and step order;
+  - Hamada et al. (ACM MM 2005) "Cooking Navi", an early multimedia cooking assistant; later work cites it for modeling a recipe as a workflow graph;
+  - Müller & Bergmann (Trier), [CookingCAKE](https://ceur-ws.org/Vol-1520/paper23.pdf): adapting recipes held as workflows with case-based reasoning;
+  - [Papadopoulos et al. (CVPR 2022)](https://arxiv.org/abs/2203.16071), recipes as program representations.
 - **Venues:** CEA (the Cooking and Eating Activities workshop series), MMFood (ACM MM), LREC/COLING, and Intelligent Environments.
 
 ## Reusable code and data
@@ -197,10 +197,10 @@ Contact details appear in the papers themselves. Don't copy personal emails into
 | `yamakata/recipe_dataset` | 300 English recipes with flow graphs | **Unstated** (paper CC BY-NC; source text from Allrecipes) | Internal edge-level eval for R3. Don't commit it. Ask the authors. |
 | `hhursev/recipe-scrapers` ✅ | Python scraper for schema.org/HTML; about 250 contributors; does not get around bot protection | MIT | Site quirks for URL import (ADR-006). It's Python, see below. |
 | `strangetom/ingredient-parser` ✅ | Python CRF model for ingredient lines; trained on about 88k sentences; 95% sentence-level accuracy. Outputs name, amount, size, preparation, purpose, a **`PREPARED_INGREDIENT` flag** (whether the amount is measured before or after a transform), and **`foundation_foods`** (links to USDA FDC) | MIT | L1 ingredient parsing. A cheap, deterministic first pass before the LLM, and an eval baseline. |
-| FAO/INFOODS Density Database ⚠️ (via Corel) | Food densities | Check (FAO terms) | Seed Product volume↔mass facts, alongside USDA FDC. |
+| [FAO/INFOODS Density Database 2.0](https://www.fao.org/4/ap815e/ap815e.pdf) (2012) ✅ (2026-12-23) | Food densities | **All rights reserved:** non-commercial use on request; commercial use may incur fees. Effectively NC | **Don't commit or ship it.** Take volume↔mass facts from USDA FDC. Local evaluation only ([ADR-016](technical-design.md)). |
 | USDA FoodData Central | Nutrients and portion weights | Public domain | Already planned (ADR-011). |
-| UQAC action graphs ⚠️ | More than 2M action graphs plus an action vocabulary | Data said to be "freely available"; Recipe1M terms apply | Seed the technique lexicon. |
-| ARA corpus ⚠️ | Action alignments across recipes | Check | Eval for fork and duplicate alignment, later. |
+| UQAC action graphs ✅ (2026-12-23) | More than 2M action graphs plus an action vocabulary | No dataset license stated and no download found; built from Recipe1M (non-commercial) | Ideas only until the authors grant a license. |
+| [ARA corpus](https://github.com/interactive-cookbook/ara) ✅ (2026-12-23) | Action alignments across recipes | The repository states Apache-2.0 and CC BY 4.0. Its recipes come from Microsoft's [aligned recipe corpus](https://github.com/microsoft/multimodal-aligned-recipe-corpus) (repository: MIT), scraped from recipe sites | Local eval for fork and duplicate alignment, later; don't commit the recipe text. |
 
 **Note: the import pipeline (ADR-006) would be partly in Python.** recipe-scrapers and ingredient-parser are both Python. The options are:
 - a Python sidecar worker for imports;
@@ -218,10 +218,10 @@ Recorded as Open in [technical-design.md](technical-design.md).
 | **Kumbhakern, Gupta, Dey, Das** | Ashoka University (Mphasis lab) | An action-graph DSL; a planned technique lexicon; a planned LLM pipeline almost identical to ours | **Best first contact.** Co-develop an **open (CC BY or MIT) technique lexicon**. Map Process/Transfer onto our ops. Share fixtures. |
 | **Cole Peterson** | Ramapo College, NJ (near NYC) | A recipe-DAG thesis just finished; producer-consumer model; metrics | Possible contributor. Port his metrics (critical path, branch count, complexity) into `lint` and `render`. |
 | **Tijs van der Storm** | CWI / Groningen | Language workbench (Rascal); supervised Corel | Advice on DSL tooling and structured editing for the WYSIWYG editor. |
-| **Alexander Koller, Lucia Donatelli** | Saarland / ⚠️ current affiliation | Recipe graph alignment (ARA) | Aligning forks and implementations; deduplicating the commons. |
+| **Alexander Koller, Lucia Donatelli** | [Koller](https://www.coli.uni-saarland.de/~koller/): Saarland; [Donatelli](https://www.uni-saarland.de/en/department/lst/news/new-appointment-for-dr-lucia-donatelli-at-vrije-universiteit-amsterdam-26326.html): VU Amsterdam (✅ 2026-12-23) | Recipe graph alignment (ARA) | Aligning forks and implementations; deduplicating the commons. |
 | **Dafna Shahaf** | Hebrew University | Recipe landscape graphs with user studies | UX research for commons Product pages. |
 | **Bruno Bouchard (UQAC)** | Québec | Assisted cooking for cognitive impairment; 2M-graph dataset | Accessibility partner for focus mode; action vocabulary. |
-| **Ganesh Bagler** ⚠️ | IIIT-Delhi | Computational gastronomy, RecipeDB, Culinary Grammar | Catalog-scale data; non-Western cuisines. |
+| **Ganesh Bagler** | [IIIT-Delhi](https://cosylab.iiitd.edu.in/) (✅ 2026-12-23) | Computational gastronomy, RecipeDB, Culinary Grammar | Catalog-scale data; non-Western cuisines. |
 
 **Open-source maintainers, for catalog, import, and moderation:**
 - recipe-scrapers (`hhursev`, `jknndy`; jknndy also contributes to ingredient-parser);
