@@ -4,6 +4,8 @@ import {
   builderOf,
   ciState,
   countBuilds,
+  driveIssue,
+  driveVerdict,
   holds,
   mergeArgs,
   REVIEW_EVERY,
@@ -51,6 +53,24 @@ test("merges a green, mergeable PR with no holding flags; holds anything else, s
   expect(verdict("pending", "MERGEABLE", [])).toEqual({ merge: false, why: "CI is pending" });
   expect(verdict("green", "CONFLICTING", []).merge).toBe(false);
   expect(verdict("green", "MERGEABLE", [flag])).toEqual({ merge: false, why: "1 flag(s) from review-check" });
+});
+
+test("a driver's PR lands when green, unless it's a draft, conflicts, or waits for someone", () => {
+  expect(["drive/41", "drive/430-gate", "pi/41", "drive/x", "specs/41"].map(driveIssue)).toEqual([
+    41,
+    430,
+    undefined,
+    undefined,
+    undefined,
+  ]);
+  expect(driveVerdict("green", "MERGEABLE", false, ["type:task"])).toEqual({ merge: true, why: "green" });
+  expect(driveVerdict("green", "MERGEABLE", false, ["needs-operator"])).toEqual({
+    merge: false,
+    why: "labeled needs-operator",
+  });
+  expect(driveVerdict("green", "MERGEABLE", true, []).merge).toBe(false);
+  expect(driveVerdict("green", "CONFLICTING", false, []).merge).toBe(false);
+  for (const ci of ["pending", "red", "none"]) expect(driveVerdict(ci, "MERGEABLE", false, []).merge, ci).toBe(false);
 });
 
 test("a review is due at the cadence, from the last review or the start", () => {

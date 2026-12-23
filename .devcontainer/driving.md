@@ -13,7 +13,7 @@ tail -f ~/.honest-onions/drive/drive.log    # one line per session
 | `exit 0, DRIVE: CONTINUE` | Normal; the next iteration starts at once. |
 | `exit 0, DRIVE: IDLE` | Everything left waits on you, on CI, or on a Pi build. It waits up to 30 minutes, less if a running build finishes first. |
 | `no DRIVE line` | The session crashed or ended early. Read its transcript (below). |
-| `usage limit or throttling; sleeping … min` | The Claude usage window is used up; it wakes when the window resets. Nothing to do. |
+| `usage limit or throttling; waiting … min, …` | The Claude usage window is used up; it goes on when the window resets. Until then it merges green PRs and starts briefed builds: the `MERGE …` and `building #…` lines after it, with the details (what it held, and why) in `wait.log` beside this log. Nothing to do. |
 | `Pi or OpenRouter is unavailable: exiting …` | A Pi driver hit an outage or credit limit; fix the provider and restart. |
 | `only reviews are left, and they wait for Claude:` | A Pi driver found nothing else twice in a row, with no build or check still running, and exited. The lines after it list the reviews. Restart with `--driver claude` when your Claude window resets. |
 | `review exit …: landed` | An Opus review finished and its PR merged. |
@@ -68,7 +68,7 @@ In the container, `pnpm claude:usage` reads the driver's sessions; on the host, 
 
 ## Steering
 
-- **Stop:** `touch ~/.honest-onions/drive/STOP`. It finishes the current session first. Ctrl+C stops it at once, but can leave a branch half done.
+- **Stop:** `touch ~/.honest-onions/drive/STOP`. It finishes the current session first, or, during a usage limit, stops within 5 minutes. Ctrl+C stops it at once, but can leave a branch half done.
 - **Change modes:** stop it, then `pnpm drive --driver claude|pi --agent pi|claude`. The default is `--driver claude --agent pi`; `--driver pi --agent claude` is refused. When Claude is back, restart with `--driver claude`: it runs the due review first, a Pi driver's notes included.
 - **Change models:** stop it, then `DRIVE_MODEL=… DRIVE_REVIEW_MODEL=… PI_MODEL=… pnpm drive` (all its settings: `README.md`, "Driving M0").
 - **Keep the VS Code window attached:** git and `gh` borrow its credentials. Detached, the log says `couldn't update main` every 10 minutes until you reattach.

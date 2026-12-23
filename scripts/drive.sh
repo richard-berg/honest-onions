@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The M0 driver (roadmap D7, D8, D10, D11): one fresh driver session per iteration, repeated until stopped.
+# The M0 driver (roadmap D7, D8, D10, D11, D12): one fresh driver session per iteration, repeated until stopped.
 # Run it in the devcontainer, in a VS Code terminal (git and gh borrow VS Code's forwarded credentials):
 #   pnpm drive [--driver claude|pi] [--agent pi|claude] [--parallel 2] [--allow-pi-specs]
 # Stop it with: touch ~/.honest-onions/drive/STOP  (it finishes the session). Only one runs at a time: a second exits 1.
@@ -13,6 +13,8 @@
 # the last one), a build is labeled needs-review, or a Pi driver left a note, a Claude driver runs one `/review-build`
 # session on the review model instead. A Pi driver only records what's due in review-queue.json (scripts/drive-queue.ts),
 # and exits when nothing else is left. It also exits when OpenRouter is down or out of credit.
+# While a Claude usage limit lasts, a Claude driver goes on with what needs no model of its own: it merges green PRs
+# (scripts/agent-merge.ts) and, with --agent pi, starts briefed builds (scripts/drive-wait.ts).
 # Env: DRIVE_DRIVER, DRIVE_AGENT, DRIVE_PARALLEL, and DRIVE_ALLOW_PI_SPECS=1 (the same choices; the options win),
 # DRIVE_MODEL (default sonnet), DRIVE_REVIEW_MODEL (default opus), DRIVE_MAX_USD (per-session API cap; only applies to
 # API-key billing), PI_MODEL (default deepseek-flash-latest), and PI_DRIVER_MODEL, PI_BUILD_MODEL, and PI_REVIEW_MODEL
@@ -130,7 +132,54 @@ pi_outage() {
     grep -qiE '402 Payment Required|insufficient.?credit|out of credit|credit balance|rate.?limit|too many requests|overloaded|"(errorMessage|error)":"[^"]*(402|429|5[0-9][0-9])|ENOTFOUND|ECONNREFUSED|ECONNRESET|socket hang up' <<<"$tail_text"
 }
 
-# Out of credits or throttled (Claude): sleep until the reset time the message gives ("resets 2:40am (UTC)"), plus
+# Gets this checkout onto an up-to-date main. A session can end mid-edit (the usage limit ends it at any moment): keep
+# what it left, out of the way; its committed work is on its drive/<n> branch, where the next session finds it.
+update_main() {
+  if [ -n "$(git status --porcelain)" ]; then
+    git stash push -q --include-untracked -m "drive.sh: left uncommitted on $(git branch --show-current) before $(date -u +%FT%TZ)" &&
+      say "the last session left uncommitted changes: stashed (git stash list)"
+  fi
+  git switch -q main && git pull -q --rebase && pnpm install --frozen-lockfile --silent
+}
+
+# One round of what needs no Claude session: merge the green PRs, then start one briefed build if there's room.
+# The details go to wait.log. Returns 0 when it started a build, so the next one can follow soon.
+work_without_claude() {
+  local issue merged
+  echo "$(date -u +%FT%TZ)" >>"$LOGS/wait.log"
+  if ! node scripts/drive-wait.ts main 2>>"$LOGS/wait.log"; then
+    # Merging and building on a broken main would only burn attempts, and nobody is there to fix it.
+    echo "main's CI is red, or can't be read: merging and starting nothing" >>"$LOGS/wait.log"
+    return 1
+  fi
+  merged=$(node scripts/agent-merge.ts --drive-prs 2>&1 | tee -a "$LOGS/wait.log" | grep '^MERGE ')
+  [ -z "$merged" ] || while IFS= read -r line; do say "  $line"; done <<<"$merged"
+  [ "$agent" = pi ] || return 1
+  issue=$(node scripts/drive-wait.ts next "$parallel" 2>>"$LOGS/wait.log")
+  [ -n "$issue" ] || return 1
+  say "  building #$issue"
+  mkdir -p "$HOME/.pi/agent/runs"
+  setsid nohup pnpm pi:runs "$issue" >"$HOME/.pi/agent/runs/launch-$issue.log" 2>&1 </dev/null &
+}
+
+# Waits $1 seconds, or until STOP, doing that work every 5 minutes (a minute after starting a build).
+wait_working() {
+  local end now pause updated=""
+  end=$(($(date -u +%s) + $1))
+  while [ ! -e "$STOP" ]; do
+    pause=300
+    if [ -z "$updated" ]; then
+      if update_main; then updated=1; else say "couldn't update main; retrying in 5 min"; fi
+    fi
+    if [ -n "$updated" ] && work_without_claude; then pause=60; fi
+    now=$(date -u +%s)
+    [ "$now" -lt "$end" ] || return 0
+    sleep $((end - now < pause ? end - now : pause))
+    [ "$(date -u +%s)" -lt "$end" ] || return 0
+  done
+}
+
+# Out of credits or throttled (Claude): wait until the reset time the message gives ("resets 2:40am (UTC)"), plus
 # a minute, or an hour when it gives none. Returns 1 when that wasn't the problem.
 limited() {
   grep -qiE 'usage.?limit|rate.?limit|hit your [^ ]+ limit|overloaded|credit balance' <<<"$tail_text" || return 1
@@ -142,8 +191,8 @@ limited() {
     if [ "$at" -le "$now" ] && [ $((now - at)) -lt 3600 ]; then at=$now; elif [ "$at" -le "$now" ]; then at=$((at + 86400)); fi
     wait=$((at - now + 60))
   fi
-  say "usage limit or throttling; sleeping $((wait / 60)) min"
-  sleep "$wait"
+  say "usage limit or throttling; waiting $((wait / 60)) min, landing what's ready meanwhile"
+  wait_working "$wait"
 }
 
 # What a review must cover now: a due batch ("the builds since <sha>") and the issues labeled needs-review.
@@ -194,13 +243,7 @@ fi
 idles=0 # Pi sessions in a row that found nothing to do while only a review waited
 failed_scope="" failures=0
 while [ ! -e "$STOP" ]; do
-  # A session can end mid-edit (the usage limit ends it at any moment). Keep what it left, out of the way, so main
-  # can update; its committed work is on its drive/<n> branch, where the next session finds it.
-  if [ -n "$(git status --porcelain)" ]; then
-    git stash push -q --include-untracked -m "drive.sh: left uncommitted on $(git branch --show-current) before $(date -u +%FT%TZ)" &&
-      say "the last session left uncommitted changes: stashed (git stash list)"
-  fi
-  if ! { git switch -q main && git pull -q --rebase && pnpm install --frozen-lockfile --silent; }; then
+  if ! update_main; then
     say "couldn't update main; retrying in 10 min"
     sleep 600
     continue

@@ -1,8 +1,10 @@
 // The operator's batch merge for agent builds (technical-design ADR-017). Run it on the host:
-//   pnpm agent:merge [--dry-run]
+//   pnpm agent:merge [--dry-run] [--drive-prs]
 // Each open PR from a builder's branch (pi/<issue>) is checked against its brief (scripts/review-check.ts, before
 // merge) and merged as one squashed commit, in PR order, when its CI is green, it doesn't conflict, and nothing in the check holds it.
 // A "Spec adaptations:" note doesn't hold a PR; it's listed for the sampled review. Merged issues are set to Done.
+// --drive-prs also merges the driver's own PRs (drive/<issue>), which have no brief to check: green, no conflict, not a
+// draft, and not waiting for someone (WAITING_LABELS). scripts/drive.sh passes it while Claude's usage limit lasts.
 // Last, it says how many builds (Pi's and the driver's) have landed since the last strong-model review (review-build's
 // cadence). `--review-due` prints only that: the last review's sha (or "start") when a review is due, else nothing.
 // scripts/drive.sh uses it to start an Opus review session between driver iterations (roadmap D8).
@@ -57,6 +59,15 @@ export function branchIssue(head: string): number | undefined {
   return m ? Number(m[1]) : undefined;
 }
 
+/** The issue a driver's branch is for: drive/41 and drive/430-gate → 41 and 430; undefined for any other branch. */
+export function driveIssue(head: string): number | undefined {
+  const m = /^drive\/([1-9]\d*)(?:-[\w.-]+)?$/.exec(head);
+  return m ? Number(m[1]) : undefined;
+}
+
+/** Labels, on an issue or its PR, that leave it to the operator or a strong-model review. */
+export const WAITING_LABELS: readonly string[] = ["needs-operator", "needs-review", "external"];
+
 /** A PR's CI, from its status-check rollup: green only when every check finished and passed. */
 export function ciState(rollup: readonly Check[]): "green" | "red" | "pending" | "none" {
   if (rollup.length === 0) return "none";
@@ -83,12 +94,30 @@ export function verdict(ci: string, mergeable: string, holding: readonly Finding
   return { merge: true, why: "green, and matches its brief" };
 }
 
+/** The same for a driver's PR, by its and its issue's labels: it has no brief, so its CI is the check. */
+export function driveVerdict(
+  ci: string,
+  mergeable: string,
+  isDraft: boolean,
+  labels: readonly string[],
+): { merge: boolean; why: string } {
+  if (isDraft) return { merge: false, why: "it's a draft" };
+  const waits = labels.filter((l) => WAITING_LABELS.includes(l));
+  if (waits.length > 0) return { merge: false, why: `labeled ${waits.join(", ")}` };
+  if (ci !== "green") return { merge: false, why: `CI is ${ci}` };
+  if (mergeable === "CONFLICTING") return { merge: false, why: "conflicts with main" };
+  return { merge: true, why: "green" };
+}
+
 interface Pr {
   number: number;
   title: string;
   headRefName: string;
   headRefOid: string;
   mergeable: string;
+  isDraft: boolean;
+  isCrossRepository: boolean;
+  labels: { name: string }[];
   statusCheckRollup: Check[];
 }
 
@@ -102,6 +131,23 @@ function sinceReview(): { builds: number; last: string } {
   return { builds: countBuilds(run("git", ["log", "-z", "--format=%ae%n%B", range])), last };
 }
 
+/** Merges the PR if its verdict says so, and returns the line that reports it, and whether it landed. */
+function land(pr: Pr, v: { merge: boolean; why: string }, dryRun: boolean): { landed: boolean; line: string } {
+  const name = `PR #${String(pr.number)} (${pr.headRefName})`;
+  if (!v.merge || dryRun)
+    return { landed: false, line: `${v.merge ? "WOULD MERGE" : "HOLD"}  ${name} ${pr.title}: ${v.why}` };
+  try {
+    run("gh", mergeArgs(pr));
+    return { landed: true, line: `MERGE  ${name} ${pr.title}: ${v.why}` };
+  } catch (error) {
+    const why = String(error).split("\n")[0] ?? "";
+    return {
+      landed: false,
+      line: `HOLD  ${name}: the merge failed, likely a conflict with an earlier merge: ${why}`,
+    };
+  }
+}
+
 function main(): number {
   const dryRun = process.argv.includes("--dry-run");
   run("git", ["fetch", "-q", "origin"]);
@@ -111,7 +157,7 @@ function main(): number {
     if (due) process.stdout.write(`${due}\n`);
     return 0;
   }
-  const prs = (
+  const listed = (
     JSON.parse(
       run("gh", [
         "pr",
@@ -121,12 +167,14 @@ function main(): number {
         "--limit",
         "100",
         "--json",
-        "number,title,headRefName,headRefOid,mergeable,statusCheckRollup",
+        "number,title,headRefName,headRefOid,mergeable,isDraft,isCrossRepository,labels,statusCheckRollup",
       ]),
     ) as Pr[]
   )
-    .filter((p) => branchIssue(p.headRefName) !== undefined)
+    // A fork can name its branch pi/<n> too.
+    .filter((p) => !p.isCrossRepository)
     .sort((a, b) => a.number - b.number);
+  const prs = listed.filter((p) => branchIssue(p.headRefName) !== undefined);
   if (prs.length === 0) process.stdout.write("No open agent PRs (pi/<n>).\n");
 
   for (const pr of prs) {
@@ -136,22 +184,30 @@ function main(): number {
       findings === undefined ? [{ ok: false, what: `#${String(issue)} has no Agent brief` }] : findings.filter(holds);
     const notes = (findings ?? []).filter((f) => !f.ok && !holds(f) && !/^(CI |no CI run)/.test(f.what));
     const v = verdict(ciState(pr.statusCheckRollup), pr.mergeable, holding);
-    let line = `${v.merge ? (dryRun ? "WOULD MERGE" : "MERGE") : "HOLD"}  PR #${String(pr.number)} (${pr.headRefName}) ${pr.title}: ${v.why}`;
-    if (v.merge && !dryRun) {
+    const { landed, line: report } = land(pr, v, dryRun);
+    let line = report;
+    if (landed) {
       try {
-        run("gh", mergeArgs(pr));
-        try {
-          run("pwsh", ["scripts/agent-queue.ps1", "-Issue", String(issue), "-SetStatus", "Done"]);
-        } catch {
-          line += " (merged; set its Status to Done by hand)";
-        }
-      } catch (error) {
-        line = `HOLD  PR #${String(pr.number)} (${pr.headRefName}): the merge failed, likely a conflict with an earlier merge: ${String(error).split("\n")[0] ?? ""}`;
+        run("pwsh", ["scripts/agent-queue.ps1", "-Issue", String(issue), "-SetStatus", "Done"]);
+      } catch {
+        line += " (merged; set its Status to Done by hand)";
       }
     }
     process.stdout.write(`${line}\n`);
     for (const f of [...holding, ...notes])
       process.stdout.write(`      ${holds(f) ? "FLAG" : "NOTE"}  ${f.what.split("\n")[0] ?? ""}\n`);
+  }
+
+  for (const pr of process.argv.includes("--drive-prs") ? listed : []) {
+    const issue = driveIssue(pr.headRefName);
+    if (issue === undefined) continue;
+    const labels = run("gh", ["issue", "view", String(issue), "--json", "labels", "--jq", ".labels[].name"]).split(
+      "\n",
+    );
+    const all = [...labels, ...pr.labels.map((l) => l.name)];
+    const v = driveVerdict(ciState(pr.statusCheckRollup), pr.mergeable, pr.isDraft, all);
+    // Its "Closes #…" lines close its issues, and the Project sets those Done.
+    process.stdout.write(`${land(pr, v, dryRun).line}\n`);
   }
 
   // The review cadence. In the container, scripts/drive.sh starts the review itself.
