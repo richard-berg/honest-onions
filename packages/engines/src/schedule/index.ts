@@ -448,7 +448,11 @@ function pointsOf(interject: Interjection, typical: number, actual: number): num
 
 /** When an edge's food is first and last needed, in seconds after the consumer starts: both 0 unless it interjects. */
 function lagOf(edge: Edge, consumer: Op, actual: number): { readonly first: number; readonly last: number } {
-  if (edge.pipelined !== undefined) return { first: edge.pipelined, last: edge.pipelined };
+  if (edge.pipelined !== undefined) {
+    // A step held up by a late producer runs longer, and needs its last item that much later.
+    const at = edge.pipelined + Math.max(0, actual - consumer.dur);
+    return { first: at, last: at };
+  }
   const points = (edge.enters ?? []).flatMap((e) => pointsOf(e.interject, consumer.dur, actual));
   return points.length ? { first: Math.min(...points), last: Math.max(...points) } : { first: 0, last: 0 };
 }
@@ -2910,6 +2914,16 @@ export function replan(
     // A running step keeps its start and lasts its planned length, unless `now` is already past that.
     if (t !== undefined && !placed.has(r.node))
       fix(r.node, r.start, Math.max(progress.now, r.start + (t.end - t.start)));
+  }
+  // In a pipeline the second step's last item waits for the first step's, so a late first step holds the second.
+  for (const r of progress.running) {
+    const t = planned.get(r.node);
+    const at = placed.get(r.node);
+    for (const edge of ops.get(r.node)?.preds ?? []) {
+      const from = placed.get(edge.op);
+      if (edge.pipelined === undefined || t === undefined || at === undefined || from === undefined) continue;
+      fix(r.node, at.start, Math.max(at.end, from.end + (t.end - t.start) - edge.pipelined));
+    }
   }
   const gapTask = (t: Task): GapTask => {
     const op = ops.get(t.node);
