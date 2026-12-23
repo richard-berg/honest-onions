@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type SubmitEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type SubmitEvent } from "react";
 import type { Schemas } from "../api/client.ts";
 import { useApi } from "../api/context.ts";
 import { useLoad } from "../api/useLoad.ts";
@@ -146,11 +146,20 @@ export function GroceryPage() {
   const first = useLoad(useCallback((signal: AbortSignal) => api.GET("/api/v1/grocery", { signal }), [api]));
   // A refetch's answer, once one has landed; the first load shows until then.
   const [refreshed, setRefreshed] = useState<readonly Item[]>();
+  // Numbers the requests as they are sent, and remembers the last answer shown, so a slow older answer is dropped.
+  const sent = useRef(0);
+  const shown = useRef(0);
 
   const refresh = useCallback(async () => {
+    sent.current += 1;
+    const request = sent.current;
     try {
       const { data, response } = await api.GET("/api/v1/grocery");
-      if (response.ok && data !== undefined) setRefreshed(data.items);
+      if (request < shown.current) return;
+      if (response.ok && data !== undefined) {
+        shown.current = request;
+        setRefreshed(data.items);
+      }
     } catch {
       // A refetch that fails leaves the list on screen as it is.
     }
