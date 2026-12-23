@@ -172,6 +172,14 @@ Pi talks to OpenRouter. The scripts default to the `deepseek-flash-latest` alias
 - **Caching through OpenRouter.** Cheap input depends on DeepSeek's prompt cache, which you only get when OpenRouter routes to DeepSeek's own endpoint. If Pi's cache-miss notices fire on every turn, set DeepSeek as the preferred provider in your OpenRouter account settings.
 - `pi --list-models deepseek` shows what's available after a Pi upgrade.
 
+## Antigravity CLI (`agy`)
+
+`agy` is installed into `/home/vscode/.gemini/bin/agy` on the `honest-onions-gemini-home` volume (`/home/vscode/.gemini`), which persists the binary, settings, conversations, and fallback credentials across rebuilds. `/home/vscode/.gemini/bin` is on `PATH` via `remoteEnv`.
+
+- First create installs `agy` with the official Unix installer (`https://antigravity.google/cli/install.sh --dir /home/vscode/.gemini/bin`).
+- Rebuilds run `/home/vscode/.gemini/bin/agy update` (keeping the existing binary with a warning if the update fails). `agy` also self-updates in the background during regular runs, and `agy update` works on demand.
+- Sign in once inside the container with `agy login --no-browser` (there is no browser inside the container). Note that the container does not run a Secret Service / D-Bus keyring by default, so without one `agy` uses file-based credential fallback under `~/.gemini` (or `GEMINI_API_KEY` / `AGY_ADC_AUTH=true`).
+
 ## Usage
 
 `pnpm pi:usage` reports cost, tokens, and cache-hit rate per issue, model, and day, from Pi's session logs (`--since YYYY-MM-DD` for calls from that UTC date on, `--all` for every project on the machine). Container sessions live on the `honest-onions-pi-home` volume, so run it inside the container. It counts unattended builds by the issue they built. If the cache-hit rate drops sharply, something changed the prompt prefix (for example, an edit to `AGENTS.md`), or OpenRouter is routing away from DeepSeek.
