@@ -2,13 +2,26 @@
 // per recipe, built on the schema.org converter. Unparsed lines, the recipe's other facts as notes, and
 // private-source provenance; photos and every field not listed here are dropped.
 import type { Bundle } from "@honestonions/recipe-schema";
-import { gunzipSync, strFromU8, unzipSync } from "fflate";
+import { Gunzip, strFromU8, unzipSync } from "fflate";
 import type { SkippedRecipe } from "./recipesage.ts";
 import { fromSchemaOrg, idStemOf, nameOf, withNotes } from "./schema-org.ts";
 import { cleanText, textPieces } from "./text.ts";
 
 /** What the import says it is, for the source's `via`. */
 const VIA = "Paprika export";
+
+/** An archive whose decompressed contents would exceed the import's size limits. */
+export class ArchiveTooLargeError extends Error {
+  constructor() {
+    super("Paprika archive exceeds the size limit");
+  }
+}
+
+/** Default limits: one entry's gunzipped bytes, and the total of the recipe entries' unzipped and gunzipped bytes. */
+const DEFAULT_LIMITS = { entryBytes: 16 * 1_048_576, totalBytes: 96 * 1_048_576 };
+
+/** Compressed bytes fed to the streaming gunzip at once, so a small bomb can't allocate its whole output. */
+const GUNZIP_CHUNK_BYTES = 1024;
 
 const UNPARSED_NOTE = "Imported from a Paprika export; ingredient lines and steps are unparsed.";
 
@@ -75,9 +88,27 @@ export function nextFree(taken: ReadonlySet<string>, stem: string): string {
   return candidate;
 }
 
-/** The JSON one archive entry holds: gzipped UTF-8. Throws when it holds none. */
-function jsonOf(entry: Uint8Array): unknown {
-  return JSON.parse(strFromU8(gunzipSync(entry)));
+/** The bytes one gzipped entry decompresses to, throwing `ArchiveTooLargeError` past `maxBytes`. */
+function gunzipLimited(entry: Uint8Array, maxBytes: number): Uint8Array {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const stream = new Gunzip((chunk) => {
+    size += chunk.length;
+    if (size > maxBytes) throw new ArchiveTooLargeError();
+    chunks.push(chunk);
+  });
+  if (entry.length === 0) stream.push(entry, true);
+  for (let offset = 0; offset < entry.length; offset += GUNZIP_CHUNK_BYTES) {
+    const end = Math.min(offset + GUNZIP_CHUNK_BYTES, entry.length);
+    stream.push(entry.subarray(offset, end), end === entry.length);
+  }
+  const out = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return out;
 }
 
 /** The Paprika uid an entry states: a non-blank string, else `undefined`. */
@@ -94,9 +125,20 @@ export function fromPaprika(
     readonly takenStems?: Iterable<string>;
     /** Paprika uids the household already holds; an entry with one is counted and left out. */
     readonly skipUids?: Iterable<string>;
+    /** Size limits for the archive's recipe entries; defaults to 16 MiB per gunzipped entry and 96 MiB total. */
+    readonly limits?: { readonly entryBytes: number; readonly totalBytes: number };
   },
 ): { bundles: Bundle[]; uids: (string | undefined)[]; skipped: SkippedRecipe[]; duplicates: number } {
-  const archive = unzipSync(bytes);
+  const limits = source.limits ?? DEFAULT_LIMITS;
+  let declaredTotal = 0;
+  const archive = unzipSync(bytes, {
+    filter: ({ name, originalSize }) => {
+      if (!name.endsWith(ENTRY)) return false;
+      declaredTotal += originalSize;
+      if (declaredTotal > limits.totalBytes) throw new ArchiveTooLargeError();
+      return true;
+    },
+  });
   const entries = Object.entries(archive)
     .filter(([name]) => name.endsWith(ENTRY))
     .sort(([a], [b]) => byCodeUnits(a, b))
@@ -108,10 +150,13 @@ export function fromPaprika(
   const taken = new Set<string>(source.takenStems ?? []);
   const skip = new Set<string>(source.skipUids ?? []);
   let duplicates = 0;
+  let gunzippedTotal = 0;
   for (const [index, entry] of entries.entries()) {
     let name: string | undefined;
     try {
-      const held = jsonOf(entry);
+      const decoded = gunzipLimited(entry, Math.min(limits.entryBytes, limits.totalBytes - gunzippedTotal));
+      gunzippedTotal += decoded.length;
+      const held: unknown = JSON.parse(strFromU8(decoded));
       if (!isRecord(held)) throw new Error("entry holds no recipe object");
       name = nameOf(held.name);
       const uid = uidOf(held.uid);
@@ -130,6 +175,7 @@ export function fromPaprika(
       bundles.push(withNotes(bundle, notesOf(held)));
       uids.push(uid);
     } catch (error) {
+      if (error instanceof ArchiveTooLargeError) throw error;
       const reason = error instanceof Error ? error.message : String(error);
       skipped.push({ index, ...(name === undefined ? {} : { name }), reason });
     }
