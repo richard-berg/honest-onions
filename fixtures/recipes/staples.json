@@ -41,7 +41,7 @@
     }
   ],
   "products": [
-    { "id": "heavy-cream", "name": "heavy cream", "allergens": ["dairy"], "purchase_units": ["[cup_us]", "[pt_us]", "[qt_us]"], "conversions": [{ "qty": "1 [cup_us]", "equals": "238 g", "provenance": { "spans": ["src-fdc-cream portion cup"], "note": "verified against the FDC API 2026-12-23" } }] },
+    { "id": "heavy-cream", "name": "heavy cream", "allergens": ["dairy"], "storage": [{ "condition": "fridge, opened", "max": "7 d", "note": "a bought carton, once opened; USDA FoodKeeper (ultrapasteurized whipping cream): 1 week" }], "purchase_units": ["[cup_us]", "[pt_us]", "[qt_us]"], "conversions": [{ "qty": "1 [cup_us]", "equals": "238 g", "provenance": { "spans": ["src-fdc-cream portion cup"], "note": "verified against the FDC API 2026-12-23" } }] },
     { "id": "half-and-half", "name": "half-and-half", "allergens": ["dairy"] },
     { "id": "sugar-granulated", "name": "granulated sugar" },
     { "id": "salt-table", "name": "table salt", "conversions": [{ "qty": "1 {pinch}", "equals": "1/16 [tsp_us]", "provenance": { "authored": ["equals"], "note": "the US kitchen convention (#41)" } }] },
