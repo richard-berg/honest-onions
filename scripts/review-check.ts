@@ -196,6 +196,10 @@ export function review(input: ReviewInput): Finding[] {
     return t === undefined ? [] : [{ path: c.path, text: normalize(t) }];
   });
   const where = (needle: string) => texts.filter((t) => t.text.includes(needle)).map((t) => t.path);
+  // A provided test moved unchanged holds what the spec wrote, so old text in it is no missed edit (#430).
+  const provided = new Set(
+    changes.filter((c) => c.from?.startsWith(specDir) === true && c.status === "R100").map((c) => c.path),
+  );
   const compactTexts = texts.map((t) => ({ path: t.path, text: compact(t.text) }));
   const compactWhere = (line: string) => compactTexts.filter((t) => t.text.includes(compact(line))).map((t) => t.path);
   const replacements = fencedBlocks(brief)
@@ -221,7 +225,7 @@ export function review(input: ReviewInput): Finding[] {
       );
       continue;
     }
-    const found = where(text);
+    const found = kind === "present" ? where(text) : where(text).filter((path) => !provided.has(path));
     if (kind !== "present" && found.length > 0 && replacements.some((r) => r.includes(text))) {
       // #138's fix appended a line after its old text, so the old text stays, inside its replacement.
       flag(true, `${block.section} block "${head}" (old text) is kept inside its replacement`);
