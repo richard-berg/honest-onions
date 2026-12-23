@@ -4,6 +4,8 @@ coverage/
 *.tsbuildinfo
 .mypy_cache/
 .turbo/
+# Worktrees Claude Code makes for its subagents (pnpm drive --workflow claude).
+.claude/worktrees/
 
 # Local-only corpora and recipe text (ADR-016): never committed.
 research/data/

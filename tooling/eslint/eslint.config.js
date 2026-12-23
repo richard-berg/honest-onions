@@ -15,6 +15,7 @@ export default tseslint.config(
       "**/node_modules/",
       "**/dist/",
       "specs/",
+      ".claude/worktrees/",
       "fixtures/",
       ".pi/extensions/guard/index.ts",
       "apps/web/src/api/schema.ts",
