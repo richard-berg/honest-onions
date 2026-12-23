@@ -8,7 +8,7 @@ import {
   resolveEquipment,
   wrapLibrary,
 } from "@honestonions/engines/core";
-import { schedule } from "@honestonions/engines/schedule";
+import { schedule, stationDataOf } from "@honestonions/engines/schedule";
 import { Bundle, FORMAT, EquipmentSnapshot, EquipmentTypes, Version, versionId } from "@honestonions/recipe-schema";
 import { loadLexicon } from "@honestonions/techniques";
 import { readFileSync } from "node:fs";
@@ -151,6 +151,7 @@ describe("starting a cook", () => {
       mode: "jit",
       equipment: { kitchen, registry },
       lexicon: loadLexicon(),
+      stations: stationDataOf(reference("stations.json")),
     });
 
     const id = await start();
@@ -184,6 +185,7 @@ describe("starting a cook", () => {
       mode: "relaxed",
       equipment: { kitchen, registry },
       lexicon: loadLexicon(),
+      stations: stationDataOf(reference("stations.json")),
     });
 
     const cook = await cookOf(await start({ ...asked, mode: "relaxed" }));

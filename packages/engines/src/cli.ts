@@ -32,7 +32,7 @@ import {
   storageAttentionIssues,
   techniqueIssues,
 } from "./core/index.ts";
-import { criticalPath, renderTimeline, schedule } from "./schedule/index.ts";
+import { criticalPath, renderTimeline, schedule, stationDataOf } from "./schedule/index.ts";
 import { shoppingList } from "./scale/index.ts";
 import { renderExpansion, renderImplementation, renderReview, renderShopping } from "./render/index.ts";
 import { formatSuggestion, lintImplementation, renderLint, renderMetrics, structureMetrics } from "./lint/index.ts";
@@ -318,6 +318,9 @@ function main(argv: string[]): number {
           1
         );
       const kitchen = resolveEquipment(snapshot.data, ref.registry);
+      const stations = stationDataOf(
+        parseStrictJson(readFileSync(join(resolve(opts.reference), "stations.json"), "utf8")),
+      );
       const exp = expand(lib, opts.args[0] ?? "", {
         params: opts.set,
         select: opts.select,
@@ -341,6 +344,7 @@ function main(argv: string[]): number {
         mode,
         equipment: { kitchen, registry: ref.registry },
         lexicon: loadLexicon(),
+        stations,
         serveBy: outputServeBy,
         ...(start !== undefined ? { available: [[start, 0]] } : {}),
       });

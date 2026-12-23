@@ -8,7 +8,7 @@ import {
   resolveEquipment,
   wrapLibrary,
 } from "@honestonions/engines/core";
-import { replan, schedule } from "@honestonions/engines/schedule";
+import { replan, schedule, stationDataOf } from "@honestonions/engines/schedule";
 import { Bundle, EquipmentSnapshot, EquipmentTypes, type Version, versionId } from "@honestonions/recipe-schema";
 import { loadLexicon } from "@honestonions/techniques";
 import { eq } from "drizzle-orm";
@@ -49,7 +49,8 @@ const reference = (path: string): unknown =>
 const registry = buildEquipmentRegistry(EquipmentTypes.parse(reference("equipment-types.json")).equipment_types);
 const kitchen = resolveEquipment(EquipmentSnapshot.parse(reference("kitchens/typical-us-apartment.json")), registry);
 const lexicon = loadLexicon();
-const opts = { mode: "jit" as const, equipment: { kitchen, registry }, lexicon };
+const stations = stationDataOf(reference("stations.json"));
+const opts = { mode: "jit" as const, equipment: { kitchen, registry }, lexicon, stations };
 
 interface TaskBody {
   node: string;
