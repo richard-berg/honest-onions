@@ -275,7 +275,7 @@ export async function runSession(
     .join("\n");
   const { costUSD, output } = readPi(transcript);
   // Out of OpenRouter credit, every attempt ends at once with nothing written (#317, #394, #398), or partway through.
-  const broke = output === 0 || /insufficient credits|requires more credits/i.test(raw);
+  const broke = output === 0 || /"errorMessage":"(402|429|5\d\d):/.test(transcript.trimEnd().split("\n").at(-1) ?? "");
   return { text: raw, costUSD, minutes, timedOut, outage: broke && !timedOut };
 }
 

@@ -25,13 +25,13 @@ Because the credentials come from VS Code, **this container is VS Code-only**. W
 
 ## Unattended runs
 
-`pnpm pi:runs <issue> [<issue> …]` builds briefed issues with nobody at the keyboard, one issue after another: several attempts in parallel (`--attempts 3` by default), each `pi -p` with `.pi/prompts/build.md`, in its own git worktree (`~/runs/<issue>-<k>`, branch `run/<issue>-<k>`). Run it in a terminal in this container with VS Code attached (git and `gh` borrow its credentials). Attempts never push; the runner pushes each issue's winner as `pi/<issue>` and opens its PR (`--no-push` to skip that).
+`pnpm pi:runs <issue> [<issue> …]` builds briefed issues with nobody at the keyboard, one issue after another: one attempt, and one retry if the build fails (`--attempts 2` by default), each `pi -p` with `.pi/prompts/build.md`, in its own git worktree (`~/runs/<issue>-<k>`, branch `run/<issue>-<k>`). Run it in a terminal in this container with VS Code attached (git and `gh` borrow its credentials). Attempts never push; the runner pushes the one that passes as `pi/<issue>` and opens its PR (`--no-push` to skip that).
 - **The guard refuses instead of asking.** It lets a protected edit through only when the edit's text is exactly the brief's fenced text (`.pi/extensions/guard/brief.ts`), so a well-hardened brief needs no one, and anything else ends that attempt with a STOP.
-- When every attempt has finished (or hit `--timeout-min 45`), each is checked with `pnpm verify --all`. The winner has one commit, a passing verify, and no SPEC QUESTION, with the smallest diff, then the lowest cost. The summary (`~/.pi/agent/runs/<issue>-<time>/summary.txt`, with each attempt's final message beside it as `<k>.out`) links the winner's PR. Merge green PRs in batches with `pnpm agent:merge` on the host; it checks each against its brief first (`scripts/review-check.ts`) and says when a strong-model batch review is due.
+- When an attempt has finished (or hit `--timeout-min 45`), it's checked with `pnpm verify --all`, twice if the first run fails, since tests time out on a busy machine. It passes with one commit, a passing verify, and no question. If it failed, the retry starts afresh from the same commit, told why; if it stopped with a question, there's no retry until someone answers it. The summary (`~/.pi/agent/runs/<issue>-<time>/summary.txt`, with each attempt's final message beside it as `<k>.out`) links the PR, or says what to do next. Merge green PRs in batches with `pnpm agent:merge` on the host; it checks each against its brief first (`scripts/review-check.ts`) and says when a strong-model batch review is due.
 - Sessions are in `~/.pi/agent/sessions/runs/<issue>/`, for `review-build`.
 - **Several issues:** `pnpm pi:runs 140 141 142`. Each branches from `origin/main` as it was when that issue started, so two issues that touch the same files conflict at merge: `agent:merge` holds the second; rebuild it once the first is on `main`.
-- `--model <id>` picks the model (Flash is the default from your settings; Pro costs more per attempt, so use fewer). `--dry-run` sets up the worktrees and prints the prompt without running Pi. `pnpm pi:runs --clean <issue>` removes the worktrees and branches (`--keep <k>` keeps one).
-- A SPEC QUESTION in an attempt's `<k>.out` goes to `/fix-spec <issue>` in Claude Code on the host; once the fixed spec is on `main`, clean up and run again.
+- `--model <id>` picks the model (Flash is the default from your settings; Pro costs more per attempt). `--dry-run` prints the prompt without running Pi. `pnpm pi:runs --clean <issue>` removes the worktrees and branches (`--keep <k>` keeps one).
+- A SPEC QUESTION in an attempt's `<k>.out` goes to `/fix-spec <issue>` in Claude Code on the host; once the fixed spec is on `main`, clean up and run the retry with `--attempts 1`.
 
 **Inside the container, after pulling others' work:** `git pull --rebase && pnpm install --frozen-lockfile`. `/issue` pulls before it starts, but only you run `pnpm install`.
 
@@ -58,7 +58,9 @@ An autonomous Claude Code session, the **driver**, works through the M0 issues w
 
 **Run it** in a VS Code terminal attached to the container (git and gh borrow VS Code's forwarded credentials, so the window must stay open):
 ```
-pnpm drive                          # DRIVE_MODEL=opus / DRIVE_REVIEW_MODEL=sonnet to change either model
+pnpm drive                          # hybrid: Claude briefs, Pi builds (roadmap D8)
+pnpm drive --workflow claude        # Claude Code subagents build, with no briefs and no Pi (roadmap D10)
+DRIVE_MODEL=opus DRIVE_REVIEW_MODEL=sonnet pnpm drive    # other models; subagents use DRIVE_MODEL too
 touch ~/.claude/drive-logs/STOP     # stop after the current session
 ```
 - **Reviews:** between iterations, `drive.sh` runs `review-build` on Opus when 10 builds by Pi or the driver have landed since the last review (`node scripts/agent-merge.ts --review-due`), or when an issue is labeled `needs-review` (a build that failed twice). A review lands through its own PR. One that fails twice on the same scope is skipped until the scope changes: `drive.log` says so.
@@ -66,6 +68,18 @@ touch ~/.claude/drive-logs/STOP     # stop after the current session
 - It runs with permissions bypassed: the container is the sandbox, and `scripts/driver-guard.ts` refuses pushes to `main`, force-pushes, operator-only `gh` calls, and other repositories. Your general `gh` token still reaches your other repos for reads.
 - **What it asks you:** issues labeled `needs-operator` (`gh issue list --label needs-operator`), each with a question, options, and a recommendation, plus the Operator-executor issues (`pwsh scripts/agent-queue.ps1 -Executor Operator`). It never waits on them; it works on something else.
 - When your usage limit is reached it sleeps an hour and tries again; when nothing is workable it sleeps 30 minutes.
+
+## Bakeoffs (roadmap D10)
+`pnpm bakeoff <model A> <model B>` has two models build the same 8 issues and says which did better. A model is `claude:<model>` or `pi:<provider/model>` (names: `pi --list-models <search>`), in any pairing:
+```bash
+pnpm bakeoff claude:sonnet pi:openrouter/deepseek/deepseek-v4.1-flash-1214
+pnpm bakeoff claude:sonnet claude:opus
+pnpm bakeoff pi:openrouter/deepseek/deepseek-v4.1-flash-1214 pi:openrouter/z-ai/glm-5.3
+```
+- **The issues** already landed, half of them built by Pi and half by the driver, and are replayed from the commit before. `--issues 168,395,…` picks your own, `--count` changes the number, and `--dry-run` lists them without building.
+- **Each side** gets the same brief and prompt, one attempt, and one retry, then fails that issue. When both pass, `--reviewer` (`claude:opus` by default) looks for bugs in both without being told whose is whose.
+- **Results** are in `~/.claude/bakeoffs/<time>/report.md`: issues won, first-try passes, bugs, cost, and time. Claude's cost is the list price, which a plan doesn't bill; Pi's is what OpenRouter charged. Eight issues show a big difference, not a small one, and the report says how likely chance is.
+- **Nothing is pushed.** It takes hours and uses the same Claude plan and CPU as the driver, so stop the driver first. If a model hits a usage limit it stops there; `pnpm bakeoff --resume <results dir>` carries on.
 
 ## Model setup (first run, inside the container)
 
