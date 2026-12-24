@@ -22,7 +22,7 @@ Do **one unit of work** (the first step below that has work), then end (step 7).
 
 ## 0. Orient (a minute, no more)
 - `git log --oneline -10`, `gh pr list --json number,title,headRefName,statusCheckRollup`, and `pwsh scripts/agent-queue.ps1` (the agent frontier) and `pwsh scripts/agent-queue.ps1 -Blocked`.
-- `node scripts/drive-wait.ts main`: exit 1 means `main`'s last finished CI run failed, its deploy included. Fixing that is this iteration's unit of work: merge and build nothing else first. PRs don't run the deploy, so their checks stay green (#487 stopped the server from starting, and 9 more builds landed on it).
+- `node scripts/drive-wait.ts main`: exit 1 means `main`'s last finished CI run failed, its deploy included. Fixing that is this iteration's unit of work: merge and build nothing else first. If the cause is outside the repo (the database, a secret, a quota), file it as `needs-operator`; when an open `needs-operator` issue already covers the failure, carry on. PRs don't run the deploy, so their checks stay green (#487 stopped the server from starting, and 9 more builds landed on it).
 - Skip every issue labeled `needs-operator` or `external`.
 - **Order:** M0 milestone issues first (P0, then P1, …), then Phase R issues that block M0 (P0), then the rest of Phase R by priority.
 - The Project's Executor says who builds: **Agent** = Pi or a subagent, by the agent mode; **Pair** = you (a Pi driver: only code-shaped Pair issues); **Operator** = only the operator (accounts, money, the family, their private data). Status hygiene is yours: when an issue's blockers are all closed, move it from Backlog to Ready (`pwsh scripts/agent-queue.ps1 -Issue <n> -SetStatus Ready`).
