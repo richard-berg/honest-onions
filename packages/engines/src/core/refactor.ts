@@ -109,12 +109,14 @@ function scaleEdge(item: InItem, amount: (s: string) => string): InItem {
   return { ...item, qty: amount(item.qty) };
 }
 
-/** An op's `out` with every string `qty` converted, keeping every other field. */
+/** An op's `out` with each string `qty` converted, leaving "remainder" and a `%` share as they are. */
 function scaleOut(out: NonNullable<OpNode["out"]>, amount: (s: string) => string): NonNullable<OpNode["out"]> {
   return Object.fromEntries(
     Object.entries(out).map(([port, value]) => {
       const qty = value.qty;
-      return [port, typeof qty === "string" ? { ...value, qty: amount(qty) } : value];
+      if (typeof qty !== "string") return [port, value];
+      const scaled = scaleEdge({ from: port, qty }, amount);
+      return [port, typeof scaled === "string" ? value : { ...value, qty: scaled.qty }];
     }),
   );
 }
@@ -153,7 +155,7 @@ function scaleNode(node: Node, factor: Rational, param: string, qty: string): No
       return {
         ...node,
         ...(node.in ? { in: node.in.map((item) => scaleEdge(item, convert)) } : {}),
-        ...(!one && node.out !== undefined ? { out: scaleOut(node.out, convert) } : {}),
+        ...(node.out !== undefined ? { out: scaleOut(node.out, convert) } : {}),
       };
     case "discard":
       return { ...node, in: node.in.map((item) => scaleEdge(item, convert)) };

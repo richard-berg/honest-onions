@@ -73,6 +73,31 @@ describe("replan: a blocked step takes the first free slot (#488)", () => {
     expect(tl.tasks.map((t) => [t.node, t.start, t.end])).toEqual(plan.tasks.map((t) => [t.node, t.start, t.end]));
   });
 
+  it.each(["passive", "active"])("a tethered step isn't blocked by its own additions (%s)", (attention) => {
+    const stations: StationData = {
+      stations: [],
+      move: "~30 s",
+      wash: "~30 s",
+      rawProducts: [],
+      tetheredTechniques: ["deep-fry"],
+    };
+    const fry = recipe([
+      input("a"),
+      input("b"),
+      {
+        ...op("fry", "deep-fry", ["a"], attention, "20 min"),
+        in: ["a", { from: "b", interject: { at: "5 min" } }],
+      },
+      // Something else runs all along: only then does a blocked step look for a later slot.
+      op("bake", "bake", ["a"], "passive", "3 h"),
+      op("join", "stir", ["fry", "bake"], "active", "5 min"),
+    ]);
+    const planned = schedule(fry.exp, fry.lib, { stations });
+    const tl = replan(fry.exp, fry.lib, planned, { now: -100_000, done: [], running: [] }, { stations });
+    expect(tl.tasks.map((t) => [t.node, t.start, t.end])).toEqual(planned.tasks.map((t) => [t.node, t.start, t.end]));
+    expect(tl.issues).toEqual(planned.issues);
+  });
+
   it("a moved tethered step waits until the cook is free to stay with it", () => {
     const stations: StationData = {
       stations: [],
