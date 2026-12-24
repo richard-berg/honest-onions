@@ -3,7 +3,7 @@
 import { EXAMPLE_BUNDLE, EXAMPLE_SOURCE } from "./example.ts";
 import { renderSource, type ConversionSource } from "./source.ts";
 
-export const PROMPT_VERSION = "3";
+export const PROMPT_VERSION = "4";
 
 export interface Message {
   readonly role: "system" | "user" | "assistant";
@@ -19,8 +19,24 @@ melt, soften, drain. "2 onions, chopped" is an input of 2 onions and then an op 
 ingredient line or a step asks for it. When most home cooks would do the work themselves, it is an op.
 "prep" keeps only the state the food is bought in ("canned, diced", "boneless", "low-sodium") and
 descriptions ("very ripe"). Work gets its own op when it changes the food or could be done at another time:
-"peel and chop" is one op whose technique is the main verb, "chop"; putting oil in a cup to pour it is part of the next step. Waiting is work too:
-softening butter is a passive op.`;
+"peel and chop" is one op whose technique is the main verb, "chop"; putting oil in a cup to pour it is part of
+the next step. Waiting is work too: softening butter is a passive op.`;
+
+const STEPS = `One op is one piece of work, as a cook would say it: not one motion. These are part of the op they serve,
+with their time and food in it, never ops of their own:
+- heating a pan, or the oil or butter in it: "brown the shanks in the hot oil" takes the shanks and the oil;
+- adding food to a pot, then cooking it: "cook the onions in the pot, 9 minutes" takes the onions;
+- moving food to a plate, bowl, or pan, covering or uncovering it, taking a pot out of the oven, setting a rack.
+These are ops, since they can run while the cook does something else: heating an oven, boiling water, a simmer, a
+rest. So is melting butter that goes into a batter or sauce. Count time the source leaves out: coming to pressure, to
+the boil, or to a simmer takes minutes, so make it an op of its own before the timed cooking ("heat to high
+pressure, 10 minutes", then "cook at pressure, 15 minutes").`;
+
+const ORDER = `The cook may do ops in any order that "in" and "after" allow, so say every order that matters. When two ops
+use the same pot, pan, or skillet and no food passes from one to the other, list the earlier in the later's
+"after": deglazing after the browning it scrapes up, the second batch after the first batch's deglazing. When the
+source uses two pans of one kind, give each its own equipment slot. Liquid to keep from a drain (pasta water) is
+the drain's "liquid" port, or is taken before it, with the drain "after" that.`;
 
 const OPTIONAL = `What the source marks optional ("walnuts (optional)", "if desired", "for serving, if you like") is
 marked "optional": true, on the ingredient and on every op that only works on it: toasting, chopping, and
@@ -29,7 +45,8 @@ source doesn't offer to leave out; "to taste" is not optional. The cook includes
 and a left-out op passes the first entry of its "in" on unchanged. When optional food goes into a step the cook does anyway (optional cayenne in a spice mix), that op stays
 required and lists the optional food in "in" with the rest. When adding it is work of its own, that op is
 optional and lists what carries on first: {"technique": "fold", "in": ["batter", "chop_walnuts"],
-"optional": true}. A required op's "text" never names an optional node as {node_id}, since it may be left out.
+"optional": true}. A step the source makes conditional ("if the sauce is thin, whisk it over simmering water") is
+an optional op too. A required op's "text" never names an optional node as {node_id}, since it may be left out.
 With everything optional left out, the recipe must still work.`;
 
 const FORMAT = `The reply is {"products": [...], "implementations": [exactly one]}.
@@ -84,6 +101,10 @@ cites that line, such as {"spans": ["<source id> ingredient 2"]}; it is not infe
 
 ${PREP}
 
+${STEPS}
+
+${ORDER}
+
 ${OPTIONAL}`;
 
 const EXAMPLE = `Example source:\n${renderSource(EXAMPLE_SOURCE)}\n\nExample reply:\n${JSON.stringify(EXAMPLE_BUNDLE)}`;
@@ -97,8 +118,9 @@ export function analyzePrompt(source: ConversionSource, knownProducts: readonly 
       content: `Stage 1 of 3: simplify and standardize. Reply with
 {"ingredients": [{"line": <number or 0 if only the steps mention it>, "product": "<id>", "qty": "<quantity or empty>", "prep": "...", "optional": <true or false>}],
  "steps": [{"from_step": <number, or 0 for work only an ingredient line asks for>, "from_line": <that line, or 0>, "action": "<one verb>", "inputs": ["<product id or an earlier result's name>"], "result": "<name>", "text": "...", "optional": <true or false>}]}
-Split the steps into one action each, except prep done in one go ("peel and chop"), and replace words like "it" or "the mixture" with what they refer to.
+Split the steps into one piece of work each, and replace words like "it" or "the mixture" with what they refer to.
 ${PREP}
+${STEPS}
 ${OPTIONAL}
 
 Name Products generically. Reuse these ids where they fit: ${knownProducts.join(", ") || "(none)"}.
@@ -136,7 +158,7 @@ export function inferPrompt(source: ConversionSource, draft: string): Message[] 
     {
       role: "user",
       content: `Stage 3 of 3: recover implicit steps. Add only what a cook must do that the source doesn't say
-(preheating, a needed transfer, draining, cleaning equipment before reuse), each with provenance
+(heating the oven, boiling water, draining, cleaning equipment before reuse), each with provenance
 {"inferred": true}. Also, for any work the draft left in an input's "prep", add the op, citing that
 ingredient line; take the work out of "prep"; and make every step that took the input take the op instead.
 Change nothing else. If nothing is missing, repeat the draft unchanged.

@@ -131,6 +131,56 @@ function omissionProblems(impl: Implementation, without: Expansion, withAll: Exp
   });
 }
 
+/** Equipment that holds one job at a time on or in the heat; an oven or a burner may hold several. */
+const COOKING_VESSEL = /(^|-)(dutch-oven|\w*pot|\w*pan|skillet|wok|\w*cooker|casserole)$/;
+
+/**
+ * Pairs of steps that use the same pot or pan with no order between them. The scheduler would run them in any
+ * order, such as deglazing before the browning (#565).
+ */
+function orderProblems(impl: Implementation): string[] {
+  const ops = impl.nodes.filter((node) => node.kind === "op");
+  const direct = new Map(
+    impl.nodes.map((node) => [
+      node.id,
+      [
+        ...("in" in node ? (node.in ?? []) : []).map((item) => (typeof item === "string" ? item : item.from)),
+        ...(node.kind === "op" ? (node.after ?? []) : []),
+      ].map((ref) => ref.split(".")[0] ?? ref),
+    ]),
+  );
+  /** Everything that comes before a node. */
+  const before = new Map(
+    ops.map((op) => {
+      const seen = new Set<string>();
+      const queue = [op.id];
+      for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
+        for (const from of direct.get(id) ?? []) {
+          if (seen.has(from)) continue;
+          seen.add(from);
+          queue.push(from);
+        }
+      }
+      return [op.id, seen];
+    }),
+  );
+  return Object.entries(impl.equipment ?? {}).flatMap(([slot, item]) => {
+    if (!("type" in item) || typeof item.type !== "string" || !COOKING_VESSEL.test(item.type)) return [];
+    const users = ops.filter((op) => op.uses?.includes(slot));
+    const pairs = users.flatMap((a, i) =>
+      users
+        .slice(i + 1)
+        .filter((b) => before.get(a.id)?.has(b.id) !== true && before.get(b.id)?.has(a.id) !== true)
+        .map((b) => `${a.id} and ${b.id}`),
+    );
+    if (pairs.length === 0) return [];
+    const more = pairs.length > 5 ? ` (and ${String(pairs.length - 5)} more pairs)` : "";
+    return [
+      `${impl.id}: these use "${slot}" with nothing to say which comes first: ${pairs.slice(0, 5).join("; ")}${more}. List the earlier in the later's "after", or, if they use separate pans, give each its own slot`,
+    ];
+  });
+}
+
 /** Checks a model's reply as a one-recipe draft bundle: strict JSON, schema, graph, provenance, times, lint, expansion. */
 export function validateDraft(reply: string, source: ConversionSource): Validation {
   let value: unknown;
@@ -165,6 +215,7 @@ export function validateDraft(reply: string, source: ConversionSource): Validati
   // Missing times don't unsettle the graph, so one repair covers them and the lint errors.
   const errors = [
     ...timeProblems(impl),
+    ...orderProblems(impl),
     ...findings.filter((f) => f.severity === "error").map((f) => formatSuggestion(f)),
   ];
   if (errors.length > 0) return { ok: false, problems: errors };

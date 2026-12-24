@@ -159,7 +159,7 @@ describe("prompts", () => {
 });
 
 test("a prompt version caches apart, and another version's directory can still be read", () => {
-  expect(PROMPT_VERSION).toBe("3");
-  expect(conversionsDirectory("data/", "some-model")).toBe("data/conversions/some-model/prompt-3");
+  expect(PROMPT_VERSION).toBe("4");
+  expect(conversionsDirectory("data/", "some-model")).toBe("data/conversions/some-model/prompt-4");
   expect(conversionsDirectory("data/", "some-model", "1")).toBe("data/conversions/some-model/prompt-1");
 });
