@@ -228,6 +228,7 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
     if (Object.values(impl.params).some((p) => p.kind !== "state" && servings(p.default)))
       counted.add(impl.produces[0]!.product);
     for (const { use } of usesIn(impl)) if (servings(use.qty)) counted.add(use.product);
+    for (const n of impl.nodes) if (n.kind === "input" && servings(n.qty)) counted.add(n.product);
   }
   for (const id of counted) {
     const facts = conversionsOf(lib, id).flatMap((c) => [c.qty, c.equals]);
