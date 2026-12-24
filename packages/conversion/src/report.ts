@@ -68,6 +68,7 @@ export function resultsTable(runs: readonly EvalRun[]): string {
     ["Quantity accuracy", (s) => percent(s.quantity)],
     ["Unit accuracy", (s) => percent(s.unit)],
     ["Product resolution", (s) => percent(s.product)],
+    ["Optional precision / recall", (s) => `${percent(s.optionalPrecision)} / ${percent(s.optionalRecall)}`],
     ["Plausible step times", (s) => percent(s.time)],
   ];
   for (const [label, value] of scored) {
