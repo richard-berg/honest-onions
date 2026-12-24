@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useApi } from "../api/context.ts";
 import { useLoad } from "../api/useLoad.ts";
+import { useWrite } from "./useWrite.ts";
 
 const NAV = [
   { to: "/library", label: "Library" },
@@ -16,8 +17,7 @@ export function Layout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const session = useLoad(useCallback((signal: AbortSignal) => api.GET("/api/v1/me", { signal }), [api]));
-  const [signingOut, setSigningOut] = useState(false);
-  const [message, setMessage] = useState<string>();
+  const { saving: signingOut, message, write } = useWrite();
   const main = useRef<HTMLElement>(null);
   const shown = useRef(pathname);
   // After a navigation (not the first load), move focus to the new screen, as a page load would.
@@ -29,22 +29,15 @@ export function Layout() {
   // Only a 401 means signed out: the server may fail for reasons that aren't the session's.
   if (session.state === "failed" && session.status === 401) return <Navigate to="/sign-in" replace />;
 
-  const signOut = async () => {
-    setSigningOut(true);
-    setMessage(undefined);
-    try {
+  const signOut = () =>
+    write(async () => {
       const { response } = await api.POST("/api/auth/sign-out", { body: {} });
       if (response.ok) {
         void navigate("/sign-in");
-        return;
+        return undefined;
       }
-      setMessage("Couldn't sign out. Try again.");
-    } catch {
-      setMessage("Couldn't sign out. Try again.");
-    } finally {
-      setSigningOut(false);
-    }
-  };
+      return "Couldn't sign out. Try again.";
+    }, "Couldn't sign out. Try again.");
 
   return (
     <div className="shell">

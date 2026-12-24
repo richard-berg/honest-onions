@@ -4,6 +4,7 @@ import type { Schemas } from "../api/client.ts";
 import { useApi } from "../api/context.ts";
 import type { Load } from "../api/useLoad.ts";
 import { Page } from "../ui/page.tsx";
+import { useWrite } from "../ui/useWrite.ts";
 
 /** The words for an import the API refused to start, by the status it answered. */
 const REFUSALS: Readonly<Record<number, string>> = {
@@ -106,25 +107,17 @@ export function ImportPage() {
   const [address, setAddress] = useState("");
   const [chosenFile, setChosenFile] = useState<File | undefined>(undefined);
   const [importId, setImportId] = useState<string>();
-  const [message, setMessage] = useState<string>();
-  const [starting, setStarting] = useState(false);
+  const { saving: starting, message, write } = useWrite();
 
-  const start = async (post: () => Promise<{ data?: { id: string }; response: Response }>) => {
-    setStarting(true);
-    setMessage(undefined);
-    try {
+  const start = (post: () => Promise<{ data?: { id: string }; response: Response }>) =>
+    write(async () => {
       const { data, response } = await post();
       if (response.ok && data !== undefined) {
         setImportId(data.id);
-        return;
+        return undefined;
       }
-      setMessage(REFUSALS[response.status] ?? START_FAILED);
-    } catch {
-      setMessage(START_FAILED);
-    } finally {
-      setStarting(false);
-    }
-  };
+      return REFUSALS[response.status] ?? START_FAILED;
+    }, START_FAILED);
 
   const startUpload = () =>
     start(() =>

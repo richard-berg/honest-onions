@@ -7,6 +7,7 @@ import { Convert } from "../ui/convert.tsx";
 import { Loaded } from "../ui/loaded.tsx";
 import { Page } from "../ui/page.tsx";
 import { RecipeGraph } from "../ui/recipe-graph.tsx";
+import { useWrite } from "../ui/useWrite.ts";
 
 type View = Schemas["RecipeView"];
 type Param = View["params"][number];
@@ -29,8 +30,7 @@ export function RecipePage() {
   ).toString();
   const navigate = useNavigate();
   const [serveAt, setServeAt] = useState("");
-  const [starting, setStarting] = useState(false);
-  const [startMessage, setStartMessage] = useState<string>();
+  const { saving: starting, message: startMessage, write } = useWrite();
   const [addingToGrocery, setAddingToGrocery] = useState(false);
   const [grocery, setGrocery] = useState<{ readonly text: string; readonly failed: boolean }>();
   // The address holds the params and choices, as `name=value` entries the API reads as they are.
@@ -77,9 +77,7 @@ export function RecipePage() {
     event.preventDefault();
     // An empty field can't be read as a time, so there is nothing to start yet.
     if (serveAt === "") return;
-    setStarting(true);
-    setStartMessage(undefined);
-    try {
+    await write(async () => {
       const { data, response } = await api.POST("/api/v1/cooks", {
         body: {
           ref,
@@ -90,14 +88,10 @@ export function RecipePage() {
       });
       if (response.ok && data !== undefined) {
         void navigate(`/cooks/${data.id}`);
-        return;
+        return undefined;
       }
-      setStartMessage("Couldn't start cooking. Try again.");
-    } catch {
-      setStartMessage("Couldn't start cooking. Try again.");
-    } finally {
-      setStarting(false);
-    }
+      return "Couldn't start cooking. Try again.";
+    }, "Couldn't start cooking. Try again.");
   };
 
   /** Adds this recipe's shopping list, at the address's scale and choices, to the household's grocery list. */

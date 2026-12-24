@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import type { Schemas } from "../api/client.ts";
 import { useApi } from "../api/context.ts";
 import { useLoad } from "../api/useLoad.ts";
+import { useWrite } from "./useWrite.ts";
 
 type Conversion = Schemas["Conversion"];
 
@@ -25,33 +26,23 @@ export function Convert({ ref }: { readonly ref: string }) {
   const id = searchParams.get("conversion");
   // A queue that answered with the id the address already names is a new conversion, so `Follow` starts over.
   const [attempt, setAttempt] = useState(0);
-  const [sending, setSending] = useState(false);
-  const [message, setMessage] = useState<string>();
+  const { saving: sending, message, write } = useWrite();
 
   /** Queues converting this recipe, then puts its id in the address for `Follow` to watch. */
-  const queue = async () => {
-    setSending(true);
-    setMessage(undefined);
-    try {
+  const queue = () =>
+    write(async () => {
       const { data, error, response } = await api.POST("/api/v1/conversions", { body: { ref } });
       if (response.status === 202 && data !== undefined) {
         const next = new URLSearchParams(searchParams);
         next.set("conversion", data.id);
         setAttempt((each) => each + 1);
         setSearchParams(next, { replace: true });
-        return;
+        return undefined;
       }
-      setMessage(
-        response.status === 409 && error?.detail === "no conversion model is configured"
-          ? "Conversion isn't set up on this server."
-          : "Couldn't convert this recipe. Try again.",
-      );
-    } catch {
-      setMessage("Couldn't convert this recipe. Try again.");
-    } finally {
-      setSending(false);
-    }
-  };
+      return response.status === 409 && error?.detail === "no conversion model is configured"
+        ? "Conversion isn't set up on this server."
+        : "Couldn't convert this recipe. Try again.";
+    }, "Couldn't convert this recipe. Try again.");
 
   const button = (
     <button

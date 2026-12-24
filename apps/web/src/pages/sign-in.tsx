@@ -1,7 +1,8 @@
-import { useState, type SubmitEvent } from "react";
+import { type SubmitEvent } from "react";
 import { useNavigate } from "react-router";
 import { useApi } from "../api/context.ts";
 import { Page } from "../ui/page.tsx";
+import { useWrite } from "../ui/useWrite.ts";
 
 /** The words for a refused sign-in: a wrong email or password, or anything else. */
 function failureOf(status: number): string {
@@ -12,25 +13,17 @@ function failureOf(status: number): string {
 export function SignInPage() {
   const api = useApi();
   const navigate = useNavigate();
-  const [signingIn, setSigningIn] = useState(false);
-  const [message, setMessage] = useState<string>();
+  const { saving: signingIn, message, write } = useWrite();
 
-  const signIn = async (email: string, password: string) => {
-    setSigningIn(true);
-    setMessage(undefined);
-    try {
+  const signIn = (email: string, password: string) =>
+    write(async () => {
       const { response } = await api.POST("/api/auth/sign-in/email", { body: { email, password } });
       if (response.ok) {
         void navigate("/library");
-        return;
+        return undefined;
       }
-      setMessage(failureOf(response.status));
-    } catch {
-      setMessage("Something went wrong. Try again.");
-    } finally {
-      setSigningIn(false);
-    }
-  };
+      return failureOf(response.status);
+    }, "Something went wrong. Try again.");
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();

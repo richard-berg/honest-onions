@@ -1,7 +1,8 @@
-import { useState, type SubmitEvent } from "react";
+import { type SubmitEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useApi } from "../api/context.ts";
 import { Page } from "../ui/page.tsx";
+import { useWrite } from "../ui/useWrite.ts";
 
 /** The words for an invite that can't be used, by the status the server answered. */
 const FAILURES: Readonly<Record<number, string>> = {
@@ -14,8 +15,7 @@ export function InvitePage() {
   const api = useApi();
   const navigate = useNavigate();
   const token = useLocation().hash.slice(1);
-  const [joining, setJoining] = useState(false);
-  const [message, setMessage] = useState<string>();
+  const { saving: joining, message, write } = useWrite();
 
   if (token === "")
     return (
@@ -27,24 +27,17 @@ export function InvitePage() {
       </Page>
     );
 
-  const join = async (fields: { name: string; email: string; password: string }) => {
-    setJoining(true);
-    setMessage(undefined);
-    try {
+  const join = (fields: { name: string; email: string; password: string }) =>
+    write(async () => {
       const { response } = await api.POST("/api/auth/sign-up/email", {
         body: { ...fields, invite: token },
       });
       if (response.ok) {
         void navigate("/library");
-        return;
+        return undefined;
       }
-      setMessage(FAILURES[response.status] ?? "Something went wrong. Try again.");
-    } catch {
-      setMessage("Something went wrong. Try again.");
-    } finally {
-      setJoining(false);
-    }
-  };
+      return FAILURES[response.status] ?? "Something went wrong. Try again.";
+    }, "Something went wrong. Try again.");
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();

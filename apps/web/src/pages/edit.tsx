@@ -25,6 +25,7 @@ import {
 import { Loaded } from "../ui/loaded.tsx";
 import { Page } from "../ui/page.tsx";
 import { DraftGraph, type DraftEdge } from "../ui/recipe-graph.tsx";
+import { useWrite } from "../ui/useWrite.ts";
 
 type Checked = Schemas["CheckedDraft"];
 type Match = Schemas["ProductMatch"];
@@ -125,10 +126,7 @@ export function Editor(props: {
   const [bad, setBad] = useState<Readonly<Record<string, boolean>>>({});
   const [checked, setChecked] = useState<Checked>();
   const [matches, setMatches] = useState<Readonly<Record<string, readonly Match[]>>>({});
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string>();
-  // Extracting is its own request, with its own ticked nodes and name; inlining runs from each use's section.
-  const [working, setWorking] = useState(false);
+  const { saving, message, write } = useWrite();
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set());
   const [newName, setNewName] = useState("");
   // Each node's latest search, so a response that arrives after a newer one is dropped.
@@ -237,45 +235,31 @@ export function Editor(props: {
   };
 
   /** Stores the draft as a new Version on top of the head, then shows the recipe it became. */
-  const save = async () => {
-    setSaving(true);
-    setMessage(undefined);
-    try {
+  const save = () =>
+    write(async () => {
       const { response } = await api.POST("/api/v1/recipes/{ref}/versions", {
         params: { path: { ref: recipeRef } },
         body: draft,
       });
       if (response.status === 201) {
         void navigate(`/recipes/${recipeRef}`);
-        return;
+        return undefined;
       }
-      setMessage(failedMessage(response.status));
-    } catch {
-      setMessage("Couldn't save. Try again.");
-    } finally {
-      setSaving(false);
-    }
-  };
+      return failedMessage(response.status);
+    }, "Couldn't save. Try again.");
 
   /** Discards the draft the review was opened on, then shows the recipe it left. */
-  const reject = async () => {
-    setSaving(true);
-    setMessage(undefined);
-    try {
+  const reject = () =>
+    write(async () => {
       const { response } = await api.DELETE("/api/v1/recipes/{ref}/draft", {
         params: { path: { ref: recipeRef } },
       });
       if (response.status === 204) {
         void navigate(`/recipes/${recipeRef}`);
-        return;
+        return undefined;
       }
-      setMessage(REJECT_FAILED);
-    } catch {
-      setMessage(REJECT_FAILED);
-    } finally {
-      setSaving(false);
-    }
-  };
+      return REJECT_FAILED;
+    }, REJECT_FAILED);
 
   /** Ticks or unticks one node to move into a new recipe. */
   const toggle = (id: string) => {
@@ -286,10 +270,8 @@ export function Editor(props: {
   };
 
   /** Moves the ticked nodes, in the recipe's order, into a new recipe that this one then uses. */
-  const extract = async () => {
-    setWorking(true);
-    setMessage(undefined);
-    try {
+  const extract = () =>
+    write(async () => {
       const { response } = await api.POST("/api/v1/recipes/{ref}/extract", {
         params: { path: { ref: recipeRef } },
         body: {
@@ -300,38 +282,26 @@ export function Editor(props: {
       });
       if (response.status === 201) {
         void navigate(`/recipes/${recipeRef}`);
-        return;
+        return undefined;
       }
-      setMessage(
-        response.status === 422 ? "Those steps can't become a recipe of their own." : failedMessage(response.status),
-      );
-    } catch {
-      setMessage("Couldn't save. Try again.");
-    } finally {
-      setWorking(false);
-    }
-  };
+      return response.status === 422
+        ? "Those steps can't become a recipe of their own."
+        : failedMessage(response.status);
+    }, "Couldn't save. Try again.");
 
   /** Puts one pinned sub-recipe's nodes in place of its use. */
-  const inline = async (node: string) => {
-    setWorking(true);
-    setMessage(undefined);
-    try {
+  const inline = (node: string) =>
+    write(async () => {
       const { response } = await api.POST("/api/v1/recipes/{ref}/inline", {
         params: { path: { ref: recipeRef } },
         body: { expected: target, node },
       });
       if (response.status === 201) {
         void navigate(`/recipes/${recipeRef}`);
-        return;
+        return undefined;
       }
-      setMessage(response.status === 422 ? "That sub-recipe can't be inlined." : failedMessage(response.status));
-    } catch {
-      setMessage("Couldn't save. Try again.");
-    } finally {
-      setWorking(false);
-    }
-  };
+      return response.status === 422 ? "That sub-recipe can't be inlined." : failedMessage(response.status);
+    }, "Couldn't save. Try again.");
 
   const impl = draft.implementation;
   const nodes = impl.nodes;
@@ -344,8 +314,7 @@ export function Editor(props: {
   const blocking = live.some((issue) => !headIssues.has(issue));
   const anyBad = nodes.some((node) => bad[node.id] === true);
   const findingsOf = (id: string) => findings.filter((finding) => findingAt(finding, impl.id, id));
-  const busy = saving || working;
-  const extractDisabled = ticked.size === 0 || newName.trim() === "" || past.length > 0 || busy;
+  const extractDisabled = ticked.size === 0 || newName.trim() === "" || past.length > 0 || saving;
   // A review accepts the draft as it stands, so no edits of the reviewer's own are needed to save it.
   const saveDisabled = anyBad || saving || blocking || (review === undefined && past.length === 0);
 
@@ -514,7 +483,7 @@ export function Editor(props: {
             {review === undefined && node.kind === "use" && "implementation" in node.select ? (
               <button
                 type="button"
-                disabled={past.length > 0 || busy}
+                disabled={past.length > 0 || saving}
                 onClick={() => {
                   void inline(node.id);
                 }}
