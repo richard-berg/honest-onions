@@ -12,6 +12,7 @@ import {
   inlineWithLineage,
   nodeOfRef,
   productName,
+  unusableRecipe,
   type Expansion,
   type Library,
   type XNode,
@@ -39,6 +40,7 @@ import type { AppEnv } from "../context.ts";
 import { getRef, getVersion, listRefs, moveRef, moveRefIn, putVersion, putVersionIn } from "../objects.ts";
 import { problem, problemResponses, toValidationErrors } from "../problems.ts";
 import { type LoadedRecipe, loadDraft, loadRecipe } from "../recipes.ts";
+import { dependenciesOf, versionProblems } from "../sync.ts";
 import { membershipOf } from "./household.ts";
 
 /**
@@ -611,9 +613,14 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
     }
     const version = parsed.data;
 
-    const mergeParent = version.parents[1];
-    if (mergeParent !== undefined && (await getVersion(db, householdId, mergeParent)) === undefined) {
-      return problem(c, "validation-failed", { errors: [{ pointer: "/body/parents/1", code: "custom" }] });
+    const needed = [...new Set(dependenciesOf(version))];
+    const held = new Set<string>();
+    for (const id of needed) if ((await getVersion(db, householdId, id)) !== undefined) held.add(id);
+    const problems = versionProblems(version, held);
+    if (problems.length > 0) {
+      return problem(c, "validation-failed", {
+        errors: problems.map(({ pointer, code }) => ({ pointer: `/body${pointer}`, code })),
+      });
     }
 
     let id: string;
@@ -679,11 +686,30 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
         default: spec.default,
         value: params[name] ?? spec.default,
       })),
-      card: renderImplementation(impl, loaded.library),
+      card: "",
     };
+    const unusable = [...loaded.library.implementations.values()].flatMap((impl) => unusableRecipe(impl).issues);
+    if (unusable.length > 0)
+      return c.json({
+        ...head,
+        choices: [],
+        expanded: null,
+        shopping: [],
+        issues: [...loaded.issues, ...unusable],
+        graph: null,
+      });
+    const card = renderImplementation(impl, loaded.library);
     // An L0 recipe has no graph to expand: the card's raw lines are all there is to show.
     if (impl.maturity === "L0")
-      return c.json({ ...head, choices: [], expanded: null, shopping: [], issues: [...loaded.issues], graph: null });
+      return c.json({
+        ...head,
+        card,
+        choices: [],
+        expanded: null,
+        shopping: [],
+        issues: [...loaded.issues],
+        graph: null,
+      });
 
     const expansion = expand(loaded.library, loaded.root, { params, choose });
     const shopping = shoppingList(expansion, loaded.library).lines.map((line) => ({
@@ -694,6 +720,7 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
     }));
     return c.json({
       ...head,
+      card,
       choices: expansion.decisions.map((d) => ({
         path: d.path,
         options: [...d.options],
