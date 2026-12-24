@@ -28,6 +28,7 @@ Copy the shape of `fixtures/recipes/buttermilk.json`.
 - **Provenance:**
   - Record `sources` and per-node `provenance.spans`.
   - List every value you estimated in `provenance.authored`, including small ones (a 1-minute "serve" step). A span says which step a node paraphrases; it doesn't vouch for numbers the step doesn't give.
+- **Ingredient-line prep** (*Proposed*, [#558](https://github.com/richard-berg/honest-onions/issues/558); domain model › *Ingredient-line prep*): work the cook does at home ("chopped", "softened") is an op that cites the ingredient line, not `prep`. `prep` keeps the bought state and descriptions.
 - **Split amounts:** write them as `{node}` placeholders, not literal numbers, so the prose scales.
 - **Maturity:** shared children are at full L2 (edges, times, equipment); parents are at L1 or above.
 - **Equipment for the scheduler:**

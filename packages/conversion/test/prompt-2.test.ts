@@ -91,7 +91,7 @@ describe("time", () => {
       }),
     ) as Json;
     const bundle = Bundle.parse({ format: "recipe-graph/1.0", ...cached });
-    expect(score(bundleGraph(bundle), bundle).time).toEqual({ hit: 3, total: 4 });
+    expect(score(bundleGraph(bundle), bundle).time).toEqual({ hit: 5, total: 6 });
   });
 });
 
@@ -151,8 +151,8 @@ describe("prompts", () => {
   });
 });
 
-test("prompt version 2 caches apart, and a version's directory can still be read", () => {
-  expect(PROMPT_VERSION).toBe("2");
-  expect(conversionsDirectory("data/", "some-model")).toBe("data/conversions/some-model/prompt-2");
+test("a prompt version caches apart, and another version's directory can still be read", () => {
+  expect(PROMPT_VERSION).toBe("3");
+  expect(conversionsDirectory("data/", "some-model")).toBe("data/conversions/some-model/prompt-3");
   expect(conversionsDirectory("data/", "some-model", "1")).toBe("data/conversions/some-model/prompt-1");
 });

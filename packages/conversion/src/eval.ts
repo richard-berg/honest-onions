@@ -19,8 +19,10 @@ export interface ScoredNode {
   readonly id: string;
   /** A gold mention's words; a converted ingredient's Product and prep, or a step's technique and text. */
   readonly text: string;
-  /** The source steps the node comes from, 1-based; empty when the source doesn't say it. */
+  /** The source steps the node comes from, 1-based; with no `lines` either, the source doesn't say it. */
   readonly steps: readonly number[];
+  /** The ingredient lines it cites, 1-based; left out by a gold graph that has none to cite (a corpus's). */
+  readonly lines?: readonly number[];
   readonly technique?: string;
   readonly product?: string;
   readonly qty?: string;
@@ -86,9 +88,11 @@ function inputs(node: Node): readonly InItem[] {
   return "in" in node ? (node.in ?? []) : [];
 }
 
-function stepsOf(node: Node): number[] {
+/** The numbers of one kind that a node's spans cite: "src-x step 2", "src-x ingredient 3". */
+function cited(node: Node, kind: "step" | "ingredient"): number[] {
+  const pattern = new RegExp(`\\s${kind} (\\d+)$`);
   const spans = node.provenance?.spans ?? [];
-  return [...new Set(spans.flatMap((span) => /\sstep (\d+)$/.exec(span)?.[1] ?? []).map(Number))];
+  return [...new Set(spans.flatMap((span) => pattern.exec(span)?.[1] ?? []).map(Number))];
 }
 
 /** A bundle's one recipe as a graph to score, or to score against. */
@@ -109,7 +113,8 @@ function implementationGraph(impl: Implementation): ScoredGraph {
         id: node.id,
         technique: node.technique,
         text: `${node.technique} ${node.text}`,
-        steps: stepsOf(node),
+        steps: cited(node, "step"),
+        lines: cited(node, "ingredient"),
       });
     } else if (node.kind !== "discard") {
       const qty = node.kind !== "choice" && typeof node.qty === "string" ? node.qty : undefined;
@@ -117,13 +122,18 @@ function implementationGraph(impl: Implementation): ScoredGraph {
       ingredients.push({
         id: node.id,
         text: [node.id, product, "prep" in node ? node.prep : undefined].filter((w) => w !== undefined).join(" "),
-        steps: stepsOf(node),
+        steps: cited(node, "step"),
+        lines: cited(node, "ingredient"),
         ...(product === undefined ? {} : { product }),
         ...(qty === undefined ? {} : { qty }),
       });
     }
   }
-  // An ingredient belongs to the steps that take it, as well as the ones it cites.
+  // An ingredient belongs to the steps that take it, directly or once prepped, as well as the ones it cites.
+  const taken = withoutOps(
+    ops.filter((op) => op.steps.length === 0),
+    edges,
+  );
   const opSteps = new Map(ops.map((op) => [op.id, op.steps]));
   return {
     ops,
@@ -132,18 +142,27 @@ function implementationGraph(impl: Implementation): ScoredGraph {
       steps: [
         ...new Set([
           ...ingredient.steps,
-          ...edges.flatMap((edge) => (edge.from === ingredient.id ? (opSteps.get(edge.to) ?? []) : [])),
+          ...taken.flatMap((edge) => (edge.from === ingredient.id ? (opSteps.get(edge.to) ?? []) : [])),
         ]),
       ],
     })),
-    edges: withoutInferred(ops, edges),
+    // No gold graph can have a step the source doesn't say: one that cites no step and no ingredient line.
+    edges: withoutOps(
+      ops.filter((op) => !isSaid(op)),
+      edges,
+    ),
   };
 }
 
-/** Bypasses the steps the source doesn't say, which no gold graph can have: a → inferred → b becomes a → b. */
-function withoutInferred(ops: readonly ScoredNode[], edges: readonly ScoredEdge[]): ScoredEdge[] {
+/** Whether the source says a step: in its steps, or as work on an ingredient line ("onions, chopped"). */
+function isSaid(op: ScoredNode): boolean {
+  return op.steps.length > 0 || (op.lines?.length ?? 0) > 0;
+}
+
+/** Bypasses some steps: a → dropped → b becomes a → b. */
+function withoutOps(dropped: readonly ScoredNode[], edges: readonly ScoredEdge[]): ScoredEdge[] {
   let rest = [...edges];
-  for (const op of ops.filter((o) => o.steps.length === 0)) {
+  for (const op of dropped) {
     const into = rest.filter((edge) => edge.to === op.id);
     const out = rest.filter((edge) => edge.from === op.id);
     rest = rest.filter((edge) => edge.to !== op.id && edge.from !== op.id);
@@ -176,16 +195,24 @@ function shared(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
   return [...a].filter((word) => b.has(word)).length;
 }
 
-/** Each gold step goes to a converted step from the same source step: by its verb, else by its place there. */
+/**
+ * Each gold step goes to a converted step from the same source step: by its verb, else by its place there.
+ * One that cites only an ingredient line goes to a converted step citing that line, which must share its
+ * verb if it also cites a source step.
+ */
 function alignOps(gold: readonly ScoredNode[], converted: readonly ScoredNode[]): Map<string, string> {
   const matches = new Map<string, string>();
   for (const op of gold) {
     const step = op.steps[0];
-    if (step === undefined) continue;
-    const peers = gold.filter((o) => o.steps[0] === step);
-    const candidates = converted.filter((c) => c.steps.includes(step));
-    const place = ((peers.indexOf(op) + 0.5) / peers.length) * candidates.length;
     const words = stems(op.technique ?? op.text);
+    const onLine = (other: ScoredNode): boolean => other.lines?.some((l) => op.lines?.includes(l)) ?? false;
+    const peers = gold.filter((o) => (step === undefined ? o.steps.length === 0 && onLine(o) : o.steps[0] === step));
+    const candidates = converted.filter((c) =>
+      step === undefined
+        ? onLine(c) && (c.steps.length === 0 || shared(words, stems(c.technique ?? "")) > 0)
+        : c.steps.includes(step),
+    );
+    const place = ((peers.indexOf(op) + 0.5) / peers.length) * candidates.length;
     let best: { id: string; rank: number; distance: number } | undefined;
     for (const [i, candidate] of candidates.entries()) {
       const rank =
@@ -270,7 +297,17 @@ function plausibleTimes(bundle: Bundle): Count {
 
 /** Scores one conversion against its gold graph. */
 export function score(gold: ScoredGraph, bundle: Bundle): Score {
-  const converted = bundleGraph(bundle);
+  const graph = bundleGraph(bundle);
+  // A gold graph with no ingredient lines has no step for the work on one, so that work is bypassed.
+  const converted = gold.ops.some((op) => op.lines !== undefined)
+    ? graph
+    : {
+        ...graph,
+        edges: withoutOps(
+          graph.ops.filter((op) => op.steps.length === 0),
+          graph.edges,
+        ),
+      };
   const ops = alignOps(gold.ops, converted.ops);
   const ingredients = alignIngredients(gold.ingredients, converted.ingredients);
   const to = (id: string): string | undefined => ops.get(id) ?? ingredients.get(id);
@@ -311,10 +348,7 @@ export function score(gold: ScoredGraph, bundle: Bundle): Score {
 
   return {
     // A step the source doesn't say has nothing to align by, so it counts neither way.
-    ops: count(
-      gold.ops.filter((op) => op.steps.length > 0),
-      (op) => ops.has(op.id),
-    ),
+    ops: count(gold.ops.filter(isSaid), (op) => ops.has(op.id)),
     ingredients: count(gold.ingredients, (i) => ingredients.has(i.id)),
     dataPrecision: precision("data"),
     dataRecall: recall(() => true),
