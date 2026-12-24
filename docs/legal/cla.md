@@ -1,6 +1,6 @@
 # Individual Contributor License Agreement
 
-**Status: Text approved by the operator 2026-12-22, not yet in force** ([#77](https://github.com/richard-berg/honest-onions/issues/77)). Only the owner's legal name is still to be filled in, and no one is asked to sign before then. No lawyer has reviewed it.
+**Status: Text approved by the operator 2026-12-22, not yet in force** ([#77](https://github.com/richard-berg/honest-onions/issues/77)). We are not asking anyone to sign yet. No lawyer has reviewed it.
 
 This agreement covers code, documentation, and other material you contribute to Honest Onions. Recipes and reference data that you publish or submit through the service are covered by the [data contributor terms](data-contributor-terms.md) instead.
 
@@ -8,7 +8,7 @@ It follows the shape of the individual license agreements that open source found
 
 ## 1. Definitions
 
-- **We**, **us**: [project owner: legal name], who maintains Honest Onions, and any successor or assignee under section 8.
+- **We**, **us**: James Richard Berg, Jr, who maintains Honest Onions, and any successor or assignee under section 8.
 - **You**: the individual who signs this agreement. If someone else (for example an employer) owns rights in your work, see section 5.
 - **Contribution**: any original work of authorship, including changes to existing work, that you intentionally submit to us for inclusion in a repository or other project material that we maintain, for example as a pull request, patch, or comment containing code. Anything you clearly mark "Not a Contribution" is excluded.
 
