@@ -49,6 +49,9 @@ const REASONS: Readonly<Record<string, RegExp>> = {
   "lineage-repeated-id": /ids repeat/,
   "lineage-without-parent": /lineage needs a parent/,
   "unknown-allergen": /allergen/,
+  "duration-member": /duration: unknown member/,
+  "duration-row": /duration: .* isn't a value of/,
+  "duration-by": /duration by non-state param/,
 };
 
 /** Everything our Reader has against the case's document: schema errors, or else its issues. */

@@ -1,0 +1,62 @@
+{
+  "description": "A batched duration may add overhead per batch.",
+  "kind": "bundle",
+  "bundle": {
+    "format": "recipe-graph/1.0",
+    "products": [
+      {
+        "id": "cream",
+        "name": "cream"
+      },
+      {
+        "id": "whipped-cream",
+        "name": "whipped cream"
+      }
+    ],
+    "implementations": [
+      {
+        "id": "whip",
+        "params": {
+          "batch": {
+            "kind": "scale",
+            "default": "1 [cup_us]"
+          }
+        },
+        "produces": [
+          {
+            "port": "out",
+            "product": "whipped-cream"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "c",
+            "kind": "input",
+            "product": "cream",
+            "qty": "1 [cup_us]"
+          },
+          {
+            "id": "beat",
+            "kind": "op",
+            "technique": "whip",
+            "in": ["c"],
+            "text": "Whip.",
+            "time": {
+              "attention": "active",
+              "duration": {
+                "per": "1 [cup_us]",
+                "batch": "3 min",
+                "overhead": "1 min"
+              }
+            }
+          }
+        ],
+        "outputs": {
+          "out": {
+            "from": "beat"
+          }
+        }
+      }
+    ]
+  }
+}
