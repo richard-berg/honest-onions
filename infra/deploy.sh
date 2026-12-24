@@ -7,7 +7,7 @@ image="${1:?usage: deploy.sh <image>}"
 : "${PROJECT_ID:?}" "${REGION:?}" "${SERVICE:?}" "${MIGRATE_JOB:?}"
 where=(--project "$PROJECT_ID" --region "$REGION")
 
-# A manual deploy or missing baseline always migrates.
+# By hand, always migrate; the workflow says when it isn't needed (scripts/deploy-plan.ts).
 if [[ ${RUN_MIGRATIONS:-true} != false ]]; then
   gcloud run jobs update "$MIGRATE_JOB" --image "$image" "${where[@]}" --quiet
   gcloud run jobs execute "$MIGRATE_JOB" --wait "${where[@]}" --quiet

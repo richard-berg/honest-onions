@@ -149,7 +149,7 @@ work_without_claude() {
   echo "$(date -u +%FT%TZ)" >>"$LOGS/wait.log"
   if ! node scripts/drive-wait.ts main 2>>"$LOGS/wait.log"; then
     # Merging and building on a broken main would only burn attempts, and nobody is there to fix it.
-    echo "main's CI is red, or can't be read: merging and starting nothing" >>"$LOGS/wait.log"
+    echo "main's CI or deploy is red, or can't be read: merging and starting nothing" >>"$LOGS/wait.log"
     return 1
   fi
   merged=$(node scripts/agent-merge.ts --drive-prs 2>&1 | tee -a "$LOGS/wait.log" | grep '^MERGE ')

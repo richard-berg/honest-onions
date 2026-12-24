@@ -1,5 +1,5 @@
 // What scripts/drive.sh asks while it waits out a Claude usage limit, when no model is there to judge (roadmap D12):
-//   node scripts/drive-wait.ts main            exits 1 when main's last finished CI run failed: change nothing then
+//   node scripts/drive-wait.ts main            exits 1 when main's last finished CI run or deploy failed: change nothing then
 //   node scripts/drive-wait.ts next <limit>    prints the briefed issue to build next, or nothing
 // It only picks what needs no judgment: a first build, of a brief whose files nothing else in flight changes. An issue
 // that was ever launched is left to a Claude session, which knows whether it has a retry left. One issue per call, so
@@ -9,6 +9,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { WAITING_LABELS } from "./agent-merge.ts";
+import { type Attempt, attempts } from "./deploy-plan.ts";
 import { issuesIn } from "./pi-runs.ts";
 import { briefOf, briefPaths, mentions } from "./review-check.ts";
 
@@ -63,10 +64,26 @@ export function pickBuild(
   })?.issue;
 }
 
+interface Run {
+  status: string;
+  conclusion: string | null;
+}
+
 /** Whether main's last finished run failed, from its runs, newest first. A run a newer push cancelled says nothing. */
-export function mainIsRed(runs: readonly { status: string; conclusion: string | null }[]): boolean {
+export function mainIsRed(runs: readonly Run[]): boolean {
   const last = runs.find((r) => r.status === "completed" && !["cancelled", "skipped"].includes(r.conclusion ?? ""));
   return last !== undefined && last.conclusion !== "success";
+}
+
+/**
+ * Whether production's last rollout failed, from the Deploy workflow's runs and the recorded rollouts, newest first. The
+ * runs alone don't say: the runs that wait to retry a failed rollout, or have given up on it, pass.
+ */
+export function deployIsRed(runs: readonly Run[], tried: readonly Pick<Attempt, "state">[]): boolean {
+  const running = runs.some((r) => r.status !== "completed");
+  const settled = ["SUCCESS", "FAILURE", "ERROR"];
+  const last = tried.find((a) => !running || settled.includes(a.state ?? ""));
+  return mainIsRed(runs) || (last !== undefined && last.state !== "SUCCESS");
 }
 
 const run = (cmd: string, args: string[]) =>
@@ -129,9 +146,15 @@ function next(limit: number): number | undefined {
 
 function main([command, arg]: readonly string[]): number {
   if (command === "main") {
-    const fields = ["--json", "status,conclusion"];
-    const runs = run("gh", ["run", "list", "--workflow", "CI", "--branch", "main", "--limit", "20", ...fields]);
-    return mainIsRed(JSON.parse(runs) as { status: string; conclusion: string | null }[]) ? 1 : 0;
+    const fields = ["--branch", "main", "--limit", "20", "--json", "status,conclusion"];
+    const runs = (workflow: string) =>
+      JSON.parse(run("gh", ["run", "list", "--workflow", workflow, ...fields])) as Run[];
+    const red = [
+      ...(mainIsRed(runs("CI")) ? ["CI"] : []),
+      ...(deployIsRed(runs("Deploy"), attempts()) ? ["Deploy"] : []),
+    ];
+    if (red.length > 0) process.stderr.write(`red on main: ${red.join(", ")}\n`);
+    return red.length > 0 ? 1 : 0;
   }
   if (command === "next" && /^[1-9]$/.test(arg ?? "")) {
     const issue = next(Number(arg));
