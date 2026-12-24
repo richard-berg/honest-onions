@@ -5,7 +5,11 @@ import {
   type MeasureKey,
   type Node,
   type OpNode,
+  type Rational,
   type StorageEntry,
+  ZERO,
+  add,
+  cmp,
   measureKey,
   parseQuantity,
   parseRate,
@@ -94,17 +98,17 @@ export function interjectionIssues(interject: Interjection, op: OpNode): string[
   if (issues.length || typeof whole !== "string" || !is(whole, "time")) return issues;
   if (parseQuantity(whole).terms.some((t) => t.bound === ">=")) return issues;
   const longest = secondsOf(whole, "hi");
-  if (secondsOf(at, "lo") > longest) issues.push(`interject at ${at} is past the step's ${whole}`);
+  if (cmp(secondsOf(at, "lo"), longest) > 0) issues.push(`interject at ${at} is past the step's ${whole}`);
   return issues;
 }
 
 /** A duration's lowest or highest total, in the base time unit. */
-function secondsOf(q: string, end: "lo" | "hi"): number {
+function secondsOf(q: string, end: "lo" | "hi"): Rational {
   return parseQuantity(q).terms.reduce((sum, t) => {
     const b = termToBase(t);
     const v = b && (end === "lo" ? b.lo : (b.hi ?? b.lo));
-    return v ? sum + Number(v.n) / Number(v.d) : sum;
-  }, 0);
+    return v ? add(sum, v) : sum;
+  }, ZERO);
 }
 
 /** @experimental */
