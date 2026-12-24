@@ -15,6 +15,15 @@ export function clock(t: number, serveBy: number): string {
   return day < 0 ? `${hhmm} (${-day} day${day < -1 ? "s" : ""} before)` : hhmm;
 }
 
+function inferredAction(node: string): string {
+  if (node.startsWith("clean@")) return "clean";
+  if (node.startsWith("move@")) return "move";
+  if (node.startsWith("wash@")) return "wash";
+  if (node.endsWith(":enter")) return "enter storage";
+  if (node.endsWith(":exit")) return "exit storage";
+  return "preheat";
+}
+
 /**
  * A text timeline: each step with its time, the cook's load, and its lanes; then each lane's busy times; then the goals. `serveBy` is minutes after midnight.
  * @experimental
@@ -22,8 +31,7 @@ export function clock(t: number, serveBy: number): string {
 export function renderTimeline(tl: Timeline, exp: Expansion, serveBy: number): string {
   const nodes = new Map(exp.nodes.map((n) => [n.path, n]));
   const label = (t: Task) => {
-    if (t.inferred)
-      return `${t.node} (${t.node.startsWith("clean@") ? "clean" : t.node.startsWith("move@") ? "move" : t.node.startsWith("wash@") ? "wash" : "preheat"}; inferred)`;
+    if (t.inferred) return `${t.node} (${inferredAction(t.node)}; inferred)`;
     const n = nodes.get(t.node)?.node;
     return n?.kind === "op" ? `${t.node} (${n.technique})` : t.node;
   };
