@@ -1,6 +1,7 @@
 // USDA FoodData Central portions → proposed Product conversion facts (technical-design ADR-011).
 // FDC data is public domain (CC0). This only proposes: a person picks what goes into a Product.
 import { formatQuantity, parseLooseNumber, type Rational } from "@honestonions/recipe-schema";
+import { isRecord } from "./record.ts";
 
 /** One household measure of a food and its weight. */
 export interface FdcPortion {
@@ -141,8 +142,6 @@ export function fdcPropose(food: FdcFood, hints: FdcHints = {}) {
     skipped,
   };
 }
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
 function readPortion(v: unknown): FdcPortion | undefined {
   if (!isRecord(v)) return undefined;

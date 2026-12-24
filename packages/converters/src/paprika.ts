@@ -3,9 +3,10 @@
 // private-source provenance; photos and every field not listed here are dropped.
 import type { Bundle } from "@honestonions/recipe-schema";
 import { Gunzip, strFromU8, unzipSync } from "fflate";
+import { isRecord, textField } from "./record.ts";
 import type { SkippedRecipe } from "./recipesage.ts";
 import { fromSchemaOrg, idStemOf, nameOf, withNotes } from "./schema-org.ts";
-import { cleanText, textPieces } from "./text.ts";
+import { textPieces } from "./text.ts";
 
 /** What the import says it is, for the source's `via`. */
 const VIA = "Paprika export";
@@ -34,16 +35,6 @@ const TIMES = [
   ["cook_time", "cookTime"],
   ["total_time", "totalTime"],
 ] as const;
-
-/** A plain JSON object (not an array, not null). */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** A field's text when the source wrote a non-blank string, else "". */
-function textField(value: unknown): string {
-  return typeof value === "string" ? cleanText(value) : "";
-}
 
 /** A field's non-blank lines, split at any line break and cleaned, else none. */
 function linesOf(value: unknown): string[] {

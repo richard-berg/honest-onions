@@ -1,6 +1,5 @@
+import { isRecord } from "../core/entities.ts";
 import type { StationData } from "./index.ts";
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 function stringField(doc: Record<string, unknown>, field: string): string {
   const value = doc[field];

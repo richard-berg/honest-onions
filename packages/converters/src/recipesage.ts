@@ -1,24 +1,15 @@
 // A RecipeSage JSON-LD export to L0: one bundle per Recipe it holds, built on the schema.org converter
 // (ADR-014: interoperate through data only; never copy their code). The export is read for its recipes.
 import type { Bundle } from "@honestonions/recipe-schema";
+import { isRecord, textField } from "./record.ts";
 import { findRecipes, fromSchemaOrg, nameOf, type SchemaOrgSource } from "./schema-org.ts";
-import { cleanText, textPieces } from "./text.ts";
+import { textPieces } from "./text.ts";
 
 /** A recipe the export holds that the schema.org converter refused, and why. */
 export interface SkippedRecipe {
   readonly index: number; // position among the recipes found, in document order
   readonly name?: string; // the cleaned name, when it has one
   readonly reason: string; // the converter's error message
-}
-
-/** A plain JSON object (not an array, not null). */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** A field's text when the source wrote a non-blank string, else "". */
-function textField(value: unknown): string {
-  return typeof value === "string" ? cleanText(value) : "";
 }
 
 /** Every comment's text (a string, or an object's `text`), split and cleaned, in order. */
