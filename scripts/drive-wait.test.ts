@@ -72,7 +72,7 @@ test("a failed rollout stays red through the runs that don't try it again", () =
   const ok = { status: "completed", conclusion: "success" };
   const bad = { status: "completed", conclusion: "failure" };
   const running = { status: "in_progress", conclusion: "" };
-  const at = (...states: (string | null)[]) => states.map((state) => ({ sha: "a", state }));
+  const at = (...states: (string | null)[]) => states.map((state) => ({ state }));
   expect(deployIsRed([ok, bad], at("FAILURE", "SUCCESS"))).toBe(true);
   expect(deployIsRed([ok, bad], at("SUCCESS", "FAILURE"))).toBe(false);
   // The plan itself failed, so nothing was recorded.

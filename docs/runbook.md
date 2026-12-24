@@ -14,7 +14,8 @@ gh workflow run deploy.yml --ref main -f force=true  # now, and migrate, whateve
 gh workflow disable deploy.yml                       # pause deploys; `enable` resumes them
 ```
 
-- **A failed rollout isn't tried again** until a commit changes what it ships, so it sends one failure email, not one every half hour. When the cause was outside the repo (a spend cap, the database), fix that, then force a deploy. Don't rerun an old run: it would roll out its old commit.
+- **A failed rollout is retried twice**, about 30 minutes and then an hour later, and then waits for a commit that changes the image or how it's deployed. Each such commit starts over, so during a known outage (a spend cap, the database), pause deploys. Once it's fixed, resume them and force one.
+- **Reruns are refused:** an old run would roll out its old commit. Start a new one, as above.
 - Every rollout is a GitHub deployment to `hon-app`, recorded before it starts: `gh api 'repos/{owner}/{repo}/deployments?environment=hon-app'`.
 - GitHub can start a scheduled run late or drop it, and in a public repo it turns schedules off after 60 days without activity: `gh workflow enable deploy.yml` turns this one back on.
 

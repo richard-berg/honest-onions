@@ -9,7 +9,8 @@ import { execFileSync } from "node:child_process";
 export interface Attempt {
   sha: string;
   state: string | null;
-  createdAt?: string;
+  /** When it was recorded, in ISO 8601. */
+  createdAt: string;
 }
 
 export interface Plan {
@@ -38,7 +39,9 @@ export function migrationNeeded(files: readonly string[]): boolean {
   );
 }
 
-const retryMinutes = [30, 60];
+// A little under one and two of the schedule's half hours: a run plans before it records its attempt, so waiting the
+// full time would always miss the run it was meant for.
+const retryMinutes = [25, 55];
 
 function recoveryChanged(files: readonly string[]): boolean {
   return (
@@ -88,18 +91,15 @@ export function plan(
       return { deploy: false, migrate: false, why: "retry limit reached, fix the release or dispatch with force=true" };
     }
     // Deploy runs are serialized. An unfinished record from an earlier run was abandoned.
-    const started = Date.parse(last.createdAt ?? "");
-    if (!Number.isFinite(started) || now < started + delay * 60_000) {
-      return { deploy: false, migrate: false, why: `waiting for the ${delay}-minute retry interval` };
+    if (now < Date.parse(last.createdAt) + delay * 60_000) {
+      return { deploy: false, migrate: false, why: `${last.sha} failed: waiting ${String(delay)} minutes to retry` };
     }
     why = `retry ${count} of ${retryMinutes.length} after ${last.sha}`;
   }
-  // A failed attempt may not have migrated, so this looks back to the last one that did succeed.
-  const good = attempts.find((a) => a.state === "SUCCESS");
-  const sinceGood = good === undefined ? undefined : changedSince(good.sha);
+  // A failed attempt may have been forced, to migrate a restored database, and no diff shows that. Migrating again is safe.
   return {
     deploy: true,
-    migrate: sinceGood === undefined || migrationNeeded(sinceGood),
+    migrate: last.state !== "SUCCESS" || migrationNeeded(files),
     why,
   };
 }

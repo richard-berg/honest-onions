@@ -77,9 +77,9 @@ export function mainIsRed(runs: readonly Run[]): boolean {
 
 /**
  * Whether production's last rollout failed, from the Deploy workflow's runs and the recorded rollouts, newest first. The
- * runs alone don't say: a failed rollout isn't tried again until something changes, so the runs after it pass.
+ * runs alone don't say: the runs that wait to retry a failed rollout, or have given up on it, pass.
  */
-export function deployIsRed(runs: readonly Run[], tried: readonly Attempt[]): boolean {
+export function deployIsRed(runs: readonly Run[], tried: readonly Pick<Attempt, "state">[]): boolean {
   const running = runs.some((r) => r.status !== "completed");
   const settled = ["SUCCESS", "FAILURE", "ERROR"];
   const last = tried.find((a) => !running || settled.includes(a.state ?? ""));
