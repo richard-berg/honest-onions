@@ -180,6 +180,12 @@ Pi talks to OpenRouter. The scripts default to the `deepseek-flash-latest` alias
 - Rebuilds run `/home/vscode/.gemini/bin/agy update` (keeping the existing binary with a warning if the update fails). `agy` also self-updates in the background during regular runs, and `agy update` works on demand.
 - Sign in once inside the container with `agy login --no-browser` (there is no browser inside the container). Note that the container does not run a Secret Service / D-Bus keyring by default, so without one `agy` uses file-based credential fallback under `~/.gemini` (or `GEMINI_API_KEY` / `AGY_ADC_AUTH=true`).
 
+## Codex CLI
+
+The devcontainer installs or upgrades Codex from OpenAI's latest stable npm release on each creation or rebuild. The CLI, settings, and sessions live on the `honest-onions-codex-home` volume (`~/.codex`).
+
+For an existing container, run **Dev Containers: Rebuild Container**, then run `codex` in a container terminal and sign in when prompted.
+
 ## Usage
 
 `pnpm pi:usage` reports cost, tokens, and cache-hit rate per issue, model, and day, from Pi's session logs (`--since YYYY-MM-DD` for calls from that UTC date on, `--all` for every project on the machine). Container sessions live on the `honest-onions-pi-home` volume, so run it inside the container. It counts unattended builds by the issue they built. If the cache-hit rate drops sharply, something changed the prompt prefix (for example, an edit to `AGENTS.md`), or OpenRouter is routing away from DeepSeek.
