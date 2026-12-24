@@ -6,7 +6,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 /** A Drizzle transaction opened by `withNamespace()`. */
-type Transaction = Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0];
+export type Transaction = Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0];
 
 /** A Version's id when it's stored, or the id its body actually has when the claimed one is wrong. */
 export type PutResult = { ok: true; id: string } | { ok: false; reason: "mismatch"; id: string };

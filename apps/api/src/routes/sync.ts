@@ -4,7 +4,7 @@ import { Ref } from "@honestonions/recipe-schema";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Context } from "hono";
 import type { AppEnv } from "../context.ts";
-import { moveRef } from "../objects.ts";
+import { commitVersions } from "../commit.ts";
 import { problem, problemResponses, toValidationErrors } from "../problems.ts";
 import { fetchObjects, storeObjects, SYNC_BATCH } from "../sync.ts";
 import { householdOf } from "./library.ts";
@@ -148,10 +148,12 @@ export function registerSync(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): void
     }
     const refs = [];
     for (const move of body.data.refs) {
-      const moved = await moveRef(db, householdId, move);
-      if (moved.ok) refs.push({ name: move.name, status: "moved", seq: moved.seq });
+      // One commit per move: the protocol moves each ref on its own (docs/sync-protocol.md).
+      const moved = await commitVersions(db, householdId, { moves: [move] });
+      if (moved.ok) refs.push({ name: move.name, status: "moved", seq: moved.seqs[0] });
       else if (moved.reason === "conflict") refs.push({ name: move.name, status: "conflict", current: moved.current });
-      else refs.push({ name: move.name, status: "missing-object" });
+      else if (moved.reason === "missing-object") refs.push({ name: move.name, status: "missing-object" });
+      else throw new Error("a commit without Versions can't be invalid");
     }
     return c.json({ refs });
   });

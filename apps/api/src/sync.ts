@@ -1,56 +1,13 @@
 // The server's half of the object sync protocol (docs/sync-protocol.md): which objects a client lacks, and
-// storing the ones it sends. Refs move through `moveRef` in objects.ts. Every query runs inside `withNamespace`.
+// storing the ones it sends, through `commitVersions()` in commit.ts. Every query runs inside `withNamespace`.
 import { schema, withNamespace } from "@honestonions/db";
-import { compareCodeUnits, unusableRecipe } from "@honestonions/engines/core";
-import { canonicalVersion, Ref, Version, versionId } from "@honestonions/recipe-schema";
+import { Ref, Version } from "@honestonions/recipe-schema";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { commitVersions, dependenciesOf } from "./commit.ts";
 
 /** The most objects one fetch returns or one push carries. */
 export const SYNC_BATCH = 100;
-
-/** The content ids a Version needs: its parents, then its Lock's Versions by key. */
-export function dependenciesOf(version: Pick<Version, "parents" | "lock">): string[] {
-  const locked = Object.keys(version.lock)
-    .sort(compareCodeUnits)
-    .flatMap((key) => version.lock[key] ?? []);
-  return [...version.parents, ...locked];
-}
-
-/** A reason a Version can't be stored or used: a pointer under its body, its code, and whether it's a missing dependency. */
-export interface VersionProblem {
-  pointer: string;
-  code: string;
-  /** True when the Version's parent or Lock names an id the household doesn't hold. */
-  missing: boolean;
-}
-
-const escapePointer = (key: string) => key.replaceAll("~", "~0").replaceAll("/", "~1");
-
-/**
- * The problems that make a Version unusable: a quantity or scale param default that isn't a quantity, a
- * recipe-graph cycle, and any parent or Lock entry not in `held`.
- */
-export function versionProblems(
-  version: Pick<Version, "implementation" | "parents" | "lock">,
-  held: ReadonlySet<string>,
-): VersionProblem[] {
-  const problems: VersionProblem[] = [];
-  const unusable = unusableRecipe(version.implementation);
-  for (const { name } of unusable.badDefaults)
-    problems.push({ pointer: `/implementation/params/${escapePointer(name)}/default`, code: "custom", missing: false });
-  if (unusable.cycle !== undefined) problems.push({ pointer: "/implementation/nodes", code: "custom", missing: false });
-  const missing = new Set(dependenciesOf(version).filter((id) => !held.has(id)));
-  version.parents.forEach((id, index) => {
-    if (missing.has(id)) problems.push({ pointer: `/parents/${index}`, code: "custom", missing: true });
-  });
-  for (const key of Object.keys(version.lock).sort(compareCodeUnits)) {
-    const id = version.lock[key];
-    if (id !== undefined && missing.has(id))
-      problems.push({ pointer: `/lock/${escapePointer(key)}`, code: "custom", missing: true });
-  }
-  return problems;
-}
 
 /**
  * Everything `roots` reach through `dependencies` (what each held object needs), dependencies before the
@@ -144,16 +101,6 @@ export async function fetchObjects(
 /** Why a pushed object is refused, as the path to it under the request's `objects`. */
 export type PushError = { path: (string | number)[]; code: string };
 
-/** `body`'s canonical form and content id, or `undefined` when it has none (a repeated set element, say). */
-function identify(body: Version): { id: string; canonical: Version } | undefined {
-  try {
-    const canonical = canonicalVersion(body);
-    return { id: versionId(canonical), canonical };
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * Stores every object, or none: each body must be a Version under its own content id, and everything it needs
  * must be in the batch or already held, so the namespace never gains a history with a hole.
@@ -163,52 +110,15 @@ export async function storeObjects(
   namespaceId: string,
   objects: readonly { id: string; body: unknown }[],
 ): Promise<PushError[]> {
-  const errors: PushError[] = [];
-  const valid: { index: number; id: string; canonical: Version }[] = [];
-  objects.forEach((object, index) => {
-    const parsed = Version.safeParse(object.body);
-    if (!parsed.success) {
-      for (const issue of parsed.error.issues)
-        errors.push({ path: [index, "body", ...issue.path.map(String)], code: issue.code });
-      return;
-    }
-    const identified = identify(parsed.data);
-    if (identified === undefined) errors.push({ path: [index, "body"], code: "custom" });
-    else if (identified.id !== object.id) errors.push({ path: [index, "id"], code: "custom" });
-    else valid.push({ index, ...identified });
-  });
-  if (errors.length > 0 || valid.length === 0) return errors;
-
-  return withNamespace(db, namespaceId, async (tx) => {
-    const sent = new Set(valid.map((object) => object.id));
-    const outside = [...new Set(valid.flatMap((object) => dependenciesOf(object.canonical)))].filter(
-      (id) => !sent.has(id),
-    );
-    const rows =
-      outside.length === 0
-        ? []
-        : await tx
-            .select({ id: schema.objects.id })
-            .from(schema.objects)
-            .where(and(eq(schema.objects.namespaceId, namespaceId), inArray(schema.objects.id, outside)));
-    const held = new Set([...sent, ...rows.map((row) => row.id)]);
-    const refused: PushError[] = [];
-    for (const object of valid) {
-      const problems = versionProblems(object.canonical, held);
-      if (problems.some((problem) => problem.missing)) refused.push({ path: [object.index, "body"], code: "custom" });
-      for (const problem of problems) {
-        if (problem.missing) continue;
-        refused.push({
-          path: [object.index, "body", ...problem.pointer.split("/").slice(1)],
-          code: problem.code,
-        });
-      }
-    }
-    if (refused.length > 0) return refused;
-    await tx
-      .insert(schema.objects)
-      .values(valid.map(({ id, canonical }) => ({ namespaceId, id, kind: "version" as const, body: canonical })))
-      .onConflictDoNothing();
-    return [];
+  const stored = await commitVersions(db, namespaceId, { versions: objects });
+  if (stored.ok) return [];
+  if (stored.reason !== "invalid") throw new Error("a commit without ref moves can only be refused as invalid");
+  // One error for all of an object's missing dependencies, pointing at its body.
+  const reported = new Set<number>();
+  return stored.refusals.flatMap(({ index, path, code, missing }) => {
+    if (!missing) return [{ path: [index, ...path], code }];
+    if (reported.has(index)) return [];
+    reported.add(index);
+    return [{ path: [index, "body"], code }];
   });
 }

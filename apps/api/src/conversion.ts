@@ -12,7 +12,8 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
 import { LlmCapExceededError } from "./llm/llm.ts";
-import { getRef, getVersion, moveRef, putVersion } from "./objects.ts";
+import { commitVersions } from "./commit.ts";
+import { getRef, getVersion } from "./objects.ts";
 
 /** What a conversion job is queued with: the household, and the conversion's row. */
 const ConversionPayload = z.object({ namespaceId: z.uuid(), conversionId: z.uuid() });
@@ -189,27 +190,19 @@ async function runConversion(db: NodePgDatabase, options: ConversionOptions, pay
       lock: {},
       implementation: draftOf(head.implementation, implementation),
     };
-    const stored = await putVersion(db, namespaceId, versionId(draft), draft);
-    if (!stored.ok) throw new Error("stored Version id disagrees with its body");
-
-    const products = conversion.bundle.products ?? [];
-    if (products.length > 0) {
-      await withNamespace(db, namespaceId, (tx) =>
-        tx
-          .insert(schema.products)
-          .values(products.map((product) => ({ namespaceId, id: product.id, body: product })))
-          .onConflictDoNothing(),
-      );
-    }
-
     const draftRef = `draft/${row.ref}`;
     const held = await getRef(db, namespaceId, draftRef);
-    const moved = await moveRef(db, namespaceId, { name: draftRef, expected: held?.target ?? null, target: stored.id });
-    if (!moved.ok) throw new Error("draft ref did not move");
+    const draftId = versionId(draft);
+    const stored = await commitVersions(db, namespaceId, {
+      versions: [{ body: draft }],
+      moves: [{ name: draftRef, expected: held?.target ?? null, target: draftId }],
+      products: conversion.bundle.products ?? [],
+    });
+    if (!stored.ok) throw new Error(`draft was not stored: ${stored.reason}`);
 
     await setConversion(db, namespaceId, conversionId, {
       status: "done",
-      draft: stored.id,
+      draft: draftId,
       warnings: [...conversion.warnings],
       failures,
     });
