@@ -2,7 +2,7 @@
 // recording what the pipeline did and what a reviewer should know. The routes are in `routes/conversions.ts` and the worker
 // wiring in `conversion-setup.ts`; every namespaced read and write runs inside `withNamespace`, so row-level security admits only the
 // household's own rows.
-import { convert, type Complete, type ConversionSource } from "@honestonions/conversion";
+import { convert, EmptyReplyError, type Complete, type ConversionSource } from "@honestonions/conversion";
 import { enqueueJob, schema, tasks, withNamespace } from "@honestonions/db";
 import type { runDueJobs } from "@honestonions/db";
 import { compareCodeUnits } from "@honestonions/engines/core";
@@ -215,6 +215,10 @@ async function runConversion(db: NodePgDatabase, options: ConversionOptions, pay
   } catch (error) {
     if (error instanceof LlmCapExceededError) {
       await failConversion(db, namespaceId, conversionId, "the monthly LLM cap is spent");
+      return;
+    }
+    if (error instanceof EmptyReplyError) {
+      await failConversion(db, namespaceId, conversionId, "the model gave no answer; try again");
       return;
     }
     await failConversion(db, namespaceId, conversionId, "conversion failed");

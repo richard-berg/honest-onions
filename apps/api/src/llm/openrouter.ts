@@ -15,7 +15,8 @@ export function createOpenRouterProvider(options: {
   timeoutMs?: number;
 }): LlmProvider {
   const send = options.fetch ?? fetch;
-  const timeoutMs = options.timeoutMs ?? 5 * 60_000;
+  // A conversion reply can take minutes, reasoning included; a conversion silent for 10 counts as interrupted.
+  const timeoutMs = options.timeoutMs ?? 9 * 60_000;
 
   return {
     async complete(request: ProviderRequest): Promise<ProviderResponse> {
@@ -25,7 +26,8 @@ export function createOpenRouterProvider(options: {
         headers: { authorization: `Bearer ${options.apiKey}`, "content-type": "application/json" },
         body: JSON.stringify({
           model: request.model,
-          max_tokens: 16000,
+          // Reasoning counts too: conversion replies have needed 27,000 (#566).
+          max_tokens: 64_000,
           messages: [{ role: "system", content: request.system }, ...request.messages],
           // Without a schema the reply is free-form, so nothing asks OpenRouter for structured output.
           ...(request.schema === undefined

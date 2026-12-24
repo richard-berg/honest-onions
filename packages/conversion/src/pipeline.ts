@@ -11,6 +11,9 @@ export interface Completion {
 /** The model, injected: the pipeline does no I/O of its own. */
 export type Complete = (messages: readonly Message[]) => Promise<Completion>;
 
+/** The model answered nothing, twice: it most likely spent its output tokens on reasoning. */
+export class EmptyReplyError extends Error {}
+
 export interface ConvertOptions {
   readonly complete: Complete;
   /** Product ids to reuse (the registry, such as it is). */
@@ -37,16 +40,30 @@ export async function convert(source: ConversionSource, options: ConvertOptions)
   let calls = 0;
   let costUsd = 0;
   const ask = async (messages: readonly Message[]): Promise<string> => {
-    const reply = await options.complete(messages);
-    calls += 1;
-    costUsd += reply.costUsd;
-    return reply.text;
+    // An empty reply is usually bad luck, so it gets one more try; both calls cost.
+    for (let tries = 0; tries < 2; tries += 1) {
+      const reply = await options.complete(messages);
+      calls += 1;
+      costUsd += reply.costUsd;
+      if (reply.text.trim() !== "") return reply.text;
+    }
+    throw new EmptyReplyError(
+      `the model gave no answer twice (likely out of output tokens): ${String(calls)} calls, $${costUsd.toFixed(4)}`,
+    );
   };
 
   const checked = async (stage: "build" | "infer", prompt: Message[]) => {
     const messages = [...prompt];
     for (let repairs = 0; ; repairs += 1) {
-      const text = await ask(messages);
+      let text: string;
+      try {
+        text = await ask(messages);
+      } catch (error) {
+        // Stage 2's draft still stands without stage 3.
+        if (stage !== "infer" || !(error instanceof EmptyReplyError)) throw error;
+        failures.push({ stage, problems: [error.message] });
+        return undefined;
+      }
       const result: Validation = validateDraft(text, source);
       if (result.ok) return result;
       failures.push({ stage, problems: result.problems });

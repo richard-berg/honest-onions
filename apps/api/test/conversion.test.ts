@@ -176,6 +176,12 @@ describe("a conversion job", () => {
     expect(row).toMatchObject({ status: "failed", error: "the monthly LLM cap is spent", draft: null });
   });
 
+  test("a model that answers nothing fails it with a reason the household can act on", async () => {
+    const { converted } = await setup();
+    const row = await converted(scripted(""));
+    expect(row).toMatchObject({ status: "failed", error: "the model gave no answer; try again", draft: null });
+  });
+
   test("a provider error fails it without keeping the error's text", async () => {
     const { converted } = await setup();
     const row = await converted(scripted(new Error("secret recipe text")));
