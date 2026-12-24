@@ -26,6 +26,8 @@ export interface ScoredNode {
   readonly technique?: string;
   readonly product?: string;
   readonly qty?: string;
+  /** The cook may leave it out. */
+  readonly optional?: boolean;
   /** The same amount measured another way: "2 tsp" of zest, beside the lemon to buy. */
   readonly equivalent?: string;
 }
@@ -73,6 +75,12 @@ export interface Score {
   readonly quantity: Count;
   readonly unit: Count;
   readonly product: Count;
+  /**
+   * Converted optional ingredients and steps that gold marks optional, and gold ones the conversion marks.
+   * Both are empty against a corpus gold graph, which can't mark any.
+   */
+  readonly optionalPrecision: Count;
+  readonly optionalRecall: Count;
   /** Converted steps with a duration that parses, is positive, and is plausible for a kitchen. */
   readonly time: Count;
 }
@@ -117,6 +125,7 @@ function implementationGraph(impl: Implementation): ScoredGraph {
         text: `${node.technique} ${node.text}`,
         steps: cited(node, "step"),
         lines: cited(node, "ingredient"),
+        ...(node.optional === true ? { optional: true } : {}),
       });
     } else if (node.kind !== "discard") {
       const qty = node.kind !== "choice" && typeof node.qty === "string" ? node.qty : undefined;
@@ -128,6 +137,7 @@ function implementationGraph(impl: Implementation): ScoredGraph {
         lines: cited(node, "ingredient"),
         ...(product === undefined ? {} : { product }),
         ...(qty === undefined ? {} : { qty }),
+        ...(node.optional === true ? { optional: true } : {}),
         ...(node.kind === "input" && node.equivalent !== undefined ? { equivalent: node.equivalent.qty } : {}),
       });
     }
@@ -322,8 +332,10 @@ function plausibleTimes(bundle: Bundle): Count {
 /** Scores one conversion against its gold graph. */
 export function score(gold: ScoredGraph, bundle: Bundle): Score {
   const graph = bundleGraph(bundle);
-  // A gold graph with no ingredient lines has no step for the work on one, so that work is bypassed.
-  const converted = gold.ops.some((op) => op.lines !== undefined)
+  // A corpus's gold graph cites no ingredient lines: it has no step for the work on one, so that work is
+  // bypassed, and it can't say what is optional.
+  const handMade = gold.ops.some((op) => op.lines !== undefined);
+  const converted = handMade
     ? graph
     : {
         ...graph,
@@ -373,6 +385,13 @@ export function score(gold: ScoredGraph, bundle: Bundle): Score {
   const same = (p: (typeof withQty)[number], part: "base" | "unit"): boolean =>
     amounts(p.gold).some((a) => amounts(p.converted).some((b) => a[part] === b[part]));
 
+  // One converted node may stand for several gold ones; it is right if any of them is optional.
+  const goldNodes = handMade ? [...gold.ops.filter(isSaid), ...gold.ingredients] : [];
+  const convertedNodes = handMade ? [...converted.ops.filter(isSaid), ...converted.ingredients] : [];
+  const marked = new Set(convertedNodes.flatMap((n) => (n.optional === true ? [n.id] : [])));
+  const goldMarked = goldNodes.filter((n) => n.optional === true);
+  const matched = new Set(goldMarked.map((n) => to(n.id)));
+
   return {
     // A step the source doesn't say has nothing to align by, so it counts neither way.
     ops: count(gold.ops.filter(isSaid), (op) => ops.has(op.id)),
@@ -399,6 +418,8 @@ export function score(gold: ScoredGraph, bundle: Bundle): Score {
       pairs.filter((p) => p.gold.product !== undefined),
       (p) => p.converted?.product === p.gold.product,
     ),
+    optionalPrecision: count([...marked], (id) => matched.has(id)),
+    optionalRecall: count(goldMarked, (n) => marked.has(to(n.id) ?? "")),
     time: plausibleTimes(bundle),
   };
 }
@@ -428,6 +449,8 @@ export function total(scores: readonly Score[]): Score | undefined {
       quantity: add(sum.quantity, next.quantity),
       unit: add(sum.unit, next.unit),
       product: add(sum.product, next.product),
+      optionalPrecision: add(sum.optionalPrecision, next.optionalPrecision),
+      optionalRecall: add(sum.optionalRecall, next.optionalRecall),
       time: add(sum.time, next.time),
     };
   }, first);

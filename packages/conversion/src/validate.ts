@@ -1,4 +1,4 @@
-import { expand, buildLibrary, graphIssues } from "@honestonions/engines/core";
+import { expand, buildLibrary, graphIssues, upstream, type Expansion } from "@honestonions/engines/core";
 import { formatSuggestion, lintImplementation } from "@honestonions/engines/lint";
 import {
   Bundle,
@@ -95,6 +95,42 @@ function productProblems(bundle: Bundle): string[] {
   return [...new Set(used)].filter((id) => !defined.has(id)).map((id) => `products: "${id}" is used but not defined`);
 }
 
+/**
+ * What goes wrong when the optional nodes are left out, given the recipe expanded without and with them: a
+ * step left with no food, required food that no longer reaches what the recipe makes, a step nothing waits for
+ * any more (a preheat for optional toasting), or words that name what was left out.
+ */
+function omissionProblems(impl: Implementation, without: Expansion, withAll: Expansion): string[] {
+  const reached = (exp: Expansion) => new Set(impl.produces.flatMap(({ port }) => [...upstream(exp, port)]));
+  const before = reached(withAll);
+  const after = reached(without);
+  const awaited = (exp: Expansion) => new Set(exp.nodes.flatMap((node) => node.after));
+  const [awaitedBefore, awaitedAfter] = [awaited(withAll), awaited(without)];
+  const optional = new Set(impl.nodes.flatMap((node) => (node.optional === true ? [node.id] : [])));
+  return without.nodes.flatMap(({ path, node, inputs }) => {
+    const at = `${impl.id}/${path}`;
+    if (node.kind === "op" && (node.in?.length ?? 0) > 0 && inputs.length === 0) {
+      return [`${at}: works only on optional food, so mark it "optional": true`];
+    }
+    if (node.kind === "op" && (node.in?.length ?? 0) === 0 && awaitedBefore.has(path) && !awaitedAfter.has(path)) {
+      return [
+        `${at}: only optional steps wait for it: mark it "optional": true too, or, if a required step needs it, list it in that step's "after"`,
+      ];
+    }
+    const named = node.kind === "op" ? [...node.text.matchAll(/\{([a-z0-9_-]+)\}/g)].flatMap(([, id]) => id ?? []) : [];
+    const missing = named.filter((id) => optional.has(id));
+    if (missing.length > 0) {
+      return [`${at}: its text names {${missing.join("}, {")}}, which may be left out: reword it without that`];
+    }
+    if (node.optional !== true && before.has(path) && !after.has(path)) {
+      return [
+        `${at}: lost when the optional nodes are left out: mark it "optional": true too, or, if it is required, list what carries on first in the "in" of the optional op that takes it`,
+      ];
+    }
+    return [];
+  });
+}
+
 /** Checks a model's reply as a one-recipe draft bundle: strict JSON, schema, graph, provenance, times, lint, expansion. */
 export function validateDraft(reply: string, source: ConversionSource): Validation {
   let value: unknown;
@@ -133,8 +169,12 @@ export function validateDraft(reply: string, source: ConversionSource): Validati
   ];
   if (errors.length > 0) return { ok: false, problems: errors };
   try {
-    const { issues } = expand(library, impl.id);
-    if (issues.length > 0) return { ok: false, problems: [...issues] };
+    const without = expand(library, impl.id);
+    const withAll = expand(library, impl.id, { includeOptional: true });
+    const broken = [...new Set([...without.issues, ...withAll.issues])];
+    if (broken.length > 0) return { ok: false, problems: broken };
+    const lost = omissionProblems(impl, without, withAll);
+    if (lost.length > 0) return { ok: false, problems: lost };
   } catch (error) {
     if (!(error instanceof Error)) throw error;
     return { ok: false, problems: [`expand: ${error.message}`] };

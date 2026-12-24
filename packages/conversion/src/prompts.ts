@@ -22,6 +22,16 @@ descriptions ("very ripe"). Work gets its own op when it changes the food or cou
 "peel and chop" is one op whose technique is the main verb, "chop"; putting oil in a cup to pour it is part of the next step. Waiting is work too:
 softening butter is a passive op.`;
 
+const OPTIONAL = `What the source marks optional ("walnuts (optional)", "if desired", "for serving, if you like") is
+marked "optional": true, on the ingredient and on every op that only works on it: toasting, chopping, and
+folding in optional walnuts are all optional ops, and so is a preheat that only they need. Don't mark what the
+source doesn't offer to leave out; "to taste" is not optional. The cook includes or leaves out each marked node,
+and a left-out op passes the first entry of its "in" on unchanged. When optional food goes into a step the cook does anyway (optional cayenne in a spice mix), that op stays
+required and lists the optional food in "in" with the rest. When adding it is work of its own, that op is
+optional and lists what carries on first: {"technique": "fold", "in": ["batter", "chop_walnuts"],
+"optional": true}. A required op's "text" never names an optional node as {node_id}, since it may be left out.
+With everything optional left out, the recipe must still work.`;
+
 const FORMAT = `The reply is {"products": [...], "implementations": [exactly one]}.
 
 Ids are lowercase [a-z0-9_-].
@@ -41,7 +51,7 @@ The produced "qty" is the recipe's yield. Recipe scaling is set from it, so writ
 
 Nodes. Node ids are unique within the recipe.
 - input (an ingredient): {"id", "kind": "input", "product", "qty"?, "measured"?: "before" | "after",
-  "equivalent"?: {"qty", "measured"}, "prep"?, "provenance"}
+  "equivalent"?: {"qty", "measured"}, "prep"?, "optional"?: true, "provenance"}
   "qty" measures the food before the work on it ("1 onion, chopped"). When the line
   gives both ("1 onion, chopped (about 1 cup)"), "qty" is the first and "equivalent" the other, with
   "measured": "after". When the line measures only the result ("2 teaspoons minced lemon zest"), the shopping
@@ -51,7 +61,7 @@ Nodes. Node ids are unique within the recipe.
 - op (a step): {"id", "kind": "op", "technique": "<one verb>", "in": [...], "after"?: [node ids], "uses"?: [slot ids],
   "settings"?: {"<slot>": "..."}, "text", "time": {"attention": "active" | "passive" | "intermittent",
   "duration": "<quantity>", "endpoint"?: {"sensory": "..."}}, "out"?: {"<port>": {"product", "vessel"?}},
-  "storage"?: [{"condition"?: "fridge" | "freezer" | "counter", "max": "<quantity>"}], "provenance"}
+  "storage"?: [{"condition"?: "fridge" | "freezer" | "counter", "max": "<quantity>"}], "optional"?: true, "provenance"}
 - discard (food thrown away): {"id", "kind": "discard", "in": [...], "provenance"}
 - "in" lists what goes into the op: a node id, "node.port" for one of its "out" ports, or
   {"from": "<node>", "qty": "<amount>" | "remainder"} for part of it. Each node's output is taken in full by
@@ -72,7 +82,9 @@ provenance: {"spans": ["<source id> ingredient 2", "<source id> step 1"]} citing
 {"inferred": true} for a step the source doesn't say. An op for work that only an ingredient line asks for
 cites that line, such as {"spans": ["<source id> ingredient 2"]}; it is not inferred.
 
-${PREP}`;
+${PREP}
+
+${OPTIONAL}`;
 
 const EXAMPLE = `Example source:\n${renderSource(EXAMPLE_SOURCE)}\n\nExample reply:\n${JSON.stringify(EXAMPLE_BUNDLE)}`;
 
@@ -83,10 +95,11 @@ export function analyzePrompt(source: ConversionSource, knownProducts: readonly 
     {
       role: "user",
       content: `Stage 1 of 3: simplify and standardize. Reply with
-{"ingredients": [{"line": <number or 0 if only the steps mention it>, "product": "<id>", "qty": "<quantity or empty>", "prep": "..."}],
- "steps": [{"from_step": <number, or 0 for work only an ingredient line asks for>, "from_line": <that line, or 0>, "action": "<one verb>", "inputs": ["<product id or an earlier result's name>"], "result": "<name>", "text": "..."}]}
+{"ingredients": [{"line": <number or 0 if only the steps mention it>, "product": "<id>", "qty": "<quantity or empty>", "prep": "...", "optional": <true or false>}],
+ "steps": [{"from_step": <number, or 0 for work only an ingredient line asks for>, "from_line": <that line, or 0>, "action": "<one verb>", "inputs": ["<product id or an earlier result's name>"], "result": "<name>", "text": "...", "optional": <true or false>}]}
 Split the steps into one action each, except prep done in one go ("peel and chop"), and replace words like "it" or "the mixture" with what they refer to.
 ${PREP}
+${OPTIONAL}
 
 Name Products generically. Reuse these ids where they fit: ${knownProducts.join(", ") || "(none)"}.
 
