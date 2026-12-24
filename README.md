@@ -9,6 +9,8 @@ Most users never see the graph. They just cook more calmly.
 
 The goal is a "Lichess model": one free, donation-funded hosted instance, with self-hosting also possible.
 
+**Multiple licenses.** The app uses AGPL-3.0-only. The schema and converters use MIT and the engines use MPL-2.0. The specification text and Technique lexicon use CC BY 4.0. Reference data uses CC0-1.0. [Find the license for each directory](#license).
+
 ## Status
 
 - **M0 is being built now** ([roadmap](docs/roadmap.md) D7, 2026-12-19), in parallel with Tactus, by an autonomous agent loop; Phase R research and engine work continue alongside. Households come first (replacing the operator's family's Paprika); a public commons grows later.
@@ -102,14 +104,30 @@ The API reads these variables. It says so at startup when a required one is miss
 
 ## License
 
-[AGPL-3.0](LICENSE) for the app and servers. The app (`apps/`) and the other AGPL-3.0 packages carry an [additional permission for app store distribution](LICENSE.app-store) under AGPL §7.
+The [root license](LICENSE) covers the Honest Onions app and root project code (AGPL-3.0-only). This public repository also hosts independently reusable packages. Use the license linked for the directory you take. The [app store permission](LICENSE.app-store) applies only to covered AGPL work as described there.
 
-Other parts have their own licenses:
-- recipe format spec, schema, and converters: MIT;
-- engines: MPL-2.0;
-- public recipe data and reference data (Products, conversion facts, equipment types): CC0;
-- technique lexicon: CC BY 4.0.
+| Directory | License | Contents |
+|---|---|---|
+| [apps/api](apps/api/) | [AGPL-3.0-only](apps/api/LICENSE) | API server |
+| [apps/web](apps/web/) | [AGPL-3.0-only](apps/web/LICENSE) | Web client · [Notices](apps/web/THIRD_PARTY.md) |
+| [packages/conversion](packages/conversion/) | [AGPL-3.0-only](packages/conversion/LICENSE) | Model-assisted conversion |
+| [packages/corpora](packages/corpora/) | [AGPL-3.0-only](packages/corpora/LICENSE) | Corpus evaluation tools |
+| [packages/db](packages/db/) | [AGPL-3.0-only](packages/db/LICENSE) | Database and migrations · [Notices](packages/db/THIRD_PARTY.md) |
+| [packages/household-sync](packages/household-sync/) | [AGPL-3.0-only](packages/household-sync/LICENSE) | Household synchronization |
+| [tooling/openapi](tooling/openapi/) | [AGPL-3.0-only](tooling/openapi/LICENSE) | API client generator |
+| [packages/recipe-schema](packages/recipe-schema/) | [MIT](packages/recipe-schema/LICENSE) | Schema, canonical form and content IDs · [Notices](packages/recipe-schema/THIRD_PARTY.md) |
+| [packages/converters](packages/converters/) | [MIT](packages/converters/LICENSE) | Recipe format import and export · [Notices](packages/converters/THIRD_PARTY.md) |
+| [tooling/eslint](tooling/eslint/) | [MIT](tooling/eslint/LICENSE) | Lint configuration |
+| [packages/engines](packages/engines/) | [MPL-2.0](packages/engines/LICENSE) | Expansion, scaling, scheduling, lint and rendering |
+| [packages/reference-data](packages/reference-data/) | [CC0-1.0](packages/reference-data/LICENSE) | Equipment, stations and example kitchens · [Notices](packages/reference-data/THIRD_PARTY.md) |
+| [packages/techniques](packages/techniques/) | [CC-BY-4.0](packages/techniques/LICENSE) | Technique lexicon · [Notices](packages/techniques/THIRD_PARTY.md) |
+| [docs/spec](docs/spec/) | [CC-BY-4.0](docs/spec/LICENSE) | Format specification text |
+| [conformance](conformance/) | [MIT](conformance/LICENSE) | Conformance cases and expected outputs |
 
-The public recipe data isn't published yet.
+For example, use [converters](packages/converters/) for MIT format adapters. The [conversion pipeline](packages/conversion/) uses AGPL-3.0-only. For the recipe graph format, distinguish the [written specification](docs/spec/recipe-graph-1.md) from the MIT schema and conformance cases.
 
-See [technical-design ADR-008](docs/technical-design.md).
+Third-party material retains its own terms. See the notices above, including [QUDT identifiers in the schema context](packages/recipe-schema/THIRD_PARTY.md). Preserve attribution when redistributing those files.
+
+The [development fixtures](fixtures/) are separate from the conformance suite. Keep them and private recipe collections out of package releases. The planned CC0 public recipe commons has no published dataset here.
+
+See [ADR-008 and ADR-016](docs/technical-design.md) for the license policy and provenance rules.

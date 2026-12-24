@@ -9,15 +9,15 @@
 ## Phases
 | Phase | Milestone | Scope | Epics |
 |---|---|---|---|
-| **R** (now; alongside M0 since D7) | [Phase R: Research and design](https://github.com/richard-berg/honest-onions/milestone/1) | Format, fixtures, pure engines, research, outreach | [R4 close-out](https://github.com/richard-berg/honest-onions/issues/1), [format spec](https://github.com/richard-berg/honest-onions/issues/14), [engines](https://github.com/richard-berg/honest-onions/issues/22), [diff/merge](https://github.com/richard-berg/honest-onions/issues/43), [conversion spike](https://github.com/richard-berg/honest-onions/issues/49), [taxonomy](https://github.com/richard-berg/honest-onions/issues/57), [lexicon](https://github.com/richard-berg/honest-onions/issues/64), [converters](https://github.com/richard-berg/honest-onions/issues/68), [public repo](https://github.com/richard-berg/honest-onions/issues/75), [outreach](https://github.com/richard-berg/honest-onions/issues/80), [legal and market](https://github.com/richard-berg/honest-onions/issues/87) |
+| **R** (now; alongside M0 since D7) | [Phase R: Research and design](https://github.com/richard-berg/honest-onions/milestone/1) | Format, fixtures, pure engines, research, outreach | [R4 close-out](https://github.com/richard-berg/honest-onions/issues/1), [format spec](https://github.com/richard-berg/honest-onions/issues/14), [engines](https://github.com/richard-berg/honest-onions/issues/22), [diff/merge](https://github.com/richard-berg/honest-onions/issues/43), [conversion spike](https://github.com/richard-berg/honest-onions/issues/49), [taxonomy](https://github.com/richard-berg/honest-onions/issues/57), [lexicon](https://github.com/richard-berg/honest-onions/issues/64), [converters](https://github.com/richard-berg/honest-onions/issues/68), [package publication](https://github.com/richard-berg/honest-onions/issues/75), [outreach](https://github.com/richard-berg/honest-onions/issues/80), [legal and market](https://github.com/richard-berg/honest-onions/issues/87) |
 | **M0** dogfood (started 2026-12-19, D7) | [M0: Dogfood](https://github.com/richard-berg/honest-onions/milestone/2) | Online-only web client, one household, Paprika and URL import, LLM conversion with review, focus mode with the scheduler, grocery list. **Exit:** the operator's family cooks from Honest Onions instead of Paprika for 4 weeks | [Scaffold](https://github.com/richard-berg/honest-onions/issues/95), [households](https://github.com/richard-berg/honest-onions/issues/96), [objects](https://github.com/richard-berg/honest-onions/issues/97), [import](https://github.com/richard-berg/honest-onions/issues/98), [conversion](https://github.com/richard-berg/honest-onions/issues/99), [editor](https://github.com/richard-berg/honest-onions/issues/100), [focus mode](https://github.com/richard-berg/honest-onions/issues/101), [grocery list](https://github.com/richard-berg/honest-onions/issues/102), [web client](https://github.com/richard-berg/honest-onions/issues/103) |
 | **v1.0** store launch | [v1.0: Store launch](https://github.com/richard-berg/honest-onions/milestone/3) | Expo apps and offline, meal planner and pantry, OCR import, nutrition, forks and change requests, kitchen profiles, timing telemetry, donations | Placeholder epics |
 | **v1.x** and later | [v1.x: Commons and beyond](https://github.com/richard-berg/honest-onions/milestone/4) | Public commons with SSR pages, canonical curation, index-only crawl, GitHub mirror, voice and video, multiple cooks | Placeholder epics; beyond that, the [v2+ backlog](product-requirements.md#v2-backlog-track-dont-build-in-v1) |
 
 **Phase R priorities (operator, 2026-10-23):**
 - **P0:** R4 close-out.
-- **P1:** format spec and conformance (it gates the public repo); the R5 scheduler; the R3 conversion spike.
-- **P2:** R8 diff/merge, R7 taxonomy, R10 lexicon, converters, the public repo, and the legal brief.
+- **P1:** format spec and conformance (required for publishing packages); the R5 scheduler; the R3 conversion spike.
+- **P2:** R8 diff/merge, R7 taxonomy, R10 lexicon, converters, package publication, and the legal brief.
 - **P3:** competitor teardown, outreach, the essay, and trademarks.
 
 ## How the Project is used
@@ -58,7 +58,7 @@ The Project is a copy of the Tactus project layout.
 - **D3 [settled 2026-10-11]:** a meal-planner entry *is* a planned Cook (G12).
 - **D4 [settled 2026-10-11] Build, with hedges against abandonware** (option A; see [technical-design](technical-design.md) ADR-014 to ADR-016).
   - **Hedges:**
-    - a public `recipe-graph` repo when R4 lands;
+    - independently reusable recipe-graph packages in this public repository (revised 2026-12-24, [#501](https://github.com/richard-berg/honest-onions/issues/501));
     - a design essay after R4;
     - start M0 from a copy-and-paste Tactus scaffold;
     - one-way borrowing under license tiers;
@@ -72,11 +72,11 @@ The Project is a copy of the Tactus project layout.
     - **RecipeSage:** its [README](https://github.com/julianpoy/RecipeSage#contributions-with-ai-content) still refuses any AI-assisted code ✅, and we found no plan there for a graph model.
     - **Sub-recipes:** nothing new. Read literally, this one was already true when D4 was settled: Mealie has shipped "recipe as ingredient" since [v3.5.0](https://github.com/mealie-recipes/mealie/releases/tag/v3.5.0) (2025-11-14) ✅, Tandoor lets a step be another recipe ✅, and Cooklang references recipes by path. We read the trigger as meaning what none of them has: a dependency on an abstract Product that interchangeable, versioned recipes satisfy.
 - **D5 [settled 2026-10-11, revised the same day] License for each public surface** (ADR-008 table):
-  - MIT for the spec and converters;
+  - CC BY 4.0 for the specification text and MIT for the schema, conformance cases and format converters;
   - **MPL-2.0 for engines**;
   - **CC0 for reference data and the recipe commons**;
   - CC BY for the Technique lexicon;
-  - AGPL for the app.
+  - AGPL-3.0-only for the app.
   - Data from sources that require attribution or share-alike (Open Food Facts, CIQUAL) lives in separate linked datasets.
   - The data contributor terms include a relicense clause.
 - **ADR review [2026-10-11]:**
@@ -116,8 +116,7 @@ The Project is a copy of the Tactus project layout.
 
 ## Working mode
 - A few hours per week of operator time; agents do most of the work.
-- Research and engine code live in this repo until the public `recipe-graph` repo exists.
-- This repo stays private until about v1, or until an enthusiastic collaborator joins.
+- The app and reusable packages share one public repository. Keep the [license map](../README.md#license) and local license files aligned. Apply ADR-015 before distributing any package.
 
 ## Done so far
 - **Concept interview, domain model v0, technical design v0, competitor landscape, academic prior-art review** (2026-10-11).

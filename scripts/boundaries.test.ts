@@ -1,5 +1,5 @@
 // Architecture rules, checked mechanically so no reviewer has to remember them:
-//   - license tiers (ADR-008, ADR-016): an MIT package never imports MPL or AGPL code;
+//   - license tiers (ADR-008, ADR-016): an MIT package never imports MPL or AGPL code, and MPL never imports AGPL;
 //   - reference data (ADR-004): engines take it as arguments; only the CLI and tests read it;
 //   - purity (ADR-004): engines and the schema do no I/O and read no clock, randomness, locale, or environment;
 //   - engine folders (ADR-004): each engine imports only the folders it is allowed to.
@@ -8,7 +8,7 @@
 // Files are parsed with TypeScript, not scanned with regexes: a regex scan missed template-literal imports,
 // `./../` paths, and code after a string holding `/*` (tactus review, 2026-11-28). The root's TypeScript 7 has
 // no JS API yet, so this uses the TypeScript 6 that tooling/eslint already pins for typescript-eslint.
-import { readdirSync, readFileSync } from "node:fs";
+import { globSync, readdirSync, readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { join, posix } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -18,22 +18,29 @@ interface Pkg {
   dir: string;
   name: string;
   license: string;
-  dependencies: string[];
+  dependencies: [string, string][];
 }
 
-const WORKSPACE_DIRS = ["apps", "packages"].flatMap((root) => readdirSync(root).map((dir) => `${root}/${dir}`));
+const WORKSPACE_DIRS = ["apps", "packages", "tooling"].flatMap((root) =>
+  readdirSync(root).map((dir) => `${root}/${dir}`),
+);
 
 const packages: Pkg[] = WORKSPACE_DIRS.map((dir) => {
   const json = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
     name: string;
     license: string;
     dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+    peerDependencies?: Record<string, string>;
+    optionalDependencies?: Record<string, string>;
   };
   return {
     dir,
     name: json.name,
     license: json.license,
-    dependencies: Object.keys(json.dependencies ?? {}),
+    dependencies: [json.dependencies, json.devDependencies, json.peerDependencies, json.optionalDependencies].flatMap(
+      (section) => Object.entries(section ?? {}),
+    ),
   };
 });
 
@@ -196,25 +203,87 @@ function resolveFrom(file: string, spec: string): string {
 const COPYLEFT = new Set(["MPL-2.0", "AGPL-3.0-only", "AGPL-3.0-or-later", "GPL-3.0-only", "GPL-3.0-or-later"]);
 const PERMISSIVE = new Set(["MIT", "CC0-1.0", "CC-BY-4.0"]);
 
-describe("license tiers (ADR-008, ADR-016)", () => {
-  const byName = new Map(packages.map((p) => [p.name, p]));
-  const permissive = packages.filter((p) => PERMISSIVE.has(p.license));
+const byName = new Map(packages.map((p) => [p.name, p]));
 
-  test.each(permissive.map((p) => [p.name, p] as const))("%s imports no copyleft workspace package", (_name, pkg) => {
+// Check every edge from every reusable package. This also catches an indirect dependency
+// at the first edge that enters a forbidden tier, even if a caller never imports it directly.
+function forbiddenTarget(from: string, name: string): boolean {
+  const target = byName.get(name);
+  if (!target) return name.startsWith("@honestonions/");
+  return COPYLEFT.has(target.license) && !(from === "MPL-2.0" && target.license === "MPL-2.0");
+}
+
+function forbiddenImport(pkg: Pkg, file: string, spec: string): boolean {
+  if (spec === DYNAMIC || spec.includes("\\") || spec.includes("%")) return true;
+  if (spec.startsWith(".")) {
+    const path = resolveFrom(file, spec);
+    return !path.startsWith(`${pkg.dir}/`) || path.includes("/node_modules/");
+  }
+  if (spec.startsWith("node:")) return false;
+  if (spec.startsWith("/") || spec.startsWith("#") || spec.includes(":") || spec.split("/").includes("..")) return true;
+  const name = spec
+    .split("/")
+    .slice(0, spec.startsWith("@") ? 2 : 1)
+    .join("/");
+  return forbiddenTarget(pkg.license, name);
+}
+
+function indirectReference(name: string, version: string): boolean {
+  if (version.startsWith("workspace:")) {
+    return !byName.has(name) || /[/@:\\]/.test(version.slice("workspace:".length));
+  }
+  return /[:/\\]/.test(version) || version.startsWith(".");
+}
+
+describe("license tiers (ADR-008, ADR-016)", () => {
+  const reusable = packages.filter((p) => PERMISSIVE.has(p.license) || p.license === "MPL-2.0");
+
+  test.each(reusable.map((p) => [p.name, p] as const))("%s respects its license tier", (_name, pkg) => {
     const bad: string[] = [];
-    for (const dep of pkg.dependencies) {
-      const target = byName.get(dep);
-      if (target && COPYLEFT.has(target.license)) bad.push(`package.json depends on ${dep} (${target.license})`);
-    }
-    for (const file of [...tsFiles(`${pkg.dir}/src`), ...tsFiles(`${pkg.dir}/test`)])
-      for (const spec of importsOf(readFileSync(file, "utf8"))) {
-        if (spec === DYNAMIC) bad.push(`${file} imports a computed specifier`);
-        const target = [...byName.values()].find((p) => spec === p.name || spec.startsWith(`${p.name}/`));
-        if (target && COPYLEFT.has(target.license)) bad.push(`${file} imports ${spec} (${target.license})`);
-        if (spec.startsWith(".") && !resolveFrom(file, spec).startsWith(`${pkg.dir}/`))
-          bad.push(`${file} reaches outside its package: ${spec}`);
+    for (const [dep, version] of pkg.dependencies) {
+      // Require ordinary registry versions or a same-name workspace reference. An alias,
+      // local path or URL can point at code in a different tier under an innocent name.
+      if (forbiddenTarget(pkg.license, dep) || indirectReference(dep, version)) {
+        bad.push(`package.json depends on ${dep} at ${version}`);
       }
+    }
+    for (const path of globSync(`${pkg.dir}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}`, {
+      exclude: ["**/node_modules/**", "**/dist/**"],
+    })) {
+      const file = path.replaceAll("\\", "/");
+      for (const spec of importsOf(readFileSync(file, "utf8"))) {
+        if (forbiddenImport(pkg, file, spec)) bad.push(`${file} imports ${spec}`);
+      }
+    }
     expect(bad).toEqual([]);
+  });
+
+  test("the MPL engine can use the schema but cannot reach app code", () => {
+    const engine = byName.get("@honestonions/engines");
+    if (!engine) throw new Error("Missing engines package");
+    const file = "packages/engines/src/cli.ts";
+    const source = [
+      'export * from "@honestonions/db/testing";',
+      'type T = import("@honestonions/api").T;',
+      'import("../../../apps/web/src/app.ts");',
+      'require("@honestonions/conversion");',
+      "import(name);",
+      'import "@honestonions/recipe-schema";',
+      'import "./core/index.ts";',
+    ].join("\n");
+    expect(importsOf(source).filter((s) => forbiddenImport(engine, file, s))).toEqual([
+      "@honestonions/db/testing",
+      "@honestonions/api",
+      "../../../apps/web/src/app.ts",
+      "@honestonions/conversion",
+      DYNAMIC,
+    ]);
+    expect(indirectReference("alias", "workspace:@honestonions/db@*")).toBe(true);
+    expect(indirectReference("alias", "file:../db")).toBe(true);
+    expect(indirectReference("@honestonions/recipe-schema", "workspace:*")).toBe(false);
+    expect(forbiddenTarget("MIT", engine.name)).toBe(true);
+    expect(forbiddenTarget("MIT", "@honestonions/openapi-client")).toBe(true);
+    expect(forbiddenTarget("MPL-2.0", "@honestonions/unknown")).toBe(true);
   });
 
   test("every workspace package declares a license this test knows", () => {
