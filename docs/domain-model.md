@@ -176,6 +176,15 @@ Tested on the 100 most frequent intermediate names from R3: [research/product-st
   - Scaling a pinned Implementation outside its `applies` range is an **issue** for the author or cook. The engine doesn't silently switch methods.
   - **Reverse dependencies follow pins** (R4b H1): a recipe depends on Product P if it uses P, or if a sub-recipe it pins does. A pie pinned to a graham crust doesn't depend on pie dough, even though another crust Implementation uses it.
 
+### Ingredient-line prep (*Proposed*, operator 2026-12-24, [#558](https://github.com/richard-berg/honest-onions/issues/558))
+Cookbooks hide work in the ingredient list ("2 onions, chopped"). The recipe graph models it, so that it has a time, an order, and a place on the timeline.
+
+- **An op:** anything the cook does to the food at home: peel, chop, mince, grate, zest, toast, melt, soften, drain. It cites the ingredient line. Waiting counts: softening butter is a passive op.
+- **Stays in `prep`:** the state it's bought in ("canned, diced", "boneless", "low-sodium") and descriptions ("very ripe").
+- **When unsure:** if most home cooks would do it themselves, it's an op.
+- **Granularity:** work gets its own op when it changes the food or could be done at another time. "Peel and chop the carrots" is one op (one card in cook mode); putting oil in a cup to pour it is part of the next step.
+- **Amounts:** when the line measures the prepped food ("¼ cup minced parsley"), the input's `qty` is what to buy, estimated if the source doesn't say ("~1 lemon"), and `equivalent` keeps the source's amount, `measured: "after"` (*Source equivalents*, below). `measured` on an input doesn't change the shopping list, which reads only `qty`.
+
 ## Technique (lexicon; *Settled* 2026-10-11)
 - **What it is:** a controlled vocabulary of cooking verbs (`sweat`, `whip`, `baste`, `sear`, `fold`, `transfer`…).
 - **Each entry has:**

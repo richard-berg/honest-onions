@@ -39,7 +39,7 @@ describe("score", () => {
     expect(result.afterRecall).toEqual({ hit: 1, total: 1 });
     expect(result.orderRecall).toEqual(result.orderPrecision);
     expect(result.orderRecall.hit).toBe(result.orderRecall.total);
-    expect(result.time).toEqual({ hit: 4, total: 4 });
+    expect(result.time).toEqual({ hit: 6, total: 6 });
   });
 
   test("two gold verbs in one converted step are merged, not missed; a wrong edge costs both ways", () => {

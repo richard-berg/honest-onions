@@ -4,7 +4,7 @@ import type { ConversionSource } from "./source.ts";
 export const EXAMPLE_SOURCE: ConversionSource = {
   id: "garlic-toast",
   title: "Garlic toast",
-  ingredients: ["2 slices bread", "1 tablespoon butter, softened", "1 clove garlic, minced"],
+  ingredients: ["2 slices day-old bread", "1 tablespoon butter, softened", "1 clove garlic, minced"],
   steps: [
     "Heat the oven to 400 F.",
     "Mix the butter and garlic, spread on the bread, and bake until golden, 5 to 7 minutes.",
@@ -34,6 +34,7 @@ export const EXAMPLE_BUNDLE = {
           kind: "input",
           product: "bread",
           qty: "2 {slice}",
+          prep: "day-old",
           provenance: { spans: ["src-garlic-toast ingredient 1"] },
         },
         {
@@ -41,7 +42,6 @@ export const EXAMPLE_BUNDLE = {
           kind: "input",
           product: "butter-unsalted",
           qty: "1 [tbs_us]",
-          prep: "softened",
           provenance: { spans: ["src-garlic-toast ingredient 2"] },
         },
         {
@@ -49,7 +49,6 @@ export const EXAMPLE_BUNDLE = {
           kind: "input",
           product: "garlic",
           qty: "1 {clove}",
-          prep: "minced",
           provenance: { spans: ["src-garlic-toast ingredient 3"] },
         },
         {
@@ -66,9 +65,9 @@ export const EXAMPLE_BUNDLE = {
           id: "mix",
           kind: "op",
           technique: "mix",
-          in: ["butter", "garlic"],
+          in: ["soften", "mince"],
           uses: ["bowl"],
-          text: "Mix {butter} and {garlic}.",
+          text: "Mix {soften} and {mince}.",
           time: { attention: "active", duration: "1-2 min" },
           provenance: { spans: ["src-garlic-toast step 2"] },
         },
@@ -93,6 +92,25 @@ export const EXAMPLE_BUNDLE = {
           text: "Bake until golden.",
           time: { attention: "passive", duration: "5-7 min", endpoint: { sensory: "golden" } },
           provenance: { spans: ["src-garlic-toast step 2"] },
+        },
+        // Work that only an ingredient line asks for: it cites the line.
+        {
+          id: "soften",
+          kind: "op",
+          technique: "soften",
+          in: ["butter"],
+          text: "Leave {butter} out until soft.",
+          time: { attention: "passive", duration: "30-60 min" },
+          provenance: { spans: ["src-garlic-toast ingredient 2"] },
+        },
+        {
+          id: "mince",
+          kind: "op",
+          technique: "mince",
+          in: ["garlic"],
+          text: "Mince {garlic}.",
+          time: { attention: "active", duration: "1 min" },
+          provenance: { spans: ["src-garlic-toast ingredient 3"] },
         },
       ],
       outputs: { out: { from: "bake" } },

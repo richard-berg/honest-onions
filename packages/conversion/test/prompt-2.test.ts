@@ -91,7 +91,7 @@ describe("time", () => {
       }),
     ) as Json;
     const bundle = Bundle.parse({ format: "recipe-graph/1.0", ...cached });
-    expect(score(bundleGraph(bundle), bundle).time).toEqual({ hit: 3, total: 4 });
+    expect(score(bundleGraph(bundle), bundle).time).toEqual({ hit: 5, total: 6 });
   });
 });
 
@@ -115,6 +115,13 @@ describe("prompts", () => {
       expect(prompt).toContain('A wait step (chill, rest, proof, marinate) has "storage"');
       expect(prompt).toContain("only when the source states that limit. Never estimate one");
       expect(prompt).not.toContain('"hold"');
+    }
+  });
+
+  test("ask for what to buy when a line measures only the prepped food", () => {
+    for (const prompt of [build, infer]) {
+      expect(prompt).toContain('"qty": "~1 {lemon}", "measured": "before"');
+      expect(prompt).toContain('"equivalent": {"qty": "2 [tsp_us]", "measured": "after"}');
     }
   });
 
@@ -151,8 +158,8 @@ describe("prompts", () => {
   });
 });
 
-test("prompt version 2 caches apart, and a version's directory can still be read", () => {
-  expect(PROMPT_VERSION).toBe("2");
-  expect(conversionsDirectory("data/", "some-model")).toBe("data/conversions/some-model/prompt-2");
+test("a prompt version caches apart, and another version's directory can still be read", () => {
+  expect(PROMPT_VERSION).toBe("3");
+  expect(conversionsDirectory("data/", "some-model")).toBe("data/conversions/some-model/prompt-3");
   expect(conversionsDirectory("data/", "some-model", "1")).toBe("data/conversions/some-model/prompt-1");
 });
