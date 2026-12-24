@@ -28,6 +28,8 @@ export interface ScoredNode {
   readonly qty?: string;
   /** The cook may leave it out. */
   readonly optional?: boolean;
+  /** The same amount measured another way: "2 tsp" of zest, beside the lemon to buy. */
+  readonly equivalent?: string;
 }
 
 export interface ScoredEdge {
@@ -136,6 +138,7 @@ function implementationGraph(impl: Implementation): ScoredGraph {
         ...(product === undefined ? {} : { product }),
         ...(qty === undefined ? {} : { qty }),
         ...(node.optional === true ? { optional: true } : {}),
+        ...(node.kind === "input" && node.equivalent !== undefined ? { equivalent: node.equivalent.qty } : {}),
       });
     }
   }
@@ -207,21 +210,27 @@ function shared(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
 
 /**
  * Each gold step goes to a converted step from the same source step: by its verb, else by its place there.
- * One that cites only an ingredient line goes to a converted step citing that line, which must share its
- * verb if it also cites a source step.
+ * One that cites only an ingredient line goes to a converted step citing that line. If that step also cites a
+ * source step, it must share the verb, or work on that line's food alone and not be a gold step of its own.
  */
-function alignOps(gold: readonly ScoredNode[], converted: readonly ScoredNode[]): Map<string, string> {
+function alignOps(goldGraph: ScoredGraph, convertedGraph: ScoredGraph): Map<string, string> {
+  const gold = goldGraph.ops;
+  const converted = convertedGraph.ops;
   const matches = new Map<string, string>();
   for (const op of gold) {
     const step = op.steps[0];
     const words = stems(op.technique ?? op.text);
     const onLine = (other: ScoredNode): boolean => other.lines?.some((l) => op.lines?.includes(l)) ?? false;
     const peers = gold.filter((o) => (step === undefined ? o.steps.length === 0 && onLine(o) : o.steps[0] === step));
-    const candidates = converted.filter((c) =>
-      step === undefined
-        ? onLine(c) && (c.steps.length === 0 || shared(words, stems(c.technique ?? "")) > 0)
-        : c.steps.includes(step),
-    );
+    const isPrep = (c: ScoredNode): boolean => {
+      const verb = stems(c.technique ?? "");
+      if (c.steps.length === 0 || shared(words, verb) > 0) return true;
+      const own = gold.some(
+        (o) => o.steps.some((s) => c.steps.includes(s)) && shared(stems(o.technique ?? ""), verb) > 0,
+      );
+      return !own && takesOnly(convertedGraph, c.id, op.lines ?? []);
+    };
+    const candidates = converted.filter((c) => (step === undefined ? onLine(c) && isPrep(c) : c.steps.includes(step)));
     const place = ((peers.indexOf(op) + 0.5) / peers.length) * candidates.length;
     let best: { id: string; rank: number; distance: number } | undefined;
     for (const [i, candidate] of candidates.entries()) {
@@ -236,6 +245,21 @@ function alignOps(gold: readonly ScoredNode[], converted: readonly ScoredNode[])
     if (best !== undefined) matches.set(op.id, best.id);
   }
   return matches;
+}
+
+/** Whether all the food that reaches a step, directly or through earlier steps, is from these ingredient lines. */
+function takesOnly(graph: ScoredGraph, id: string, lines: readonly number[]): boolean {
+  const before = new Set<string>();
+  const queue = [id];
+  for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
+    for (const edge of graph.edges) {
+      if (edge.label !== "data" || edge.to !== at || before.has(edge.from)) continue;
+      before.add(edge.from);
+      queue.push(edge.from);
+    }
+  }
+  const food = graph.ingredients.filter((i) => before.has(i.id));
+  return food.length > 0 && food.every((i) => i.lines?.some((line) => lines.includes(line)) ?? false);
 }
 
 /** How many source steps only one of the two cites. */
@@ -320,7 +344,7 @@ export function score(gold: ScoredGraph, bundle: Bundle): Score {
           graph.edges,
         ),
       };
-  const ops = alignOps(gold.ops, converted.ops);
+  const ops = alignOps(gold, converted);
   const ingredients = alignIngredients(gold.ingredients, converted.ingredients);
   const to = (id: string): string | undefined => ops.get(id) ?? ingredients.get(id);
   const ingredientIds = new Set(gold.ingredients.map((i) => i.id));
@@ -354,9 +378,12 @@ export function score(gold: ScoredGraph, bundle: Bundle): Score {
     gold: ingredient,
     converted: converted.ingredients.find((c) => c.id === ingredients.get(ingredient.id)),
   }));
-  const withQty = pairs.flatMap((p) => (p.gold.qty === undefined ? [] : [{ ...p, qty: amount(p.gold.qty) }]));
+  const withQty = pairs.filter((p) => p.gold.qty !== undefined);
+  // With an equivalent, either amount may match: the one to buy can be an estimate, the source's own can't.
+  const amounts = (node: ScoredNode | undefined) =>
+    [node?.qty, node?.equivalent].flatMap((qty) => (qty === undefined ? [] : [amount(qty)]));
   const same = (p: (typeof withQty)[number], part: "base" | "unit"): boolean =>
-    p.converted?.qty !== undefined && amount(p.converted.qty)[part] === p.qty[part];
+    amounts(p.gold).some((a) => amounts(p.converted).some((b) => a[part] === b[part]));
 
   // One converted node may stand for several gold ones; it is right if any of them is optional.
   const goldNodes = handMade ? [...gold.ops.filter(isSaid), ...gold.ingredients] : [];

@@ -118,6 +118,13 @@ describe("prompts", () => {
     }
   });
 
+  test("ask for what to buy when a line measures only the prepped food", () => {
+    for (const prompt of [build, infer]) {
+      expect(prompt).toContain('"qty": "~1 {lemon}", "measured": "before"');
+      expect(prompt).toContain('"equivalent": {"qty": "2 [tsp_us]", "measured": "after"}');
+    }
+  });
+
   test("a wait step's storage written as the prompt asks passes the checks", () => {
     for (const storage of [[{ condition: "fridge", max: "2 d" }], [{ max: "30 min" }]]) {
       expect(problemsOf(reply((_, nodes) => Object.assign(nodes[4] ?? {}, { storage })))).toEqual([]);

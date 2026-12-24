@@ -19,7 +19,7 @@ melt, soften, drain. "2 onions, chopped" is an input of 2 onions and then an op 
 ingredient line or a step asks for it. When most home cooks would do the work themselves, it is an op.
 "prep" keeps only the state the food is bought in ("canned, diced", "boneless", "low-sodium") and
 descriptions ("very ripe"). Work gets its own op when it changes the food or could be done at another time:
-"peel and chop" is one op; putting oil in a cup to pour it is part of the next step. Waiting is work too:
+"peel and chop" is one op whose technique is the main verb, "chop"; putting oil in a cup to pour it is part of the next step. Waiting is work too:
 softening butter is a passive op.`;
 
 const OPTIONAL = `What the source marks optional ("walnuts (optional)", "if desired", "for serving, if you like") is
@@ -50,9 +50,12 @@ The produced "qty" is the recipe's yield. Recipe scaling is set from it, so writ
 Nodes. Node ids are unique within the recipe.
 - input (an ingredient): {"id", "kind": "input", "product", "qty"?, "measured"?: "before" | "after",
   "equivalent"?: {"qty", "measured"}, "prep"?, "optional"?: true, "provenance"}
-  "qty" measures the food before the work on it ("1 onion, chopped"). When the line measures the result
-  ("1/4 cup minced parsley"), say "measured": "after"; the input still names the food to buy. When the line
-  gives both ("1 onion, chopped (about 1 cup)"), "qty" is the first and "equivalent" the other.
+  "qty" measures the food before the work on it ("1 onion, chopped"). When the line
+  gives both ("1 onion, chopped (about 1 cup)"), "qty" is the first and "equivalent" the other, with
+  "measured": "after". When the line measures only the result ("2 teaspoons minced lemon zest"), the shopping
+  list still needs the food to buy: estimate it in "qty", in the unit it is bought in, and keep the line's
+  amount in "equivalent": {"product": "lemon", "qty": "~1 {lemon}", "measured": "before",
+  "equivalent": {"qty": "2 [tsp_us]", "measured": "after"}}.
 - op (a step): {"id", "kind": "op", "technique": "<one verb>", "in": [...], "after"?: [node ids], "uses"?: [slot ids],
   "settings"?: {"<slot>": "..."}, "text", "time": {"attention": "active" | "passive" | "intermittent",
   "duration": "<quantity>", "endpoint"?: {"sensory": "..."}}, "out"?: {"<port>": {"product", "vessel"?}},
@@ -92,7 +95,7 @@ export function analyzePrompt(source: ConversionSource, knownProducts: readonly 
       content: `Stage 1 of 3: simplify and standardize. Reply with
 {"ingredients": [{"line": <number or 0 if only the steps mention it>, "product": "<id>", "qty": "<quantity or empty>", "prep": "...", "optional": <true or false>}],
  "steps": [{"from_step": <number, or 0 for work only an ingredient line asks for>, "from_line": <that line, or 0>, "action": "<one verb>", "inputs": ["<product id or an earlier result's name>"], "result": "<name>", "text": "...", "optional": <true or false>}]}
-Split the steps into one action each, and replace words like "it" or "the mixture" with what they refer to.
+Split the steps into one action each, except prep done in one go ("peel and chop"), and replace words like "it" or "the mixture" with what they refer to.
 ${PREP}
 ${OPTIONAL}
 
@@ -132,8 +135,9 @@ export function inferPrompt(source: ConversionSource, draft: string): Message[] 
       role: "user",
       content: `Stage 3 of 3: recover implicit steps. Add only what a cook must do that the source doesn't say
 (preheating, a needed transfer, draining, cleaning equipment before reuse), each with provenance
-{"inferred": true}. Also add the op for any work on an ingredient line that the draft left in "prep", citing
-that line. Change nothing else. If nothing is missing, repeat the draft unchanged.
+{"inferred": true}. Also, for any work the draft left in an input's "prep", add the op, citing that
+ingredient line; take the work out of "prep"; and make every step that took the input take the op instead.
+Change nothing else. If nothing is missing, repeat the draft unchanged.
 
 ${FORMAT}
 

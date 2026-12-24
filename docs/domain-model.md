@@ -183,7 +183,7 @@ Cookbooks hide work in the ingredient list ("2 onions, chopped"). The recipe gra
 - **Stays in `prep`:** the state it's bought in ("canned, diced", "boneless", "low-sodium") and descriptions ("very ripe").
 - **When unsure:** if most home cooks would do it themselves, it's an op.
 - **Granularity:** work gets its own op when it changes the food or could be done at another time. "Peel and chop the carrots" is one op (one card in cook mode); putting oil in a cup to pour it is part of the next step.
-- **Amounts:** when the line measures the prepped food ("¼ cup minced parsley"), the input uses `measured` and `equivalent` (*Quantities*, below), so the shopping list still names what to buy.
+- **Amounts:** when the line measures the prepped food ("¼ cup minced parsley"), the input's `qty` is what to buy, estimated if the source doesn't say ("~1 lemon"), and `equivalent` keeps the source's amount, `measured: "after"` (*Source equivalents*, below). `measured` on an input doesn't change the shopping list, which reads only `qty`.
 
 ## Technique (lexicon; *Settled* 2026-10-11)
 - **What it is:** a controlled vocabulary of cooking verbs (`sweat`, `whip`, `baste`, `sear`, `fold`, `transfer`…).
