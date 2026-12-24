@@ -196,9 +196,11 @@ export function compose(id: string, parts: Parts): Recipe {
 
   const nodes = inOrder({ list: "nodes" }).map(({ entity, fields }) => {
     const { node = "", kind } = entity;
-    const edges = inOrder({ list: "in", node, ...(kind ? { kind } : {}) }).map((e) =>
-      Object.keys(e.fields).length ? { from: e.entity.key, ...e.fields } : e.entity.key,
-    );
+    // Only canonicalForm knows which references allow string shorthand.
+    const edges = inOrder({ list: "in", node, ...(kind ? { kind } : {}) }).map((e) => ({
+      from: e.entity.key,
+      ...e.fields,
+    }));
     const control = ownedBy("control", entity).map((c) => ({
       type: c.entity.edge,
       [c.entity.edge === "start-when" ? "from" : "with"]: c.entity.key,
