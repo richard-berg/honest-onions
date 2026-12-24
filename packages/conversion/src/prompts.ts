@@ -26,9 +26,11 @@ const OPTIONAL = `What the source marks optional ("walnuts (optional)", "if desi
 marked "optional": true, on the ingredient and on every op that only works on it: toasting, chopping, and
 folding in optional walnuts are all optional ops, and so is a preheat that only they need. Don't mark what the
 source doesn't offer to leave out; "to taste" is not optional. The cook includes or leaves out each marked node,
-and a left-out op passes the first entry of its "in" on unchanged. So optional food joins the dish in an op of
-its own, apart from the required work, and that op lists what carries on first: {"technique": "fold", "in":
-["batter", "chop_walnuts"], "optional": true}. With everything optional left out, the recipe must still work.`;
+and a left-out op passes the first entry of its "in" on unchanged. When optional food goes into a step the cook does anyway (optional cayenne in a spice mix), that op stays
+required and lists the optional food in "in" with the rest. When adding it is work of its own, that op is
+optional and lists what carries on first: {"technique": "fold", "in": ["batter", "chop_walnuts"],
+"optional": true}. A required op's "text" never names an optional node as {node_id}, since it may be left out.
+With everything optional left out, the recipe must still work.`;
 
 const FORMAT = `The reply is {"products": [...], "implementations": [exactly one]}.
 

@@ -143,6 +143,53 @@ describe("the omission check", () => {
   });
 });
 
+describe("what else an omission can break", () => {
+  type Reply = { implementations: { nodes: Record<string, unknown>[]; outputs: unknown }[] };
+  /** The usual reply with its nodes changed, checked. */
+  const check = (change: (nodes: Record<string, unknown>[]) => void) => {
+    const draft = JSON.parse(reply()) as Reply;
+    for (const impl of draft.implementations) change(impl.nodes);
+    return validateDraft(JSON.stringify(draft), SOURCE);
+  };
+  const problemsOf = (change: (nodes: Record<string, unknown>[]) => void) => {
+    const result = check(change);
+    return result.ok ? "" : result.problems.join("\n");
+  };
+  const preheat = (marks: object) => (nodes: Record<string, unknown>[]) => {
+    nodes.push({
+      id: "preheat",
+      kind: "op",
+      technique: "preheat",
+      text: "Heat the oven.",
+      time: active,
+      provenance: { inferred: true },
+      ...marks,
+    });
+    Object.assign(nodes.find((n) => n["id"] === "chop") ?? {}, { after: ["preheat"] });
+  };
+  /** The walnuts boiled with the oats, in the one required step. */
+  const together = (text: string) => (nodes: Record<string, unknown>[]) => {
+    nodes.splice(0, nodes.length, ...nodes.filter((n) => n["id"] !== "chop" && n["id"] !== "fold"));
+    Object.assign(nodes.find((n) => n["id"] === "boil") ?? {}, { id: "fold", in: ["oats", "walnuts"], text });
+  };
+
+  test("a preheat that only optional steps wait for must be optional", () => {
+    expect(problemsOf(preheat({}))).toContain("porridge/preheat: only optional steps wait for it");
+    expect(problemsOf(preheat({ optional: true }))).toBe("");
+  });
+
+  test("a required step may take optional food, but not name it", () => {
+    expect(problemsOf(together("Boil {oats}."))).toBe("");
+    expect(problemsOf(together("Boil {oats} with {walnuts}."))).toContain("porridge/fold: its text names {walnuts}");
+  });
+
+  test("an optional step the source doesn't say is not judged", () => {
+    const result = check(preheat({ optional: true }));
+    if (!result.ok) throw new Error(result.problems.join("\n"));
+    expect(score(bundleGraph(converted()), result.bundle).optionalPrecision).toEqual({ hit: 3, total: 3 });
+  });
+});
+
 describe("scoring optional", () => {
   const gold = bundleGraph(converted());
 

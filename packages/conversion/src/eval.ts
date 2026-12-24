@@ -387,7 +387,7 @@ export function score(gold: ScoredGraph, bundle: Bundle): Score {
 
   // One converted node may stand for several gold ones; it is right if any of them is optional.
   const goldNodes = handMade ? [...gold.ops.filter(isSaid), ...gold.ingredients] : [];
-  const convertedNodes = handMade ? [...converted.ops, ...converted.ingredients] : [];
+  const convertedNodes = handMade ? [...converted.ops.filter(isSaid), ...converted.ingredients] : [];
   const marked = new Set(convertedNodes.flatMap((n) => (n.optional === true ? [n.id] : [])));
   const goldMarked = goldNodes.filter((n) => n.optional === true);
   const matched = new Set(goldMarked.map((n) => to(n.id)));
