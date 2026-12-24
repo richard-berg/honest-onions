@@ -44,6 +44,8 @@ Each row quotes the spec and names the data that pins it. `packages/engines/test
 | 9 | `default` MUST be a key of `options` | `reader/reject-default-not-an-option.json` |
 | 9 | An Engine MUST NOT invent a substitute or choose an option not offered | `engines/choice-not-offered.json` |
 | 11 | The three polling members MUST appear only with `intermittent` | `reader/reject-polling-not-intermittent.json` |
+| 11 | A table's `by` MUST name a state param | `reader/reject-duration-by-non-state.json`, `reader/accept-duration-table-per.json` |
+| 11 | A Reader MUST reject a duration with any other member | `reader/reject-duration-unknown-member.json`, `reader/reject-duration-unknown-row.json`, `reader/accept-duration-overhead.json` |
 | 12 | An output's `storage` and a use's `hold` MUST only tighten | `reader/reject-output-storage-loosens.json`, `reader/reject-hold-loosens.json` |
 | 13 | It MUST NOT form a cycle, and every entry MUST exist | `reader/reject-is-a-cycle.json`, `reader/reject-is-a-unknown.json` |
 | 13 | A Product counted in `{serving}` MUST have a conversion fact | `reader/reject-serving-without-fact.json` |

@@ -36,13 +36,30 @@ export function attentionIssues(time: Time | undefined): string[] {
 }
 
 /**
- * attentionIssues for the enter/exit steps of storage entries, labelled by condition.
+ * Members a duration doesn't define (spec §11). The schema takes any string-valued record, so a misspelled
+ * `overhead` is only caught here. A table's rows are checked against its state's values by `buildLibrary()`.
+ * @experimental
+ */
+export function durationIssues(duration: Time["duration"]): string[] {
+  if (duration === undefined || typeof duration === "string") return [];
+  const keys = Object.keys(duration);
+  const unknown =
+    duration["by"] === undefined
+      ? keys.filter((k) => k !== "per" && k !== "batch" && k !== "overhead")
+      : keys.filter((k) => k === "batch" || k === "overhead");
+  return unknown.map((k) => `duration: unknown member ${JSON.stringify(k)}`);
+}
+
+/**
+ * attentionIssues and durationIssues for the enter/exit steps of storage entries, labelled by condition.
  * @experimental
  */
 export function storageAttentionIssues(storage: readonly StorageEntry[] | undefined): string[] {
   return (storage ?? []).flatMap((s) =>
     (["enter", "exit"] as const).flatMap((k) =>
-      attentionIssues(s[k]?.time).map((m) => `storage ${s.condition ?? "as made"} ${k}: ${m}`),
+      [...attentionIssues(s[k]?.time), ...durationIssues(s[k]?.time?.duration)].map(
+        (m) => `storage ${s.condition ?? "as made"} ${k}: ${m}`,
+      ),
     ),
   );
 }
@@ -211,7 +228,11 @@ export function graphIssues(impl: Implementation): string[] {
     if (n.kind === "choice" && !Object.hasOwn(n.options, n.default))
       at(n, `default ${JSON.stringify(n.default)} is not an option`);
     if (n.kind === "op") {
-      for (const m of [...attentionIssues(n.time), ...storageAttentionIssues(n.storage)]) at(n, m);
+      const duration = n.time?.duration;
+      for (const m of [...attentionIssues(n.time), ...durationIssues(duration), ...storageAttentionIssues(n.storage)])
+        at(n, m);
+      const by = typeof duration === "string" ? undefined : duration?.["by"];
+      if (by !== undefined && params[by]?.kind !== "state") at(n, `duration by non-state param ${by}`);
       for (const s of n.uses ?? []) if (!slots.has(s)) at(n, `unknown equipment slot ${JSON.stringify(s)}`);
       for (const k of Object.keys(n.when ?? {}))
         if (params[k]?.kind !== "state") at(n, `'when' on non-state param ${k}`);

@@ -182,6 +182,22 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
           issues.push(`${impl.id}/${n.id}: choose ${path}=${option} doesn't match a choice in ${child.id}`);
       }
     }
+    // A duration table's rows are its state's values (spec §11), where the Product lists them.
+    for (const n of impl.nodes) {
+      if (n.kind !== "op") continue;
+      const duration = n.time?.duration;
+      if (duration === undefined || typeof duration === "string") continue;
+      const by = duration["by"];
+      const param = by === undefined ? undefined : impl.params[by];
+      if (by === undefined || param?.kind !== "state") continue;
+      const [productId = "", state = ""] = param.of?.split(".") ?? [];
+      const values = products.get(productId)?.state?.[state]?.values;
+      if (!values) continue;
+      // `batch` and `overhead` in a table are the graph check's.
+      const known = new Set([...values, param.default, "by", "per", "batch", "overhead"]);
+      for (const key of Object.keys(duration))
+        if (!known.has(key)) issues.push(`${impl.id}/${n.id}: duration: ${JSON.stringify(key)} isn't a value of ${by}`);
+    }
     for (const p of impl.produces) {
       for (const entry of impl.outputs[p.port]?.storage ?? [])
         loosens(`${impl.id} output ${p.port}`, "storage", entry, p.product);

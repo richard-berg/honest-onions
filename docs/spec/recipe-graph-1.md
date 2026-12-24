@@ -289,8 +289,10 @@ An op's `time` is `{ attention, duration?, endpoint? }`.
 `duration` is one of:
 
 - a quantity of time (`"20-25 min"`);
-- a table keyed by a state param: `{ "by": "doneness", "medium-rare": "8 min", … }`;
-- batched: `{ "per": <capacity>, "batch": <time> }`, so that more food means more batches.
+- a table keyed by a state param: `{ "by": "doneness", "medium-rare": "8 min", … }`, which MAY add `per`: the picked time is then for that much food, in proportion;
+- batched: `{ "per": <capacity>, "batch": <time>, "overhead"?: <time> }`, so that more food means more batches. `overhead` (unloading, reheating the pan) is added to each batch, the first included.
+
+A table's `by` MUST name a state param, and its other members, apart from `per`, are that state's values. A Reader MUST reject a duration with any other member (section 2).
 
 `endpoint` says how to tell it is done, e.g. `{ "sensory": "until golden" }` or `{ "measurable": "165 [degF]" }`. When there is an endpoint, the duration is advisory.
 

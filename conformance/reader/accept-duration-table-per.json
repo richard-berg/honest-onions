@@ -1,0 +1,73 @@
+{
+  "description": "A duration table may say how much food its times are for.",
+  "kind": "bundle",
+  "bundle": {
+    "format": "recipe-graph/1.0",
+    "products": [
+      {
+        "id": "cream",
+        "name": "cream"
+      },
+      {
+        "id": "whipped-cream",
+        "name": "whipped cream",
+        "state": {
+          "peak": {
+            "values": ["soft", "stiff"]
+          }
+        }
+      }
+    ],
+    "implementations": [
+      {
+        "id": "whip",
+        "params": {
+          "batch": {
+            "kind": "scale",
+            "default": "1 [cup_us]"
+          },
+          "peak": {
+            "kind": "state",
+            "of": "whipped-cream.peak",
+            "default": "soft"
+          }
+        },
+        "produces": [
+          {
+            "port": "out",
+            "product": "whipped-cream"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "c",
+            "kind": "input",
+            "product": "cream",
+            "qty": "1 [cup_us]"
+          },
+          {
+            "id": "beat",
+            "kind": "op",
+            "technique": "whip",
+            "in": ["c"],
+            "text": "Whip.",
+            "time": {
+              "attention": "active",
+              "duration": {
+                "by": "peak",
+                "per": "1 [cup_us]",
+                "soft": "2 min",
+                "stiff": "4 min"
+              }
+            }
+          }
+        ],
+        "outputs": {
+          "out": {
+            "from": "beat"
+          }
+        }
+      }
+    ]
+  }
+}
