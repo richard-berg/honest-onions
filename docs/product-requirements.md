@@ -9,7 +9,7 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
 - **Lichess model**, the same as Tactus (a sibling project in its own repository):
   - one flagship hosted instance, free and funded by donations;
   - self-hosting is possible but secondary;
-  - licenses: AGPL-3.0 code, MIT schema/SDK, CC0 public recipe and reference data (see [Licensing](#licensing-and-content)).
+  - licenses: AGPL-3.0-only app, MIT schema/SDK, CC0 public recipe and reference data (see [Licensing](#licensing-and-content)).
 - **Beachhead (Settled): households first.** The first goal is to get the operator's family off Paprika. A public commons grows later on top of the same data model.
   - Day one is private-first, offline-capable, and family-shared.
   - A wiki/GitHub-style commons comes after.
@@ -134,8 +134,8 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
   - **Provenance** is recorded per node, not just per recipe: which source span produced it, the source URL and author, and the retrieval date.
 
 ## Licensing and content
-- **Code:** AGPL-3.0.
-- **Schema, SDK, format spec, and converters:** MIT. Other apps should be able to adopt the format freely. That is how it becomes a de facto standard.
+- **App and servers** use AGPL-3.0-only. See the [license map](../README.md#license).
+- **Specification text** uses CC BY 4.0. **Schema, SDK, conformance data and format converters** use MIT. Other apps should be able to adopt the format freely. That is how it becomes a de facto standard.
 - **Engines:** MPL-2.0 (*Settled*, roadmap D5). See [technical-design](technical-design.md) ADR-008.
 - **Public recipe data:** **CC0** (*Settled* 2026-10-11; replaces CC BY-SA 4.0). This is the Lichess model: Lichess publishes its game database under CC0. The moat is the community and the service, not the license.
   - Attribution is a platform norm, shown through provenance, not a legal condition.
@@ -154,7 +154,7 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
 1. **Notice:** the hosted instance gives **at least 90 days' notice** before shutting down, in the app and by email.
 2. **Export:** throughout the notice period and afterwards, every user can export everything: the native format with full history, schema.org JSON-LD, and Cooklang. Export already works at any time (pillar 1).
 3. **Commons:** a full dump of the public recipe data and reference data (CC0) and the Technique lexicon (CC BY) is deposited in a durable archive, e.g. Zenodo or the Internet Archive, with a DOI.
-4. **Code:** the repos are archived with a clear status note. The public `recipe-graph` repo is already open (ADR-015). The app repo is made public at sunset if it isn't already.
+4. **Code** stays available in the public Honest Onions repository. Archive it with a clear status note and retain the package licenses (ADR-015).
 5. **Handoff:** if a credible maintainer or organization offers to continue the hosted instance, prefer a handoff to shutting down. The CLA makes relicensing to them possible.
 
 ## Branding
@@ -169,7 +169,7 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
     - The **Honest Onion** (singular) is the mascot.
     - Code, the CLI and the file extension use `hon`. Never use "HO", "Onions" or bare "Honest" as the short form.
     - The npm scope is `@honestonions`, because `@hon` is already taken on npm.
-    - The recipe format id is the vendor-neutral `recipe-graph/<version>`, matching the public spec repo (ADR-015), so that other apps can adopt it.
+    - The recipe format id is the vendor-neutral `recipe-graph/<version>`, independent of the app name (ADR-015), so that other apps can adopt it.
   - **Fallback:** Seventh Clove.
   - **Baker gap:** use laminated dough as secondary imagery, e.g. a croissant cross-section beside the onion rings. The timing-honesty promise covers baking too: hidden overnight chills, proofing "until doubled", and nonlinear scaling.
   - **Still to check:** trademarks in classes 9/42 and app-store collisions ⚠️ ([#90](https://github.com/richard-berg/honest-onions/issues/90)), and the price of each domain at registration ([#91](https://github.com/richard-berg/honest-onions/issues/91)).

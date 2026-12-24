@@ -35,13 +35,13 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - Treat a household namespace like a Tactus tenant: RLS plus app checks. Commons reads are public.
   - **The M0 scaffold** (*Proposed* by the driver, #145, #192): a trimmed copy of Tactus's, with no command layer, clock, redacting logger, or Swagger UI. Tests get Postgres from `embedded-postgres` (MIT, dev-only), not Testcontainers, so neither the devcontainer nor CI needs Docker: one server per test file, and a fresh database per test cloned from a migrated template. `namespace_id` is a `uuid`. Two database roles: `hon_app`, subject to RLS, which enqueues jobs only through `hon_enqueue_job()`, and `hon_migrator`, which owns the schema and runs the worker. Turborepo runs `build` only.
 
-## ADR-002 Canonical format: our own JSON format, Zod-defined, MIT-licensed (Settled; revised 2026-10-11 after R4a)
+## ADR-002 Canonical format: our own JSON format with an MIT schema (Settled; revised 2026-10-11 after R4a)
 - **Adopt nothing wholesale** (R4a, [schema-adoption](research/schema-adoption.md)).
   - No existing representation models Products/Implementations, choices, hold windows, or versions.
   - The most expressive candidate (Ashoka's Action-Graph) has no spec or code, and its paper is CC BY-NC-ND.
   - We borrow ideas from Action-Graph (Process/Transfer, interjections) and MILK (`separate`, `set`, `leave`, `chefcheck`), and map to the others through converters.
 - **Package:** `packages/recipe-schema`. It holds Zod schemas → a published JSON Schema → generated types, plus canonicalization and hashing (ADR-004).
-- **License:** MIT, so other apps can adopt the format.
+- **Licenses.** The [specification text](spec/recipe-graph-1.md) uses CC BY 4.0. The schema and conformance data use MIT.
 - **Serialization: JSON only** (*Settled* 2026-10-11).
   - **Canonical form,** used for hashing: RFC 8785 JCS, plus these rules:
     - NFC-normalize all strings (writers normalize; the hasher refuses a string that isn't NFC, *Proposed*, #16);
@@ -186,7 +186,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 - **Scope:** start small, with the sites the operator's family actually imports from.
 
 ## ADR-008 Licensing mechanics (Settled 2026-10-11; roadmap D2, D5)
-- **Code:** AGPL-3.0.
+- **App and server code** uses AGPL-3.0-only. See the [directory license map](../README.md#license) for reusable packages and data.
 - **Schema and SDK:** MIT.
 - **Commons data:** CC0 (recipes and reference data). The Technique lexicon is CC BY 4.0.
 - **Data contributor terms:** a CC0 dedication on publish, plus a **relicense clause** that lets the operator relicense contributions under any other free and open license (the OSM contributor-terms model).
@@ -198,14 +198,15 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 
   | Surface | License | Why |
   |---|---|---|
-  | Format spec, JSON Schema, conformance fixtures | MIT (spec text CC BY) | Maximum adoption; this is how the format becomes the standard |
+  | Specification text | CC BY 4.0 | Credit the authors of the written specification |
+  | JSON Schema, conformance fixtures | MIT | Maximum adoption; this is how the format becomes the standard |
   | Converters (schema.org, Cooklang, Paprika, RecipeSage, r-FG) | MIT | Other apps adopt our format through these |
   | Engines (`packages/engines`: `core`, `units`, `scale`, `schedule`, `lint`, `render`) | **MPL-2.0** | File-level copyleft: improvements to the engines come back, while closed apps and app stores can still embed them. The moat is the commons, not the engines |
   | Product registry, conversion facts, Equipment types | **CC0** | Maximum adoption; data can flow both ways with Wikidata (CC0 only). Facts carry little copyright anyway |
   | Technique lexicon | CC BY 4.0 | Co-developed with academics (R10), who expect credit |
   | Public recipe commons | **CC0** | The Lichess model (its game database is CC0 ✅ 2026-10-11). Attribution is a platform norm, shown through provenance |
   | Linked datasets from sources that require attribution or share-alike (Open Food Facts: ODbL; CIQUAL: Etalab) | The source's license, kept separate | Joined to Products by ID, never merged into the CC0 layers (ADR-011) |
-  | App, API server, sync server | AGPL-3.0 | Lichess model |
+  | App, API server, sync server | AGPL-3.0-only | Lichess model |
 
 - **Precedent:** RecipeSage uses a CLA plus a separate commercial license (see ADR-014). Its "AGPL for non-commercial use only" wording conflicts with AGPL's own terms; avoid that ambiguity.
 
@@ -249,6 +250,8 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 - No third-party analytics SDKs in the apps.
 
 ## ADR-013 Public surfaces and extension points, early (Settled 2026-10-11)
+**Distribution (2026-12-24, [#501](https://github.com/richard-berg/honest-onions/issues/501)).** Maintain each reusable component in its own directory in this public workspace. Keep format versions independent of app releases. The app uses the same package exports as other consumers. ADR-015 defines the release requirements.
+
 **Principle:** publish early anything other projects would need to depend on, especially anything whose **identifiers or encodings become impossible to change later**. Our own apps consume exactly the same surfaces (API-first, as in Tactus ADR-003).
 
 | # | Surface | Hard to change because… | When |
@@ -309,18 +312,11 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 **Risk:** the most common outcome for a solo DIY project is abandonware, with none of its ideas reaching the wider ecosystem.
 
 **Mitigation:** every phase leaves behind something useful on its own.
-- **Two repos:**
-  - **Public `recipe-graph`** (name provisional). Published as soon as R4 lands. Contains:
-    - the format spec;
-    - the JSON Schema;
-    - conformance fixtures;
-    - the Technique lexicon;
-    - Product registry seeds;
-    - converters;
-    - engines.
-
-    Licensed per ADR-008, with a CLA via CLA-assistant from day one.
-  - **Private app repo** (this one): the app, API, sync server, and infra. It stays private until about v1, or until a collaborator joins.
+- **One public repository (2026-12-24, [#501](https://github.com/richard-berg/honest-onions/issues/501)).** Keep the vendor-neutral recipe-graph format, schema, conformance cases, converters, engines and data in separate directories alongside the app. See the [license map](../README.md#license).
+  - CI runs [workspace import and dependency checks](../scripts/boundaries.test.ts) and [license map checks](../scripts/license-map.test.ts). It checks local license texts against reviewed copies and compares the root README with the workspace manifests.
+  - Keep dependencies one-way. App code can use the reusable packages. Keep app code out of those packages, and engine code out of MIT packages. Review the complete dependency tree and generated files before release.
+  - Each directory must carry the applicable license and retain third-party notices. The root README, package metadata and shipped files must agree. Keep the CC BY specification text separate from the MIT schema and conformance data.
+  - Before publishing, inspect the actual archive against an explicit file list. Verify its notices and dependencies and test it in isolation. Exclude private recipes, development fixtures and app code. Block release on any discrepancy. Contributor terms require separate approval.
 - **A design essay** after R4: "Recipes as code: Products, Implementations, and versioned recipe graphs." The ideas survive even if the code doesn't.
 - **Start from Tactus, not from zero:** when M0 starts, copy and paste the scaffold from Tactus (monorepo, auth, API skeleton, jobs, Expo shell, CI, deploy, agent instructions). No shared packages between the two projects.
 - **Sunset protocol** written up front ([product-requirements](product-requirements.md#sunset-protocol)).
