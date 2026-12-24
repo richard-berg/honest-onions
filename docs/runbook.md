@@ -6,9 +6,20 @@ Everything here except a deploy from CI needs `gcloud` signed in as an owner of 
 
 ## Deploy
 
-A push to `main` runs CI, and once every check passes, `.github/workflows/deploy.yml` builds the image and runs `infra/deploy.sh`: the migration job, then the new revision, then a smoke test (health, the web page, and a refused sign-in, which reaches the database).
+At minutes 17 and 47 of each hour, `.github/workflows/deploy.yml` takes the newest commit on `main` that passed CI. If anything in the image has changed since the last rollout (`scripts/deploy-plan.ts`), it builds the image and runs `infra/deploy.sh`: the migration job (only when the database code or the dependencies changed), then the new revision, then a smoke test (health, the web page, and a refused sign-in, which reaches the database).
 
-By hand, from a checkout, in bash:
+```bash
+gh workflow run deploy.yml --ref main                # now, if something changed
+gh workflow run deploy.yml --ref main -f force=true  # now, and migrate, whatever changed
+gh workflow disable deploy.yml                       # pause deploys; `enable` resumes them
+```
+
+- **A failed rollout is retried twice**, about 30 minutes and then an hour later, and then waits for a commit that changes the image or how it's deployed. Each such commit starts over, so during a known outage (a spend cap, the database), pause deploys. Once it's fixed, resume them and force one.
+- **Reruns are refused:** an old run would roll out its old commit. Start a new one, as above.
+- Every rollout is a GitHub deployment to `hon-app`, recorded before it starts: `gh api 'repos/{owner}/{repo}/deployments?environment=hon-app'`.
+- GitHub can start a scheduled run late or drop it, and in a public repo it turns schedules off after 60 days without activity: `gh workflow enable deploy.yml` turns this one back on.
+
+By hand, from a checkout, in bash (this isn't recorded, so force a deploy from the workflow afterwards):
 
 ```bash
 export PROJECT_ID=honest-onions REGION=us-east1 SERVICE=hon-app MIGRATE_JOB=hon-migrate
@@ -43,7 +54,7 @@ psql "$owner" -c 'create database honestonions_restored owner hon_migrator'
 pg_restore --exit-on-error -d "$restored" hon.dump
 ```
 
-Then add a version to `database-url`, `database-migrator-url`, and `database-backup-url` naming the new database, and redeploy (a new revision reads the latest secrets). Delete `hon.dump` afterwards: it holds the household's data.
+Then add a version to `database-url`, `database-migrator-url`, and `database-backup-url` naming the new database, and force a deploy (above): a new revision reads the latest secrets, and the migrations bring an older database up to date. Delete `hon.dump` afterwards: it holds the household's data.
 
 Back up right now, before anything risky: `gcloud scheduler jobs run hon-backup --location us-east1 --project honest-onions`.
 

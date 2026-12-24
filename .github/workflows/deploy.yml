@@ -1,9 +1,21 @@
 name: Deploy
 
-# Called by ci.yml once every check has passed on main. The Google sign-in admits only this repository's
-# workflows on main (infra/modules/github-deploy), and the account reads no secret.
+# Batches main's pushes: rolls out the newest commit that passed CI, when what it ships has changed since the last try
+# (scripts/deploy-plan.ts). The scripts come from this workflow's own commit, and the image from the one it rolls out.
+# The Google sign-in admits only this repository's workflows on main (infra/modules/github-deploy).
 on:
-  workflow_call:
+  schedule:
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Deploy and migrate even if nothing changed, or the last try failed
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -13,25 +25,82 @@ env:
   REGION: us-east1
   SERVICE: hon-app
   MIGRATE_JOB: hon-migrate
-  IMAGE: us-east1-docker.pkg.dev/honest-onions/hon/app:${{ github.sha }}
   WORKLOAD_IDENTITY_PROVIDER: projects/630087338038/locations/global/workloadIdentityPools/github/providers/honest-onions
   SERVICE_ACCOUNT: github-deploy@honest-onions.iam.gserviceaccount.com
 
 jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+    outputs:
+      target: ${{ steps.plan.outputs.target }}
+      deploy: ${{ steps.plan.outputs.deploy }}
+      migrate: ${{ steps.plan.outputs.migrate }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
+        run: node scripts/deploy-plan.ts >> "$GITHUB_OUTPUT"
+
+  # Recorded before the rollout: from here on, the target may be what's serving, even if the rollout fails.
+  begin:
+    needs: plan
+    if: needs.plan.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      deployments: write
+    outputs:
+      id: ${{ steps.create.outputs.id }}
+    steps:
+      # A partial rerun can inherit an obsolete target or deployment ID. Guard each writer independently.
+      - name: Reruns blocked. Dispatch Deploy on main to select the current green commit.
+        run: test "$GITHUB_RUN_ATTEMPT" = 1
+      - id: create
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ needs.plan.outputs.target }}
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY/deployments"
+          id=$(gh api "$endpoint" -f ref="$TARGET" -f environment=hon-app -F auto_merge=false -F 'required_contexts[]' --jq .id)
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          gh api "$endpoint/$id/statuses" -f state=in_progress --silent
+
   deploy:
+    needs: [plan, begin]
+    env:
+      IMAGE: us-east1-docker.pkg.dev/honest-onions/hon/app:${{ needs.plan.outputs.target }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
       id-token: write
-    concurrency:
-      group: deploy
     steps:
+      - name: Reruns blocked. Dispatch Deploy on main to select the current green commit.
+        run: test "$GITHUB_RUN_ATTEMPT" = 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.target }}
+          path: target
+          persist-credentials: false
       # Built before signing in, so no package's install script ever runs beside a credential.
-      - run: docker build -t "$IMAGE" .
+      - run: docker build -t "$IMAGE" target
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ env.WORKLOAD_IDENTITY_PROVIDER }}
@@ -40,3 +109,21 @@ jobs:
           gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
           docker push "$IMAGE"
       - run: bash infra/deploy.sh "$IMAGE"
+        env:
+          RUN_MIGRATIONS: ${{ needs.plan.outputs.migrate }}
+
+  record:
+    needs: [begin, deploy]
+    if: always() && needs.begin.outputs.id != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      deployments: write
+    steps:
+      - name: Reruns blocked. Dispatch Deploy on main to select the current green commit.
+        run: test "$GITHUB_RUN_ATTEMPT" = 1
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ needs.begin.outputs.id }}
+          STATE: ${{ needs.deploy.result == 'success' && 'success' || 'failure' }}
+        run: gh api "repos/$GITHUB_REPOSITORY/deployments/$ID/statuses" -f state="$STATE" --silent

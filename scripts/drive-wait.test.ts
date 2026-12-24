@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { type Briefed, launched, mainIsRed, overlap, pickBuild, writesOf } from "./drive-wait.ts";
+import { type Briefed, deployIsRed, launched, mainIsRed, overlap, pickBuild, writesOf } from "./drive-wait.ts";
 
 const brief = (files: string) => `Reads \`apps/api/src/old.ts\`.
 
@@ -66,4 +66,20 @@ test("main is red by its last finished run, skipping running and superseded ones
   expect(mainIsRed([running, superseded, bad, ok])).toBe(true);
   expect(mainIsRed([running, ok, bad])).toBe(false);
   expect(mainIsRed([])).toBe(false);
+});
+
+test("a failed rollout stays red through the runs that don't try it again", () => {
+  const ok = { status: "completed", conclusion: "success" };
+  const bad = { status: "completed", conclusion: "failure" };
+  const running = { status: "in_progress", conclusion: "" };
+  const at = (...states: (string | null)[]) => states.map((state) => ({ state }));
+  expect(deployIsRed([ok, bad], at("FAILURE", "SUCCESS"))).toBe(true);
+  expect(deployIsRed([ok, bad], at("SUCCESS", "FAILURE"))).toBe(false);
+  // The plan itself failed, so nothing was recorded.
+  expect(deployIsRed([bad, ok], at("SUCCESS"))).toBe(true);
+  // A rollout under way is judged by the one before; one that stopped without a result failed.
+  expect(deployIsRed([running, ok], at("IN_PROGRESS", "SUCCESS"))).toBe(false);
+  expect(deployIsRed([running, ok], at("IN_PROGRESS", "FAILURE"))).toBe(true);
+  expect(deployIsRed([ok], at("IN_PROGRESS", "SUCCESS"))).toBe(true);
+  expect(deployIsRed([], [])).toBe(false);
 });
