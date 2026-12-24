@@ -2,13 +2,14 @@
 // outputs, and says why on stderr. FORCE=true deploys and migrates whatever changed (docs/runbook.md, "Deploy").
 //
 // Each rollout is a GitHub deployment, recorded before it starts. The plan compares main with the last *attempt*, whatever
-// became of it: a failed one may be serving, so reverting it is a change to deploy, and trying it again unchanged isn't.
+// became of it: a failed one may be serving. Retry unchanged failures twice, then wait for a fix or a forced dispatch.
 import { execFileSync } from "node:child_process";
 
 /** One recorded rollout. Its state is GitHub's: SUCCESS, FAILURE, IN_PROGRESS, …, or null before its first status. */
 export interface Attempt {
   sha: string;
   state: string | null;
+  createdAt?: string;
 }
 
 export interface Plan {
@@ -37,6 +38,29 @@ export function migrationNeeded(files: readonly string[]): boolean {
   );
 }
 
+const retryMinutes = [30, 60];
+
+function recoveryChanged(files: readonly string[]): boolean {
+  return (
+    deployNeeded(files) || files.includes(".github/workflows/deploy.yml") || files.includes("scripts/deploy-plan.ts")
+  );
+}
+
+// Compare release inputs across commits so a stream of docs-only pushes cannot restart the retry budget.
+function failureCount(
+  attempts: readonly Attempt[],
+  changedSince: (sha: string) => readonly string[] | undefined,
+): number {
+  let count = 1;
+  for (const earlier of attempts.slice(1, retryMinutes.length + 1)) {
+    if (earlier.state === "SUCCESS") break;
+    const files = changedSince(earlier.sha);
+    if (!files || recoveryChanged(files)) break;
+    count++;
+  }
+  return count;
+}
+
 /**
  * What to do about the newest green commit, given the attempts, newest first. `changedSince` lists the files that differ
  * between a commit and the target, or is undefined when that commit isn't behind the target.
@@ -45,6 +69,7 @@ export function plan(
   attempts: readonly Attempt[],
   force: boolean,
   changedSince: (sha: string) => readonly string[] | undefined,
+  now = Date.now(),
 ): Plan {
   if (force) return { deploy: true, migrate: true, why: "forced" };
   const last = attempts[0];
@@ -53,9 +78,21 @@ export function plan(
   if (files === undefined) {
     return { deploy: false, migrate: false, why: `${last.sha} was tried already, and is newer: force to go back` };
   }
-  if (!deployNeeded(files)) {
-    const again = last.state === "SUCCESS" ? "" : ", which didn't succeed: fix it, or force another try";
-    return { deploy: false, migrate: false, why: `nothing to roll out has changed since ${last.sha}${again}` };
+  let why = `changed since ${last.sha}`;
+  if (last.state === "SUCCESS") {
+    if (!deployNeeded(files)) return { deploy: false, migrate: false, why: "no runtime changes" };
+  } else if (!recoveryChanged(files)) {
+    const count = failureCount(attempts, changedSince);
+    const delay = retryMinutes[count - 1];
+    if (delay === undefined) {
+      return { deploy: false, migrate: false, why: "retry limit reached, fix the release or dispatch with force=true" };
+    }
+    // Deploy runs are serialized. An unfinished record from an earlier run was abandoned.
+    const started = Date.parse(last.createdAt ?? "");
+    if (!Number.isFinite(started) || now < started + delay * 60_000) {
+      return { deploy: false, migrate: false, why: `waiting for the ${delay}-minute retry interval` };
+    }
+    why = `retry ${count} of ${retryMinutes.length} after ${last.sha}`;
   }
   // A failed attempt may not have migrated, so this looks back to the last one that did succeed.
   const good = attempts.find((a) => a.state === "SUCCESS");
@@ -63,7 +100,7 @@ export function plan(
   return {
     deploy: true,
     migrate: sinceGood === undefined || migrationNeeded(sinceGood),
-    why: `changed since ${last.sha}`,
+    why,
   };
 }
 
@@ -73,7 +110,7 @@ const run = (cmd: string, args: readonly string[]) =>
 const QUERY = `query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
     deployments(environments: ["hon-app"], first: 100, orderBy: { field: CREATED_AT, direction: DESC }) {
-      nodes { commitOid latestStatus { state } }
+      nodes { commitOid createdAt latestStatus { state } }
     }
   }
 }`;
@@ -82,9 +119,17 @@ const QUERY = `query($owner: String!, $name: String!) {
 export function attempts(): Attempt[] {
   const args = ["api", "graphql", "-F", "owner={owner}", "-F", "name={repo}", "-f", `query=${QUERY}`];
   const { data } = JSON.parse(run("gh", args)) as {
-    data: { repository: { deployments: { nodes: { commitOid: string; latestStatus: { state: string } | null }[] } } };
+    data: {
+      repository: {
+        deployments: { nodes: { commitOid: string; createdAt: string; latestStatus: { state: string } | null }[] };
+      };
+    };
   };
-  return data.repository.deployments.nodes.map((n) => ({ sha: n.commitOid, state: n.latestStatus?.state ?? null }));
+  return data.repository.deployments.nodes.map((n) => ({
+    sha: n.commitOid,
+    createdAt: n.createdAt,
+    state: n.latestStatus?.state ?? null,
+  }));
 }
 
 /** Whether `sha` is `of` or one of its ancestors. */

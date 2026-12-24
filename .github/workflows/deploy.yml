@@ -66,6 +66,9 @@ jobs:
     outputs:
       id: ${{ steps.create.outputs.id }}
     steps:
+      # A partial rerun can inherit an obsolete target or deployment ID. Guard each writer independently.
+      - name: Reruns blocked. Dispatch Deploy on main to select the current green commit.
+        run: test "$GITHUB_RUN_ATTEMPT" = 1
       - id: create
         env:
           GH_TOKEN: ${{ github.token }}
@@ -86,6 +89,8 @@ jobs:
       contents: read
       id-token: write
     steps:
+      - name: Reruns blocked. Dispatch Deploy on main to select the current green commit.
+        run: test "$GITHUB_RUN_ATTEMPT" = 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -115,6 +120,8 @@ jobs:
     permissions:
       deployments: write
     steps:
+      - name: Reruns blocked. Dispatch Deploy on main to select the current green commit.
+        run: test "$GITHUB_RUN_ATTEMPT" = 1
       - env:
           GH_TOKEN: ${{ github.token }}
           ID: ${{ needs.begin.outputs.id }}
