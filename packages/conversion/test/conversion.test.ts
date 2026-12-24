@@ -87,6 +87,22 @@ describe("convert", () => {
     expect(model.seen).toEqual([2, 2, 4, 2]);
   });
 
+  test("asks once more after an empty reply, then says the model gave no answer", async () => {
+    const once = await convert(EXAMPLE_SOURCE, { complete: scripted("", "{}", good).complete });
+    expect(once).toMatchObject({ calls: 4, costUsd: 2, failures: [] });
+    expect(once.bundle).toBeDefined();
+    await expect(convert(EXAMPLE_SOURCE, { complete: scripted("").complete })).rejects.toThrow(
+      "the model gave no answer twice (likely out of output tokens): 2 calls, $1.0000",
+    );
+  });
+
+  test("keeps stage 2's draft when stage 3 is empty", async () => {
+    const result = await convert(EXAMPLE_SOURCE, { complete: scripted("{}", good, "").complete });
+    expect(result.bundle).toBeDefined();
+    expect(result.calls).toBe(4);
+    expect(result.failures.map((f) => f.stage)).toEqual(["infer"]);
+  });
+
   test("gives up after the cap, recording every failure", async () => {
     const result = await convert(EXAMPLE_SOURCE, { complete: scripted("{}", "nope").complete, maxRepairs: 1 });
     expect(result.bundle).toBeUndefined();
@@ -130,6 +146,17 @@ describe("openRouter", () => {
       fetch: () => Promise.resolve(new Response("no credit", { status: 402 })),
     });
     await expect(bad([])).rejects.toThrow("HTTP 402: no credit");
+  });
+
+  test("a reply with no content still counts toward the spend", async () => {
+    const reply = { choices: [{ finish_reason: "length", message: { content: null } }], usage: { cost: 0.01 } };
+    const recorded: number[] = [];
+    const complete = meter(
+      openRouter({ apiKey: "k", model: "m", fetch: () => Promise.resolve(Response.json(reply)) }),
+      { spentUsd: 0, record: (cost) => Promise.resolve(void recorded.push(cost)), warn: () => undefined },
+    );
+    expect(await complete([])).toEqual({ text: "", costUsd: 0.01 });
+    expect(recorded).toEqual([0.01]);
   });
 });
 
