@@ -187,15 +187,26 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
         loosens(`${impl.id} output ${p.port}`, "storage", entry, p.product);
     }
     for (const [k, p] of Object.entries(impl.params)) {
-      if (p.step && !quantityRatio(parseQuantity(p.step), parseQuantity(p.default)))
+      if (p.kind === "state" || !p.step) continue;
+      let defaultQ;
+      try {
+        defaultQ = parseQuantity(p.default);
+      } catch {
+        continue;
+      }
+      if (!quantityRatio(parseQuantity(p.step), defaultQ))
         issues.push(`${impl.id}: param ${k} step ${p.step} not comparable with ${p.default}`);
     }
   }
   // A serving is the Product's, so anything counted in {serving} needs the Product's serving fact.
-  const servings = (q: string | undefined) =>
-    q !== undefined &&
-    !q.startsWith("$") &&
-    (parseRate(q)?.qty ?? parseQuantity(q)).terms.some((t) => t.unit === "{serving}");
+  const servings = (q: string | undefined) => {
+    if (q === undefined || q.startsWith("$")) return false;
+    try {
+      return (parseRate(q)?.qty ?? parseQuantity(q)).terms.some((t) => t.unit === "{serving}");
+    } catch {
+      return false;
+    }
+  };
   const counted = new Set<string>();
   for (const impl of implementations.values()) {
     if (Object.values(impl.params).some((p) => p.kind !== "state" && servings(p.default)))

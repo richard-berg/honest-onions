@@ -119,6 +119,39 @@ export function dependencies(node: Node): string[] {
 }
 
 /**
+ * Reasons a recipe can't be used: quantity or scale params whose default isn't a quantity, and a recipe-graph
+ * cycle. `issues` is how `graphIssues()` words them.
+ * @experimental
+ */
+export function unusableRecipe(impl: Implementation): {
+  badDefaults: { name: string; value: string }[];
+  cycle: string | undefined;
+  issues: string[];
+} {
+  const { id: scope } = impl;
+  const badDefaults: { name: string; value: string }[] = [];
+  for (const [name, p] of Object.entries(impl.params)) {
+    if (p.kind === "state") continue;
+    try {
+      parseQuantity(p.default);
+    } catch {
+      badDefaults.push({ name, value: p.default });
+    }
+  }
+  let cycle: string | undefined;
+  try {
+    topoOrder(impl.nodes);
+  } catch (e) {
+    cycle = (e as Error).message;
+  }
+  const issues = badDefaults.map(
+    ({ name, value }) => `${scope}: param ${name} default ${JSON.stringify(value)} is not a quantity`,
+  );
+  if (cycle !== undefined) issues.push(`${scope}: ${cycle}`);
+  return { badDefaults, cycle, issues };
+}
+
+/**
  * Structural problems in one Implementation: dangling references, unknown slots and params, cycles.
  * @experimental
  */
@@ -136,8 +169,12 @@ export function graphIssues(impl: Implementation): string[] {
   }
   const slots = new Set(Object.keys(impl.equipment ?? {}));
   const params = impl.params;
+  const unusable = unusableRecipe(impl);
+  const badParams = new Set(unusable.badDefaults.map(({ name }) => name));
   const paramUnits = new Set(
-    Object.values(params).flatMap((p) => (p.kind === "state" ? [] : parseQuantity(p.default).terms.map((t) => t.unit))),
+    Object.entries(params).flatMap(([name, p]) =>
+      p.kind === "state" || badParams.has(name) ? [] : parseQuantity(p.default).terms.map((t) => t.unit),
+    ),
   );
   const rateOk = (n: Node, q: string | undefined) => {
     const r = q === undefined ? undefined : parseRate(q);
@@ -204,11 +241,7 @@ export function graphIssues(impl: Implementation): string[] {
   for (const [port, out] of Object.entries(impl.outputs)) {
     for (const m of storageAttentionIssues(out.storage)) issues.push(`${scope}: output ${port} ${m}`);
   }
-  try {
-    topoOrder(nodes);
-  } catch (e) {
-    issues.push(`${scope}: ${(e as Error).message}`);
-  }
+  issues.push(...unusable.issues);
   return issues;
 }
 

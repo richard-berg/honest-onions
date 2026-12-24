@@ -1,7 +1,7 @@
 // The server's half of the object sync protocol (docs/sync-protocol.md): which objects a client lacks, and
 // storing the ones it sends. Refs move through `moveRef` in objects.ts. Every query runs inside `withNamespace`.
 import { schema, withNamespace } from "@honestonions/db";
-import { compareCodeUnits } from "@honestonions/engines/core";
+import { compareCodeUnits, unusableRecipe } from "@honestonions/engines/core";
 import { canonicalVersion, Ref, Version, versionId } from "@honestonions/recipe-schema";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -15,6 +15,41 @@ export function dependenciesOf(version: Pick<Version, "parents" | "lock">): stri
     .sort(compareCodeUnits)
     .flatMap((key) => version.lock[key] ?? []);
   return [...version.parents, ...locked];
+}
+
+/** A reason a Version can't be stored or used: a pointer under its body, its code, and whether it's a missing dependency. */
+export interface VersionProblem {
+  pointer: string;
+  code: string;
+  /** True when the Version's parent or Lock names an id the household doesn't hold. */
+  missing: boolean;
+}
+
+const escapePointer = (key: string) => key.replaceAll("~", "~0").replaceAll("/", "~1");
+
+/**
+ * The problems that make a Version unusable: a quantity or scale param default that isn't a quantity, a
+ * recipe-graph cycle, and any parent or Lock entry not in `held`.
+ */
+export function versionProblems(
+  version: Pick<Version, "implementation" | "parents" | "lock">,
+  held: ReadonlySet<string>,
+): VersionProblem[] {
+  const problems: VersionProblem[] = [];
+  const unusable = unusableRecipe(version.implementation);
+  for (const { name } of unusable.badDefaults)
+    problems.push({ pointer: `/implementation/params/${escapePointer(name)}/default`, code: "custom", missing: false });
+  if (unusable.cycle !== undefined) problems.push({ pointer: "/implementation/nodes", code: "custom", missing: false });
+  const missing = new Set(dependenciesOf(version).filter((id) => !held.has(id)));
+  version.parents.forEach((id, index) => {
+    if (missing.has(id)) problems.push({ pointer: `/parents/${index}`, code: "custom", missing: true });
+  });
+  for (const key of Object.keys(version.lock).sort(compareCodeUnits)) {
+    const id = version.lock[key];
+    if (id !== undefined && missing.has(id))
+      problems.push({ pointer: `/lock/${escapePointer(key)}`, code: "custom", missing: true });
+  }
+  return problems;
 }
 
 /**
@@ -156,11 +191,20 @@ export async function storeObjects(
             .select({ id: schema.objects.id })
             .from(schema.objects)
             .where(and(eq(schema.objects.namespaceId, namespaceId), inArray(schema.objects.id, outside)));
-    const held = new Set(rows.map((row) => row.id));
-    const holes = valid.filter((object) =>
-      dependenciesOf(object.canonical).some((id) => !sent.has(id) && !held.has(id)),
-    );
-    if (holes.length > 0) return holes.map((object) => ({ path: [object.index, "body"], code: "custom" }));
+    const held = new Set([...sent, ...rows.map((row) => row.id)]);
+    const refused: PushError[] = [];
+    for (const object of valid) {
+      const problems = versionProblems(object.canonical, held);
+      if (problems.some((problem) => problem.missing)) refused.push({ path: [object.index, "body"], code: "custom" });
+      for (const problem of problems) {
+        if (problem.missing) continue;
+        refused.push({
+          path: [object.index, "body", ...problem.pointer.split("/").slice(1)],
+          code: problem.code,
+        });
+      }
+    }
+    if (refused.length > 0) return refused;
     await tx
       .insert(schema.objects)
       .values(valid.map(({ id, canonical }) => ({ namespaceId, id, kind: "version" as const, body: canonical })))
