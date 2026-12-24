@@ -15,6 +15,7 @@ export function createAnthropicProvider(options: {
   const client = new Anthropic({
     apiKey: options.apiKey,
     maxRetries: 0,
+    timeout: 5 * 60_000,
     ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
   });
 

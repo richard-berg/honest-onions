@@ -9,13 +9,19 @@ const Reply = z.object({
 });
 
 /** A provider that asks OpenRouter for one structured reply. `fetch` is for tests; the global one is used otherwise. */
-export function createOpenRouterProvider(options: { apiKey: string; fetch?: typeof fetch }): LlmProvider {
+export function createOpenRouterProvider(options: {
+  apiKey: string;
+  fetch?: typeof fetch;
+  timeoutMs?: number;
+}): LlmProvider {
   const send = options.fetch ?? fetch;
+  const timeoutMs = options.timeoutMs ?? 5 * 60_000;
 
   return {
     async complete(request: ProviderRequest): Promise<ProviderResponse> {
       const response = await send("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
+        signal: AbortSignal.timeout(timeoutMs),
         headers: { authorization: `Bearer ${options.apiKey}`, "content-type": "application/json" },
         body: JSON.stringify({
           model: request.model,
