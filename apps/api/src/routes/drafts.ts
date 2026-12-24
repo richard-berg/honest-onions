@@ -8,16 +8,11 @@ import { Ref, type Version } from "@honestonions/recipe-schema";
 import { and, eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { AppEnv } from "../context.ts";
+import { SourceBody } from "../conversion.ts";
 import { getRef, getVersion } from "../objects.ts";
 import { problem, problemResponses } from "../problems.ts";
-import { householdOf, RecipeVersionSchema } from "./library.ts";
-
-/** What a source row's body holds that a reviewer reads: where it came from, its ingredient lines, and its directions. */
-const SourceBody = z.object({
-  source: z.object({ url: z.string().optional() }),
-  ingredients: z.array(z.string()),
-  directions: z.array(z.string()),
-});
+import { householdOf } from "../request.ts";
+import { RecipeVersionSchema } from "./library.ts";
 
 export const RecipeDraftSchema = z
   .object({

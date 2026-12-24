@@ -22,12 +22,12 @@ import { EquipmentSnapshot, EquipmentTypes, type Implementation, Ref } from "@ho
 import { loadLexicon } from "@honestonions/techniques";
 import { and, eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { Context } from "hono";
 import type { AppEnv } from "../context.ts";
 import { getRef, getVersion } from "../objects.ts";
 import { problem, problemResponses, toValidationErrors } from "../problems.ts";
 import { type LoadedRecipe, loadRecipe } from "../recipes.ts";
-import { householdOf, paramFits } from "./library.ts";
+import { householdOf, invalidField, jsonOf } from "../request.ts";
+import { paramFits } from "./library.ts";
 
 // The sample kitchen every cook uses until households have their own (#110). A JSON `import` doesn't typecheck
 // here, so the files are read from the package by path.
@@ -304,11 +304,6 @@ function eventNodes(timeline: z.infer<typeof CookTimelineSchema>, impl: Implemen
   return nodes;
 }
 
-/** A 422 naming one body field, in the shape a Zod failure would have. */
-function invalidField(c: Context<AppEnv>, field: string): Response {
-  return problem(c, "validation-failed", { errors: [{ pointer: `/body/${field}`, code: "custom" }] });
-}
-
 /** What an inferred task the scheduler added says: a preheat's equipment type and state, a cleaning, a move, or a hand-wash. */
 function inferredStep(task: z.infer<typeof CookTaskSchema>): z.infer<typeof CookStepSchema> {
   const name = task.node.replace(/^(preheat|clean|move|wash)@/, "").replace(/#\d+$/, "");
@@ -509,15 +504,9 @@ export function registerCooks(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): voi
     const householdId = await householdOf(c, db);
     if (typeof householdId !== "string") return householdId;
 
-    const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
-    if (type !== "application/json") return problem(c, "unsupported-media-type");
-
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      return problem(c, "malformed-request");
-    }
+    const json = await jsonOf(c);
+    if (json instanceof Response) return json;
+    const { body } = json;
     const parsed = NewCookSchema.safeParse(body);
     if (!parsed.success) return problem(c, "validation-failed", { errors: toValidationErrors("json", parsed.error) });
 
@@ -696,15 +685,9 @@ export function registerCooks(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): voi
     const householdId = await householdOf(c, db);
     if (typeof householdId !== "string") return householdId;
 
-    const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
-    if (type !== "application/json") return problem(c, "unsupported-media-type");
-
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      return problem(c, "malformed-request");
-    }
+    const json = await jsonOf(c);
+    if (json instanceof Response) return json;
+    const { body } = json;
     const parsed = NewCookEventSchema.safeParse(body);
     if (!parsed.success) return problem(c, "validation-failed", { errors: toValidationErrors("json", parsed.error) });
 

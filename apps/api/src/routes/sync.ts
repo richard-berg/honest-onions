@@ -7,7 +7,7 @@ import type { AppEnv } from "../context.ts";
 import { commitVersions } from "../commit.ts";
 import { problem, problemResponses, toValidationErrors } from "../problems.ts";
 import { fetchObjects, storeObjects, SYNC_BATCH } from "../sync.ts";
-import { householdOf } from "./library.ts";
+import { householdOf, jsonOf } from "../request.ts";
 
 /** The most ids a fetch's `want` or `have`, or refs a push, may list. */
 const MAX_IDS = 10_000;
@@ -109,14 +109,9 @@ export const syncPush = createRoute({
 
 /** The request's JSON body as `schema` reads it, or the problem response that answers instead. */
 async function bodyOf<T>(c: Context<AppEnv>, schema: z.ZodType<T>): Promise<{ data: T } | Response> {
-  const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
-  if (type !== "application/json") return problem(c, "unsupported-media-type");
-  let body: unknown;
-  try {
-    body = await c.req.json();
-  } catch {
-    return problem(c, "malformed-request");
-  }
+  const json = await jsonOf(c);
+  if (json instanceof Response) return json;
+  const { body } = json;
   const parsed = schema.safeParse(body);
   if (!parsed.success) return problem(c, "validation-failed", { errors: toValidationErrors("json", parsed.error) });
   return { data: parsed.data };

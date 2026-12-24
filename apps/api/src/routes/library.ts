@@ -41,7 +41,7 @@ import { type CommitResult, commitVersions } from "../commit.ts";
 import { getRef, getVersion, listRefs } from "../objects.ts";
 import { problem, problemResponses, toValidationErrors } from "../problems.ts";
 import { type LoadedRecipe, loadDraft, loadRecipe } from "../recipes.ts";
-import { membershipOf } from "./household.ts";
+import { householdOf, jsonOf } from "../request.ts";
 
 /**
  * A Version as the document shows it: an opaque object, because a client only stores one and passes it back.
@@ -448,15 +448,6 @@ async function freeNameOf(db: NodePgDatabase, householdId: string, name: string)
   return candidate;
 }
 
-/** The caller's household id, or the problem response that answers instead. */
-export async function householdOf(c: Context<AppEnv>, db: NodePgDatabase): Promise<string | Response> {
-  const user = c.var.ctx.user;
-  if (user === undefined) return problem(c, "unauthorized");
-  const membership = await membershipOf(db, user.id);
-  if (membership === undefined) return problem(c, "not-found");
-  return membership.householdId;
-}
-
 /**
  * Whether `name` is one of the Implementation's params and `value` is text it takes: any text for a state
  * param, and a non-zero quantity comparable with the param's default for a quantity or scale one.
@@ -596,15 +587,9 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
   app.post("/api/v1/recipes/:ref/versions", async (c) => {
     const householdId = await householdOf(c, db);
     if (typeof householdId !== "string") return householdId;
-    const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
-    if (type !== "application/json") return problem(c, "unsupported-media-type");
-
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      return problem(c, "malformed-request");
-    }
+    const json = await jsonOf(c);
+    if (json instanceof Response) return json;
+    const { body } = json;
 
     const params = RefParams.safeParse({ ref: c.req.param("ref") });
     if (!params.success) return problem(c, "validation-failed", { errors: toValidationErrors("param", params.error) });
@@ -749,15 +734,9 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
   app.post("/api/v1/recipes/:ref/check", async (c) => {
     const householdId = await householdOf(c, db);
     if (typeof householdId !== "string") return householdId;
-    const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
-    if (type !== "application/json") return problem(c, "unsupported-media-type");
-
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      return problem(c, "malformed-request");
-    }
+    const json = await jsonOf(c);
+    if (json instanceof Response) return json;
+    const { body } = json;
 
     const params = RefParams.safeParse({ ref: c.req.param("ref") });
     if (!params.success) return problem(c, "validation-failed", { errors: toValidationErrors("param", params.error) });
@@ -800,15 +779,9 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
   app.post("/api/v1/recipes/:ref/extract", async (c) => {
     const householdId = await householdOf(c, db);
     if (typeof householdId !== "string") return householdId;
-    const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
-    if (type !== "application/json") return problem(c, "unsupported-media-type");
-
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      return problem(c, "malformed-request");
-    }
+    const json = await jsonOf(c);
+    if (json instanceof Response) return json;
+    const { body } = json;
 
     const params = RefParams.safeParse({ ref: c.req.param("ref") });
     if (!params.success) return problem(c, "validation-failed", { errors: toValidationErrors("param", params.error) });
@@ -887,15 +860,9 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
   app.post("/api/v1/recipes/:ref/inline", async (c) => {
     const householdId = await householdOf(c, db);
     if (typeof householdId !== "string") return householdId;
-    const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
-    if (type !== "application/json") return problem(c, "unsupported-media-type");
-
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      return problem(c, "malformed-request");
-    }
+    const json = await jsonOf(c);
+    if (json instanceof Response) return json;
+    const { body } = json;
 
     const params = RefParams.safeParse({ ref: c.req.param("ref") });
     if (!params.success) return problem(c, "validation-failed", { errors: toValidationErrors("param", params.error) });

@@ -9,7 +9,7 @@ import type { AppEnv } from "../context.ts";
 import { queueConversion } from "../conversion.ts";
 import { getRef, getVersion } from "../objects.ts";
 import { problem, problemResponses } from "../problems.ts";
-import { householdOf } from "./library.ts";
+import { householdOf, jsonOf } from "../request.ts";
 
 /** One reply that failed the pipeline's checks: the stage it answered, and what was wrong with it. */
 const ConversionFailureSchema = z.object({
@@ -88,15 +88,9 @@ export function registerConversions(app: OpenAPIHono<AppEnv>, db: NodePgDatabase
     const householdId = await householdOf(c, db);
     if (typeof householdId !== "string") return householdId;
 
-    const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
-    if (type !== "application/json") return problem(c, "unsupported-media-type");
-
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      return problem(c, "malformed-request");
-    }
+    const json = await jsonOf(c);
+    if (json instanceof Response) return json;
+    const { body } = json;
     const request = CreateConversionBody.safeParse(body);
     if (!request.success) {
       return problem(c, "validation-failed", { errors: [{ pointer: "/body/ref", code: "custom" }] });

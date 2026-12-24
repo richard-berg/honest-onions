@@ -8,12 +8,12 @@ import { shoppingList } from "@honestonions/engines/scale";
 import { Ref } from "@honestonions/recipe-schema";
 import { and, asc, eq, ne, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { Context } from "hono";
 import type { AppEnv } from "../context.ts";
 import { getRef } from "../objects.ts";
 import { problem, problemResponses, toValidationErrors } from "../problems.ts";
 import { loadRecipe } from "../recipes.ts";
-import { householdOf, paramFits } from "./library.ts";
+import { householdOf, invalidField, jsonOf } from "../request.ts";
+import { paramFits } from "./library.ts";
 
 export const GroceryItemSchema = z
   .object({
@@ -152,11 +152,6 @@ export const clearCheckedGroceryItems = createRoute({
   responses: { 204: { description: "The checked items were deleted." }, ...problemResponses },
 });
 
-/** A 422 naming one body field, in the shape a Zod failure would have. */
-function invalidField(c: Context<AppEnv>, field: string): Response {
-  return problem(c, "validation-failed", { errors: [{ pointer: `/body/${field}`, code: "custom" }] });
-}
-
 /** A source's params and choices as a key, so one Version at that source is expanded once per request. */
 function sourceKey(source: schema.GrocerySource): string {
   const pairs = (record: Readonly<Record<string, string>>) =>
@@ -274,15 +269,9 @@ export function registerGrocery(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
     const householdId = await householdOf(c, db);
     if (typeof householdId !== "string") return householdId;
 
-    const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
-    if (type !== "application/json") return problem(c, "unsupported-media-type");
-
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      return problem(c, "malformed-request");
-    }
+    const json = await jsonOf(c);
+    if (json instanceof Response) return json;
+    const { body } = json;
     const parsed = NewGroceryItemSchema.safeParse(body);
     if (!parsed.success) return problem(c, "validation-failed", { errors: toValidationErrors("json", parsed.error) });
     const text = parsed.data.text.trim();
@@ -303,15 +292,9 @@ export function registerGrocery(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
     const householdId = await householdOf(c, db);
     if (typeof householdId !== "string") return householdId;
 
-    const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
-    if (type !== "application/json") return problem(c, "unsupported-media-type");
-
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      return problem(c, "malformed-request");
-    }
+    const json = await jsonOf(c);
+    if (json instanceof Response) return json;
+    const { body } = json;
     const parsed = FromRecipeSchema.safeParse(body);
     if (!parsed.success) return problem(c, "validation-failed", { errors: toValidationErrors("json", parsed.error) });
 
@@ -382,15 +365,9 @@ export function registerGrocery(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
     // A non-uuid id never reaches Postgres, where it would be a type error rather than a missing row.
     if (!z.uuid().safeParse(itemId).success) return problem(c, "not-found");
 
-    const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
-    if (type !== "application/json") return problem(c, "unsupported-media-type");
-
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      return problem(c, "malformed-request");
-    }
+    const json = await jsonOf(c);
+    if (json instanceof Response) return json;
+    const { body } = json;
     const parsed = CheckGroceryItemSchema.safeParse(body);
     if (!parsed.success) return problem(c, "validation-failed", { errors: toValidationErrors("json", parsed.error) });
 
