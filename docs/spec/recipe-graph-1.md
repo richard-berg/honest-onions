@@ -47,7 +47,8 @@ Documents are JSON (RFC 8259), UTF-8 encoded. A Reader MUST reject:
 - a duplicate member name in one object, including two spellings that differ only by escapes;
 - a number with a fraction or an exponent (amounts are strings);
 - an integer outside ±(2^53 − 1);
-- a string containing a lone surrogate.
+- a string containing a lone surrogate;
+- arrays and objects nested more than 256 deep.
 
 No member this format defines takes `null`, and a Hasher MUST reject `null` anywhere, including in open objects. A Hasher MUST also reject a string or member name that isn't in Unicode NFC. It MUST NOT normalize it: a writer normalizes before hashing.
 

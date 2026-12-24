@@ -22,14 +22,20 @@ export function parseStrictJson(text: string): unknown {
     expect('"');
     while (i < text.length && text[i] !== '"') i += text[i] === "\\" ? 2 : 1;
     expect('"');
-    const s = JSON.parse(text.slice(start, i)) as string;
+    let s: string;
+    try {
+      s = JSON.parse(text.slice(start, i)) as string;
+    } catch {
+      return fail("invalid string");
+    }
     if (!s.isWellFormed()) fail("lone surrogate in string");
     return s;
   };
-  const value = (): unknown => {
+  const value = (depth = 0): unknown => {
     ws();
     const c = text[i];
     if (c === "{") {
+      if (depth >= 256) fail("nested more than 256 deep");
       i++;
       const obj: Record<string, unknown> = {};
       ws();
@@ -40,19 +46,25 @@ export function parseStrictJson(text: string): unknown {
         if (Object.hasOwn(obj, k)) fail(`duplicate key ${JSON.stringify(k)}`);
         ws();
         expect(":");
-        obj[k] = value();
+        Object.defineProperty(obj, k, {
+          value: value(depth + 1),
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
         ws();
         if (text[i] === ",") i++;
         else return (expect("}"), obj);
       }
     }
     if (c === "[") {
+      if (depth >= 256) fail("nested more than 256 deep");
       i++;
       const arr: unknown[] = [];
       ws();
       if (text[i] === "]") return (i++, arr);
       for (;;) {
-        arr.push(value());
+        arr.push(value(depth + 1));
         ws();
         if (text[i] === ",") i++;
         else return (expect("]"), arr);
