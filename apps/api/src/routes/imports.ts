@@ -7,7 +7,7 @@ import { and, eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { AppEnv } from "../context.ts";
 import { problem, problemResponses } from "../problems.ts";
-import { householdOf } from "./library.ts";
+import { householdOf, jsonOf } from "../request.ts";
 
 export const ImportStatusSchema = z.enum(["queued", "running", "done", "failed"]).openapi("ImportStatus", {
   description: "What an import is doing.",
@@ -177,15 +177,9 @@ export function registerImports(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
     const householdId = await householdOf(c, db);
     if (typeof householdId !== "string") return householdId;
 
-    const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
-    if (type !== "application/json") return problem(c, "unsupported-media-type");
-
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      return problem(c, "malformed-request");
-    }
+    const json = await jsonOf(c);
+    if (json instanceof Response) return json;
+    const { body } = json;
     const url = pageUrlOf(body);
     if (url === undefined) {
       return problem(c, "validation-failed", { errors: [{ pointer: "/body/url", code: "custom" }] });

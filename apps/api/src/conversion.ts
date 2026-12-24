@@ -19,7 +19,7 @@ import { getRef, getVersion } from "./objects.ts";
 const ConversionPayload = z.object({ namespaceId: z.uuid(), conversionId: z.uuid() });
 
 /** What a source row's body holds: where it came from, its ingredient lines, and its directions. */
-const SourceBody = z.object({
+export const SourceBody = z.object({
   source: z.object({ url: z.string().optional() }),
   ingredients: z.array(z.string()),
   directions: z.array(z.string()),
