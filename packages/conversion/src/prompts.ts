@@ -28,7 +28,9 @@ with their time and food in it, never ops of their own:
 - adding food to a pot, then cooking it: "cook the onions in the pot, 9 minutes" takes the onions;
 - moving food to a plate, bowl, or pan, covering or uncovering it, taking a pot out of the oven, setting a rack.
 These are ops, since they can run while the cook does something else: heating an oven, boiling water, a simmer, a
-rest. So is melting butter that goes into a batter or sauce.`;
+rest. So is melting butter that goes into a batter or sauce. Count time the source leaves out: coming to pressure, to
+the boil, or to a simmer takes minutes, so make it an op of its own before the timed cooking ("heat to high
+pressure, 10 minutes", then "cook at pressure, 15 minutes").`;
 
 const ORDER = `The cook may do ops in any order that "in" and "after" allow, so say every order that matters. When two ops
 use the same pot, pan, or skillet and no food passes from one to the other, list the earlier in the later's

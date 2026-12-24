@@ -82,6 +82,7 @@ test("the prompt asks for order in a pot, and for one op per piece of work", () 
   for (const messages of [buildPrompt(SOURCE, ""), inferPrompt(SOURCE, "")]) {
     expect(messages[1]?.content).toContain("deglazing after the browning it scrapes up");
     expect(messages[1]?.content).toContain("One op is one piece of work");
+    expect(messages[1]?.content).toContain("Count time the source leaves out");
   }
   expect(analyzePrompt(SOURCE, [])[1]?.content).toContain("One op is one piece of work");
 });
