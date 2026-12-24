@@ -116,7 +116,7 @@ export function fillText(
   });
 }
 
-/** "intermittent: check every 2 min, 15 sec each". The verb ("stir") will come from the Technique lexicon. */
+/** "intermittent: check every 2 min, 15 sec each". It names no verb ("stir"). */
 function attentionText(a: NonNullable<Extract<Node, { kind: "op" }>["time"]>["attention"]): string {
   if (typeof a === "string") return a;
   const how = [

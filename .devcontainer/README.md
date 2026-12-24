@@ -12,7 +12,7 @@ No GitHub token is configured. **The container uses the GitHub credentials VS Co
 - git clones, pulls, and pushes through VS Code's forwarded helper;
 - `gh` is a wrapper (`/usr/local/bin/gh`) that asks the same helper for `GH_TOKEN` on every call, so it works in Pi's non-interactive shells however the terminal was opened. Nothing is stored.
 
-That's the operator's decision (2026-11-27, made for Tactus and kept here): reuse the general token. The work is safe in-repo, and branch protection isn't available on a free private repo anyway. The token also reaches your other private repos. If that ever matters, give the container a fine-grained token for this repo only, by setting `GH_TOKEN` in `remoteEnv`. It can't edit user-owned Projects, so you'd set Status by hand.
+That's the operator's decision (2026-11-27, made for Tactus and kept here): reuse the general token. The work is safe in-repo, and rulesets protect `main`. The token also reaches your other private repos. If that ever matters, give the container a fine-grained token for this repo only, by setting `GH_TOKEN` in `remoteEnv`. It can't edit user-owned Projects, so you'd set Status by hand.
 
 Because the credentials come from VS Code, **this container is VS Code-only**. With the `devcontainer` CLI, git and `gh` have no credentials (they fail fast; `GIT_TERMINAL_PROMPT=0`).
 

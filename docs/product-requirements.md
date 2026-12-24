@@ -6,7 +6,7 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
 
 ## Positioning
 - **Recipes as code.** Recipes are versioned, composable, typed dependency graphs, but most users never see that. They see a cooking experience that is calmer and more accurate than a flat list of steps.
-- **Lichess model**, the same as [Tactus](../../tactus/README.md):
+- **Lichess model**, the same as Tactus (a sibling project in its own repository):
   - one flagship hosted instance, free and funded by donations;
   - self-hosting is possible but secondary;
   - licenses: AGPL-3.0 code, MIT schema/SDK, CC0 public recipe and reference data (see [Licensing](#licensing-and-content)).
@@ -45,7 +45,7 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
    - Parents depend on an abstract **Product** ("whipped cream, soft peaks"), not on a specific recipe.
    - Each **Implementation** (by hand, in a stand mixer, in a blender) is a recipe that produces that Product. It has its own time, equipment, yield, and technique.
    - The parent decides which implementation to use, which version, and whether to pin or float.
-   - Buying is an implementation too: store-bought stock vs homemade.
+   - A parent can buy the Product instead: store-bought stock vs homemade. Buying is a pin, not an Implementation ([domain model](domain-model.md)).
 6. **Real units and scaling.**
    - Conversion facts live on the Product: "cups of chopped onion ↔ grams ↔ medium onions".
    - Yield loss lives on the Implementation.
@@ -145,9 +145,9 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
 - **Relicense clause in the data contributor terms** (*Settled* 2026-10-11): contributors also grant the operator the right to relicense their contributions under any other free and open license, as in the OSM contributor terms.
   - Why: OSM's 2012 move from CC BY-SA to ODbL had to drop data from contributors who didn't agree.
   - Code contributions are covered by the CLA instead.
-- **Open (G3):**
-  - **App store distribution vs AGPL:** use an AGPL §7 additional permission for app-store distribution, and/or a CLA. This must be decided **before the first outside contribution**.
-  - A CLA also keeps relicensing or sale possible, which addresses the interview concern about selling the project later. **Tactus has the same gap.**
+- **App stores and the CLA (G3):** *Settled* (roadmap D2).
+  - **App store distribution vs AGPL:** an AGPL §7 additional permission ([LICENSE.app-store](../LICENSE.app-store), applied) and a CLA. The CLA must be adopted **before the first outside contribution** ([#77](https://github.com/richard-berg/honest-onions/issues/77)).
+  - A CLA also keeps relicensing or sale possible, which addresses the interview concern about selling the project later. Tactus should adopt the same.
 
 ## Sunset protocol
 *Settled* 2026-10-11 (D4). This is a commitment made up front, so users and contributors are never stranded.

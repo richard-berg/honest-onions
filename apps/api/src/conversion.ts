@@ -1,6 +1,6 @@
 // The conversion job: one L0 recipe becomes a draft L2 Version on `draft/<ref>`, with a `conversions` row
-// recording what the pipeline did and what a reviewer should know. The routes and the worker wiring are in
-// #161; every namespaced read and write runs inside `withNamespace`, so row-level security admits only the
+// recording what the pipeline did and what a reviewer should know. The routes are in `routes/conversions.ts` and the worker
+// wiring in `conversion-setup.ts`; every namespaced read and write runs inside `withNamespace`, so row-level security admits only the
 // household's own rows.
 import { convert, type Complete, type ConversionSource } from "@honestonions/conversion";
 import { enqueueJob, schema, tasks, withNamespace } from "@honestonions/db";
