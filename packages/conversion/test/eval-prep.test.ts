@@ -43,7 +43,7 @@ describe("ingredient-line prep", () => {
     expect(result.dataPrecision).toEqual({ hit: 5, total: 6 });
   });
 
-  test("a step from the source's steps doesn't stand in for one on a line unless the verb matches", () => {
+  test("a step from the source's steps that takes other food doesn't stand in for one on a line unless the verb matches", () => {
     const only: ScoredGraph = {
       ...gold,
       ops: [{ id: "mince", technique: "mince", text: "Mince.", steps: [], lines: [3] }],
@@ -58,7 +58,12 @@ describe("ingredient-line prep", () => {
           ...impl,
           nodes: impl.nodes.map((n) =>
             n.id === "mince" && n.kind === "op"
-              ? { ...n, technique, provenance: { spans: ["src-garlic-toast ingredient 3", "src-garlic-toast step 2"] } }
+              ? {
+                  ...n,
+                  technique,
+                  in: ["garlic", "butter"],
+                  provenance: { spans: ["src-garlic-toast ingredient 3", "src-garlic-toast step 2"] },
+                }
               : n,
           ),
         },
@@ -66,6 +71,52 @@ describe("ingredient-line prep", () => {
     });
     expect(score(only, cites("mince")).ops).toEqual({ hit: 1, total: 1 });
     expect(score(only, cites("stir")).ops).toEqual({ hit: 0, total: 1 });
+  });
+
+  test("another verb for the prep still counts when the step works on that line's food alone", () => {
+    /** The example with its mincing renamed, and citing step 2 as well. */
+    const renamed = (technique: string, takes: string[]): Bundle => {
+      const bundle = example();
+      return {
+        ...bundle,
+        implementations: bundle.implementations.map((impl) => ({
+          ...impl,
+          nodes: impl.nodes.map((n) =>
+            n.id === "mince" && n.kind === "op"
+              ? {
+                  ...n,
+                  technique,
+                  in: takes,
+                  provenance: { spans: ["src-garlic-toast ingredient 3", "src-garlic-toast step 2"] },
+                }
+              : n,
+          ),
+        })),
+      };
+    };
+    expect(score(gold, renamed("chop", ["garlic"])).ops).toEqual({ hit: 6, total: 6 });
+    // It takes other food too, so it isn't the prep.
+    expect(score(gold, renamed("chop", ["garlic", "butter"])).ops).toEqual({ hit: 5, total: 6 });
+    // Its verb is one the gold graph has in that source step, so it is that step.
+    expect(score(gold, renamed("spread", ["garlic"])).ops).toEqual({ hit: 5, total: 6 });
+  });
+
+  test("an amount matches by the source's own measure when the amount to buy is an estimate", () => {
+    const bought = (qty: string, after: string): Bundle => {
+      const bundle = example();
+      return Bundle.parse({
+        ...bundle,
+        implementations: bundle.implementations.map((impl) => ({
+          ...impl,
+          nodes: impl.nodes.map((n) =>
+            n.id === "garlic" ? { ...n, qty, measured: "before", equivalent: { qty: after, measured: "after" } } : n,
+          ),
+        })),
+      });
+    };
+    const zest = bundleGraph(bought("~1 {clove}", "1 [tsp_us]"));
+    expect(score(zest, bought("~2 {clove}", "1 [tsp_us]")).quantity).toEqual({ hit: 3, total: 3 });
+    expect(score(zest, bought("~2 {clove}", "2 [tsp_us]")).quantity).toEqual({ hit: 2, total: 3 });
   });
 
   test("an ingredient belongs to the source step that takes it once prepped", () => {
