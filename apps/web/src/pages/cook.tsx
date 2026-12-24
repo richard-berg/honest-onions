@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 import type { Schemas } from "../api/client.ts";
 import { useApi } from "../api/context.ts";
@@ -15,8 +15,8 @@ type Task = Schemas["CookTask"];
 type Replan = Schemas["CookReplan"];
 type EventType = Schemas["CookEventType"];
 
-/** The part of a recorded event a visit reads: its type, the step it names, and when it happened. */
-type Recorded = Pick<Schemas["CookEvent"], "type" | "node" | "at">;
+/** The part of a recorded event a visit reads: its id, its type, the step it names, and when it happened. */
+type Recorded = Pick<Schemas["CookEvent"], "id" | "type" | "node" | "at">;
 
 /** Where a step is, read from the events that name it. */
 type StepState = "done" | "running" | "waiting";
@@ -71,6 +71,33 @@ function timeOf(when: Date | string): string {
   return new Date(when).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
+/** The server's clock offset from this device's, from a Cook's `now`; zero when it's missing or unparseable. */
+function offsetOf(now: string | undefined): number {
+  if (now === undefined) return 0;
+  const server = Date.parse(now);
+  return Number.isNaN(server) ? 0 : server - Date.now();
+}
+
+/** The server's events plus this visit's that the server's list doesn't have, in `at` order (a stable sort). */
+function mergeEvents(server: readonly Recorded[], visit: readonly Recorded[]): Recorded[] {
+  const seen = new Set(server.map((event) => event.id));
+  const merged = [...server, ...visit.filter((event) => !seen.has(event.id))];
+  return merged.sort((left, right) => Date.parse(left.at) - Date.parse(right.at));
+}
+
+/** Waiting steps sorted by their task's start in the latest replan, else the stored timeline (stable). */
+function orderWaiting(waiting: readonly Step[], replan: Replan | undefined, tasks: readonly Task[]): Step[] {
+  if (replan === undefined || replan.tasks.length === 0) return [...waiting];
+  const startOf = (node: string): number =>
+    replan.tasks.find((task) => task.node === node)?.start ??
+    tasks.find((task) => task.node === node)?.start ??
+    Number.POSITIVE_INFINITY;
+  return waiting
+    .map((step, index) => ({ step, index, start: startOf(step.node) }))
+    .sort((left, right) => (left.start === right.start ? left.index - right.index : left.start - right.start))
+    .map((entry) => entry.step);
+}
+
 /**
  * The lines saying what to add to a step and when, from its task's additions. Times count from `started` when
  * the step is running, else from its planned start.
@@ -123,18 +150,23 @@ function Warnings({ step }: { step: Step }) {
 function Focus({ cook }: { cook: Cook }) {
   useWakeLock();
   const api = useApi();
-  // The Cook as it arrived, plus the events this visit recorded; a finished step never waits on a refetch.
-  const [events, setEvents] = useState<readonly Recorded[]>(cook.events);
+  // The Cook's events as last fetched, plus the events this visit recorded; a finished step never waits on a refetch.
+  const [serverEvents, setServerEvents] = useState<readonly Recorded[]>(cook.events);
+  const [visitEvents, setVisitEvents] = useState<readonly Recorded[]>([]);
+  const events = useMemo(() => mergeEvents(serverEvents, visitEvents), [serverEvents, visitEvents]);
+  const [offset, setOffset] = useState(() => offsetOf(cook.now));
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string>();
   const [replan, setReplan] = useState<Replan>();
   const [replanFailed, setReplanFailed] = useState(false);
+  const replanSeq = useRef(0);
+  const localEventId = useRef(0);
   // The steps already replanned on their own, so one that overruns asks once, not on every tick.
   const autoReplanned = useRef(new Set<string>());
 
   const states = stepStates(cook.steps, events);
   const stepsIn = (state: StepState) => cook.steps.filter((_step, index) => states[index] === state);
-  const waiting = stepsIn("waiting");
+  const waiting = orderWaiting(stepsIn("waiting"), replan, cook.timeline.tasks);
   const current = waiting[0];
   const coming = waiting.slice(1);
   const running = stepsIn("running");
@@ -159,7 +191,7 @@ function Focus({ cook }: { cook: Cook }) {
     setSaving(true);
     setMessage(undefined);
     try {
-      const { response } = await api.POST("/api/v1/cooks/{id}/events", {
+      const { data, response } = await api.POST("/api/v1/cooks/{id}/events", {
         params: { path: { id: cook.id } },
         body: { type, node },
       });
@@ -167,7 +199,10 @@ function Focus({ cook }: { cook: Cook }) {
         setMessage("That didn't save. Try again.");
         return;
       }
-      setEvents((recorded) => [...recorded, { type, node, at: new Date().toISOString() }]);
+      const answeredAt = data?.at;
+      const at = answeredAt === undefined ? new Date().toISOString() : answeredAt;
+      const id = data?.id ?? `${type}-${node}-${String(++localEventId.current)}`;
+      setVisitEvents((recorded) => [...recorded, { id, type, node, at }]);
     } catch {
       setMessage("That didn't save. Try again.");
     } finally {
@@ -177,10 +212,12 @@ function Focus({ cook }: { cook: Cook }) {
 
   /** Replaces the shown timeline with the one the API replans from what has happened, or says it couldn't. */
   const askReplan = useCallback(async () => {
+    const seq = ++replanSeq.current;
     try {
       const { data, response } = await api.GET("/api/v1/cooks/{id}/replan", {
         params: { path: { id: cook.id } },
       });
+      if (seq !== replanSeq.current) return;
       if (!response.ok || data === undefined) {
         setReplanFailed(true);
         return;
@@ -188,14 +225,49 @@ function Focus({ cook }: { cook: Cook }) {
       setReplan(data);
       setReplanFailed(false);
     } catch {
+      if (seq !== replanSeq.current) return;
       setReplanFailed(true);
     }
+  }, [api, cook.id]);
+
+  // Fetches the Cook every ten seconds while the page is open, one request at a time, so another device's
+  // events show here. Only events and the clock offset come from the answer; a failed refetch is silent.
+  useEffect(() => {
+    let alive = true;
+    let inFlight = false;
+    const abort = new AbortController();
+    const refresh = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const { data, response } = await api.GET("/api/v1/cooks/{id}", {
+          params: { path: { id: cook.id } },
+          signal: abort.signal,
+        });
+        if (!alive || !response.ok || data === undefined) return;
+        setServerEvents(data.events);
+        setOffset(offsetOf(data.now));
+      } catch {
+        // A failed refetch is silent; the next one still runs.
+      } finally {
+        inFlight = false;
+      }
+    };
+    const tick = setInterval(() => {
+      void refresh();
+    }, 10_000);
+    return () => {
+      alive = false;
+      abort.abort();
+      clearInterval(tick);
+    };
   }, [api, cook.id]);
 
   // A timer runs until it's stopped, whatever the current step is; the page keeps its countdown fresh while
   // one does, and also while a step runs, so a step that overruns is noticed.
   const timers = runningTimers(cook.steps, cook.timeline.tasks, events);
-  const now = useNow(timers.length > 0 || running.length > 0);
+  const deviceNow = useNow(timers.length > 0 || running.length > 0);
+  const now = deviceNow + offset;
   useAlarms(timers, now);
 
   // Replans once each time a running step passes its longest time, so the cook sees the new serve time.
@@ -261,6 +333,16 @@ function Focus({ cook }: { cook: Cook }) {
           </>
         )}
       </section>
+      {cook.timeline.issues.length === 0 ? null : (
+        <section aria-label="Problems">
+          <h2>Problems</h2>
+          <ul>
+            {cook.timeline.issues.map((issue) => (
+              <li key={issue}>{issue}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       <button
         type="button"
         className="cook-replan"
@@ -340,6 +422,13 @@ function Focus({ cook }: { cook: Cook }) {
                 ))}
               </ul>
             </>
+          )}
+          {replan.issues.length === 0 ? null : (
+            <ul aria-label="Problems">
+              {replan.issues.map((issue) => (
+                <li key={issue}>{issue}</li>
+              ))}
+            </ul>
           )}
         </section>
       )}
