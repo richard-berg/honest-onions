@@ -63,6 +63,17 @@ describe("inlining a sub-recipe", () => {
     expect(node(out, "mix")).toMatchObject({ out: { dough: { qty: "1000 g" } } });
   });
 
+  it("leaves a step's shares and remainder outputs as they are", () => {
+    const shares = { dough: { qty: "50 %" }, rest: { qty: "remainder" } };
+    const child = kid([input("flour", "500 g"), op("mix", ["flour"], { out: shares })], "mix");
+    expect(node(inline(child, parent("1000 g")), "mix")).toMatchObject({ out: shares });
+  });
+
+  it.each(["500 g", "1000 g"])("turns a param ref in a step's output into the amount asked for (%s)", (qty) => {
+    const child = kid([input("flour", "$w"), op("mix", ["flour"], { out: { dough: { qty: "$w" } } })], "mix");
+    expect(node(inline(child, parent(qty)), "mix")).toMatchObject({ out: { dough: { qty } } });
+  });
+
   it("keeps the sub-recipe's output storage on the step that makes it", () => {
     const storage = [{ condition: "fridge", max: "1 d" }];
     const child = kid([input("flour", "500 g"), op("mix", ["flour"])], "mix", { storage });

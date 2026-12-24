@@ -403,8 +403,11 @@ function productSlugOf(name: string): string {
 
 /** Unwinds the extract transaction with the error answer it owes the client. */
 class ExtractRollback extends Error {
-  constructor(readonly answer: "conflict" | "internal-error") {
+  readonly answer: "conflict" | "internal-error";
+
+  constructor(answer: "conflict" | "internal-error") {
     super(answer);
+    this.answer = answer;
   }
 }
 

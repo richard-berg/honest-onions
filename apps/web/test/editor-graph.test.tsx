@@ -150,6 +150,16 @@ describe("editing the recipe graph", () => {
     expect(inputsOf((await save())?.implementation.nodes, "spread")).toEqual(["brown"]);
   });
 
+  test("removes an edge that a bind makes, listed once however many inputs it feeds", async () => {
+    const bound = { ...NODES[1], bind: { base: { from: "bread" }, top: { from: "bread" } } };
+    const { user, save } = await open(versionOf([NODES[0], bound, ...NODES.slice(2)]));
+    expect(await edges()).toContain("bread > butter");
+    await user.click(await button("Remove bread from butter"));
+    expect(await edges()).not.toContain("bread > butter");
+    const butter = nodeOf(await save(), "butter");
+    expect(butter?.kind === "use" ? (butter.bind ?? {}) : undefined).toEqual({});
+  });
+
   test("deletes an ingredient and every edge from it, and undo brings it back", async () => {
     const { user, save } = await open();
     await user.click(await button("Delete bread"));

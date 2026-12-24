@@ -531,7 +531,7 @@ export function Editor(props: {
               >
                 {`Delete ${node.id}`}
               </button>
-              {dependencies(node).map((from) => (
+              {[...new Set(dependencies(node))].map((from) => (
                 <button
                   key={from}
                   type="button"

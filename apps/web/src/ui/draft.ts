@@ -98,10 +98,10 @@ export function withEdge(version: Version, from: string, to: string): Version {
   };
 }
 
-/** The same Version without the edge from `from` to `to`: its input, its ordering, and its `start-when` edge. */
+/** The same Version without the edge from `from` to `to`: its input, its `bind`, its ordering, and its `start-when` edge. */
 export function withoutEdge(version: Version, from: string, to: string): Version {
   return editNode(version, to, (node) => {
-    const unlinked = withoutInput(node, from);
+    const unlinked = withoutBinding(withoutInput(node, from), from);
     if (unlinked.kind !== "op") return unlinked;
     return withoutStart(withoutAfter(unlinked, from), from);
   });

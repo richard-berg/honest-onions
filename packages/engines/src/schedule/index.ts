@@ -3267,7 +3267,8 @@ function firstFree(
   let start = from;
   for (;;) {
     const own = {
-      path: "",
+      // Its own path, so that the tether rule never sets the step against its own additions.
+      path: op?.x.path ?? shape.path ?? "",
       load: shape.load,
       needs: shape.needs,
       heat: [],
