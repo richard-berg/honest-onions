@@ -143,6 +143,16 @@ function mergeText(base: string, ours: string, theirs: string): string | undefin
   return out.join("\n");
 }
 
+/** Order addition blocks by the first key that differs, even when both sides added the same prefix. */
+function compareBlocks(a: readonly string[], b: readonly string[]): number {
+  for (const [i, key] of a.entries()) {
+    const other = b[i];
+    if (other === undefined) break;
+    if (key !== other) return compareCodeUnits(key, other);
+  }
+  return a.length - b.length;
+}
+
 /** One ordered list's merged sequence of entity keys, or `undefined` when both sides reordered it differently. */
 function mergeOrder(
   base: readonly string[],
@@ -206,7 +216,7 @@ function mergeOrder(
   for (const anchor of new Set([...fromOurs.keys(), ...fromTheirs.keys()])) {
     const a = fromOurs.get(anchor) ?? [];
     const b = fromTheirs.get(anchor) ?? [];
-    const ordered = same(a, b) ? [a] : [a, b].sort((x, y) => compareCodeUnits(x[0] ?? "", y[0] ?? ""));
+    const ordered = [a, b].sort(compareBlocks);
     added.set(anchor, [...new Set(ordered.flat())]);
   }
   return [...(added.get(undefined) ?? []), ...kept.flatMap((k) => [k, ...(added.get(k) ?? [])])];
