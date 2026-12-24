@@ -156,6 +156,7 @@ export const CookSchema = z
     timeline: CookTimelineSchema,
     steps: z.array(CookStepSchema).openapi({ description: "One per timeline task, in the timeline's order." }),
     events: z.array(CookEventSchema).openapi({ description: "In time order." }),
+    now: z.string().openapi({ description: "The server's time when it answered, as an ISO date-time." }),
   })
   .openapi("Cook", { description: "One Cook: the recipe, its deadline, its timeline, and what happened." });
 
@@ -187,8 +188,11 @@ export const CreatedCookSchema = z
   .openapi("CreatedCook", { description: "A started Cook's id." });
 
 export const CreatedCookEventSchema = z
-  .object({ id: z.string() })
-  .openapi("CreatedCookEvent", { description: "A recorded event's id." });
+  .object({
+    id: z.string(),
+    at: z.string().openapi({ description: "When the event was stored, as an ISO date-time." }),
+  })
+  .openapi("CreatedCookEvent", { description: "A recorded event's id and stored time." });
 
 export const NewCookSchema = z
   .object({
@@ -622,6 +626,7 @@ export function registerCooks(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): voi
         text: event.text,
         at: event.at.toISOString(),
       })),
+      now: new Date().toISOString(),
     });
   });
 
@@ -722,6 +727,7 @@ export function registerCooks(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): voi
     if (WITH_TEXT.has(event.type) && (event.text === undefined || event.text.trim() === ""))
       return invalidField(c, "text");
 
+    const storedAt = event.at === undefined ? new Date() : new Date(event.at);
     const eventId = await withNamespace(db, householdId, async (tx) => {
       const [row] = await tx
         .insert(schema.cookEvents)
@@ -731,12 +737,12 @@ export function registerCooks(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): voi
           type: event.type,
           node: event.node ?? null,
           text: event.text ?? null,
-          at: event.at === undefined ? new Date() : new Date(event.at),
+          at: storedAt,
         })
         .returning({ id: schema.cookEvents.id });
       if (row === undefined) throw new Error("cook event was not stored");
       return row.id;
     });
-    return c.json({ id: eventId }, 201);
+    return c.json({ id: eventId, at: storedAt.toISOString() }, 201);
   });
 }

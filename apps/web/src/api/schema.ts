@@ -851,6 +851,8 @@ export interface components {
             steps: components["schemas"]["CookStep"][];
             /** @description In time order. */
             events: components["schemas"]["CookEvent"][];
+            /** @description The server's time when it answered, as an ISO date-time. */
+            now: string;
         };
         /** @description A Cook's timeline: its tasks in time order, its goals, and its issues. */
         CookTimeline: {
@@ -972,9 +974,11 @@ export interface components {
             wasStart: number;
             wasEnd: number;
         };
-        /** @description A recorded event's id. */
+        /** @description A recorded event's id and stored time. */
         CreatedCookEvent: {
             id: string;
+            /** @description When the event was stored, as an ISO date-time. */
+            at: string;
         };
         /** @description A Cook event to record. */
         NewCookEvent: {
