@@ -1,4 +1,4 @@
-import { dependencies, graphIssues, nodeOfRef, refOf } from "@honestonions/engines/core";
+import { graphIssues } from "@honestonions/engines/core";
 import { Version, type Node } from "@honestonions/recipe-schema";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
@@ -22,9 +22,12 @@ import {
   withoutEdge,
   withoutNode,
 } from "../ui/draft.ts";
+import { edgesOf } from "../ui/editor-edges.ts";
+import { EditorNode } from "../ui/editor-node.tsx";
+import { EditorAdd, EditorExtract, EditorProblems } from "../ui/editor-panels.tsx";
 import { Loaded } from "../ui/loaded.tsx";
 import { Page } from "../ui/page.tsx";
-import { DraftGraph, type DraftEdge } from "../ui/recipe-graph.tsx";
+import { DraftGraph } from "../ui/recipe-graph.tsx";
 import { useWrite } from "../ui/useWrite.ts";
 
 type Checked = Schemas["CheckedDraft"];
@@ -54,35 +57,6 @@ function failedMessage(status: number): string {
   return status === 409
     ? "This recipe changed since you opened it. Reload to edit the new version."
     : "Couldn't save. Try again.";
-}
-
-/** The ids a node draws its data from: its `in`, not its `after` or control edges. */
-function inputsOf(node: Node): string[] {
-  return "in" in node && node.in !== undefined ? node.in.map((item) => nodeOfRef(refOf(item))) : [];
-}
-
-/**
- * The draft's edges: one per dependency it has a node for, in node order, without duplicates. In review, an edge
- * that carries the same food on or shares it is marked as identity: a data edge from a step, or from an ingredient
- * two or more nodes draw on.
- */
-function edgesOf(nodes: readonly Node[], identity: boolean): DraftEdge[] {
-  const known = new Map(nodes.map((node) => [node.id, node]));
-  const drawnBy = new Map<string, number>();
-  for (const node of nodes) for (const from of new Set(inputsOf(node))) drawnBy.set(from, (drawnBy.get(from) ?? 0) + 1);
-  const seen = new Set<string>();
-  const edges: DraftEdge[] = [];
-  for (const node of nodes) {
-    const data = new Set(inputsOf(node));
-    for (const from of dependencies(node)) {
-      const key = `${from} ${node.id}`;
-      if (!known.has(from) || seen.has(key)) continue;
-      seen.add(key);
-      const same = data.has(from) && (known.get(from)?.kind === "op" || (drawnBy.get(from) ?? 0) >= 2);
-      edges.push(identity && same ? { from, to: node.id, identity: true } : { from, to: node.id });
-    }
-  }
-  return edges;
 }
 
 /** The editor for a recipe's head: its steps' words, its ingredients' amounts and Products, undo, and save. */
@@ -346,213 +320,53 @@ export function Editor(props: {
         )}
       </div>
       {message === undefined ? null : <p role="alert">{message}</p>}
-      <div className="editor-add">
-        <button type="button" onClick={addStep}>
-          Add a step
-        </button>
-        <label>
-          {"New ingredient"}
-          <input
-            type="text"
-            onChange={(event) => {
-              void search(NEW_INGREDIENT, event.target.value);
-            }}
-          />
-        </label>
-        {(matches[NEW_INGREDIENT] ?? []).map((match) => (
-          <button
-            key={match.id}
-            type="button"
-            onClick={() => {
-              addIngredient(match);
-            }}
-          >
-            {`Add ${match.name}`}
-          </button>
-        ))}
-      </div>
+      <EditorAdd
+        matches={matches[NEW_INGREDIENT] ?? []}
+        onAddStep={addStep}
+        onSearch={(q) => {
+          void search(NEW_INGREDIENT, q);
+        }}
+        onAddIngredient={addIngredient}
+      />
       {review === undefined ? (
-        <div className="editor-extract">
-          <label>
-            {"Name of the new recipe"}
-            <input
-              type="text"
-              value={newName}
-              onChange={(event) => {
-                setNewName(event.target.value);
-              }}
-            />
-          </label>
-          <button
-            type="button"
-            disabled={extractDisabled}
-            onClick={() => {
-              void extract();
-            }}
-          >
-            Extract
-          </button>
-        </div>
+        <EditorExtract
+          name={newName}
+          disabled={extractDisabled}
+          onName={setNewName}
+          onExtract={() => {
+            void extract();
+          }}
+        />
       ) : null}
       <DraftGraph
         nodes={nodes.map((node) => ({ id: node.id, label: labelOf(node) }))}
         edges={edgesOf(nodes, review !== undefined)}
         onConnect={connect}
       />
-      {nodes.map((node) => {
-        const amount = amountOf(node);
-        const product = productOf(node);
-        return (
-          <section key={node.id} aria-label={node.id} className="editor-node">
-            {review === undefined ? (
-              <label className="editor-select">
-                <input
-                  type="checkbox"
-                  checked={ticked.has(node.id)}
-                  onChange={() => {
-                    toggle(node.id);
-                  }}
-                />
-                {`Select ${node.id}`}
-              </label>
-            ) : (
-              <button
-                type="button"
-                aria-pressed={review.selected === node.id}
-                onClick={() => {
-                  review.onSelect(node.id);
-                }}
-              >
-                {`Show source for ${node.id}`}
-              </button>
-            )}
-            {review !== undefined && node.provenance?.inferred === true ? (
-              <p className="review-inferred">Added by the conversion</p>
-            ) : null}
-            {node.kind === "op" ? (
-              <label>
-                {`Step ${node.id}`}
-                <textarea
-                  key={settled}
-                  defaultValue={node.text}
-                  onBlur={(event) => {
-                    commitStep(node, event.currentTarget.value);
-                  }}
-                />
-              </label>
-            ) : null}
-            {product === undefined ? null : (
-              <>
-                <p className="editor-product">{product}</p>
-                {amount === undefined ? null : (
-                  <label>
-                    {`Amount of ${node.id}`}
-                    <input
-                      key={settled}
-                      type="text"
-                      defaultValue={amount}
-                      onBlur={(event) => {
-                        commitAmount(node, event.currentTarget.value);
-                      }}
-                    />
-                  </label>
-                )}
-                {bad[node.id] === true ? <p role="alert">That isn't a quantity we understand.</p> : null}
-                <label>
-                  {`Search products for ${node.id}`}
-                  <input
-                    type="text"
-                    onChange={(event) => {
-                      void search(node.id, event.target.value);
-                    }}
-                  />
-                </label>
-                {(matches[node.id] ?? []).map((match) => (
-                  <button
-                    key={match.id}
-                    type="button"
-                    onClick={() => {
-                      pick(node, match.id);
-                    }}
-                  >
-                    {match.name}
-                  </button>
-                ))}
-              </>
-            )}
-            {review === undefined && node.kind === "use" && "implementation" in node.select ? (
-              <button
-                type="button"
-                disabled={past.length > 0 || saving}
-                onClick={() => {
-                  void inline(node.id);
-                }}
-              >
-                {`Inline ${node.id}`}
-              </button>
-            ) : null}
-            <div className="editor-node-actions">
-              <button
-                type="button"
-                onClick={() => {
-                  drop(node.id);
-                }}
-              >
-                {`Delete ${node.id}`}
-              </button>
-              {[...new Set(dependencies(node))].map((from) => (
-                <button
-                  key={from}
-                  type="button"
-                  onClick={() => {
-                    disconnect(from, node.id);
-                  }}
-                >
-                  {`Remove ${from} from ${node.id}`}
-                </button>
-              ))}
-            </div>
-            {node.kind === "op" || node.kind === "discard" ? (
-              <label>
-                {`Add an input to ${node.id}`}
-                <select
-                  value=""
-                  onChange={(event) => {
-                    connect(event.target.value, node.id);
-                  }}
-                >
-                  <option value="">Choose a node</option>
-                  {nodes
-                    .filter((other) => other.id !== node.id && !dependencies(node).includes(other.id))
-                    .map((other) => (
-                      <option key={other.id} value={other.id}>
-                        {labelOf(other)}
-                      </option>
-                    ))}
-                </select>
-              </label>
-            ) : null}
-            {findingsOf(node.id).map((finding) => (
-              <p key={`${finding.rule}:${finding.at}:${finding.message}`} className="editor-finding">
-                {finding.message}
-              </p>
-            ))}
-          </section>
-        );
-      })}
-      {problems.length === 0 && otherFindings.length === 0 ? null : (
-        <section aria-label="Problems">
-          <h2>Problems</h2>
-          <ul>
-            {problems.map((issue) => (
-              <li key={issue}>{issue}</li>
-            ))}
-            {otherFindings.map((finding) => (
-              <li key={`${finding.rule}:${finding.at}:${finding.message}`}>{finding.message}</li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {nodes.map((node) => (
+        <EditorNode
+          key={node.id}
+          node={node}
+          nodes={nodes}
+          settled={settled}
+          bad={bad[node.id] === true}
+          ticked={ticked.has(node.id)}
+          matches={matches[node.id] ?? []}
+          findings={findingsOf(node.id)}
+          review={review}
+          inlineDisabled={past.length > 0 || saving}
+          onToggle={toggle}
+          onCommitStep={commitStep}
+          onCommitAmount={commitAmount}
+          onSearch={search}
+          onPick={pick}
+          onConnect={connect}
+          onDisconnect={disconnect}
+          onDrop={drop}
+          onInline={inline}
+        />
+      ))}
+      <EditorProblems problems={problems} findings={otherFindings} />
     </>
   );
 }
