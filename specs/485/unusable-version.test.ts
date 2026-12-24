@@ -1,0 +1,173 @@
+// Target: apps/api/test/unusable-version.test.ts
+import { startTestServer, type TestServer } from "@honestonions/db/testing";
+import { FORMAT, Version, versionId } from "@honestonions/recipe-schema";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { z } from "zod";
+import { createApp } from "../src/app.ts";
+import { createAuth, createInvite } from "../src/auth.ts";
+import { createHousehold } from "../src/household.ts";
+import { getRef, getVersion, moveRef, putVersion } from "../src/objects.ts";
+
+const ORIGIN = "http://localhost";
+
+let server: TestServer;
+beforeAll(async () => {
+  server = await startTestServer();
+}, 60_000);
+afterAll(async () => {
+  await server.stop();
+});
+
+const recipe = (implementation: Record<string, unknown>, lock: Record<string, string> = {}) =>
+  Version.parse({
+    format: FORMAT,
+    implementation: {
+      id: "soup",
+      params: {},
+      produces: [{ port: "out", product: "soup" }],
+      nodes: [{ id: "water", kind: "input", product: "water", qty: "1 g" }],
+      outputs: { out: { from: "water" } },
+      ...implementation,
+    },
+    parents: [],
+    lock,
+  });
+
+const badDefault = recipe({ params: { pots: { kind: "scale", default: "lots" } } });
+const bindCycle = recipe({
+  nodes: [
+    {
+      id: "stock",
+      kind: "use",
+      product: "stock",
+      qty: "1 g",
+      measured: "after",
+      select: { buy: {} },
+      bind: { bones: { from: "mix" } },
+    },
+    { id: "mix", kind: "op", technique: "stir", text: "Stir.", in: ["stock"] },
+  ],
+  outputs: { out: { from: "mix" } },
+});
+const unheldLock = recipe(
+  {
+    nodes: [
+      {
+        id: "stock",
+        kind: "use",
+        product: "stock",
+        qty: "1 g",
+        measured: "after",
+        select: { implementation: "stock" },
+      },
+    ],
+    outputs: { out: { from: "stock" } },
+  },
+  { stock: `sha-256:${"a".repeat(64)}` },
+);
+
+const View = z.object({ expanded: z.string().nullable(), issues: z.array(z.string()), graph: z.unknown() });
+
+async function setup() {
+  const database = await server.freshDatabase();
+  const auth = createAuth({ db: database.db, secret: "test-secret-that-is-at-least-32-characters", baseURL: ORIGIN });
+  const app = createApp({ logger: { error: () => undefined }, auth, db: database.db });
+  const household = await createHousehold(database.db, "mine");
+  const expiresAt = new Date(Date.now() + 3_600_000);
+  const invite = await createInvite(database.db, { expiresAt, householdId: household, role: "owner" });
+  const signUp = await app.request("/api/auth/sign-up/email", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: ORIGIN },
+    body: JSON.stringify({ name: "mine", email: "mine@example.com", password: "correct horse battery", invite }),
+  });
+  expect(signUp.status).toBe(200);
+  const cookie = signUp.headers
+    .getSetCookie()
+    .map((part) => part.split(";")[0])
+    .join("; ");
+  const post = (path: string, body: unknown) =>
+    app.request(`/api/v1${path}`, {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: ORIGIN, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const view = (ref: string) => app.request(`/api/v1/recipes/${ref}/view`, { headers: { Cookie: cookie } });
+  /** Stores a Version the way an older server did, without the save route's checks. */
+  const store = async (ref: string, version: Version) => {
+    const id = versionId(version);
+    await putVersion(database.db, household, id, version);
+    await moveRef(database.db, household, { name: ref, expected: null, target: id });
+  };
+  return { database, household, post, view, store };
+}
+
+const cases = [
+  ["a scale param whose default isn't a quantity", badDefault, "/implementation/params/pots/default"],
+  ["a cycle through a use's bind", bindCycle, "/implementation/nodes"],
+  ["a Lock naming a Version the household doesn't hold", unheldLock, "/lock/stock"],
+] as const;
+
+describe("a Version the engines can't use", () => {
+  test.each(cases)("the save route refuses %s, and stores nothing", async (_, version, pointer) => {
+    const { database, household, post } = await setup();
+    const res = await post("/recipes/soup/versions", version);
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({
+      type: "https://honestonions.org/problems/validation-failed",
+      errors: expect.arrayContaining([expect.objectContaining({ pointer: `/body${pointer}` })]),
+    });
+    expect(await getVersion(database.db, household, versionId(version))).toBeUndefined();
+    expect(await getRef(database.db, household, "soup")).toBeUndefined();
+  });
+
+  test.each(cases)("sync push refuses %s", async (_, version, pointer) => {
+    const { database, household, post } = await setup();
+    const res = await post("/sync/push", { objects: [{ id: versionId(version), body: version }], refs: [] });
+    expect(res.status).toBe(422);
+    // A missing dependency keeps the pointer sync push already answers with.
+    const expected = version === unheldLock ? "/body/objects/0/body" : `/body/objects/0/body${pointer}`;
+    expect(await res.json()).toMatchObject({
+      errors: expect.arrayContaining([expect.objectContaining({ pointer: expected })]),
+    });
+    expect(await getVersion(database.db, household, versionId(version))).toBeUndefined();
+  });
+
+  test("a sound recipe still saves and views", async () => {
+    const { post, view } = await setup();
+    const sound = recipe({ params: { pots: { kind: "scale", default: "1 {pot}" } } });
+    expect((await post("/recipes/soup/versions", sound)).status).toBe(201);
+    const res = await view("soup");
+    expect(res.status).toBe(200);
+    expect(View.parse(await res.json()).expanded).not.toBeNull();
+  });
+
+  test.each([
+    ["a bad param default", badDefault, "pots"],
+    ["a cycle through a bind", bindCycle, "cycle"],
+  ])("view answers 200 for a stored recipe with %s, and says what's wrong", async (_, version, word) => {
+    const { view, store } = await setup();
+    await store("soup", version);
+    const res = await view("soup");
+    expect(res.status).toBe(200);
+    const body = View.parse(await res.json());
+    expect(body.expanded).toBeNull();
+    expect(body.graph).toBeNull();
+    expect(body.issues.join("\n")).toContain(word);
+  });
+
+  test.each([
+    ["a bad param default", badDefault, "pots"],
+    ["a cycle through a bind", bindCycle, "cycle"],
+  ])("checking a draft with %s answers 200 with the issue", async (_, version, word) => {
+    const { post, store } = await setup();
+    await store("soup", recipe({}));
+    const res = await post("/recipes/soup/check", version);
+    expect(res.status).toBe(200);
+    expect(
+      z
+        .object({ issues: z.array(z.string()) })
+        .parse(await res.json())
+        .issues.join("\n"),
+    ).toContain(word);
+  });
+});
