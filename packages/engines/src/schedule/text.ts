@@ -8,8 +8,9 @@ import type { Task, Timeline } from "./index.ts";
  */
 export function clock(t: number, serveBy: number): string {
   const abs = serveBy * 60 + t;
-  const day = Math.floor(abs / 86400);
-  const m = Math.round((abs - day * 86400) / 60) % 1440;
+  const total = Math.round(abs / 60);
+  const day = Math.floor(total / 1440);
+  const m = total - day * 1440;
   const hhmm = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   return day < 0 ? `${hhmm} (${-day} day${day < -1 ? "s" : ""} before)` : hhmm;
 }

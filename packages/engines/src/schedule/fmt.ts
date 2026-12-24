@@ -19,6 +19,8 @@ export function setting(s: string): string {
 export function fmt(sec: number): string {
   const s = Math.round(Math.abs(sec));
   const [h, m, r] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60];
-  const parts = [h ? `${h} h` : "", m ? `${m} min` : "", !h && !m ? `${r} s` : ""].filter(Boolean);
+  const parts = [h ? `${h} h` : "", m ? `${m} min` : "", s < 600 && r ? `${r} s` : !h && !m ? `${r} s` : ""].filter(
+    Boolean,
+  );
   return (sec < 0 ? "-" : "") + parts.join(" ");
 }

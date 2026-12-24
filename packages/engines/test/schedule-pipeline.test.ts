@@ -137,7 +137,7 @@ describe("schedule: replanning a pipeline", () => {
       roll: { start: -780, end: -20, load: 50 },
       cook: { start: -720, end: 100, load: 0 },
     });
-    expect(late.issues).toEqual(["cook: ends 1 min after serving"]);
+    expect(late.issues).toEqual(["cook: ends 1 min 40 s after serving"]);
 
     const rolled = replan(made.exp, made.lib, tl, {
       now: -10,
