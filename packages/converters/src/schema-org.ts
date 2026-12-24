@@ -10,6 +10,7 @@ import {
   type Rational,
 } from "@honestonions/recipe-schema";
 import { isoDurationToQuantity } from "./duration.ts";
+import { isRecord } from "./record.ts";
 import { cleanText, slugOf, textPieces } from "./text.ts";
 
 /** Where and when the page was read; the converter never reads a clock or a file. */
@@ -34,11 +35,6 @@ const UNPARSED_NOTE = "Imported from schema.org JSON-LD; ingredient lines and st
 
 /** The Recipe's times, in this order; each is a note, never a step's time. */
 const TIME_FIELDS = ["prepTime", "cookTime", "totalTime"] as const;
-
-/** A plain JSON object (not an array, not null). */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /** A `@type` as a list, whether the source wrote one name or several. */
 function typeList(value: unknown): string[] {
