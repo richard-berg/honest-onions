@@ -59,7 +59,7 @@ export function lockIssues(version: Version, versions: ReadonlyMap<string, Versi
 
 /**
  * Wraps a library's bare recipes (fixtures) into first Versions, children before the recipes that use them.
- * A recipe whose Lock can't be filled (an unknown or circular dependency) gets no Version.
+ * A recipe gets no Version if a dependency is unknown, circular, or doesn't match its pin.
  * @experimental
  */
 export function wrapLibrary(lib: Library): {
@@ -68,6 +68,7 @@ export function wrapLibrary(lib: Library): {
   issues: string[];
 } {
   const versions = new Map<string, { id: string; version: Version }>();
+  const versionsById = new Map<string, Version>();
   const heads = new Map<string, string>();
   const issues: string[] = [];
   const visited = new Set<string>();
@@ -87,7 +88,11 @@ export function wrapLibrary(lib: Library): {
       parents: [],
       lock: locked.lock,
     };
+    const problems = lockIssues(version, versionsById);
+    issues.push(...problems);
+    if (problems.length) return;
     const id = versionId(version);
+    versionsById.set(id, version);
     heads.set(implId, id);
     versions.set(implId, { id, version });
   };
