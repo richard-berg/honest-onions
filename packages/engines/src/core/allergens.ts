@@ -25,7 +25,7 @@ export function allergens(
     const node = n.node;
     if (node.kind === "input" && !n.boundFrom) add(n.product ?? node.product);
     else if (node.kind === "use" && (n.bought || n.unresolved)) add(node.product);
-    else if (node.kind === "choice" && n.option) {
+    else if (node.kind === "choice" && n.option !== undefined) {
       const opt = node.options[n.option]!;
       if (opt.product) add(opt.product);
       if (!("select" in opt)) for (const i of opt.inputs ?? []) add(i.product);
