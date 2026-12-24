@@ -20,7 +20,8 @@ import { and, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
 import { createPageFetcher, PageError, type FetchPage } from "./fetch-page.ts";
-import { listRefs, moveRefIn, putVersionIn } from "./objects.ts";
+import { commitVersions } from "./commit.ts";
+import { listRefs } from "./objects.ts";
 
 /** A Paprika export's largest accepted upload: 32 MiB, far more than a household's archive. */
 export const MAX_IMPORT_BYTES = 32 * 1_048_576;
@@ -128,22 +129,25 @@ async function storeBundle(
     directions: implementation.nodes.flatMap((node) => (node.kind === "op" ? [node.text] : [])),
     notes: implementation.notes ?? [],
   };
-  await withNamespace(db, namespaceId, async (tx) => {
-    const stored = await putVersionIn(tx, namespaceId, id, version);
-    if (!stored.ok) throw new Error("stored Version id disagrees with its body");
-    const moved = await moveRefIn(tx, namespaceId, { name: ref, expected: null, target: stored.id });
-    if (!moved.ok) throw new Error("ref did not move");
-    await tx.insert(schema.products).values({ namespaceId, id: ref, body: product });
-    await tx.insert(schema.sources).values({ namespaceId, id: sourceId, ref, paprikaUid, body });
-    await tx
-      .update(schema.imports)
-      .set({
-        imported: progress.imported + 1,
-        recipes: [...progress.recipes, added],
-        updatedAt: sql`now()`,
-      })
-      .where(and(eq(schema.imports.namespaceId, namespaceId), eq(schema.imports.id, progress.importId)));
-  });
+  const stored = await commitVersions(
+    db,
+    namespaceId,
+    { versions: [{ body: version }], moves: [{ name: ref, expected: null, target: id }] },
+    async (tx) => {
+      // Not through `products`: a Product already held must fail the recipe, not be kept.
+      await tx.insert(schema.products).values({ namespaceId, id: ref, body: product });
+      await tx.insert(schema.sources).values({ namespaceId, id: sourceId, ref, paprikaUid, body });
+      await tx
+        .update(schema.imports)
+        .set({
+          imported: progress.imported + 1,
+          recipes: [...progress.recipes, added],
+          updatedAt: sql`now()`,
+        })
+        .where(and(eq(schema.imports.namespaceId, namespaceId), eq(schema.imports.id, progress.importId)));
+    },
+  );
+  if (!stored.ok) throw new Error(`recipe was not stored: ${stored.reason}`);
   return added;
 }
 

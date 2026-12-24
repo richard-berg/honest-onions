@@ -37,10 +37,10 @@ import { and, eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Context } from "hono";
 import type { AppEnv } from "../context.ts";
-import { getRef, getVersion, listRefs, moveRef, moveRefIn, putVersion, putVersionIn } from "../objects.ts";
+import { type CommitResult, commitVersions } from "../commit.ts";
+import { getRef, getVersion, listRefs } from "../objects.ts";
 import { problem, problemResponses, toValidationErrors } from "../problems.ts";
 import { type LoadedRecipe, loadDraft, loadRecipe } from "../recipes.ts";
-import { dependenciesOf, versionProblems } from "../sync.ts";
 import { membershipOf } from "./household.ts";
 
 /**
@@ -403,14 +403,20 @@ function productSlugOf(name: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** Unwinds the extract transaction with the error answer it owes the client. */
-class ExtractRollback extends Error {
-  readonly answer: "conflict" | "internal-error";
+/** The answer for a Version that has no canonical form, or that a server-built commit can't store. */
+const unstorable = (c: Context<AppEnv>, pointer = "/body") =>
+  problem(c, "validation-failed", { errors: [{ pointer, code: "custom" }] });
 
-  constructor(answer: "conflict" | "internal-error") {
-    super(answer);
-    this.answer = answer;
-  }
+/**
+ * The problem response for a refused commit: a lost race is a conflict, and a refused Version is `invalid`,
+ * pointing into the request's body when the client sent the Version.
+ */
+function refusedCommit(c: Context<AppEnv>, result: Exclude<CommitResult, { ok: true }>, sent: boolean): Response {
+  if (result.reason === "conflict") return problem(c, "conflict");
+  if (result.reason === "missing-object") return problem(c, "internal-error");
+  if (!sent) return unstorable(c);
+  const errors = result.refusals.map(({ path, code }) => ({ pointer: `/${path.join("/")}`, code }));
+  return problem(c, "validation-failed", { errors });
 }
 
 /** The node a Lock key names: the part before a `:option` suffix. */
@@ -613,31 +619,21 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
     }
     const version = parsed.data;
 
-    const needed = [...new Set(dependenciesOf(version))];
-    const held = new Set<string>();
-    for (const id of needed) if ((await getVersion(db, householdId, id)) !== undefined) held.add(id);
-    const problems = versionProblems(version, held);
-    if (problems.length > 0) {
-      return problem(c, "validation-failed", {
-        errors: problems.map(({ pointer, code }) => ({ pointer: `/body${pointer}`, code })),
-      });
-    }
-
     let id: string;
     try {
       id = versionId(version);
     } catch (error) {
       if (!(error instanceof CanonicalError)) throw error;
-      return problem(c, "validation-failed", { errors: [{ pointer: "/body", code: "custom" }] });
+      return unstorable(c);
     }
-    await putVersion(db, householdId, id, version);
-    const moved = await moveRef(db, householdId, {
-      name: params.data.ref,
-      expected: version.parents[0] ?? null,
-      target: id,
+    // A first parent is what the ref must hold.
+    const saved = await commitVersions(db, householdId, {
+      versions: [{ body: version }],
+      moves: [{ name: params.data.ref, expected: version.parents[0] ?? null, target: id }],
     });
-    if (!moved.ok) return moved.reason === "conflict" ? problem(c, "conflict") : problem(c, "internal-error");
-    return c.json({ id, seq: moved.seq }, 201);
+    // `path` starts with `body`, so the pointers are the request's.
+    if (!saved.ok) return refusedCommit(c, saved, true);
+    return c.json({ id, seq: saved.seqs[0] }, 201);
   });
 
   app.get("/api/v1/recipes/:ref/view", async (c) => {
@@ -876,35 +872,16 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
       return problem(c, "validation-failed", { errors: [{ pointer: "/body/product", code: "custom" }] });
     }
 
-    let movedParent: { ok: true; seq: number };
-    try {
-      movedParent = await withNamespace(db, householdId, async (tx) => {
-        if (!(await putVersionIn(tx, householdId, parentId, parentVersion)).ok)
-          throw new ExtractRollback("internal-error");
-        if (!(await putVersionIn(tx, householdId, childVersionId, childVersion)).ok)
-          throw new ExtractRollback("internal-error");
-        const parentMove = await moveRefIn(tx, householdId, { name: ref.name, expected, target: parentId });
-        if (!parentMove.ok) throw new ExtractRollback(parentMove.reason === "conflict" ? "conflict" : "internal-error");
-        const movedChild = await moveRefIn(tx, householdId, {
-          name: childId,
-          expected: null,
-          target: childVersionId,
-        });
-        if (!movedChild.ok) throw new ExtractRollback(movedChild.reason === "conflict" ? "conflict" : "internal-error");
-
-        // A Product the household lacks is added only once both Versions and both refs are in place.
-        if (held === undefined)
-          await tx
-            .insert(schema.products)
-            .values({ namespaceId: householdId, id: productId, body: { id: productId, name } })
-            .onConflictDoNothing();
-        return parentMove;
-      });
-    } catch (error) {
-      if (error instanceof ExtractRollback) return problem(c, error.answer);
-      throw error;
-    }
-    return c.json({ ref: childId, id: parentId, seq: movedParent.seq }, 201);
+    const saved = await commitVersions(db, householdId, {
+      versions: [{ body: parentVersion }, { body: childVersion }],
+      moves: [
+        { name: ref.name, expected, target: parentId },
+        { name: childId, expected: null, target: childVersionId },
+      ],
+      products: held === undefined ? [{ id: productId, name }] : [],
+    });
+    if (!saved.ok) return refusedCommit(c, saved, false);
+    return c.json({ ref: childId, id: parentId, seq: saved.seqs[0] }, 201);
   });
 
   app.post("/api/v1/recipes/:ref/inline", async (c) => {
@@ -967,11 +944,19 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
       lock,
       lineage: inlined.lineage,
     };
-    const id = versionId(version);
-    if (!(await putVersion(db, householdId, id, version)).ok) return problem(c, "internal-error");
-    const moved = await moveRef(db, householdId, { name: ref.name, expected, target: id });
-    if (!moved.ok) return moved.reason === "conflict" ? problem(c, "conflict") : problem(c, "internal-error");
-    return c.json({ id, seq: moved.seq }, 201);
+    let id: string;
+    try {
+      id = versionId(version);
+    } catch (error) {
+      if (!(error instanceof CanonicalError)) throw error;
+      return unstorable(c, "/body/node");
+    }
+    const saved = await commitVersions(db, householdId, {
+      versions: [{ body: version }],
+      moves: [{ name: ref.name, expected, target: id }],
+    });
+    if (!saved.ok) return refusedCommit(c, saved, false);
+    return c.json({ id, seq: saved.seqs[0] }, 201);
   });
 
   app.get("/api/v1/products", async (c) => {
