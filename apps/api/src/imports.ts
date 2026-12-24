@@ -20,7 +20,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
 import { createPageFetcher, PageError, type FetchPage } from "./fetch-page.ts";
-import { listRefs, moveRef, putVersion } from "./objects.ts";
+import { listRefs, moveRefIn, putVersionIn } from "./objects.ts";
 
 /** A Paprika export's largest accepted upload: 32 MiB, far more than a household's archive. */
 export const MAX_IMPORT_BYTES = 32 * 1_048_576;
@@ -101,14 +101,16 @@ async function heldUrl(db: NodePgDatabase, namespaceId: string, url: string): Pr
 }
 
 /**
- * Stores one bundle: its first Version, the ref that names it, its Product, and its private source text. Returns
- * the ref and title the import added, so the import can list them.
+ * Stores one bundle whole in one transaction: its first Version, the ref that names it, its Product, its
+ * private source text, and the import row's new `imported` count and `recipes`. Returns the ref and title the
+ * import added, so the import can list them.
  */
 async function storeBundle(
   db: NodePgDatabase,
   namespaceId: string,
   bundle: Bundle,
   paprikaUid: string | null,
+  progress: { importId: string; imported: number; recipes: { ref: string; title: string }[] },
 ): Promise<{ ref: string; title: string }> {
   const [implementation] = bundle.implementations;
   const product = bundle.products?.[0];
@@ -119,10 +121,7 @@ async function storeBundle(
   const ref = product.id;
   const version: Version = { format: bundle.format, implementation, parents: [], lock: {} };
   const id = versionId(version);
-  const stored = await putVersion(db, namespaceId, id, version);
-  if (!stored.ok) throw new Error("stored Version id disagrees with its body");
-  const moved = await moveRef(db, namespaceId, { name: ref, expected: null, target: stored.id });
-  if (!moved.ok) throw new Error("ref did not move");
+  const added = { ref, title: implementation.name ?? implementation.id };
   const body = {
     source,
     ingredients: implementation.raw_ingredients ?? [],
@@ -130,10 +129,22 @@ async function storeBundle(
     notes: implementation.notes ?? [],
   };
   await withNamespace(db, namespaceId, async (tx) => {
+    const stored = await putVersionIn(tx, namespaceId, id, version);
+    if (!stored.ok) throw new Error("stored Version id disagrees with its body");
+    const moved = await moveRefIn(tx, namespaceId, { name: ref, expected: null, target: stored.id });
+    if (!moved.ok) throw new Error("ref did not move");
     await tx.insert(schema.products).values({ namespaceId, id: ref, body: product });
     await tx.insert(schema.sources).values({ namespaceId, id: sourceId, ref, paprikaUid, body });
+    await tx
+      .update(schema.imports)
+      .set({
+        imported: progress.imported + 1,
+        recipes: [...progress.recipes, added],
+        updatedAt: sql`now()`,
+      })
+      .where(and(eq(schema.imports.namespaceId, namespaceId), eq(schema.imports.id, progress.importId)));
   });
-  return { ref, title: implementation.name ?? implementation.id };
+  return added;
 }
 
 /** Runs one Paprika import: parse its archive, then store each recipe it holds. */
@@ -160,12 +171,14 @@ async function runPaprikaImport(db: NodePgDatabase, payload: unknown): Promise<v
   }
 
   const { bundles, uids, skipped } = parsed;
-  const added: { ref: string; title: string }[] = [];
-  let duplicates = parsed.duplicates;
-  let imported = 0;
+  const added = [...row.recipes];
+  let imported = row.imported;
+  // The recipes this import already stored come back as duplicates; don't count them twice.
+  let duplicates = Math.max(0, parsed.duplicates - row.recipes.length);
+  const total = bundles.length + parsed.duplicates + skipped.length;
   try {
     await setImport(db, namespaceId, importId, {
-      total: bundles.length + duplicates + skipped.length,
+      total,
       duplicates,
       failures: skipped,
     });
@@ -178,7 +191,8 @@ async function runPaprikaImport(db: NodePgDatabase, payload: unknown): Promise<v
         duplicates += 1;
         continue;
       }
-      added.push(await storeBundle(db, namespaceId, bundle, uid ?? null));
+      const stored = await storeBundle(db, namespaceId, bundle, uid ?? null, { importId, imported, recipes: added });
+      added.push(stored);
       if (uid !== undefined) seen.add(uid);
       imported += 1;
     }
@@ -195,6 +209,11 @@ async function runUrlImport(db: NodePgDatabase, fetchPage: FetchPage, payload: u
   const { namespaceId, importId, url } = UrlImportPayload.parse(payload);
   const row = await startImport(db, namespaceId, importId);
   if (row === undefined) return;
+
+  if (row.recipes.length > 0) {
+    await setImport(db, namespaceId, importId, { status: "done", total: 1, imported: 1, duplicates: 0 });
+    return;
+  }
 
   if (await heldUrl(db, namespaceId, url)) {
     await setImport(db, namespaceId, importId, { status: "done", total: 1, duplicates: 1 });
@@ -219,7 +238,7 @@ async function runUrlImport(db: NodePgDatabase, fetchPage: FetchPage, payload: u
 
   try {
     await setImport(db, namespaceId, importId, { total: 1 });
-    const added = await storeBundle(db, namespaceId, bundle, null);
+    const added = await storeBundle(db, namespaceId, bundle, null, { importId, imported: 0, recipes: [] });
     await setImport(db, namespaceId, importId, { status: "done", total: 1, imported: 1, recipes: [added] });
   } catch (error) {
     await setImport(db, namespaceId, importId, { status: "failed", error: "import failed" });

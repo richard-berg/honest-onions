@@ -31,6 +31,7 @@ function Progress({ id }: { id: string }) {
     const abort = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
+      let finished = false;
       try {
         const { data, response } = await api.GET("/api/v1/imports/{id}", {
           params: { path: { id } },
@@ -39,17 +40,17 @@ function Progress({ id }: { id: string }) {
         if (abort.signal.aborted) return;
         if (!response.ok || data === undefined) {
           setLoad({ state: "failed", status: response.status });
-          return;
+        } else {
+          setLoad({ state: "ready", data });
+          // A finished import is asked about no more; anything else gets another look in a second.
+          if (data.status === "done" || data.status === "failed") finished = true;
         }
-        setLoad({ state: "ready", data });
-        // A finished import is asked about no more; anything else gets another look in a second.
-        if (data.status === "done" || data.status === "failed") return;
       } catch {
         if (abort.signal.aborted) return;
         setLoad({ state: "failed", status: 0 });
-        return;
       }
-      timer = setTimeout(() => void poll(), 1000);
+      // A failed request keeps asking in a second; only a finished import stops.
+      if (!finished) timer = setTimeout(() => void poll(), 1000);
     };
     void poll();
     return () => {
