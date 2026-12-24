@@ -20,7 +20,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 ---
 
 ## ADR-001 Inherit Tactus defaults (Settled)
-- **Default to the [Tactus ADRs](../../tactus/docs/technical-design.md).** Diverge only with a reason recorded here.
+- **Default to the Tactus ADRs (`docs/technical-design.md` in the Tactus repository).** Diverge only with a reason recorded here.
 - **The defaults:**
   - TypeScript strict everywhere;
   - a pnpm and Turborepo monorepo on GitHub;

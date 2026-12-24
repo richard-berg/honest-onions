@@ -897,7 +897,7 @@ function waitsOf(op: Op, ops: Map<string, Op>, placed: readonly Placed[]) {
 
 /**
  * The listed condition the op's output waits in: the one with the shortest limit that covers its longest wait,
- * and whose written `enter` and `exit` steps fit inside it (placing them is still #30).
+ * and whose written `enter` and `exit` steps fit inside it (`withStorageSteps` places them).
  * Unset while it still keeps as made, and for storage with an as-made entry that no timeline had to pass.
  */
 function storedIn(

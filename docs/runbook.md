@@ -68,13 +68,7 @@ It prints an invite token once. The link is `<base_url>/invite#<token>`, where `
 
 ## The hostname
 
-Until `app.honestonions.org` is set up, the instance answers at the `base_url` in `terraform.tfvars`.
-
-1. `gcloud domains verify honestonions.org`, and add the TXT record it asks for in Cloudflare.
-2. In `terraform.tfvars`, set `domain = "app.honestonions.org"` and `base_url = "https://app.honestonions.org"`, then apply.
-3. Add the records the `dns_records` output lists (a CNAME for `app`) in Cloudflare, **DNS only**, not proxied, so Google can issue the certificate.
-
-Sign-in works only on `base_url`.
+The instance answers at `https://app.honestonions.org`, the `base_url` in `infra/m0/terraform.tfvars`. Sign-in works only on `base_url`.
 
 ## The job worker, and what it costs
 
@@ -99,3 +93,5 @@ node packages/db/src/bootstrap-cli.ts
 ```
 
 Store these secrets, each ending `?sslmode=verify-full&channel_binding=require`: `database-url` (`hon_app`), `database-migrator-url` (`hon_migrator`), `database-backup-url` (the owner, which reads past row-level security), and a random `better-auth-secret`. Never give the app the owner's connection string: the owner bypasses row-level security, and households would see each other. Then apply, and deploy.
+
+For a hostname: `gcloud domains verify <domain>` (add the TXT record it asks for to DNS), set `domain` and `base_url` in `terraform.tfvars` and apply, then add the records the `dns_records` output lists. In Cloudflare, make them **DNS only**, not proxied, so Google can issue the certificate.

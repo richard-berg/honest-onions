@@ -12,7 +12,7 @@ The goal is a "Lichess model": one free, donation-funded hosted instance, with s
 ## Status
 
 - **M0 is being built now** ([roadmap](docs/roadmap.md) D7, 2026-12-19), in parallel with Tactus, by an autonomous agent loop; Phase R research and engine work continue alongside. Households come first (replacing the operator's family's Paprika); a public commons grows later.
-- **Built so far:** the recipe-graph schema with content hashing (`packages/recipe-schema`), engines for expansion, scaling, shopping lists, lint, rendering, and scheduling (`packages/engines`), reference data (`packages/reference-data`), and golden fixtures (`fixtures/recipes`).
+- **Built so far:** the recipe-graph schema with content hashing (`packages/recipe-schema`), engines for expansion, scaling, shopping lists, lint, rendering, and scheduling (`packages/engines`), recipe-format converters (`packages/converters`), the Technique lexicon (`packages/techniques`), LLM conversion (`packages/conversion`), the database (`packages/db`), the API and web client (`apps/`), reference data (`packages/reference-data`), and golden fixtures (`fixtures/recipes`).
 - **Done:** the concept interview, domain model v0, technical design v0, competitor landscape, and academic prior-art review (2026-10-11); the agent harness for cheap-model builders (2026-11-27, [ADR-017](docs/technical-design.md)).
 - **Backlog:** every task, operator action, and open decision is an issue in the [Honest Onions Project](https://github.com/users/richard-berg/projects/2).
 
@@ -104,10 +104,12 @@ The API reads these variables. It says so at startup when a required one is miss
 
 [AGPL-3.0](LICENSE) for the app and servers. The app (`apps/`) and the other AGPL-3.0 packages carry an [additional permission for app store distribution](LICENSE.app-store) under AGPL §7.
 
-Planned licenses for the other parts:
+Other parts have their own licenses:
 - recipe format spec, schema, and converters: MIT;
 - engines: MPL-2.0;
 - public recipe data and reference data (Products, conversion facts, equipment types): CC0;
 - technique lexicon: CC BY 4.0.
+
+The public recipe data isn't published yet.
 
 See [technical-design ADR-008](docs/technical-design.md).
