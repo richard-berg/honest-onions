@@ -1,8 +1,8 @@
 name: CI
 
 # The same checks as `pnpm verify --all` (scripts/verify.ts), one job each so a failure names itself, and the image build.
-# Runs untrusted PR code: never pull_request_target, no secrets, read-only token. The deploy job, which can
-# sign in to Google, runs only on main, after every other job.
+# Runs untrusted PR code: never pull_request_target, no secrets, read-only token.
+# Deploy independently selects successful main pushes.
 on:
   pull_request:
   push:
@@ -82,8 +82,7 @@ jobs:
           node-version-file: .node-version
       - run: node scripts/check-action-pins.ts
 
-  # The image main deploys, built from the PR so that a bad base image or dependency fails here. PRs only: on main the
-  # deploy job builds it, and a skipped job must not be in that job's `needs`.
+  # Catch a bad base image or dependency on the PR. Deploy builds the selected main image.
   docker:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -93,11 +92,3 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build .
-
-  deploy:
-    needs: [typecheck, lint, test, fixtures, format, action-pins]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    permissions:
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/deploy.yml

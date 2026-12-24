@@ -1,9 +1,14 @@
 name: Deploy
 
-# Called by ci.yml once every check has passed on main. The Google sign-in admits only this repository's
-# workflows on main (infra/modules/github-deploy), and the account reads no secret.
+# Batch main pushes. Manual runs use the same green-commit and change checks.
 on:
-  workflow_call:
+  schedule:
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -13,22 +18,67 @@ env:
   REGION: us-east1
   SERVICE: hon-app
   MIGRATE_JOB: hon-migrate
-  IMAGE: us-east1-docker.pkg.dev/honest-onions/hon/app:${{ github.sha }}
   WORKLOAD_IDENTITY_PROVIDER: projects/630087338038/locations/global/workloadIdentityPools/github/providers/honest-onions
   SERVICE_ACCOUNT: github-deploy@honest-onions.iam.gserviceaccount.com
 
 jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+    outputs:
+      target: ${{ steps.select.outputs.target }}
+      deploy: ${{ steps.changes.outputs.deploy }}
+      migrate: ${{ steps.changes.outputs.migrate }}
+    steps:
+      - id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          target=$(gh api "$repo/actions/workflows/ci.yml/runs?event=push&branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
+          base=$(gh api "$repo/deployments?environment=hon-app&per_page=1" --jq '.[0].sha // empty')
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.select.outputs.target != '' && steps.select.outputs.target != steps.select.outputs.base
+        with:
+          ref: ${{ steps.select.outputs.target }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: hashFiles('infra/deploy-plan.ts') != ''
+        with:
+          node-version-file: .node-version
+      - id: changes
+        if: hashFiles('infra/deploy-plan.ts') != ''
+        env:
+          BASE: ${{ steps.select.outputs.base }}
+          TARGET: ${{ steps.select.outputs.target }}
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          if [[ -n "$BASE" ]]; then git merge-base --is-ancestor "$BASE" HEAD; fi
+          node --test infra/deploy-plan.test.ts
+          node infra/deploy-plan.ts >> "$GITHUB_OUTPUT"
+
   deploy:
+    needs: plan
+    if: needs.plan.outputs.deploy == 'true'
+    env:
+      IMAGE: us-east1-docker.pkg.dev/honest-onions/hon/app:${{ needs.plan.outputs.target }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
       id-token: write
-    concurrency:
-      group: deploy
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.plan.outputs.target }}
           persist-credentials: false
       # Built before signing in, so no package's install script ever runs beside a credential.
       - run: docker build -t "$IMAGE" .
@@ -40,3 +90,21 @@ jobs:
           gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
           docker push "$IMAGE"
       - run: bash infra/deploy.sh "$IMAGE"
+        env:
+          RUN_MIGRATIONS: ${{ needs.plan.outputs.migrate }}
+
+  record:
+    needs: [plan, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      deployments: write
+    steps:
+      # Only create a record after smoke tests pass. Failed rollouts remain eligible for retry.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ needs.plan.outputs.target }}
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY/deployments"
+          id=$(gh api "$endpoint" -f ref="$TARGET" -f environment=hon-app -F auto_merge=false -F 'required_contexts[]' --jq .id)
+          gh api "$endpoint/$id/statuses" -f state=success --silent
