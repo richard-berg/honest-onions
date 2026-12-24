@@ -171,7 +171,13 @@ async function runConversion(db: NodePgDatabase, options: ConversionOptions, pay
     const source = conversionSourceOf(sourceRow, head.implementation, SourceBody.parse(sourceRow.body));
     const knownProducts = await knownProductsOf(db, namespaceId);
 
-    const conversion = await convert(source, { complete: options.complete(namespaceId, row.model), knownProducts });
+    const model = options.complete(namespaceId, row.model);
+    // Before each model call, mark the running row as still heard from, so an interruption can be told from work in progress.
+    const complete: Complete = async (messages) => {
+      await setConversion(db, namespaceId, conversionId, {});
+      return model(messages);
+    };
+    const conversion = await convert(source, { complete, knownProducts });
 
     const failures = conversion.failures.map(({ stage, problems }) => ({ stage, problems: [...problems] }));
     const [implementation] = conversion.bundle?.implementations ?? [];
@@ -225,7 +231,11 @@ export function queueConversion(
   return withNamespace(db, namespaceId, async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${namespaceId}), hashtext(${request.ref}))`);
     const [existing] = await tx
-      .select({ id: schema.conversions.id })
+      .select({
+        id: schema.conversions.id,
+        status: schema.conversions.status,
+        stale: sql<boolean>`${schema.conversions.updatedAt} < now() - interval '10 minutes'`,
+      })
       .from(schema.conversions)
       .where(
         and(
@@ -235,7 +245,13 @@ export function queueConversion(
         ),
       )
       .limit(1);
-    if (existing !== undefined) return existing;
+    if (existing !== undefined) {
+      if (existing.status !== "running" || !existing.stale) return { id: existing.id };
+      await tx
+        .update(schema.conversions)
+        .set({ status: "failed", error: "conversion was interrupted", updatedAt: sql`now()` })
+        .where(and(eq(schema.conversions.namespaceId, namespaceId), eq(schema.conversions.id, existing.id)));
+    }
     const [row] = await tx
       .insert(schema.conversions)
       .values({ namespaceId, ref: request.ref, model: request.model, status: "queued" })

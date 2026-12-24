@@ -60,6 +60,6 @@ const server = serve({ fetch: app.fetch, port: parsePort(process.env["PORT"]) },
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
     server.close();
-    if (worker !== undefined) void worker.stop();
+    if (worker !== undefined) void worker.stop().catch(() => undefined);
   });
 }
