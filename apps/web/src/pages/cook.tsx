@@ -8,6 +8,7 @@ import { Loaded } from "../ui/loaded.tsx";
 import { Page } from "../ui/page.tsx";
 import { rangeOf, runningTimers, Timers, useAlarms, useNow } from "../ui/timers.tsx";
 import { useWakeLock } from "../ui/useWakeLock.ts";
+import { useWrite } from "../ui/useWrite.ts";
 
 type Cook = Schemas["Cook"];
 type Step = Schemas["CookStep"];
@@ -155,8 +156,7 @@ function Focus({ cook }: { cook: Cook }) {
   const [visitEvents, setVisitEvents] = useState<readonly Recorded[]>([]);
   const events = useMemo(() => mergeEvents(serverEvents, visitEvents), [serverEvents, visitEvents]);
   const [offset, setOffset] = useState(() => offsetOf(cook.now));
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string>();
+  const { saving, message, write } = useWrite();
   const [replan, setReplan] = useState<Replan>();
   const [replanFailed, setReplanFailed] = useState(false);
   const replanSeq = useRef(0);
@@ -187,28 +187,19 @@ function Focus({ cook }: { cook: Cook }) {
   // recipe's op) is done by hand.
   const passive = (step: Step) => cook.timeline.tasks.some((task) => task.node === step.node && task.load === 0);
 
-  const record = async (type: EventType, node: string) => {
-    setSaving(true);
-    setMessage(undefined);
-    try {
+  const record = (type: EventType, node: string) =>
+    write(async () => {
       const { data, response } = await api.POST("/api/v1/cooks/{id}/events", {
         params: { path: { id: cook.id } },
         body: { type, node },
       });
-      if (!response.ok) {
-        setMessage("That didn't save. Try again.");
-        return;
-      }
+      if (!response.ok) return "That didn't save. Try again.";
       const answeredAt = data?.at;
       const at = answeredAt === undefined ? new Date().toISOString() : answeredAt;
       const id = data?.id ?? `${type}-${node}-${String(++localEventId.current)}`;
       setVisitEvents((recorded) => [...recorded, { id, type, node, at }]);
-    } catch {
-      setMessage("That didn't save. Try again.");
-    } finally {
-      setSaving(false);
-    }
-  };
+      return undefined;
+    }, "That didn't save. Try again.");
 
   /** Replaces the shown timeline with the one the API replans from what has happened, or says it couldn't. */
   const askReplan = useCallback(async () => {

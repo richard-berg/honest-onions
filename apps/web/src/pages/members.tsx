@@ -3,6 +3,7 @@ import { useApi } from "../api/context.ts";
 import { useLoad } from "../api/useLoad.ts";
 import { Loaded } from "../ui/loaded.tsx";
 import { Page } from "../ui/page.tsx";
+import { useWrite } from "../ui/useWrite.ts";
 
 const FAILURES: Readonly<Record<number, string>> = {
   401: "Sign in to see your household.",
@@ -13,25 +14,17 @@ const FAILURES: Readonly<Record<number, string>> = {
 function Invite() {
   const api = useApi();
   const [token, setToken] = useState<string>();
-  const [creating, setCreating] = useState(false);
-  const [message, setMessage] = useState<string>();
+  const { saving: creating, message, write } = useWrite();
 
-  const create = async () => {
-    setCreating(true);
-    setMessage(undefined);
-    try {
+  const create = () =>
+    write(async () => {
       const { data, response } = await api.POST("/api/v1/household/invites");
       if (response.ok && data !== undefined) {
         setToken(data.token);
-        return;
+        return undefined;
       }
-      setMessage("Couldn't make an invite link. Try again.");
-    } catch {
-      setMessage("Couldn't make an invite link. Try again.");
-    } finally {
-      setCreating(false);
-    }
-  };
+      return "Couldn't make an invite link. Try again.";
+    }, "Couldn't make an invite link. Try again.");
 
   return (
     <>

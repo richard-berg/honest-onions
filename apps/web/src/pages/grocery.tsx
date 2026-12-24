@@ -4,6 +4,7 @@ import { useApi } from "../api/context.ts";
 import { useLoad } from "../api/useLoad.ts";
 import { Loaded } from "../ui/loaded.tsx";
 import { Page } from "../ui/page.tsx";
+import { useWrite } from "../ui/useWrite.ts";
 
 type Item = Schemas["GroceryItem"];
 
@@ -29,8 +30,7 @@ function lineOf(item: Item): string {
 function Items({ items, refresh }: { items: readonly Item[]; refresh: () => Promise<void> }) {
   const api = useApi();
   const [typed, setTyped] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string>();
+  const { saving, message, write } = useWrite();
 
   // Aisle-like categories come from Products, which have none yet, so the list is alphabetical.
   const sorted = [...items].sort((a, b) => a.text.localeCompare(b.text));
@@ -40,23 +40,14 @@ function Items({ items, refresh }: { items: readonly Item[]; refresh: () => Prom
    * Runs one write and then rereads the list. A refused write says so and leaves the page as it was, which
    * is why nothing is drawn from the write itself.
    */
-  const save = async (send: () => Promise<Response>, saved?: () => void) => {
-    setSaving(true);
-    setMessage(undefined);
-    try {
+  const save = (send: () => Promise<Response>, saved?: () => void) =>
+    write(async () => {
       const response = await send();
-      if (!response.ok) {
-        setMessage(FAILED_WRITE);
-        return;
-      }
+      if (!response.ok) return FAILED_WRITE;
       saved?.();
       await refresh();
-    } catch {
-      setMessage(FAILED_WRITE);
-    } finally {
-      setSaving(false);
-    }
-  };
+      return undefined;
+    }, FAILED_WRITE);
 
   const tick = (item: Item, checked: boolean) =>
     save(
