@@ -60,7 +60,9 @@ export function canServe(reg: EquipmentRegistry, have: string, need: string): bo
     if (t === target) return true;
     if (seen.has(t.id)) continue;
     seen.add(t.id);
-    for (const s of t.satisfies ?? []) queue.push(reg.types.get(s)!);
+    for (const s of t.satisfies ?? []) {
+      if (reg.types.has(s)) queue.push(reg.types.get(s)!);
+    }
   }
   return false;
 }
