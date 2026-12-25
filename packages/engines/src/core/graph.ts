@@ -256,7 +256,9 @@ export function graphIssues(impl: Implementation): string[] {
       }
     }
     if ((n.kind === "input" || n.kind === "use") && typeof n.qty === "string" && n.qty.startsWith("$")) {
-      if (!params[n.qty.slice(1)]) at(n, `unknown param ${n.qty}`);
+      const param = params[n.qty.slice(1)];
+      if (!param) at(n, `unknown param ${n.qty}`);
+      else if (param.kind === "state") at(n, `state param ${n.qty} is not a quantity`);
     }
     if (n.kind === "input" && n.open && n.qty) at(n, "open inputs take their quantity from the parent's bind");
   }
