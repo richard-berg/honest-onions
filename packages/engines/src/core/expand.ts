@@ -797,6 +797,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
           continue;
         }
         case "discard":
+          if (omitted(f, node, path)) continue;
           nodes.push(base);
           continue;
         case "use":
