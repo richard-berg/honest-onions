@@ -197,7 +197,7 @@ function byproductDraws(exp: Expansion): Map<string, Set<string>> {
 interface Acc {
   base: Rational;
   hiBase: Rational;
-  /** Unit of the largest contribution; the total is shown in it. */
+  /** Unit of the largest positive lower bound, or the first range if all start at zero. */
   unit?: string;
   biggest: Rational;
   approx: boolean;
@@ -299,7 +299,7 @@ function accumulate(terms: readonly Term[]): Map<MeasureKey, Acc> {
     if (cmp(b.lo, a.biggest) > 0) {
       a.biggest = b.lo;
       if (t.unit) a.unit = t.unit;
-    }
+    } else if (b.hi && t.unit) a.unit ??= t.unit;
     acc.set(b.key, a);
   }
   return acc;
