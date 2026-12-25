@@ -5,6 +5,7 @@ import { useNavigate, useParams } from "react-router";
 import type { Schemas } from "../api/client.ts";
 import { useApi } from "../api/context.ts";
 import { useLoad } from "../api/useLoad.ts";
+import { recipePath } from "../recipe-path.ts";
 import {
   amountOf,
   canConnect,
@@ -216,7 +217,7 @@ export function Editor(props: {
         body: draft,
       });
       if (response.status === 201) {
-        void navigate(`/recipes/${recipeRef}`);
+        void navigate(recipePath(recipeRef));
         return undefined;
       }
       return failedMessage(response.status);
@@ -229,7 +230,7 @@ export function Editor(props: {
         params: { path: { ref: recipeRef } },
       });
       if (response.status === 204) {
-        void navigate(`/recipes/${recipeRef}`);
+        void navigate(recipePath(recipeRef));
         return undefined;
       }
       return REJECT_FAILED;
@@ -255,7 +256,7 @@ export function Editor(props: {
         },
       });
       if (response.status === 201) {
-        void navigate(`/recipes/${recipeRef}`);
+        void navigate(recipePath(recipeRef));
         return undefined;
       }
       return response.status === 422
@@ -271,7 +272,7 @@ export function Editor(props: {
         body: { expected: target, node },
       });
       if (response.status === 201) {
-        void navigate(`/recipes/${recipeRef}`);
+        void navigate(recipePath(recipeRef));
         return undefined;
       }
       return response.status === 422 ? "That sub-recipe can't be inlined." : failedMessage(response.status);

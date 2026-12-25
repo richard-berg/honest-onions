@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import type { Schemas } from "../api/client.ts";
 import { useApi } from "../api/context.ts";
 import { useLoad } from "../api/useLoad.ts";
+import { recipePath } from "../recipe-path.ts";
 import { Loaded } from "../ui/loaded.tsx";
 import { Page } from "../ui/page.tsx";
 
@@ -73,7 +74,7 @@ function Recipes({ recipes }: { recipes: readonly Entry[] }) {
         <ul>
           {shown.map((entry) => (
             <li key={entry.ref}>
-              <Link to={`/recipes/${entry.ref}`}>{entry.title}</Link>
+              <Link to={recipePath(entry.ref)}>{entry.title}</Link>
               {entry.maturity === "L0" ? " Imported" : null}
             </li>
           ))}
