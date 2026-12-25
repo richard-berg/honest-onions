@@ -289,7 +289,8 @@ export function Editor(props: {
   const blocking = live.some((issue) => !headIssues.has(issue));
   const anyBad = nodes.some((node) => bad[node.id] === true);
   const findingsOf = (id: string) => findings.filter((finding) => findingAt(finding, impl.id, id));
-  const extractDisabled = ticked.size === 0 || newName.trim() === "" || past.length > 0 || saving;
+  const refactorDisabled = anyBad || past.length > 0 || saving;
+  const extractDisabled = refactorDisabled || ticked.size === 0 || newName.trim() === "";
   // A review accepts the draft as it stands, so no edits of the reviewer's own are needed to save it.
   const saveDisabled = anyBad || saving || blocking || (review === undefined && past.length === 0);
 
@@ -355,7 +356,7 @@ export function Editor(props: {
           matches={matches[node.id] ?? []}
           findings={findingsOf(node.id)}
           review={review}
-          inlineDisabled={past.length > 0 || saving}
+          inlineDisabled={refactorDisabled}
           onToggle={toggle}
           onCommitStep={commitStep}
           onCommitAmount={commitAmount}
