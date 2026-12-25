@@ -870,9 +870,9 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     const bindings: Record<string, Binding> = {};
     for (const [k, b] of Object.entries(use.bind ?? {})) {
       bindings[k] = {
-        ...(b.from ? { from: f.prefix + b.from } : {}),
+        ...(b.from ? edge({ from: b.from, qty: b.qty }, f) : {}),
         ...(b.product ? { product: b.product } : {}),
-        ...(b.qty ? { qty: b.qty === "remainder" ? "remainder" : qty(b.qty, f, false) } : {}),
+        ...(!b.from && b.qty ? { qty: b.qty === "remainder" ? "remainder" : qty(b.qty, f, false) } : {}),
       };
     }
     // The outermost recipe's fix wins; keys under this use's id address the child.
