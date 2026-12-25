@@ -470,6 +470,8 @@ function progressOf(
     if (first === undefined || when < first) seen.set(node, when);
   };
   for (const event of events) {
+    // A later event can round to the same timeline second as the cutoff.
+    if (event.at > at) continue;
     const node = event.node;
     if (node === null || !planned.has(node)) continue;
     const when = secondsFrom(event.at);
