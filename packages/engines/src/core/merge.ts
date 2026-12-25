@@ -402,7 +402,7 @@ export function merge(base: Recipe, ours: Recipe, theirs: Recipe, options: Merge
   try {
     draft = compose(ours.implementation.id, { items, lists });
   } catch (e) {
-    draft = { implementation: base.implementation, lock: { ...base.lock } };
+    draft = { implementation: { ...base.implementation, id: ours.implementation.id }, lock: { ...base.lock } };
     conflicts.push(conflict({ class: "invalid", message: `the merged recipe doesn't parse: ${String(e)}` }));
     return { draft, conflicts: conflicts.sort((x, y) => compareCodeUnits(sortKey(x), sortKey(y))) };
   }
