@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import type { Schemas } from "../api/client.ts";
 import { useApi } from "../api/context.ts";
 import { useLoad } from "../api/useLoad.ts";
+import { recipePath } from "../recipe-path.ts";
 import { useWrite } from "./useWrite.ts";
 
 type Conversion = Schemas["Conversion"];
@@ -14,7 +15,7 @@ const AGAIN_MS = 2000;
 function DraftReady({ ref }: { readonly ref: string }) {
   return (
     <p>
-      <span>The draft is ready.</span> <Link to={`/recipes/${ref}/review`}>Review the draft</Link>
+      <span>The draft is ready.</span> <Link to={`${recipePath(ref)}/review`}>Review the draft</Link>
     </p>
   );
 }

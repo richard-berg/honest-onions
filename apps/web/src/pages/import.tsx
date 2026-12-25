@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import type { Schemas } from "../api/client.ts";
 import { useApi } from "../api/context.ts";
 import type { Load } from "../api/useLoad.ts";
+import { recipePath } from "../recipe-path.ts";
 import { Page } from "../ui/page.tsx";
 import { useWrite } from "../ui/useWrite.ts";
 
@@ -76,7 +77,7 @@ function Progress({ id }: { id: string }) {
             <ul>
               {value.recipes.map((recipe) => (
                 <li key={recipe.ref}>
-                  <Link to={`/recipes/${recipe.ref}`}>{recipe.title}</Link>
+                  <Link to={recipePath(recipe.ref)}>{recipe.title}</Link>
                 </li>
               ))}
             </ul>

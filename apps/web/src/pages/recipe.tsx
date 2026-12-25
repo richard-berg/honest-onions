@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import type { Schemas } from "../api/client.ts";
 import { useApi } from "../api/context.ts";
 import { useLoad } from "../api/useLoad.ts";
+import { recipePath } from "../recipe-path.ts";
 import { Convert } from "../ui/convert.tsx";
 import { Loaded } from "../ui/loaded.tsx";
 import { Page } from "../ui/page.tsx";
@@ -127,7 +128,7 @@ export function RecipePage() {
   return (
     <Page title={title}>
       <p>
-        <Link to={`/recipes/${ref}/edit`}>Edit</Link>
+        <Link to={`${recipePath(ref)}/edit`}>Edit</Link>
       </p>
       <Loaded load={view} failure={failureOf}>
         {(data) => (
@@ -248,7 +249,7 @@ export function RecipePage() {
       </Loaded>
       {view.state === "failed" && view.status === 422 ? (
         <p>
-          <Link to={`/recipes/${ref}`}>Reset</Link>
+          <Link to={recipePath(ref)}>Reset</Link>
         </p>
       ) : null}
     </Page>
