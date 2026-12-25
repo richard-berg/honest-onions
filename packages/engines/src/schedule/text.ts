@@ -39,8 +39,12 @@ export function renderTimeline(tl: Timeline, exp: Expansion, serveBy: number): s
     t.resources
       .filter((r) => r !== "cook")
       .map((r) => (t.settings?.[r] !== undefined ? `${r} @ ${setting(t.settings[r])}` : r));
-  const loaded = tl.tasks.filter((t) => t.load > 0 && t.end > t.start);
-  const first = loaded.length ? Math.min(...loaded.map((t) => t.start)) : 0;
+  let first = Infinity;
+  for (const t of tl.tasks) {
+    if (t.load > 0 && t.end > t.start) first = Math.min(first, t.start);
+    for (const a of t.additions ?? []) if (a.cost > 0) first = Math.min(first, a.at);
+  }
+  if (first === Infinity) first = 0;
   const L = [
     `schedule (${tl.mode === "jit" ? "just in time" : "relaxed"}): serve by ${clock(0, serveBy)}; start by ${clock(first, serveBy)}, ${fmt(-first)} before`,
     "",
