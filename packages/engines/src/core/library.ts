@@ -136,17 +136,21 @@ export function buildLibrary(bundles: readonly Bundle[]): Library {
   // Storage limits: the Product carries defaults per condition; a use or an output may only tighten them.
   const loosens = (
     where: string,
-    label: string,
+    kind: "hold" | "storage",
     entry: { condition?: string | undefined; max?: string | undefined } | undefined,
     productId: string,
   ) => {
     if (!entry?.max) return;
     for (const limit of storageOf(lib, productId) ?? []) {
-      if (!limit.max || (entry.condition && limit.condition && entry.condition !== limit.condition)) continue;
-      // An opened package's shelf life bounds only an entry about the opened package.
-      if (parseCondition(limit.condition).opened && entry.condition !== limit.condition) continue;
+      if (!limit.max) continue;
+      if (entry.condition !== limit.condition) {
+        // An output with no condition is stored as made (spec §12).
+        if (kind === "storage" || (entry.condition && limit.condition)) continue;
+        // An opened package's shelf life bounds only an entry about the opened package.
+        if (parseCondition(limit.condition).opened) continue;
+      }
       if ((compareQuantities(parseQuantity(entry.max), parseQuantity(limit.max)) ?? 0) > 0)
-        issues.push(`${where}: ${label} ${entry.max} loosens ${productId}'s ${limit.max}`);
+        issues.push(`${where}: ${kind} ${entry.max} loosens ${productId}'s ${limit.max}`);
     }
   };
   // Invariant 2: every use resolves: a recipe of its Product or a subtype (at the locked version, if any), or a purchase.
