@@ -135,8 +135,8 @@ function Items({ items, refresh }: { items: readonly Item[]; refresh: () => Prom
 export function GroceryPage() {
   const api = useApi();
   const first = useLoad(useCallback((signal: AbortSignal) => api.GET("/api/v1/grocery", { signal }), [api]));
-  // A refetch's answer, once one has landed; the first load shows until then.
-  const [refreshed, setRefreshed] = useState<readonly Item[]>();
+  // Keep the initial loading or error message until a refresh succeeds.
+  const [refreshed, setRefreshed] = useState<typeof first>();
   // Numbers the requests as they are sent, and remembers the last answer shown, so a slow older answer is dropped.
   const sent = useRef(0);
   const shown = useRef(0);
@@ -149,7 +149,7 @@ export function GroceryPage() {
       if (request < shown.current) return;
       if (response.ok && data !== undefined) {
         shown.current = request;
-        setRefreshed(data.items);
+        setRefreshed({ state: "ready", data });
       }
     } catch {
       // A refetch that fails leaves the list on screen as it is.
@@ -176,8 +176,8 @@ export function GroceryPage() {
 
   return (
     <Page title="Grocery list">
-      <Loaded load={first} failure={failureOf}>
-        {(loaded) => <Items items={refreshed ?? loaded.items} refresh={refresh} />}
+      <Loaded load={refreshed ?? first} failure={failureOf}>
+        {(loaded) => <Items items={loaded.items} refresh={refresh} />}
       </Loaded>
     </Page>
   );
