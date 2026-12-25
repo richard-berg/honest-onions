@@ -426,12 +426,13 @@ export function registerGrocery(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
     const itemId = c.req.param("id");
     if (!z.uuid().safeParse(itemId).success) return problem(c, "not-found");
 
-    const deleted = await withNamespace(db, householdId, (tx) =>
-      tx
+    const deleted = await withNamespace(db, householdId, async (tx) => {
+      await lockGroceryList(tx, householdId);
+      return tx
         .delete(schema.groceryItems)
         .where(and(eq(schema.groceryItems.namespaceId, householdId), eq(schema.groceryItems.id, itemId)))
-        .returning({ id: schema.groceryItems.id }),
-    );
+        .returning({ id: schema.groceryItems.id });
+    });
     if (deleted.length === 0) return problem(c, "not-found");
     return c.body(null, 204);
   });
@@ -439,11 +440,12 @@ export function registerGrocery(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): v
   app.post("/api/v1/grocery/clear-checked", async (c) => {
     const householdId = await householdOf(c, db);
     if (typeof householdId !== "string") return householdId;
-    await withNamespace(db, householdId, (tx) =>
-      tx
+    await withNamespace(db, householdId, async (tx) => {
+      await lockGroceryList(tx, householdId);
+      await tx
         .delete(schema.groceryItems)
-        .where(and(eq(schema.groceryItems.namespaceId, householdId), eq(schema.groceryItems.checked, true))),
-    );
+        .where(and(eq(schema.groceryItems.namespaceId, householdId), eq(schema.groceryItems.checked, true)));
+    });
     return c.body(null, 204);
   });
 }
