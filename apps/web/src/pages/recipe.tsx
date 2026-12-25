@@ -48,15 +48,17 @@ export function RecipePage() {
   const view = useLoad(load);
   const title = view.state === "ready" ? view.data.title : "Recipe";
 
-  /** Puts each named param's text box into the address, keeping the choices. */
+  /** Keeps existing overrides and adds edits so the engine can scale untouched quantities. */
   const updateScale = (event: SubmitEvent<HTMLFormElement>, params: readonly Param[]) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const overrides = entriesOf("param");
     const next = new URLSearchParams(searchParams);
     next.delete("param");
     for (const param of params) {
       const asked = form.get(param.name);
-      next.append("param", `${param.name}=${typeof asked === "string" ? asked : param.value}`);
+      const value = typeof asked === "string" ? asked : param.value;
+      if (value !== param.value || Object.hasOwn(overrides, param.name)) next.append("param", `${param.name}=${value}`);
     }
     setSearchParams(next);
   };
