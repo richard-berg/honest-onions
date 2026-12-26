@@ -20,7 +20,7 @@ import { endpointWarnings, fillText, stepText } from "@honestonions/engines/rend
 import { type Progress, type Timeline, replan, schedule, setting, stationDataOf } from "@honestonions/engines/schedule";
 import { EquipmentSnapshot, EquipmentTypes, type Implementation, Ref } from "@honestonions/recipe-schema";
 import { loadLexicon } from "@honestonions/techniques";
-import { and, eq } from "drizzle-orm";
+import { and, eq, lte } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { AppEnv } from "../context.ts";
 import { getRef, getVersion } from "../objects.ts";
@@ -655,7 +655,13 @@ export function registerCooks(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): voi
       tx
         .select({ type: schema.cookEvents.type, node: schema.cookEvents.node, at: schema.cookEvents.at })
         .from(schema.cookEvents)
-        .where(and(eq(schema.cookEvents.namespaceId, householdId), eq(schema.cookEvents.cookId, id))),
+        .where(
+          and(
+            eq(schema.cookEvents.namespaceId, householdId),
+            eq(schema.cookEvents.cookId, id),
+            lte(schema.cookEvents.at, at),
+          ),
+        ),
     );
 
     const expansion = expand(loaded.library, loaded.root, { params: cook.params, choose: cook.choose });
