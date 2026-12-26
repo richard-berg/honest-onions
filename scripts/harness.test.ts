@@ -107,6 +107,7 @@ test "$(git branch --show-current)" = main
     }
   });
 
+  const gitStub = 'if [ "$1" = rev-parse ]; then echo "$HOME"; fi';
   const drive = resolve("scripts/drive.sh");
   const run = (args: string[], env: Record<string, string> = {}) =>
     spawnSync("bash", [drive, ...args], {
@@ -147,6 +148,11 @@ echo "DRIVE: CONTINUE"
       writeFileSync(join(dir, "claude"), session, { mode: 0o755 });
       const env = { PATH: `${dir}:${process.env["PATH"] ?? ""}`, HOME: dir };
 
+      // An empty Git root must stop before a driver can run in the caller's directory.
+      expect(run([], env).status).toBe(1);
+      expect(existsSync(join(dir, "sessions"))).toBe(false);
+      writeFileSync(join(dir, "git"), `#!/bin/sh\n${gitStub}\n`);
+
       expect(run(["--workflow", "claude", "--parallel", "3"], env).status).toBe(0);
       expect(readFileSync(join(dir, "sessions"), "utf8")).toBe("/drive claude 3\n");
       expect(readFileSync(join(dir, "second"), "utf8")).toMatch(/already running.*\n1\n$/);
@@ -170,7 +176,7 @@ echo "DRIVE: CONTINUE"
       const stop = `touch "$HOME/.honest-onions/drive/STOP"`;
       writeFileSync(join(dir, "clock"), "1000000\n");
       writeFileSync(join(dir, "next"), (opts.next ?? []).map((n) => `${String(n)}\n`).join(""));
-      stub("git", "exit 0");
+      stub("git", gitStub);
       stub("gh", "exit 0");
       stub("date", `case "$*" in "-u +%s") cat "$HOME/clock" ;; *) exec /usr/bin/date "$@" ;; esac`);
       stub(
@@ -265,7 +271,7 @@ t=$(wc -l < "${dir}/${file}"); sed -n "$((n < t ? n : t))p" "${dir}/${file}"`;
       mkdirSync(state, { recursive: true });
       const notes = (opts.notes ?? []).map((what) => ({ at: "t", what }));
       writeFileSync(join(state, "review-queue.json"), JSON.stringify({ due: { at: "t", scope: "stale" }, notes }));
-      stub("git", "exit 0");
+      stub("git", gitStub);
       stub("pnpm", "exit 0");
       stub("sleep", 'echo "slept $1" >> "$HOME/slept"');
       stub("pgrep", "echo 0; exit 1");
