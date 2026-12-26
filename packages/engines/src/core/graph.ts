@@ -142,16 +142,25 @@ export function dependencies(node: Node): string[] {
 }
 
 /**
- * Reasons a recipe can't be used: quantity or scale params whose default isn't a quantity, and a recipe-graph
- * cycle. `issues` is how `graphIssues()` words them.
+ * Missing outputs, invalid quantity defaults and recipe graph cycles that prevent expansion.
  * @experimental
  */
 export function unusableRecipe(impl: Implementation): {
+  missingOutputs: string[];
   badDefaults: { name: string; value: string }[];
   cycle: string | undefined;
   issues: string[];
 } {
+  const { outputIssues, paramAndCycleIssues, ...problems } = recipeChecks(impl);
+  return { ...problems, issues: [...outputIssues, ...paramAndCycleIssues] };
+}
+
+/** Keep the two groups separate so graphIssues can report node and reference issues between them. */
+function recipeChecks(impl: Implementation) {
   const { id: scope } = impl;
+  const missingOutputs: string[] = [];
+  for (const { port } of impl.produces) if (!Object.hasOwn(impl.outputs, port)) missingOutputs.push(port);
+  const outputIssues = missingOutputs.map((port) => `${scope}: produces port ${port} has no output`);
   const badDefaults: { name: string; value: string }[] = [];
   for (const [name, p] of Object.entries(impl.params)) {
     if (p.kind === "state") continue;
@@ -167,11 +176,11 @@ export function unusableRecipe(impl: Implementation): {
   } catch (e) {
     cycle = (e as Error).message;
   }
-  const issues = badDefaults.map(
+  const paramAndCycleIssues = badDefaults.map(
     ({ name, value }) => `${scope}: param ${name} default ${JSON.stringify(value)} is not a quantity`,
   );
-  if (cycle !== undefined) issues.push(`${scope}: ${cycle}`);
-  return { badDefaults, cycle, issues };
+  if (cycle !== undefined) paramAndCycleIssues.push(`${scope}: ${cycle}`);
+  return { missingOutputs, badDefaults, cycle, outputIssues, paramAndCycleIssues };
 }
 
 /**
@@ -181,9 +190,8 @@ export function unusableRecipe(impl: Implementation): {
 export function graphIssues(impl: Implementation): string[] {
   const { nodes, id: scope } = impl;
   const outputs = Object.entries(impl.outputs).map(([port, out]) => [`output ${port}`, out.from] as const);
+  const { outputIssues, badDefaults, paramAndCycleIssues } = recipeChecks(impl);
   const issues: string[] = [];
-  for (const p of impl.produces)
-    if (!impl.outputs[p.port]) issues.push(`${impl.id}: produces port ${p.port} has no output`);
   const at = (n: Node, msg: string) => issues.push(`${scope}/${n.id}: ${msg}`);
   const ids = new Map<string, Node>();
   for (const n of nodes) {
@@ -192,8 +200,7 @@ export function graphIssues(impl: Implementation): string[] {
   }
   const slots = new Set(Object.keys(impl.equipment ?? {}));
   const params = impl.params;
-  const unusable = unusableRecipe(impl);
-  const badParams = new Set(unusable.badDefaults.map(({ name }) => name));
+  const badParams = new Set(badDefaults.map(({ name }) => name));
   const paramUnits = new Set(
     Object.entries(params).flatMap(([name, p]) =>
       p.kind === "state" || badParams.has(name) ? [] : parseQuantity(p.default).terms.map((t) => t.unit),
@@ -272,8 +279,7 @@ export function graphIssues(impl: Implementation): string[] {
   for (const [port, out] of Object.entries(impl.outputs)) {
     for (const m of storageAttentionIssues(out.storage)) issues.push(`${scope}: output ${port} ${m}`);
   }
-  issues.push(...unusable.issues);
-  return issues;
+  return [...outputIssues, ...issues, ...paramAndCycleIssues];
 }
 
 /**
