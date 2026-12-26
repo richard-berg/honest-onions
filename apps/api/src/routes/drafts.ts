@@ -137,11 +137,17 @@ export function registerDrafts(app: OpenAPIHono<AppEnv>, db: NodePgDatabase): vo
     if (typeof householdId !== "string") return householdId;
     const pending = await pendingDraftOf(db, householdId, c.req.param("ref"));
     if (pending === undefined) return problem(c, "not-found");
-    // Only the draft ref goes: the Version object is never deleted, and the recipe's ref stays on its head.
+    // A conversion may have replaced the draft since the read. Reject only the Version we found.
     const deleted = await withNamespace(db, householdId, (tx) =>
       tx
         .delete(schema.refs)
-        .where(and(eq(schema.refs.namespaceId, householdId), eq(schema.refs.name, `draft/${pending.ref}`)))
+        .where(
+          and(
+            eq(schema.refs.namespaceId, householdId),
+            eq(schema.refs.name, `draft/${pending.ref}`),
+            eq(schema.refs.target, pending.draft),
+          ),
+        )
         .returning({ name: schema.refs.name }),
     );
     if (deleted.length === 0) return problem(c, "not-found");
