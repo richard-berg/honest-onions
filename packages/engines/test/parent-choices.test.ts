@@ -17,23 +17,21 @@ const bundles = readdirSync(dir)
   .filter((f) => f.endsWith(".json"))
   .map((f) => Bundle.parse(parseStrictJson(readFileSync(join(dir, f), "utf8"))));
 
-function withStock(stock: string) {
+function withStock(stock: string, portions = ["demi"]) {
   const parent = Implementation.parse({
     id: "demi-on-fries",
-    produces: [{ port: "out", product: "demi-glace-beef" }],
+    produces: portions.map((port) => ({ port, product: "demi-glace-beef" })),
     params: { demi: { kind: "scale", default: "225 g" } },
-    nodes: [
-      {
-        id: "demi",
-        kind: "use",
-        product: "demi-glace-beef",
-        qty: "$demi",
-        measured: "after",
-        select: { implementation: "demi-glace-beef" },
-        choose: { stock, glucose: "include" },
-      },
-    ],
-    outputs: { out: { from: "demi" } },
+    nodes: portions.map((id) => ({
+      id,
+      kind: "use",
+      product: "demi-glace-beef",
+      qty: "$demi",
+      measured: "after",
+      select: { implementation: "demi-glace-beef" },
+      choose: { stock, glucose: "include" },
+    })),
+    outputs: Object.fromEntries(portions.map((from) => [from, { from }])),
   });
   return buildLibrary([...bundles, { format: FORMAT, implementations: [parent] }]);
 }
@@ -44,9 +42,8 @@ describe("choices fixed by a parent recipe", () => {
   it("keeps the parent's bought stock on the shopping list when the cook picks an unknown option", () => {
     expect(lib.issues).toEqual([]);
     const exp = expand(lib, "demi-on-fries", { choose: { "demi/stock": "carton" } });
-    expect
-      .soft(shoppingList(exp).lines.find((l) => l.product === "stock-beef")?.parts)
-      .toEqual([{ path: "demi/stock", qty: displayQuantity(parseQuantity("13/10 L")) }]);
+    const stock = shoppingList(exp).lines.find((l) => l.product === "stock-beef");
+    expect.soft(stock?.parts).toEqual([{ path: "demi/stock", qty: displayQuantity(parseQuantity("13/10 L")) }]);
     expect.soft(exp.decisions.find((d) => d.path === "demi/stock")).toMatchObject({ option: "bought", by: "parent" });
     expect(exp.issues).toEqual(["demi/stock: the parent recipe fixed bought; the cook's carton is ignored"]);
   });
@@ -56,6 +53,28 @@ describe("choices fixed by a parent recipe", () => {
     expect(exp.decisions.find((d) => d.path === "demi/glucose")).toMatchObject({ option: "include", by: "parent" });
     expect(shoppingList(exp).lines.find((l) => l.product === "glucose-syrup")?.totals).toEqual(["10 g"]);
     expect(exp.issues).toEqual(["demi/glucose: the parent recipe fixed include; the cook's sometimes is ignored"]);
+  });
+
+  it.each(["carton", "bought"])("reports the cook's %s pick once when both dishes share homemade stock", (pick) => {
+    const exp = expand(lib, "menu-fall-dinner", { choose: { "main/stock": pick } });
+    const stock = exp.batches.find((b) => b.impl === "stock-chicken-brown-pressure-cooked");
+    expect.soft(stock?.members.map((m) => m.path)).toEqual(["soup/stock", "main/stock"]);
+    expect.soft(exp.decisions.find((d) => d.path === "main/stock")).toMatchObject({ option: "homemade", by: "parent" });
+    expect(exp.issues).toEqual([`main/stock: the parent recipe fixed homemade; the cook's ${pick} is ignored`]);
+  });
+
+  it("keeps conflicts at their original paths inside a shared batch", () => {
+    const pair = withStock("bought", ["first", "second"]);
+    expect(pair.issues).toEqual([]);
+    const exp = expand(pair, "demi-on-fries", { choose: { "first/stock": "homemade", "second/glucose": "omit" } });
+    expect(exp.batches.find((b) => b.impl === "demi-glace-beef")?.members.map((m) => m.path)).toEqual([
+      "first",
+      "second",
+    ]);
+    expect(exp.issues).toEqual([
+      "first/stock: the parent recipe fixed bought; the cook's homemade is ignored",
+      "second/glucose: the parent recipe fixed include; the cook's omit is ignored",
+    ]);
   });
 
   it("rejects an unknown parent option even when the cook picks an offered one", () => {

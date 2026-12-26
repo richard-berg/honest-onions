@@ -247,7 +247,8 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       outputs: {},
     };
   }
-  const issues: string[] = [];
+  let issues: string[] = [];
+  const choiceConflicts = new Set<string>();
   const nodes: XNode[] = [];
   const dropped: Dropped[] = [];
   const selections: Selection[] = [];
@@ -488,7 +489,8 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     keep(selections, (s) => s.at);
     keep(decisions, (d) => d.path);
     keep(dropped, (d) => d.path);
-    keep(issues, (i) => i);
+    // A batch replaces the use's expansion, but the cook's ignored picks still belong to their original paths.
+    issues = issues.filter((i) => choiceConflicts.has(i) || (!under(i) && !i.startsWith(`${prefix}: `)));
     subs = subs.filter((s) => !under(s.path));
     for (const k of [...aliases.keys()]) if (under(k)) aliases.delete(k);
     for (const k of [...usePorts.keys()]) if (under(k)) usePorts.delete(k);
@@ -559,7 +561,6 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
   /** Removes a batch's own expansion and selection. */
   function unbatch(name: string): void {
     prune(name);
-    issues.splice(0, issues.length, ...issues.filter((i) => !i.startsWith(`${name}: `)));
     selections.splice(0, selections.length, ...selections.filter((s) => s.at !== name));
     batches.delete(name);
   }
@@ -587,7 +588,6 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       if (s.batch === name) continue;
       s.inner = decisions.filter((d) => d.path.startsWith(`${s.path}/`));
       prune(s.path);
-      issues.splice(0, issues.length, ...issues.filter((i) => !i.startsWith(`${s.path}: `)));
       const at = selections.findIndex((x) => x.at === s.path);
       // The batch reports what is made and left over; a member keeps only its own demand.
       const { made: _made, surplus: _surplus, ...own } = selections[at]!;
@@ -692,8 +692,11 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
         issues.push(`${path}: unknown option ${option}`);
         return undefined;
       }
-      if (fixed !== undefined && cook !== undefined && cook !== fixed)
-        issues.push(`${path}: the parent recipe fixed ${fixed}; the cook's ${cook} is ignored`);
+      if (fixed !== undefined && cook !== undefined && cook !== fixed) {
+        const conflict = `${path}: the parent recipe fixed ${fixed}; the cook's ${cook} is ignored`;
+        if (!choiceConflicts.has(conflict)) issues.push(conflict);
+        choiceConflicts.add(conflict);
+      }
       return record(option, fixed !== undefined ? "parent" : "cook");
     }
     const pref = opts.prefs?.choices?.[`${f.impl.id}/${node.id}`];
