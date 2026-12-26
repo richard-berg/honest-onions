@@ -685,19 +685,17 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       return option;
     };
     const fixed = f.fixed.get(node.id);
-    const cook = opts.choose?.[path] ?? cookAll;
-    for (const o of [fixed, cook]) {
-      if (o !== undefined && !options.includes(o)) {
-        issues.push(`${path}: unknown option ${o}`);
+    const cook = opts.choose?.[path];
+    const option = fixed ?? cook ?? cookAll;
+    if (option !== undefined) {
+      if (!options.includes(option)) {
+        issues.push(`${path}: unknown option ${option}`);
         return undefined;
       }
+      if (fixed !== undefined && cook !== undefined && cook !== fixed)
+        issues.push(`${path}: the parent recipe fixed ${fixed}; the cook's ${cook} is ignored`);
+      return record(option, fixed !== undefined ? "parent" : "cook");
     }
-    if (fixed !== undefined) {
-      if (opts.choose?.[path] !== undefined && opts.choose[path] !== fixed)
-        issues.push(`${path}: the parent recipe fixed ${fixed}; the cook's ${opts.choose[path]} is ignored`);
-      return record(fixed, "parent");
-    }
-    if (cook !== undefined) return record(cook, "cook");
     const pref = opts.prefs?.choices?.[`${f.impl.id}/${node.id}`];
     if (pref !== undefined && options.includes(pref)) return record(pref, "preference");
     if (node.kind === "choice" && opts.prefs?.pins) {
