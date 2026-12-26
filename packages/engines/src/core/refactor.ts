@@ -100,13 +100,23 @@ function renameNode(node: Node, id: (s: string) => string, slot: (s: string) => 
   }
 }
 
-/** One `in` edge with its amount converted, leaving "remainder" and a `%` share as they are. */
-function scaleEdge(item: InItem, amount: (s: string) => string): InItem {
-  if (typeof item === "string" || item.qty === undefined) return item;
-  if (item.qty === "remainder") return item;
-  if (item.qty.startsWith("$")) return { ...item, qty: amount(item.qty) };
-  if (parseRate(item.qty) === undefined && parseQuantity(item.qty).terms.some((t) => t.unit === "%")) return item;
-  return { ...item, qty: amount(item.qty) };
+/** Convert an edge amount, leaving "remainder" and a `%` share as they are. */
+function scaleEdgeQty(qty: string, amount: (s: string) => string): string {
+  if (qty === "remainder") return qty;
+  if (qty.startsWith("$")) return amount(qty);
+  if (parseRate(qty) === undefined && parseQuantity(qty).terms.some((t) => t.unit === "%")) return qty;
+  return amount(qty);
+}
+
+/** A nested use binds Product amounts directly and draws from other nodes through edges. */
+function scaleBind(bind: NonNullable<UseNode["bind"]>, amount: (s: string) => string): NonNullable<UseNode["bind"]> {
+  return Object.fromEntries(
+    Object.entries(bind).map(([path, b]) => {
+      if (b.qty === undefined || b.qty === "remainder") return [path, b];
+      const qty = b.from ? scaleEdgeQty(b.qty, amount) : amount(b.qty);
+      return [path, { ...b, qty }];
+    }),
+  );
 }
 
 /** An op's `out` with each string `qty` converted, leaving "remainder" and a `%` share as they are. */
@@ -114,17 +124,15 @@ function scaleOut(out: NonNullable<OpNode["out"]>, amount: (s: string) => string
   return Object.fromEntries(
     Object.entries(out).map(([port, value]) => {
       const qty = value.qty;
-      if (typeof qty !== "string") return [port, value];
-      const scaled = scaleEdge({ from: port, qty }, amount);
-      return [port, typeof scaled === "string" ? value : { ...value, qty: scaled.qty }];
+      return [port, typeof qty === "string" ? { ...value, qty: scaleEdgeQty(qty, amount) } : value];
     }),
   );
 }
 
 /**
  * One node with its amounts converted: a `$param` ref becomes the use's `qty` at any factor; at
- * other than 1, an input's `qty` and `equivalent.qty` (unless fixed), a use's `qty`, and an
- * `in` edge's or an op's `out.qty` string are scaled. A choice or a rate cannot be scaled.
+ * other than 1, an input's `qty` and `equivalent.qty` (unless fixed), a use's `qty` and bindings,
+ * and an `in` edge's or an op's `out.qty` string are scaled. A choice or a rate cannot be scaled.
  */
 function scaleNode(node: Node, factor: Rational, param: string, qty: string): Node {
   const one = eq(factor, ONE);
@@ -136,6 +144,8 @@ function scaleNode(node: Node, factor: Rational, param: string, qty: string): No
     if (parseRate(s)) throw new Error(`inline: ${s} is a rate, not an amount to scale`);
     return scaled(s);
   };
+  const scaleEdge = (item: InItem): InItem =>
+    typeof item === "string" || item.qty === undefined ? item : { ...item, qty: scaleEdgeQty(item.qty, convert) };
   switch (node.kind) {
     case "choice":
       if (one) return node;
@@ -150,15 +160,19 @@ function scaleNode(node: Node, factor: Rational, param: string, qty: string): No
       return { ...withQty, equivalent: { ...node.equivalent, qty: scaled(node.equivalent.qty) } };
     }
     case "use":
-      return { ...node, qty: convert(node.qty) };
+      return {
+        ...node,
+        qty: convert(node.qty),
+        ...(node.bind === undefined ? {} : { bind: scaleBind(node.bind, convert) }),
+      };
     case "op":
       return {
         ...node,
-        ...(node.in ? { in: node.in.map((item) => scaleEdge(item, convert)) } : {}),
+        ...(node.in ? { in: node.in.map(scaleEdge) } : {}),
         ...(node.out !== undefined ? { out: scaleOut(node.out, convert) } : {}),
       };
     case "discard":
-      return { ...node, in: node.in.map((item) => scaleEdge(item, convert)) };
+      return { ...node, in: node.in.map(scaleEdge) };
   }
 }
 
