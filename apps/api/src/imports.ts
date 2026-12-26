@@ -71,15 +71,15 @@ async function startImport(
   });
 }
 
-/** The uids the household already imported, and the Product ids its recipes' stems must not take. */
-async function heldBy(db: NodePgDatabase, namespaceId: string): Promise<{ skipUids: string[]; productIds: string[] }> {
+/** The household's source refs and Paprika uids, and the Product ids its recipes' stems must not take. */
+async function heldBy(
+  db: NodePgDatabase,
+  namespaceId: string,
+): Promise<{ sources: { ref: string; uid: string | null }[]; productIds: string[] }> {
   return withNamespace(db, namespaceId, async (tx) => {
-    const uids = await tx.select({ uid: schema.sources.paprikaUid }).from(schema.sources);
+    const sources = await tx.select({ ref: schema.sources.ref, uid: schema.sources.paprikaUid }).from(schema.sources);
     const productIds = await tx.select({ id: schema.products.id }).from(schema.products);
-    return {
-      skipUids: uids.flatMap(({ uid }) => (uid === null ? [] : [uid])),
-      productIds: productIds.map(({ id }) => id),
-    };
+    return { sources, productIds: productIds.map(({ id }) => id) };
   });
 }
 
@@ -160,12 +160,15 @@ async function runPaprikaImport(db: NodePgDatabase, payload: unknown): Promise<v
   const held = await heldBy(db, namespaceId);
   const takenStems = await takenStemsOf(db, namespaceId, held.productIds);
 
+  // Replay this import's own entries so they claim their original stems, even without a uid.
+  // Only recipes held outside this import should take stems or count as existing uid duplicates.
+  const savedRefs = new Set(row.recipes.map(({ ref }) => ref));
   let parsed: ReturnType<typeof fromPaprika>;
   try {
     parsed = fromPaprika(Buffer.from(row.archive ?? "", "base64"), {
       retrieved: row.createdAt.toISOString().slice(0, 10),
-      takenStems,
-      skipUids: held.skipUids,
+      takenStems: takenStems.filter((stem) => !savedRefs.has(stem)),
+      skipUids: held.sources.flatMap(({ ref, uid }) => (uid === null || savedRefs.has(ref) ? [] : [uid])),
     });
   } catch (error) {
     const errorMessage =
@@ -176,9 +179,8 @@ async function runPaprikaImport(db: NodePgDatabase, payload: unknown): Promise<v
 
   const { bundles, uids, skipped } = parsed;
   const added = [...row.recipes];
-  let imported = row.imported;
-  // The recipes this import already stored come back as duplicates; don't count them twice.
-  let duplicates = Math.max(0, parsed.duplicates - row.recipes.length);
+  let imported = 0;
+  let duplicates = parsed.duplicates;
   const total = bundles.length + parsed.duplicates + skipped.length;
   try {
     await setImport(db, namespaceId, importId, {
@@ -195,9 +197,12 @@ async function runPaprikaImport(db: NodePgDatabase, payload: unknown): Promise<v
         duplicates += 1;
         continue;
       }
-      const stored = await storeBundle(db, namespaceId, bundle, uid ?? null, { importId, imported, recipes: added });
-      added.push(stored);
       if (uid !== undefined) seen.add(uid);
+      // Conversion follows archive order. Only successfully converted, distinct entries advance progress.
+      if (imported >= row.imported) {
+        const stored = await storeBundle(db, namespaceId, bundle, uid ?? null, { importId, imported, recipes: added });
+        added.push(stored);
+      }
       imported += 1;
     }
 
