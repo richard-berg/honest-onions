@@ -63,7 +63,7 @@ function Items({ items, refresh }: { items: readonly Item[]; refresh: () => Prom
     await save(
       async () => (await api.POST("/api/v1/grocery", { body: { text } })).response,
       () => {
-        setTyped("");
+        setTyped((current) => (current === typed ? "" : current));
       },
     );
   };
