@@ -140,10 +140,17 @@ Tested on the 100 most frequent intermediate names from R3: [research/product-st
   - The **Lock** maps each recipe-pinned `use` (`"node"`) and choice option (`"choice:option"`) to the child's Version id, whose own Lock covers the next level down. A bought use is resolved by its pin, so it has no entry. A pin's optional `version` still names the child Implementation's content id, and the locked Version must hold that recipe.
   - A **Ref** is `{ name, target, seq? }`: a mutable branch. The display counter is its `seq`, so it is never hashed.
   - A **golden history** (*Proposed*, #48; `fixtures/history/`) is `{ description, format, provenance?, products, versions }`: Versions under names the conformance cases use. Every parent and Lock entry is another Version of the same file.
-- **Interface diff:**
-  - Comparing a version's outputs, scaling behavior, and required inputs with its parent's classifies the change as **compatible** or **breaking**.
-  - Floating dependents auto-advance only across compatible changes. Breaking changes always come in as suggestions.
-  - The rules are in *Change requests › Interface diff*.
+- The **[interface diff](#interface-diff)** compares the outputs, scaling behavior, and required inputs of two resolved Versions. It classifies the change as **compatible** or **breaking**. It never selects an upstream.
+
+### Floating dependencies (*Settled* by the operator 2026-12-25, [#45](https://github.com/richard-berg/honest-onions/issues/45))
+
+Recipe dependencies are **pinned by default**. The parent author can opt an individual dependency into floating and list trusted upstreams in order of preference. The first entry is the **preferred upstream**. This order applies only to that dependency and never ranks cooks globally.
+
+- **Automatic updates.** Only a revision from the currently preferred upstream can advance automatically. It must satisfy the dependency's version constraint and be compatible with the locked child Version. Breaking changes always appear as suggestions and require explicit acceptance, even on the preferred upstream.
+- **Fork suggestions.** Other explicitly followed forks offer [semantic diffs](#semantic-diff) and possible [merges](#three-way-merge) in the author's chosen order. Switching forks or accepting a merge requires the author's explicit choice. There is no automatic fallback to another fork, even if the preferred upstream is unavailable or offers only breaking changes.
+- **Lock.** Each parent Version's Lock records the exact child Version id, even for a floating dependency. An update creates a new parent Version. Existing Versions keep their Locks and remain reproducible.
+
+For example, a lasagna follows Alice's béchamel first and Bob's fork second. A compatible technique update from Alice can advance automatically within the version constraint. Bob's addition of nutmeg appears as a suggested diff even if it's compatible and newer. If only Bob updates, the lasagna keeps its current béchamel Version until the author acts.
 
 ## Nodes (inside the recipe graph)
 **Stable node IDs (invariant):** a node keeps its ID across edits, so diffs, merges, timing telemetry, and provenance can follow it through history. Only extract, split, and merge refactors mint new IDs, and they record lineage (*Change requests › Lineage*).
@@ -596,5 +603,4 @@ Each open question is tracked as an issue; record the outcome here (marked *Sett
   - LLM rendering at compile time, cached per Version;
   - both.
 - **Multiple params per recipe.** Can a recipe scale by servings *and* by pan size? ([#73](https://github.com/richard-berg/honest-onions/issues/73))
-- **Floating range** ([#45](https://github.com/richard-berg/honest-onions/issues/45)). Do floating dependents float over compatible changes only on the same branch, or also across forks?
 - **Namespacing for canonical Products vs Implementations** ([#60](https://github.com/richard-berg/honest-onions/issues/60)). Should Products be global (one shared registry, as in Wikidata) while Implementations stay namespaced (as on GitHub)?
