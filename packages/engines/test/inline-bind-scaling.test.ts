@@ -27,8 +27,9 @@ const dressing = recipe(
     open("sweetener", "honey"),
     open("acid", "vinegar"),
     open("base", "oil"),
+    open("extra", "oil"),
     open("finish", "oil"),
-    { id: "mix", kind: "op", technique: "mix", text: "Mix.", in: ["sweetener", "acid", "base", "finish"] },
+    { id: "mix", kind: "op", technique: "mix", text: "Mix.", in: ["sweetener", "acid", "base", "extra", "finish"] },
   ],
   "mix",
   "75 g",
@@ -44,44 +45,87 @@ const salad = recipe(
         sweetener: { product: "honey", qty: "50 g" },
         acid: { from: "vinegar", qty: "20 g" },
         base: { from: "oil", qty: "50 %" },
+        extra: { from: "oil", qty: "5 g + 10 %" },
         finish: { from: "oil", qty: "remainder" },
       },
     },
   ],
   "dressing",
 );
-const meal = recipe("meal", [use("salad", "2 {recipe}")], "salad");
-const library = (parent: Implementation) =>
-  buildLibrary([{ format: FORMAT, implementations: [dressing, salad, parent] }]);
-const original = library(meal);
-const inlined = library(inlineSubRecipe(meal, "salad", original));
+const library = (parent: Implementation, child = salad) =>
+  buildLibrary([{ format: FORMAT, implementations: [dressing, child, parent] }]);
+
+const doubled = { dressing: "300 g", honey: "100 g", vinegar: "40 g", oil: "160 g" };
+const single = { dressing: "150 g", honey: "50 g", vinegar: "20 g", oil: "80 g" };
 
 describe.each([
-  { stage: "before", lib: original, prefix: "salad/" },
-  { stage: "after", lib: inlined, prefix: "" },
-])("a double batch $stage inlining", ({ lib, prefix }) => {
-  const exp = expand(lib, "meal");
-  const input = (id: string) => exp.nodes.find((n) => n.path === `${prefix}dressing/${id}`);
+  { demand: "2 {recipe}", amounts: doubled, extra: "10 g + 20 %", mark: "", about: "" },
+  { demand: "~2 {recipe}", amounts: doubled, extra: "~10 g + ~20 %", mark: "~", about: "about " },
+  { demand: "~1 {recipe}", amounts: single, extra: "~5 g + ~10 %", mark: "~", about: "about " },
+])("a meal asking for $demand of salad", ({ demand, amounts, extra, mark, about }) => {
+  const { dressing: dressingQty, honey, vinegar, oil } = amounts;
+  const meal = recipe("meal", [use("salad", demand)], "salad");
+  const original = library(meal);
+  const inlined = library(Implementation.parse(inlineSubRecipe(meal, "salad", original)));
 
-  it("doubles both the dressing demand and the honey bound to its open input", () => {
-    expect(lib.issues).toEqual([]);
+  describe.each([
+    { stage: "before", lib: original, prefix: "salad/" },
+    { stage: "after", lib: inlined, prefix: "" },
+  ])("$stage inlining", ({ lib, prefix }) => {
+    const exp = expand(lib, "meal");
+    const input = (id: string) => exp.nodes.find((n) => n.path === `${prefix}dressing/${id}`);
+
+    it("scales the honey with the salad, independently of the dressing's batch size", () => {
+      expect(lib.issues).toEqual([]);
+      expect(exp.issues).toEqual([]);
+      expect(input("sweetener")?.qty).toEqual(parseQuantity(mark + honey));
+      expect(exp.selections.find((s) => s.at === `${prefix}dressing`)?.demand).toEqual(
+        parseQuantity(mark + dressingQty),
+      );
+    });
+
+    it("scales a measured draw from another ingredient", () => {
+      expect(input("acid")?.inputs).toEqual([{ from: `${prefix}vinegar`, qty: parseQuantity(mark + vinegar) }]);
+    });
+
+    it("scales every term of a mixed draw but keeps a percentage share and the remainder", () => {
+      expect(input("extra")?.inputs).toEqual([{ from: `${prefix}oil`, qty: parseQuantity(extra) }]);
+      expect(input("base")?.inputs).toEqual([{ from: `${prefix}oil`, qty: parseQuantity("50 %") }]);
+      expect(input("finish")?.inputs).toEqual([{ from: `${prefix}oil`, qty: "remainder" }]);
+    });
+
+    it("shops once for each source and keeps approximate amounts in the parts", () => {
+      expect(shoppingList(exp, lib).lines).toMatchObject([
+        { product: "honey", totals: [honey], parts: [{ path: `${prefix}dressing/sweetener`, qty: about + honey }] },
+        { product: "oil", totals: [oil], parts: [{ path: `${prefix}oil`, qty: about + oil }] },
+        { product: "vinegar", totals: [vinegar], parts: [{ path: `${prefix}vinegar`, qty: about + vinegar }] },
+      ]);
+    });
+  });
+});
+
+it("treats an all-percentage draw as a share and a direct Product percentage as an amount", () => {
+  const child = recipe(
+    "salad",
+    [
+      { id: "oil", kind: "input", product: "oil", qty: "80 g" },
+      {
+        ...use("dressing", "150 g"),
+        bind: {
+          sweetener: { product: "honey", qty: "20 %" },
+          base: { from: "oil", qty: "10 % + 10 %" },
+        },
+      },
+    ],
+    "dressing",
+  );
+  const meal = recipe("meal", [use("salad", "2 {recipe}")], "salad");
+  const original = library(meal, child);
+  const inlined = library(inlineSubRecipe(meal, "salad", original), child);
+  for (const lib of [original, inlined]) {
+    const exp = expand(lib, "meal");
     expect(exp.issues).toEqual([]);
-    const dressingUse = exp.selections.find((s) => s.at === `${prefix}dressing`);
-    expect(dressingUse?.demand).toEqual(parseQuantity("300 g"));
-    expect(input("sweetener")?.qty).toEqual(parseQuantity("100 g"));
-  });
-
-  it("shops for the doubled amount and counts each source only once", () => {
-    expect(shoppingList(exp, lib).lines).toMatchObject([
-      { product: "honey", totals: ["100 g"] },
-      { product: "oil", totals: ["160 g"] },
-      { product: "vinegar", totals: ["40 g"] },
-    ]);
-  });
-
-  it("doubles a measured draw but keeps a percentage share and the remainder", () => {
-    expect(input("acid")?.inputs).toEqual([{ from: `${prefix}vinegar`, qty: parseQuantity("40 g") }]);
-    expect(input("base")?.inputs).toEqual([{ from: `${prefix}oil`, qty: parseQuantity("50 %") }]);
-    expect(input("finish")?.inputs).toEqual([{ from: `${prefix}oil`, qty: "remainder" }]);
-  });
+    expect(exp.nodes.find((n) => n.node.id === "sweetener")?.qty).toEqual(parseQuantity("40 %"));
+    expect(exp.nodes.find((n) => n.node.id === "base")?.inputs).toMatchObject([{ qty: parseQuantity("10 % + 10 %") }]);
+  }
 });
