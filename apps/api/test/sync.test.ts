@@ -21,7 +21,13 @@ afterAll(async () => {
 function version(message: string, parents: string[] = [], lock: Record<string, string> = {}) {
   const body = Version.parse({
     format: FORMAT,
-    implementation: { id: "t", params: {}, produces: [{ port: "out", product: "p" }], nodes: [], outputs: {} },
+    implementation: {
+      id: "t",
+      params: {},
+      produces: [{ port: "out", product: "p" }],
+      nodes: [{ id: "water", kind: "input", product: "water", qty: "1 g" }],
+      outputs: { out: { from: "water" } },
+    },
     parents,
     lock,
     meta: { message },
