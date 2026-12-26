@@ -18,6 +18,10 @@ import {
 
 type Time = NonNullable<OpNode["time"]>;
 
+function hasMeasure(q: string, key: MeasureKey): boolean {
+  return parseQuantity(q).terms.every((t) => measureKey(t) === key);
+}
+
 /**
  * Polling fields belong to intermittent steps: an interval or a count over the step, and a time per check.
  * @experimental
@@ -30,11 +34,10 @@ export function attentionIssues(time: Time | undefined): string[] {
   if (a.class !== "intermittent" && set.length)
     issues.push(`${set.join(", ")}: only intermittent steps poll (this one is ${a.class})`);
   if (a.polls !== undefined && a.poll_every !== undefined) issues.push("polls and poll_every are exclusive");
-  const is = (q: string, key: MeasureKey) => parseQuantity(q).terms.every((t) => measureKey(t) === key);
-  if (a.polls !== undefined && !is(a.polls, "count")) issues.push(`polls ${a.polls} is not a count`);
+  if (a.polls !== undefined && !hasMeasure(a.polls, "count")) issues.push(`polls ${a.polls} is not a count`);
   for (const k of ["poll_every", "poll_cost"] as const) {
     const q = a[k];
-    if (q !== undefined && !is(q, "time")) issues.push(`${k} ${q} is not a duration`);
+    if (q !== undefined && !hasMeasure(q, "time")) issues.push(`${k} ${q} is not a duration`);
   }
   return issues;
 }
@@ -75,9 +78,8 @@ export function storageAttentionIssues(storage: readonly StorageEntry[] | undefi
  */
 export function interjectionIssues(interject: Interjection, op: OpNode): string[] {
   const issues: string[] = [];
-  const is = (q: string, key: MeasureKey) => parseQuantity(q).terms.every((t) => measureKey(t) === key);
   const duration = (name: string, q: string | undefined) => {
-    if (q !== undefined && !is(q, "time")) issues.push(`interject ${name} ${q} is not a duration`);
+    if (q !== undefined && !hasMeasure(q, "time")) issues.push(`interject ${name} ${q} is not a duration`);
   };
   duration("cost", interject.cost);
   if ("for" in interject) duration("for", interject.for);
@@ -95,7 +97,7 @@ export function interjectionIssues(interject: Interjection, op: OpNode): string[
   }
   duration("at", at);
   const whole = op.time?.duration;
-  if (issues.length || typeof whole !== "string" || !is(whole, "time")) return issues;
+  if (issues.length || typeof whole !== "string" || !hasMeasure(whole, "time")) return issues;
   if (parseQuantity(whole).terms.some((t) => t.bound === ">=")) return issues;
   const longest = secondsOf(whole, "hi");
   if (cmp(secondsOf(at, "lo"), longest) > 0) issues.push(`interject at ${at} is past the step's ${whole}`);
@@ -245,6 +247,8 @@ export function graphIssues(impl: Implementation): string[] {
         const target = ids.get(ref);
         if (!target) at(n, `unknown control edge target ${JSON.stringify(ref)}`);
         else if (target.kind !== "op") at(n, `control edge target ${JSON.stringify(ref)} is not an op`);
+        if (edge.type === "start-when" && edge.offset !== undefined && !hasMeasure(edge.offset, "time"))
+          at(n, `start-when offset ${edge.offset} is not a duration`);
       }
     }
     if (n.kind === "use" || n.kind === "choice") {
