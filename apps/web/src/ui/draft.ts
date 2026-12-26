@@ -204,13 +204,13 @@ function withoutReferences(node: Node, id: string): Node {
   );
 }
 
-/** The last `op` among a node's inputs, for the output that drew from the node being deleted. */
+/** The last input reference supplied by an `op`, including its port when named. */
 function lastInputOp(nodes: readonly Node[], gone: Node | undefined): string | undefined {
   if (gone === undefined || (gone.kind !== "op" && gone.kind !== "discard")) return undefined;
-  return (gone.in ?? [])
-    .map((item) => nodeOfRef(refOf(item)))
-    .filter((id) => nodes.some((node) => node.id === id && node.kind === "op"))
-    .at(-1);
+  return gone.in?.map(refOf).findLast((ref) => {
+    const id = nodeOfRef(ref);
+    return nodes.some((node) => node.id === id && node.kind === "op");
+  });
 }
 
 /** The outputs that drew from `from` drawing from `to` instead. */
