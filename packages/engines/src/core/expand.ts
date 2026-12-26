@@ -213,6 +213,8 @@ interface Frame {
   readonly prefix: string;
   readonly factor: Rational;
   readonly quantities: ReadonlyMap<string, Quantity>;
+  /** Direct $param references keep the use's units until the child rounds up. Rates use the param's own unit. */
+  readonly shownDemand?: { readonly name: string; readonly qty: Quantity };
   readonly state: Readonly<Record<string, string>>;
   readonly bindings: Readonly<Record<string, Binding>>;
   /** Choices fixed by enclosing recipes, by path relative to this one. */
@@ -939,13 +941,24 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     const made = batchMade(child, pname, param, measure);
     const factor = quantityRatio(made, parseQuantity(param.default))!;
     const approx = approxIn || made.terms[0]!.approx;
-    const quantities = new Map<string, Quantity>([[pname, made === measure ? shown : made]]);
+    const quantities = new Map<string, Quantity>([[pname, made]]);
     const childState: Record<string, string> = {};
     for (const [k, p] of Object.entries(child.params)) {
       if (p.kind === "state") childState[k] = state[stateKey(k, p.of)] ?? p.default;
       else if (k !== pname) quantities.set(k, scaled(parseQuantity(p.default), factor, approx));
     }
-    visit({ impl: child, prefix: `${path}/`, factor, quantities, state: childState, bindings, fixed, stack, approx });
+    visit({
+      impl: child,
+      prefix: `${path}/`,
+      factor,
+      quantities,
+      ...(made === measure ? { shownDemand: { name: pname, qty: shown } } : {}),
+      state: childState,
+      bindings,
+      fixed,
+      stack,
+      approx,
+    });
     return made === measure ? undefined : made;
   }
 
@@ -1035,7 +1048,9 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
 
   function qty(q: string, f: Frame, fixed: boolean): Quantity {
     if (q.startsWith("$")) {
-      const v = f.quantities.get(q.slice(1));
+      const name = q.slice(1);
+      if (f.shownDemand?.name === name) return f.shownDemand.qty;
+      const v = f.quantities.get(name);
       if (!v) throw new Error(`${f.impl.id}: unknown param ${q}`);
       return v;
     }
