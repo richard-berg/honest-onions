@@ -25,16 +25,15 @@ export interface VersionProblem {
 
 const escapePointer = (key: string) => key.replaceAll("~", "~0").replaceAll("/", "~1");
 
-/**
- * The problems that make a Version unusable: a quantity or scale param default that isn't a quantity, a
- * recipe-graph cycle, and any parent or Lock entry not in `held`.
- */
+/** Reports an unusable recipe and any parent or Lock entry absent from `held`. */
 export function versionProblems(
   version: Pick<Version, "implementation" | "parents" | "lock">,
   held: ReadonlySet<string>,
 ): VersionProblem[] {
   const problems: VersionProblem[] = [];
   const unusable = unusableRecipe(version.implementation);
+  for (const port of unusable.missingOutputs)
+    problems.push({ pointer: `/implementation/outputs/${escapePointer(port)}`, code: "custom", missing: false });
   for (const { name } of unusable.badDefaults)
     problems.push({ pointer: `/implementation/params/${escapePointer(name)}/default`, code: "custom", missing: false });
   if (unusable.cycle !== undefined) problems.push({ pointer: "/implementation/nodes", code: "custom", missing: false });

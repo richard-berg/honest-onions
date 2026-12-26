@@ -170,7 +170,7 @@ function Focus({ cook }: { cook: Cook }) {
   const current = waiting[0];
   const coming = waiting.slice(1);
   const running = stepsIn("running");
-  const startedAt = runningFrom(events, cook.steps);
+  const startedAt = useMemo(() => runningFrom(events, cook.steps), [events, cook.steps]);
   const additionsFor = (step: Step) => (
     <Additions
       step={step}
@@ -254,23 +254,23 @@ function Focus({ cook }: { cook: Cook }) {
     };
   }, [api, cook.id]);
 
-  // A timer runs until it's stopped, whatever the current step is; the page keeps its countdown fresh while
-  // one does, and also while a step runs, so a step that overruns is noticed.
+  // A timer can outlast its step, and stopping a timer leaves the step running until step-done.
+  // Keep the clock ticking for both countdowns and overruns.
   const timers = runningTimers(cook.steps, cook.timeline.tasks, events);
-  const deviceNow = useNow(timers.length > 0 || running.length > 0);
+  const deviceNow = useNow(timers.length > 0 || startedAt.size > 0);
   const now = deviceNow + offset;
   useAlarms(timers, now);
 
   // Replans once each time a running step passes its longest time, so the cook sees the new serve time.
   useEffect(() => {
-    for (const [node, started] of runningFrom(events, cook.steps)) {
+    for (const [node, started] of startedAt) {
       const over = overrunAfter(cook.timeline.tasks, node);
       if (over === undefined || autoReplanned.current.has(node)) continue;
       if (now - started < over * 1000) continue;
       autoReplanned.current.add(node);
       void askReplan();
     }
-  }, [now, events, cook.steps, cook.timeline.tasks, askReplan]);
+  }, [now, startedAt, cook.timeline.tasks, askReplan]);
   const timed = (step: Step) => rangeOf(cook.timeline.tasks, step.node) !== undefined;
   const offerTimer = (step: Step) => timed(step) && !timers.some((timer) => timer.node === step.node);
   const startTimer = (step: Step) => {

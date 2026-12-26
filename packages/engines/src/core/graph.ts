@@ -18,6 +18,10 @@ import {
 
 type Time = NonNullable<OpNode["time"]>;
 
+function hasMeasure(q: string, key: MeasureKey): boolean {
+  return parseQuantity(q).terms.every((t) => measureKey(t) === key);
+}
+
 /**
  * Polling fields belong to intermittent steps: an interval or a count over the step, and a time per check.
  * @experimental
@@ -30,11 +34,10 @@ export function attentionIssues(time: Time | undefined): string[] {
   if (a.class !== "intermittent" && set.length)
     issues.push(`${set.join(", ")}: only intermittent steps poll (this one is ${a.class})`);
   if (a.polls !== undefined && a.poll_every !== undefined) issues.push("polls and poll_every are exclusive");
-  const is = (q: string, key: MeasureKey) => parseQuantity(q).terms.every((t) => measureKey(t) === key);
-  if (a.polls !== undefined && !is(a.polls, "count")) issues.push(`polls ${a.polls} is not a count`);
+  if (a.polls !== undefined && !hasMeasure(a.polls, "count")) issues.push(`polls ${a.polls} is not a count`);
   for (const k of ["poll_every", "poll_cost"] as const) {
     const q = a[k];
-    if (q !== undefined && !is(q, "time")) issues.push(`${k} ${q} is not a duration`);
+    if (q !== undefined && !hasMeasure(q, "time")) issues.push(`${k} ${q} is not a duration`);
   }
   return issues;
 }
@@ -75,9 +78,8 @@ export function storageAttentionIssues(storage: readonly StorageEntry[] | undefi
  */
 export function interjectionIssues(interject: Interjection, op: OpNode): string[] {
   const issues: string[] = [];
-  const is = (q: string, key: MeasureKey) => parseQuantity(q).terms.every((t) => measureKey(t) === key);
   const duration = (name: string, q: string | undefined) => {
-    if (q !== undefined && !is(q, "time")) issues.push(`interject ${name} ${q} is not a duration`);
+    if (q !== undefined && !hasMeasure(q, "time")) issues.push(`interject ${name} ${q} is not a duration`);
   };
   duration("cost", interject.cost);
   if ("for" in interject) duration("for", interject.for);
@@ -95,7 +97,7 @@ export function interjectionIssues(interject: Interjection, op: OpNode): string[
   }
   duration("at", at);
   const whole = op.time?.duration;
-  if (issues.length || typeof whole !== "string" || !is(whole, "time")) return issues;
+  if (issues.length || typeof whole !== "string" || !hasMeasure(whole, "time")) return issues;
   if (parseQuantity(whole).terms.some((t) => t.bound === ">=")) return issues;
   const longest = secondsOf(whole, "hi");
   if (cmp(secondsOf(at, "lo"), longest) > 0) issues.push(`interject at ${at} is past the step's ${whole}`);
@@ -140,16 +142,25 @@ export function dependencies(node: Node): string[] {
 }
 
 /**
- * Reasons a recipe can't be used: quantity or scale params whose default isn't a quantity, and a recipe-graph
- * cycle. `issues` is how `graphIssues()` words them.
+ * Missing outputs, invalid quantity defaults and recipe graph cycles that prevent expansion.
  * @experimental
  */
 export function unusableRecipe(impl: Implementation): {
+  missingOutputs: string[];
   badDefaults: { name: string; value: string }[];
   cycle: string | undefined;
   issues: string[];
 } {
+  const { outputIssues, paramAndCycleIssues, ...problems } = recipeChecks(impl);
+  return { ...problems, issues: [...outputIssues, ...paramAndCycleIssues] };
+}
+
+/** Keep the two groups separate so graphIssues can report node and reference issues between them. */
+function recipeChecks(impl: Implementation) {
   const { id: scope } = impl;
+  const missingOutputs: string[] = [];
+  for (const { port } of impl.produces) if (!Object.hasOwn(impl.outputs, port)) missingOutputs.push(port);
+  const outputIssues = missingOutputs.map((port) => `${scope}: produces port ${port} has no output`);
   const badDefaults: { name: string; value: string }[] = [];
   for (const [name, p] of Object.entries(impl.params)) {
     if (p.kind === "state") continue;
@@ -165,11 +176,11 @@ export function unusableRecipe(impl: Implementation): {
   } catch (e) {
     cycle = (e as Error).message;
   }
-  const issues = badDefaults.map(
+  const paramAndCycleIssues = badDefaults.map(
     ({ name, value }) => `${scope}: param ${name} default ${JSON.stringify(value)} is not a quantity`,
   );
-  if (cycle !== undefined) issues.push(`${scope}: ${cycle}`);
-  return { badDefaults, cycle, issues };
+  if (cycle !== undefined) paramAndCycleIssues.push(`${scope}: ${cycle}`);
+  return { missingOutputs, badDefaults, cycle, outputIssues, paramAndCycleIssues };
 }
 
 /**
@@ -179,9 +190,8 @@ export function unusableRecipe(impl: Implementation): {
 export function graphIssues(impl: Implementation): string[] {
   const { nodes, id: scope } = impl;
   const outputs = Object.entries(impl.outputs).map(([port, out]) => [`output ${port}`, out.from] as const);
+  const { outputIssues, badDefaults, paramAndCycleIssues } = recipeChecks(impl);
   const issues: string[] = [];
-  for (const p of impl.produces)
-    if (!impl.outputs[p.port]) issues.push(`${impl.id}: produces port ${p.port} has no output`);
   const at = (n: Node, msg: string) => issues.push(`${scope}/${n.id}: ${msg}`);
   const ids = new Map<string, Node>();
   for (const n of nodes) {
@@ -190,8 +200,7 @@ export function graphIssues(impl: Implementation): string[] {
   }
   const slots = new Set(Object.keys(impl.equipment ?? {}));
   const params = impl.params;
-  const unusable = unusableRecipe(impl);
-  const badParams = new Set(unusable.badDefaults.map(({ name }) => name));
+  const badParams = new Set(badDefaults.map(({ name }) => name));
   const paramUnits = new Set(
     Object.entries(params).flatMap(([name, p]) =>
       p.kind === "state" || badParams.has(name) ? [] : parseQuantity(p.default).terms.map((t) => t.unit),
@@ -245,6 +254,8 @@ export function graphIssues(impl: Implementation): string[] {
         const target = ids.get(ref);
         if (!target) at(n, `unknown control edge target ${JSON.stringify(ref)}`);
         else if (target.kind !== "op") at(n, `control edge target ${JSON.stringify(ref)} is not an op`);
+        if (edge.type === "start-when" && edge.offset !== undefined && !hasMeasure(edge.offset, "time"))
+          at(n, `start-when offset ${edge.offset} is not a duration`);
       }
     }
     if (n.kind === "use" || n.kind === "choice") {
@@ -268,8 +279,7 @@ export function graphIssues(impl: Implementation): string[] {
   for (const [port, out] of Object.entries(impl.outputs)) {
     for (const m of storageAttentionIssues(out.storage)) issues.push(`${scope}: output ${port} ${m}`);
   }
-  issues.push(...unusable.issues);
-  return issues;
+  return [...outputIssues, ...issues, ...paramAndCycleIssues];
 }
 
 /**
