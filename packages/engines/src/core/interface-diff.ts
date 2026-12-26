@@ -49,8 +49,9 @@ export interface InterfaceDiff {
   readonly reasons: readonly InterfaceFinding[];
 }
 
-/** One decision path across every expansion tried: its options, and the option chosen when nobody chose. */
+/** A decision and its default under one set of enclosing picks. */
 interface Path {
+  readonly path: string;
   readonly options: readonly string[];
   readonly dflt: string;
 }
@@ -64,13 +65,12 @@ interface Choices {
 }
 
 /** Expands with no options, then with each option of each decision chosen, including decisions that only show under another. */
-function explore(side: Resolved, impl: Implementation): Choices {
+function explore(side: Resolved, impl: Implementation, original?: ReadonlyMap<string, Path>): Choices {
   const paths = new Map<string, Path>();
   const defaultNodes = new Map<string, string | undefined>();
   const defaultAllergens = new Set<string>();
   const allAllergens = new Set<string>();
   if (impl.maturity === "L0") return { paths, defaultNodes, defaultAllergens, allAllergens };
-  const tried = new Set<string>();
   const queue: Record<string, string>[] = [{}];
   for (let i = 0; i < queue.length; i++) {
     const choose = queue[i] ?? {};
@@ -81,13 +81,25 @@ function explore(side: Resolved, impl: Implementation): Choices {
       for (const a of found.keys()) defaultAllergens.add(a);
       for (const n of exp.nodes) defaultNodes.set(n.path, n.product);
     }
+    // A batch fixes its members' choices. Split all batches for these picks to expose the member paths.
+    if (exp.batches.length) {
+      const separate = { ...choose };
+      for (const batch of exp.batches) separate[batch.path] = "separate";
+      queue.push(separate);
+    }
+    // Expand lists an enclosing decision before its children. Use the original defaults on both
+    // sides so a change of default doesn't swap branches. Unrelated picks don't affect a path.
+    const picks: [string, string][] = [];
     for (const d of exp.decisions) {
-      if (d.by !== "cook" && !paths.has(d.path)) paths.set(d.path, { options: d.options, dflt: d.option });
+      const enclosing = picks.filter(([path]) => d.path.startsWith(`${path}/`));
+      const key = enclosing.length ? JSON.stringify([d.path, enclosing]) : d.path;
+      const previous = original?.get(key);
+      if (previous ? d.option !== previous.dflt : d.by === "cook") picks.push([d.path, d.option]);
+      if (d.by === "cook" || paths.has(key)) continue;
+      paths.set(key, { path: d.path, options: d.options, dflt: d.option });
+      if (d.by === "parent" || exp.batches.some((b) => d.path === b.path || d.path.startsWith(`${b.path}/`))) continue;
       for (const option of d.options) {
-        const key = `${d.path}\u0000${option}`;
-        if (tried.has(key) || (choose[d.path] ?? d.option) === option) continue;
-        tried.add(key);
-        queue.push({ ...choose, [d.path]: option });
+        if (option !== d.option) queue.push({ ...choose, [d.path]: option });
       }
     }
   }
@@ -258,9 +270,10 @@ export function interfaceDiff(a: Resolved, b: Resolved): InterfaceDiff {
 
   // Choices and optional nodes, allergens.
   const ca = explore(a, ia);
-  const cb = explore(b, ib);
-  for (const [path, pa] of ca.paths) {
-    const pb = cb.paths.get(path);
+  const cb = explore(b, ib, ca.paths);
+  for (const [key, pa] of ca.paths) {
+    const path = pa.path;
+    const pb = cb.paths.get(key);
     if (!pb) {
       add("choice", path, `${path} is no longer a choice or optional`);
       continue;
