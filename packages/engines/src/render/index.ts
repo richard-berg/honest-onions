@@ -26,6 +26,7 @@ import {
   allergens,
   dependents,
   displayAmount,
+  nodeOfRef,
   pinLabel,
   productName,
   topoOrder,
@@ -417,6 +418,21 @@ function countDifference(exact: Quantity, used: Quantity): string {
 }
 
 /**
+ * How much a step takes from its source Product, with as-needed amounts shown as limits.
+ * @experimental
+ */
+export function displayDraw(
+  lib: Library,
+  src: XNode | undefined,
+  qty: Quantity | "remainder",
+  asNeeded?: boolean,
+): string {
+  const product = src?.product ?? (src?.node.kind === "input" ? src.node.product : undefined);
+  const amount = qty === "remainder" ? "the rest" : displayAmount(lib, product, qty);
+  return asNeeded ? `up to ${amount}` : amount;
+}
+
+/**
  * What one expanded step says, at the cook's params and choices: its words, with Product names and amounts.
  * @experimental
  */
@@ -425,11 +441,13 @@ export function stepText(n: XNode, exp: Expansion, lib: Library): string {
   const impl = lib.implementations.get(n.impl)!;
   const prefix = n.path.slice(0, n.path.lastIndexOf("/") + 1);
   const amountOf = (id: string) => {
-    const e = n.inputs.find((x) => x.from === prefix + id || x.from.startsWith(`${prefix}${id}/`));
-    if (e?.qty) return e.qty === "remainder" ? "the rest of the" : `${displayQuantity(e.qty)} of the`;
-    const src = exp.nodes.find((x) => x.path === prefix + id);
+    const path = prefix + id;
+    const e = n.inputs.find((x) => x.from === path || x.from.startsWith(`${path}/`));
+    const source = e?.qty ? nodeOfRef(e.from) : path;
+    const src = exp.nodes.find((x) => x.path === source);
+    if (e?.qty) return `${displayDraw(lib, src, e.qty, e.asNeeded)} of the`;
     return src?.qty && (src.node.kind === "input" || src.node.kind === "choice")
-      ? displayAmount(lib, src.product, src.qty)
+      ? displayDraw(lib, src, src.qty, e?.asNeeded)
       : undefined;
   };
   const optionOf = (id: string) => exp.decisions.find((d) => d.path === prefix + id)?.option;
@@ -453,9 +471,8 @@ function edgeText(
   const src = exp.nodes.find((n) => n.path === e.from || e.from.startsWith(n.path + "."));
   let label = e.from;
   if (src && (src.node.kind === "input" || src.node.kind === "choice" || src.batch) && src.qty)
-    label = amountWithPath(displayAmount(lib, src.product, src.qty), e.from);
-  if (e.qty)
-    label += ` (${e.qty === "remainder" ? "the rest" : displayQuantity(e.qty)}${e.asNeeded ? ", as needed" : ""})`;
+    label = amountWithPath(displayDraw(lib, src, src.qty, e.qty === undefined && e.asNeeded), e.from);
+  if (e.qty) label += ` (${displayDraw(lib, src, e.qty)}${e.asNeeded ? ", as needed" : ""})`;
   return label;
 }
 

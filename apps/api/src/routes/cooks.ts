@@ -10,13 +10,12 @@ import {
   type Library,
   type XNode,
   buildEquipmentRegistry,
-  displayAmount,
   expand,
   nodeOfRef,
   productName,
   resolveEquipment,
 } from "@honestonions/engines/core";
-import { endpointWarnings, fillText, stepText } from "@honestonions/engines/render";
+import { displayDraw, endpointWarnings, fillText, stepText } from "@honestonions/engines/render";
 import { type Progress, type Timeline, replan, schedule, setting, stationDataOf } from "@honestonions/engines/schedule";
 import { EquipmentSnapshot, EquipmentTypes, type Implementation, Ref } from "@honestonions/recipe-schema";
 import { loadLexicon } from "@honestonions/techniques";
@@ -339,21 +338,15 @@ function stepIngredients(n: XNode, exp: Expansion, lib: Library): z.infer<typeof
     if (src === undefined || !isFetched(src)) continue;
     const product = src.product ?? (src.node.kind === "input" ? src.node.product : undefined);
     if (product === undefined) continue;
-    out.push({ name: productName(lib, product), amount: edgeAmount(lib, product, edge, src) });
+    out.push({ name: productName(lib, product), amount: edgeAmount(lib, edge, src) });
   }
   return out;
 }
 
-/** How much an edge takes, as the cook reads it: its own `qty`, "the rest", else the source's, else null. */
-function edgeAmount(
-  lib: Library,
-  product: string | undefined,
-  edge: XNode["inputs"][number],
-  src: XNode | undefined,
-): string | null {
-  if (edge.qty === "remainder") return "the rest";
+/** Show the edge's own amount, falling back to the source amount when it draws from the whole input. */
+function edgeAmount(lib: Library, edge: XNode["inputs"][number], src: XNode | undefined): string | null {
   const qty = edge.qty ?? src?.qty;
-  return qty === undefined ? null : displayAmount(lib, product, qty);
+  return qty === undefined ? null : displayDraw(lib, src, qty, edge.asNeeded);
 }
 
 /** What is added to a step while it runs: one entry per source its interjecting edges draw from, in their order. */
@@ -368,11 +361,10 @@ function stepAdditions(n: XNode, exp: Expansion, lib: Library): z.infer<typeof C
     const [edge, ...more] = interjecting.filter((e) => nodeOfRef(e.from) === from);
     const src = exp.nodes.find((x) => x.path === from);
     const id = from.slice(prefix.length).split("/")[0] ?? from;
-    const product = src?.product ?? (src?.node.kind === "input" ? src.node.product : undefined);
     return {
       from,
       name: fillText(`{${id}}`, impl, lib, {}, undefined, optionOf),
-      amount: edge === undefined || more.length > 0 ? null : edgeAmount(lib, product, edge, src),
+      amount: edge === undefined || more.length > 0 ? null : edgeAmount(lib, edge, src),
     };
   });
 }
