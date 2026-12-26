@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { json, renderAt } from "./render.tsx";
 
@@ -7,24 +7,36 @@ const added = "Added to your grocery list.";
 const failed = "Couldn't add to your grocery list. Try again.";
 const success = () => json({ ids: ["flour"] }, 201);
 const failure = () => json({ status: 500 }, 500);
-const initial = { ref: "apple-pie", params: { pies: "2 {pie}" }, choose: { syrup: "maple" } };
-const scaled = { ...initial, params: { pies: "3 {pie}" } };
+const initial = { ref: "apple-pie", params: { pies: "2 {pie}", salt: "2 g" }, choose: { syrup: "maple" } };
+const scaled = { ...initial, params: { ...initial.params, pies: "3 {pie}" } };
 const picked = { ...initial, choose: { syrup: "sorghum" } };
-const query = new URLSearchParams({ param: "pies=2 {pie}", choose: "syrup=maple" });
+const query = new URLSearchParams([
+  ["param", "pies=2 {pie}"],
+  ["param", "salt=2 g"],
+  ["choose", "syrup=maple"],
+]);
 const button = () => screen.getByRole<HTMLButtonElement>("button", { name: "Add to grocery list" });
 
-/** Show which shopping list has loaded before checking its grocery feedback. */
+/** Show which recipe, scale and choice have loaded before checking the grocery result. */
 function pie(ref: string) {
   return (request: Request) => {
     const search = new URL(request.url).searchParams;
-    const pies = search.get("param")?.slice("pies=".length) ?? "1 {pie}";
+    const amount = (name: string) =>
+      search
+        .getAll("param")
+        .find((entry) => entry.startsWith(`${name}=`))
+        ?.slice(name.length + 1);
+    const pies = amount("pies") ?? "1 {pie}";
     const syrup = search.get("choose")?.slice("syrup=".length) ?? "maple";
     return json({
       ref,
       target: "sha-256:pie",
       title: ref,
       maturity: "L3",
-      params: [{ name: "pies", kind: "scale", default: "1 {pie}", value: pies }],
+      params: [
+        { name: "salt", kind: "quantity", default: "1 g", value: amount("salt") ?? "1 g" },
+        { name: "pies", kind: "scale", default: "1 {pie}", value: pies },
+      ],
       choices: [{ path: "syrup", options: ["maple", "sorghum"], option: syrup, by: "cook" }],
       card: "Pie",
       expanded: `${ref} · ${pies} · ${syrup}`,
@@ -47,14 +59,13 @@ function renderPie(first: Response | Promise<Response>) {
   });
 
   const add = async () => user.click(await screen.findByRole("button", { name: "Add to grocery list" }));
+  const update = () => user.click(screen.getByRole("button", { name: "Update" }));
   const change = async (next: typeof initial) => {
     if (next.ref !== initial.ref) {
       await act(() => router.navigate(`/recipes/${next.ref}?${query.toString()}`));
     } else if (next.params.pies !== initial.params.pies) {
-      const field = screen.getByRole("textbox", { name: "pies" });
-      await user.clear(field);
-      await user.type(field, "3 {{pie}");
-      await user.click(screen.getByRole("button", { name: "Update" }));
+      fireEvent.change(screen.getByRole("textbox", { name: "pies" }), { target: { value: next.params.pies } });
+      await update();
     } else {
       await user.selectOptions(screen.getByRole("combobox", { name: "syrup" }), next.choose.syrup);
     }
@@ -68,7 +79,7 @@ function renderPie(first: Response | Promise<Response>) {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(posted).toEqual([initial, next]);
   };
-  return { add, change, addAgain, posted };
+  return { add, change, addAgain, posted, update };
 }
 
 test.each([
@@ -82,11 +93,7 @@ test.each([
   await page.addAgain(next);
 });
 
-test.each([
-  { change: "scale", next: scaled, result: "failure" },
-  { change: "choice", next: picked, result: "success" },
-  { change: "recipe", next: { ...initial, ref: "pear-pie" }, result: "network error" },
-])("changing the $change during an add hides its late $result", async ({ next, result }) => {
+async function startPendingAdd() {
   const first = Promise.withResolvers<Response>();
   const page = renderPie(first.promise);
   await page.add();
@@ -94,6 +101,15 @@ test.each([
     expect(page.posted).toEqual([initial]);
   });
   expect(button().disabled).toBe(true);
+  return { page, first };
+}
+
+test.each([
+  { change: "scale", next: scaled, result: "failure" },
+  { change: "choice", next: picked, result: "success" },
+  { change: "recipe", next: { ...initial, ref: "pear-pie" }, result: "network error" },
+])("changing the $change during an add hides its late $result", async ({ next, result }) => {
+  const { page, first } = await startPendingAdd();
   await page.change(next);
   expect(button().disabled).toBe(true);
   if (result === "network error") first.reject(new TypeError("offline"));
@@ -102,4 +118,16 @@ test.each([
     expect(button().disabled).toBe(false);
   });
   await page.addAgain(next);
+});
+
+test("Update without edits keeps the pending grocery confirmation and sends only one add", async () => {
+  const { page, first } = await startPendingAdd();
+  // Update puts the choice first and writes the params in form order (salt before pies).
+  await page.update();
+  await screen.findByText("apple-pie · 2 {pie} · maple");
+  expect(button().disabled).toBe(true);
+  first.resolve(success());
+  await screen.findByText(added);
+  expect(button().disabled).toBe(false);
+  expect(page.posted).toEqual([initial]);
 });
