@@ -1,5 +1,6 @@
+import { schema, withNamespace } from "@honestonions/db";
 import { startTestServer, type TestServer } from "@honestonions/db/testing";
-import { FORMAT, Version, versionId } from "@honestonions/recipe-schema";
+import { FORMAT, Product, Version, versionId } from "@honestonions/recipe-schema";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createApp } from "../src/app.ts";
 import { createAuth, createInvite } from "../src/auth.ts";
@@ -9,13 +10,19 @@ import { CookSchema, CreatedCookSchema } from "../src/routes/cooks.ts";
 
 const ORIGIN = "http://localhost";
 
-const simmer = (id: string, qty: string, asNeeded: boolean, previous?: string) => ({
+const salt = Product.parse({
+  id: "salt-table",
+  name: "table salt",
+  conversions: [{ qty: "1 {pinch}", equals: "1/16 [tsp_us]" }],
+});
+
+const simmer = (id: string, from: string, qty: string, asNeeded: boolean, previous?: string) => ({
   id,
   kind: "op",
   technique: "simmer",
-  text: "Add {stock}.",
+  text: `Add {${from}}.`,
   time: { attention: "passive", duration: "5 min" },
-  in: [...(previous ? [previous] : []), { from: "stock", qty, as_needed: asNeeded, interject: { at: "2 min" } }],
+  in: [...(previous ? [previous] : []), { from, qty, as_needed: asNeeded, interject: { at: "2 min" } }],
 });
 
 const soup = Version.parse({
@@ -26,9 +33,11 @@ const soup = Version.parse({
     params: { volume: { kind: "scale", default: "2 [cup_us]" } },
     nodes: [
       { id: "stock", kind: "input", product: "stock", qty: "2 [cup_us]" },
-      simmer("start", "1 [cup_us]", false),
-      simmer("thin", "1/2 [cup_us]", true, "start"),
-      simmer("finish", "remainder", true, "thin"),
+      { id: "salt", kind: "input", product: salt.id, qty: "2 {pinch}" },
+      simmer("start", "stock", "1 [cup_us]", false),
+      simmer("thin", "stock", "1/2 [cup_us]", true, "start"),
+      simmer("season", "salt", "1/2 {pinch}", true, "thin"),
+      simmer("finish", "stock", "remainder", true, "season"),
     ],
     outputs: { out: { from: "finish" } },
   },
@@ -61,6 +70,9 @@ async function startSoup(volume: string) {
     .getSetCookie()
     .map((cookie) => cookie.split(";")[0])
     .join("; ");
+  await withNamespace(db, household, (tx) =>
+    tx.insert(schema.products).values({ namespaceId: household, id: salt.id, body: salt }),
+  );
   const id = versionId(soup);
   expect(await putVersion(db, household, id, soup)).toEqual({ ok: true, id });
   expect(await moveRef(db, household, { name: "soup", expected: null, target: id })).toMatchObject({ ok: true });
@@ -79,16 +91,22 @@ async function startSoup(volume: string) {
 }
 
 test.each([
-  { volume: "2 [cup_us]", fixed: "1 cup", limit: "up to ½ cup" },
-  { volume: "4 [cup_us]", fixed: "2 cups", limit: "up to 1 cup" },
-])("Cook steps, ingredients and timed additions distinguish limits at $volume", async ({ volume, fixed, limit }) => {
+  { volume: "2 [cup_us]", fixed: "1 cup", limit: "up to ½ cup", seasoning: "up to 1 pinch" },
+  { volume: "4 [cup_us]", fixed: "2 cups", limit: "up to 1 cup", seasoning: "up to 1 pinch" },
+  { volume: "16 [cup_us]", fixed: "8 cups", limit: "up to 4 cups", seasoning: "up to about ¼ tsp" },
+])("Cook steps, ingredients and timed additions agree at $volume", async ({ volume, fixed, limit, seasoning }) => {
   const cook = await startSoup(volume);
   expect(cook.timeline.issues).toEqual([]);
-  const draw = (node: string, amount: string) => ({
+  const draw = (node: string, from: string, name: string, amount: string) => ({
     node,
-    text: `Add ${amount} of the stock.`,
-    ingredients: [{ name: "stock", amount }],
-    additions: [{ from: "stock", name: "stock", amount }],
+    text: `Add ${amount} of the ${name}.`,
+    ingredients: [{ name, amount }],
+    additions: [{ from, name, amount }],
   });
-  expect(cook.steps).toMatchObject([draw("start", fixed), draw("thin", limit), draw("finish", "up to the rest")]);
+  expect(cook.steps).toMatchObject([
+    draw("start", "stock", "stock", fixed),
+    draw("thin", "stock", "stock", limit),
+    draw("season", "salt", "table salt", seasoning),
+    draw("finish", "stock", "stock", "up to the rest"),
+  ]);
 });
