@@ -4,6 +4,8 @@ description: 'Turn a Ready Honest Onions task or bug (engines, schema, converter
 argument-hint: <issue number> [more issue numbers]
 ---
 
+Follow AGENTS.md for every entry point. Before writing, verify that you own a private isolated worktree on a unique topic branch from GitHub. Never use the caller’s checkout or another agent’s tree. Use GitHub exclusively for handoffs and PR integration. Never deploy. A conflict holds only that PR. Leave its branch untouched and continue independent work.
+
 # Brief an issue for a cheap builder
 
 **Trust the builder more (operator, 2026-11-28).** DeepSeek Flash built #136, #137, and #138 correctly with no questions, no tool errors, and honest self-reports, and the gates (`pnpm verify`: typecheck, ESLint, the architecture tests, `hon check`, golden-file listing) catch the rules that matter mechanically. What gates can't catch, a rule that's wrong in meaning, is caught by the sampled review and each milestone's red-team (`.claude/skills/review-build`), and before M0 nothing depends on the code. So a brief states the goal and the contract, not the code: Opus time goes to the tests and the decisions, and to getting to M0.
@@ -176,12 +178,12 @@ Give **exact text** for every doc edit, fixture edit, protected-path edit, and c
 - **Say what to read in each long file.** The builder reads every file it modifies in full unless the brief says otherwise. For a file over about 300 lines where the change is local (#23: comment lines above exports in two 1,000-line files), name the symbols or line ranges on its **Files** line. Otherwise the builder either spends context on the whole file or skips part of it on its own judgment, as #23's builder did.
 
 ## 7. Land the brief
-- Show the operator every brief in the batch at once, with its test list and any golden change, and get one yes before writing to GitHub. **Under the driver (roadmap D7, `.claude/skills/drive`) there's no yes:** land the specs through a PR from branch `specs/<n>-<m>` and merge it when CI is green.
+- Show the operator every brief in the batch at once, with its test list and any golden change, and get one yes before writing to GitHub. **Under the driver (roadmap D7, `.claude/skills/drive`) there's no yes:** land the specs through a PR from branch `specs/<n>-<m>-<id>` and merge it when CI is green.
 - Commit the batch's `specs/<n>/` folders in one commit with explicit paths, as "Acceptance tests for #<n>, #<m> (agent brief)", with the Co-Authored-By trailer, and push after the operator's OK (or, under the driver, as that PR).
 - Append the brief: `gh issue view <n> --json body --jq .body > <scratch>/body.md`, append the brief file, then `gh issue edit <n> --body-file <scratch>/body.md --add-label agent-brief`.
 - Tell the operator what you decided and each brief's tier, in a few lines. Then the builds: `pnpm pi:runs <n> <m> …` in the devcontainer, which builds each issue unattended and opens a PR for each winner; the operator merges the green ones with `pnpm agent:merge` on the host (`.devcontainer/README.md`). `/issue <n>` in Pi is for pairing on one.
 - **When a builder asks a spec question** (its "SPEC QUESTION" block), the operator runs `/fix-spec <n>` here with the block pasted. That skill (Sonnet) fixes `specs/<n>/` or the brief, or says the builder is wrong, and writes the message to paste back. Fold what it found into this skill if it's a pattern.
-- If you amend a brief after a builder has started, the builder won't re-read the issue. Give the operator the exact change as a message to paste into the builder's session.
+- If you amend a brief after a builder has started, the builder won't re-read the issue. Record the update on GitHub and request a fresh build of the new revision.
 
 ## Writing style for briefs
 - Imperative, concrete, one fact per bullet. Name files and symbols in backticks. No "consider", "ideally", "if appropriate", or "as needed".

@@ -68,6 +68,10 @@ const UNREADABLE: readonly [RegExp, string][] = [
 /** Never allowed, for a builder or a driver (scripts/driver-guard.ts), on either harness. */
 export const SHARED_REFUSED: readonly [RegExp, string][] = [
   [
+    /--ignore-other-worktrees|\bgit\s+(?:stash\b|worktree\s+(?:prune|remove)\b)|\bgh\s+pr\s+merge\b[^\n]*(?:--admin|--delete-branch)|\bgh\s+(?:workflow\s+run|run\s+rerun)\b|\binfra\/deploy\.sh\b/,
+    "keep other worktrees and deployments untouched",
+  ],
+  [
     // `2>&1` is fine. A pipe or a redirect to a file shows nothing until the run exits, so a hang looks
     // like silence (Tactus #58's builder piped it into tail and waited 20 minutes).
     /\bpnpm\s+(?:run\s+)?verify\b(?:[^\n|;&>]|\d*>&\d)*(?:\||&>|>(?!&))/,
@@ -90,7 +94,7 @@ const BASH_REFUSED: readonly [RegExp, string][] = [
   [/\bgit\s+push\b[^\n]*(--force|\s-f\b|\s\+\S)/, "force-push rewrites shared history"],
   [
     // Builds land as PRs that the operator merges (technical-design ADR-017): a builder pushes its own branch only.
-    /\bgit\s+push\b(?![^\n|;&]*\sorigin\s+pi\/\d+(?=\s|$|;|&|\|))/,
+    /\bgit\s+push\b(?![^\n|;&]*\sorigin\s+pi\/\d+(?:-[a-f0-9]{16})?(?=\s|$|;|&|\|))/,
     "push only your own branch, `git push -u origin pi/<n>`: never main; the operator merges",
   ],
   [/--no-verify\b/, "hooks and checks are never skipped"],

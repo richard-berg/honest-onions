@@ -15,6 +15,7 @@ import {
 import { commitIdentity } from "./identity.ts";
 
 test("only a builder's pi/<n> branch is an agent PR", () => {
+  expect(branchIssue("pi/41-0011223344556677")).toBe(41);
   expect(branchIssue("pi/41")).toBe(41);
   expect(branchIssue("pi/41-old")).toBeUndefined();
   expect(branchIssue("run/41-1")).toBeUndefined();
@@ -49,7 +50,7 @@ test("a spec adaptation note and CI lines don't hold a PR; any other flag does",
 test("merges a green, mergeable PR with no holding flags; holds anything else, saying why", () => {
   const flag = { ok: false, what: "golden M fixtures/recipes/pasta.json: NOT named" };
   expect(verdict("green", "MERGEABLE", [])).toEqual({ merge: true, why: "green, and matches its brief" });
-  expect(verdict("green", "UNKNOWN", []).merge).toBe(true);
+  expect(verdict("green", "UNKNOWN", []).merge).toBe(false);
   expect(verdict("pending", "MERGEABLE", [])).toEqual({ merge: false, why: "CI is pending" });
   expect(verdict("green", "CONFLICTING", []).merge).toBe(false);
   expect(verdict("green", "MERGEABLE", [flag])).toEqual({ merge: false, why: "1 flag(s) from review-check" });
@@ -113,14 +114,14 @@ test("the cadence counts rebased and squashed builds, once each, and nobody else
 });
 
 test("a merge squashes, and keeps the title ending in the issue's number", () => {
-  expect(mergeArgs({ number: 460, title: "scale: rounding (#41)" })).toEqual([
+  expect(mergeArgs({ number: 460, headRefOid: "abc", title: "scale: rounding (#41)" })).toEqual([
     "pr",
     "merge",
     "460",
     "--squash",
-    "--admin",
+    "--match-head-commit",
+    "abc",
     "--subject",
     "scale: rounding (#41)",
-    "--delete-branch",
   ]);
 });

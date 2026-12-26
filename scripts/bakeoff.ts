@@ -19,7 +19,7 @@
 // Each model gets the same issue without its brief and writes the brief and the tests in specs/<n>/. One cheap
 // builder (--builder, default PI_BUILD_MODEL, else PI_MODEL, else deepseek-flash-latest) then builds each brief,
 // and the reviewer compares the two briefs and builds blind.
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { builderOf } from "./agent-merge.ts";
@@ -359,12 +359,10 @@ async function runIssue(r: Results, index: number, dir: string, keep: boolean): 
   const plan = r.issues[index];
   if (plan === undefined) throw new Error(`no issue at ${String(index)}`);
   const { issue, base } = plan;
-  const runDir = join(dir, String(issue));
-  const work = join(homedir(), "runs", `bakeoff-${basename(dir)}-${String(issue)}`);
-  // What an interrupted run left of this issue; it starts over.
-  rmSync(runDir, { recursive: true, force: true });
-  rmSync(work, { recursive: true, force: true });
-  mkdirSync(runDir, { recursive: true });
+  const runDir = mkdtempSync(join(dir, String(issue) + "-"));
+  const runs = join(homedir(), "runs");
+  mkdirSync(runs, { recursive: true });
+  const work = mkdtempSync(join(runs, "bakeoff-" + basename(runDir) + "-"));
   const body = sh("gh", ["issue", "view", String(issue), "--json", "body", "--jq", ".body"]);
   const brief = briefOf(body);
   if (brief === undefined) throw new Error(`#${String(issue)} has no Agent brief`);
@@ -578,16 +576,18 @@ async function main(): Promise<number> {
     };
     dir = join(root, new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19));
   } else {
-    dir = resolve(args.resume);
-    r = JSON.parse(readFileSync(join(dir, "results.json"), "utf8")) as Results;
+    const previous = resolve(args.resume);
+    r = JSON.parse(readFileSync(join(previous, "results.json"), "utf8")) as Results;
+    dir = previous + "-resume";
   }
   process.stdout.write(`A: ${r.models.A}\nB: ${r.models.B}\nReviewer: ${r.reviewer}\n`);
   if (r.builder !== undefined) process.stdout.write(`Builder: ${r.builder}\n`);
   for (const i of r.issues) process.stdout.write(`  #${String(i.issue)} from ${i.base.slice(0, 7)} (${i.landedBy})\n`);
   if (args.dryRun) return 0;
 
+  mkdirSync(root, { recursive: true });
+  dir = mkdtempSync(dir + "-");
   const save = () => {
-    mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "results.json"), `${JSON.stringify(r, null, 2)}\n`);
     writeFileSync(join(dir, "report.md"), report(r));
   };

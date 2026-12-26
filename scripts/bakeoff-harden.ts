@@ -5,6 +5,7 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -273,12 +274,10 @@ export async function runHardenIssue(r: Results, index: number, dir: string, kee
   const builder = r.builder;
   if (plan === undefined || builder === undefined) throw new Error(`no harden issue at ${String(index)}`);
   const { issue } = plan;
-  const runDir = resolve(dir, String(issue));
-  const work = join(homedir(), "runs", `bakeoff-${basename(dir)}-${String(issue)}`);
-  // What an interrupted run left of this issue; it starts over.
-  rmSync(runDir, { recursive: true, force: true });
-  rmSync(work, { recursive: true, force: true });
-  mkdirSync(runDir, { recursive: true });
+  const runDir = mkdtempSync(join(dir, String(issue) + "-"));
+  const runs = join(homedir(), "runs");
+  mkdirSync(runs, { recursive: true });
+  const work = mkdtempSync(join(runs, "bakeoff-" + basename(runDir) + "-"));
   const spec = unbriefed(sh("gh", ["issue", "view", String(issue), "--json", "body", "--jq", ".body"]));
   const issueFile = join(runDir, "issue.md");
   writeFileSync(issueFile, spec);

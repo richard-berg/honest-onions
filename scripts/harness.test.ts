@@ -66,6 +66,47 @@ test("the devcontainer guide documents every option of the agent commands", () =
 
 // flock is Linux's, and so is the driver: it runs in the devcontainer.
 if (process.platform === "linux") {
+  test("simultaneous issue sessions never switch or edit the launcher checkout", () => {
+    const root = mkdtempSync(join(tmpdir(), "isolated-"));
+    const script = resolve("scripts/agent-worktree.sh");
+    try {
+      const result = spawnSync(
+        "bash",
+        [
+          "-ec",
+          `
+git init -q -b main
+echo original > file
+git add file
+git -c user.name=Test -c user.email=test@example.invalid commit -qm baseline
+git remote add origin "$PWD"
+echo operator > file
+bash "$1" pi/42 > first &
+first=$!
+bash "$1" pi/42 > second &
+second=$!
+wait "$first"
+wait "$second"
+a=$(cat first)
+b=$(cat second)
+test "$a" != "$b"
+test "$(git -C "$a" branch --show-current)" != "$(git -C "$b" branch --show-current)"
+echo changed > "$a/file"
+test "$(cat "$b/file")" = original
+test "$(cat file)" = operator
+test "$(git branch --show-current)" = main
+`,
+          "test",
+          script,
+        ],
+        { cwd: root, env: { ...process.env, HOME: root }, encoding: "utf8" },
+      );
+      expect(result.status, result.stderr).toBe(0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   const drive = resolve("scripts/drive.sh");
   const run = (args: string[], env: Record<string, string> = {}) =>
     spawnSync("bash", [drive, ...args], {
@@ -96,6 +137,7 @@ if (process.platform === "linux") {
       for (const name of ["git", "pnpm", "node", "gh"])
         writeFileSync(join(dir, name), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
       const session = `#!/bin/bash
+echo "$PWD" >> "${dir}/directories"
 echo "$2" >> "${dir}/sessions"
 touch "${dir}/.honest-onions/drive/STOP"
 bash "${drive}" 2> "${dir}/second"
@@ -109,6 +151,7 @@ echo "DRIVE: CONTINUE"
       expect(readFileSync(join(dir, "sessions"), "utf8")).toBe("/drive claude 3\n");
       expect(readFileSync(join(dir, "second"), "utf8")).toMatch(/already running.*\n1\n$/);
 
+      expect(readFileSync(join(dir, "directories"), "utf8")).toContain("/iteration.");
       // The lock went with the first driver.
       expect(run([], { ...env, DRIVE_PARALLEL: "4" }).status).toBe(0);
       expect(readFileSync(join(dir, "sessions"), "utf8")).toBe("/drive claude 3\n/drive pi 4\n");
