@@ -13,7 +13,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
 import { LlmCapExceededError } from "./llm/llm.ts";
 import { commitVersions } from "./commit.ts";
-import { getRef, getVersion } from "./objects.ts";
+import { getRef, getVersion, type Transaction } from "./objects.ts";
 
 /** What a conversion job is queued with: the household, and the conversion's row. */
 const ConversionPayload = z.object({ namespaceId: z.uuid(), conversionId: z.uuid() });
@@ -31,19 +31,27 @@ type ConversionUpdate = Partial<typeof schema.conversions.$inferInsert>;
 /** What the job needs from its caller: the model's completion, by household and model id. */
 type ConversionOptions = { complete: (namespaceId: string, model: string) => Complete };
 
-/** Sets what a conversion row now says, and when. */
-async function setConversion(
-  db: NodePgDatabase,
+/** Stops a superseded worker, rolling back any draft it was about to store. */
+class SupersededConversion extends Error {}
+
+/** Updates the job's row only while it still owns the conversion. */
+async function updateRunning(
+  tx: Transaction,
   namespaceId: string,
   conversionId: string,
   values: ConversionUpdate,
-): Promise<void> {
-  await withNamespace(db, namespaceId, (tx) =>
-    tx
-      .update(schema.conversions)
-      .set({ ...values, updatedAt: sql`now()` })
-      .where(and(eq(schema.conversions.namespaceId, namespaceId), eq(schema.conversions.id, conversionId))),
-  );
+): Promise<boolean> {
+  const { rowCount } = await tx
+    .update(schema.conversions)
+    .set({ ...values, updatedAt: sql`now()` })
+    .where(
+      and(
+        eq(schema.conversions.namespaceId, namespaceId),
+        eq(schema.conversions.id, conversionId),
+        eq(schema.conversions.status, "running"),
+      ),
+    );
+  return rowCount === 1;
 }
 
 /** A job's claim on a conversion: its `queued` row, the row's earlier job died while `running`, or nothing to do. */
@@ -61,7 +69,8 @@ async function startConversion(
       .select()
       .from(schema.conversions)
       .where(and(eq(schema.conversions.namespaceId, namespaceId), eq(schema.conversions.id, conversionId)))
-      .limit(1);
+      .limit(1)
+      .for("update");
     if (row === undefined || row.status === "done" || row.status === "failed") return { kind: "skip" };
     if (row.status === "running") return { kind: "interrupted" };
     await tx
@@ -70,16 +79,6 @@ async function startConversion(
       .where(and(eq(schema.conversions.namespaceId, namespaceId), eq(schema.conversions.id, conversionId)));
     return { kind: "claimed", row };
   });
-}
-
-/** Stops a conversion with `error`, and nothing else recorded: the pipeline never got as far as replying. */
-async function failConversion(
-  db: NodePgDatabase,
-  namespaceId: string,
-  conversionId: string,
-  error: string,
-): Promise<void> {
-  await setConversion(db, namespaceId, conversionId, { status: "failed", error });
 }
 
 /** The private source text behind `ref`, or `undefined` when the household has none. */
@@ -145,8 +144,11 @@ async function runConversion(db: NodePgDatabase, options: ConversionOptions, pay
   const { namespaceId, conversionId } = ConversionPayload.parse(payload);
   const started = await startConversion(db, namespaceId, conversionId);
   if (started.kind === "skip") return;
+  const update = (values: ConversionUpdate) =>
+    withNamespace(db, namespaceId, (tx) => updateRunning(tx, namespaceId, conversionId, values));
+  const fail = (error: string) => update({ status: "failed", error });
   if (started.kind === "interrupted") {
-    await failConversion(db, namespaceId, conversionId, "conversion was interrupted");
+    await fail("conversion was interrupted");
     return;
   }
   const row = started.row;
@@ -155,17 +157,17 @@ async function runConversion(db: NodePgDatabase, options: ConversionOptions, pay
     const ref = await getRef(db, namespaceId, row.ref);
     const head = ref === undefined ? undefined : await getVersion(db, namespaceId, ref.target);
     if (ref === undefined || head === undefined) {
-      await failConversion(db, namespaceId, conversionId, "no such recipe");
+      await fail("no such recipe");
       return;
     }
     if (head.implementation.maturity !== "L0") {
-      await failConversion(db, namespaceId, conversionId, "not an L0 recipe");
+      await fail("not an L0 recipe");
       return;
     }
 
     const sourceRow = await sourceRowOf(db, namespaceId, row.ref);
     if (sourceRow === undefined) {
-      await failConversion(db, namespaceId, conversionId, "no source text");
+      await fail("no source text");
       return;
     }
     const source = conversionSourceOf(sourceRow, head.implementation, SourceBody.parse(sourceRow.body));
@@ -174,7 +176,7 @@ async function runConversion(db: NodePgDatabase, options: ConversionOptions, pay
     const model = options.complete(namespaceId, row.model);
     // Before each model call, mark the running row as still heard from, so an interruption can be told from work in progress.
     const complete: Complete = async (messages) => {
-      await setConversion(db, namespaceId, conversionId, {});
+      if (!(await update({}))) throw new SupersededConversion();
       return model(messages);
     };
     const conversion = await convert(source, { complete, knownProducts });
@@ -182,7 +184,7 @@ async function runConversion(db: NodePgDatabase, options: ConversionOptions, pay
     const failures = conversion.failures.map(({ stage, problems }) => ({ stage, problems: [...problems] }));
     const [implementation] = conversion.bundle?.implementations ?? [];
     if (conversion.bundle === undefined || implementation === undefined) {
-      await setConversion(db, namespaceId, conversionId, {
+      await update({
         status: "failed",
         error: "the model's replies didn't pass the checks",
         failures,
@@ -199,30 +201,36 @@ async function runConversion(db: NodePgDatabase, options: ConversionOptions, pay
     const draftRef = `draft/${row.ref}`;
     const held = await getRef(db, namespaceId, draftRef);
     const draftId = versionId(draft);
-    const stored = await commitVersions(db, namespaceId, {
-      versions: [{ body: draft }],
-      moves: [{ name: draftRef, expected: held?.target ?? null, target: draftId }],
-      products: conversion.bundle.products ?? [],
-    });
+    const stored = await commitVersions(
+      db,
+      namespaceId,
+      {
+        versions: [{ body: draft }],
+        moves: [{ name: draftRef, expected: held?.target ?? null, target: draftId }],
+        products: conversion.bundle.products ?? [],
+      },
+      async (tx) => {
+        const finished = await updateRunning(tx, namespaceId, conversionId, {
+          status: "done",
+          draft: draftId,
+          warnings: [...conversion.warnings],
+          failures,
+        });
+        if (!finished) throw new SupersededConversion();
+      },
+    );
     if (!stored.ok) throw new Error(`draft was not stored: ${stored.reason}`);
-
-    await setConversion(db, namespaceId, conversionId, {
-      status: "done",
-      draft: draftId,
-      warnings: [...conversion.warnings],
-      failures,
-    });
   } catch (error) {
+    if (error instanceof SupersededConversion) return;
     if (error instanceof LlmCapExceededError) {
-      await failConversion(db, namespaceId, conversionId, "the monthly LLM cap is spent");
+      await fail("the monthly LLM cap is spent");
       return;
     }
     if (error instanceof EmptyReplyError) {
-      await failConversion(db, namespaceId, conversionId, "the model gave no answer; try again");
+      await fail("the model gave no answer; try again");
       return;
     }
-    await failConversion(db, namespaceId, conversionId, "conversion failed");
-    throw error;
+    if (await fail("conversion failed")) throw error;
   }
 }
 
@@ -248,7 +256,9 @@ export function queueConversion(
           inArray(schema.conversions.status, ["queued", "running"]),
         ),
       )
-      .limit(1);
+      .limit(1)
+      // Keep the stale check and interruption together against heartbeats and completion.
+      .for("update");
     if (existing !== undefined) {
       if (existing.status !== "running" || !existing.stale) return { id: existing.id };
       await tx
