@@ -163,7 +163,7 @@ export function ImportPage() {
         Import from web
       </button>
       {message === undefined ? null : <p role="alert">{message}</p>}
-      {importId === undefined ? null : <Progress id={importId} />}
+      {importId === undefined ? null : <Progress key={importId} id={importId} />}
     </Page>
   );
 }
