@@ -26,6 +26,7 @@ import { roundToCount } from "./amounts.ts";
 import { type Library, conversionsOf, pinLabel, portFor } from "./library.ts";
 import { nodeOfRef, refOf, topoOrder } from "./graph.ts";
 import { compareCodeUnits } from "./order.ts";
+import { type Scaling, scaled } from "./scaling.ts";
 
 /**
  * A user's saved preferences. They only pick among options a recipe offers.
@@ -762,7 +763,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
             continue;
           }
           const xn: XNode = { ...base, product: node.product };
-          if (node.qty) use(xn, qty(node.qty, f, node.scaling === "fixed"));
+          if (node.qty) use(xn, qty(node.qty, f, node.scaling));
           nodes.push(xn);
           continue;
         }
@@ -777,7 +778,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
             continue;
           }
           const xn: XNode = { ...base, option: key, ...(option.product ? { product: option.product } : {}) };
-          if (option.qty) use(xn, qty(option.qty, f, false));
+          if (option.qty) use(xn, qty(option.qty, f));
           nodes.push(xn);
           continue;
         }
@@ -826,7 +827,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
   }
 
   function expandUse(use: UseNode, path: string, f: Frame, base: XNode): void {
-    const demand = qty(use.qty, f, false);
+    const demand = qty(use.qty, f);
     const state: Record<string, string> = Object.fromEntries(
       Object.entries(use.state ?? {}).map(([k, v]) => [k, stateMade(use.product, k, v)]),
     );
@@ -876,7 +877,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       bindings[k] = {
         ...(b.from ? edge({ from: b.from, qty: b.qty }, f) : {}),
         ...(b.product ? { product: b.product } : {}),
-        ...(!b.from && b.qty ? { qty: b.qty === "remainder" ? "remainder" : qty(b.qty, f, false) } : {}),
+        ...(!b.from && b.qty ? { qty: b.qty === "remainder" ? "remainder" : qty(b.qty, f) } : {}),
       };
     }
     // The outermost recipe's fix wins; keys under this use's id address the child.
@@ -1029,25 +1030,16 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
 
   function edge(item: InItem, f: Frame): XEdge {
     if (typeof item === "string") return { from: f.prefix + item };
-    // A share ("50 %") is a fraction of whatever the source makes, so it doesn't scale.
-    const share = (q: string) => parseQuantity(q).terms.every((t) => t.unit === "%");
     return {
       from: f.prefix + item.from,
-      ...(item.qty
-        ? {
-            qty:
-              item.qty === "remainder"
-                ? "remainder"
-                : qty(item.qty, f, !item.qty.startsWith("$") && !parseRate(item.qty) && share(item.qty)),
-          }
-        : {}),
+      ...(item.qty ? { qty: item.qty === "remainder" ? "remainder" : qty(item.qty, f, "edge") } : {}),
       ...(item.as_needed ? { asNeeded: true } : {}),
       ...(item.requires ? { requires: item.requires } : {}),
       ...(item.interject ? { interject: item.interject } : {}),
     };
   }
 
-  function qty(q: string, f: Frame, fixed: boolean): Quantity {
+  function qty(q: string, f: Frame, scaling: Scaling = "linear"): Quantity {
     if (q.startsWith("$")) {
       const name = q.slice(1);
       if (f.shownDemand?.name === name) return f.shownDemand.qty;
@@ -1062,8 +1054,7 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
       if (!per) throw new Error(`${f.impl.id}: no param counted in ${rate.per} for ${q}`);
       return scaled(rate.qty, per.lo, f.approx || per.approx);
     }
-    const parsed = parseQuantity(q);
-    return fixed ? parsed : scaled(parsed, f.factor, f.approx);
+    return scaled(parseQuantity(q), f.factor, f.approx, scaling);
   }
 }
 
@@ -1162,11 +1153,6 @@ function roundUp(q: Quantity, step: Quantity): Quantity {
   const n = ceil(r);
   if (cmp(n, r) === 0 && cmp(n, ZERO) > 0) return q;
   return scaleQuantity(step, cmp(n, ONE) < 0 ? ONE : n);
-}
-
-function scaled(q: Quantity, factor: Rational, approx: boolean): Quantity {
-  const s = scaleQuantity(q, factor);
-  return approx ? { terms: s.terms.map((t) => ({ ...t, approx: true })) } : s;
 }
 
 function stateKey(name: string, of: string | undefined): string {

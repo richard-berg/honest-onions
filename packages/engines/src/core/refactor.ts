@@ -14,10 +14,10 @@ import {
   parseQuantity,
   parseRate,
   quantityRatio,
-  scaleQuantity,
 } from "@honestonions/recipe-schema";
 import { dependencies, graphIssues, nodeOfRef, refOf } from "./graph.ts";
 import type { Library } from "./library.ts";
+import { type Scaling, scaled } from "./scaling.ts";
 
 /** One entry of an Implementation's `outputs` (the schema exports no name for it). */
 type Output = Implementation["outputs"][string];
@@ -100,42 +100,33 @@ function renameNode(node: Node, id: (s: string) => string, slot: (s: string) => 
   }
 }
 
-/** One `in` edge with its amount converted, leaving "remainder" and a `%` share as they are. */
-function scaleEdge(item: InItem, amount: (s: string) => string): InItem {
-  if (typeof item === "string" || item.qty === undefined) return item;
-  if (item.qty === "remainder") return item;
-  if (item.qty.startsWith("$")) return { ...item, qty: amount(item.qty) };
-  if (parseRate(item.qty) === undefined && parseQuantity(item.qty).terms.some((t) => t.unit === "%")) return item;
-  return { ...item, qty: amount(item.qty) };
-}
-
-/** An op's `out` with each string `qty` converted, leaving "remainder" and a `%` share as they are. */
-function scaleOut(out: NonNullable<OpNode["out"]>, amount: (s: string) => string): NonNullable<OpNode["out"]> {
+/** An op's `out` with each string `qty` converted as a draw. */
+function scaleOut(out: NonNullable<OpNode["out"]>, draw: (s: string) => string): NonNullable<OpNode["out"]> {
   return Object.fromEntries(
-    Object.entries(out).map(([port, value]) => {
-      const qty = value.qty;
-      if (typeof qty !== "string") return [port, value];
-      const scaled = scaleEdge({ from: port, qty }, amount);
-      return [port, typeof scaled === "string" ? value : { ...value, qty: scaled.qty }];
-    }),
+    Object.entries(out).map(([port, value]) => [
+      port,
+      typeof value.qty === "string" ? { ...value, qty: draw(value.qty) } : value,
+    ]),
   );
 }
 
 /**
- * One node with its amounts converted: a `$param` ref becomes the use's `qty` at any factor; at
- * other than 1, an input's `qty` and `equivalent.qty` (unless fixed), a use's `qty`, and an
- * `in` edge's or an op's `out.qty` string are scaled. A choice or a rate cannot be scaled.
+ * Replaces a child's scale param with the demand and scales the amounts written in the child,
+ * including the bindings it supplies to its own sub-recipes.
  */
-function scaleNode(node: Node, factor: Rational, param: string, qty: string): Node {
+function scaleNode(node: Node, factor: Rational, param: string, qty: string, approx: boolean): Node {
   const one = eq(factor, ONE);
-  const scaled = (s: string): string => formatQuantity(scaleQuantity(parseQuantity(s), factor));
-  const convert = (s: string): string => {
+  const convert = (s: string, scaling: Scaling = "linear"): string => {
+    if (s === "remainder") return s;
     if (s === `$${param}`) return qty;
     if (s.startsWith("$")) throw new Error(`inline: ${s} is not the child's scale param ${param}`);
-    if (one) return s;
+    if (one && !approx) return s;
     if (parseRate(s)) throw new Error(`inline: ${s} is a rate, not an amount to scale`);
-    return scaled(s);
+    return formatQuantity(scaled(parseQuantity(s), factor, approx, scaling));
   };
+  const draw = (s: string) => convert(s, "edge");
+  const scaleEdge = (item: InItem): InItem =>
+    typeof item === "string" || item.qty === undefined ? item : { ...item, qty: draw(item.qty) };
   switch (node.kind) {
     case "choice":
       if (one) return node;
@@ -146,19 +137,29 @@ function scaleNode(node: Node, factor: Rational, param: string, qty: string): No
         return q !== undefined && q.startsWith("$") ? { ...node, qty: convert(q) } : node;
       }
       const withQty = node.qty === undefined ? node : { ...node, qty: convert(node.qty) };
-      if (one || node.equivalent === undefined) return withQty;
-      return { ...withQty, equivalent: { ...node.equivalent, qty: scaled(node.equivalent.qty) } };
+      if (node.equivalent === undefined) return withQty;
+      return { ...withQty, equivalent: { ...node.equivalent, qty: convert(node.equivalent.qty) } };
     }
-    case "use":
-      return { ...node, qty: convert(node.qty) };
+    case "use": {
+      const use = { ...node, qty: convert(node.qty) };
+      if (node.bind !== undefined) {
+        use.bind = Object.fromEntries(
+          Object.entries(node.bind).map(([path, b]) => [
+            path,
+            b.qty === undefined ? b : { ...b, qty: b.from ? draw(b.qty) : convert(b.qty) },
+          ]),
+        );
+      }
+      return use;
+    }
     case "op":
       return {
         ...node,
-        ...(node.in ? { in: node.in.map((item) => scaleEdge(item, convert)) } : {}),
-        ...(node.out !== undefined ? { out: scaleOut(node.out, convert) } : {}),
+        ...(node.in ? { in: node.in.map(scaleEdge) } : {}),
+        ...(node.out !== undefined ? { out: scaleOut(node.out, draw) } : {}),
       };
     case "discard":
-      return { ...node, in: node.in.map((item) => scaleEdge(item, convert)) };
+      return { ...node, in: node.in.map(scaleEdge) };
   }
 }
 
@@ -297,7 +298,9 @@ export function inlineWithLineage(
   const qty = use.qty;
   if (qty.startsWith("$")) throw new Error(`inline: ${qty} is a param, not an amount to scale by`);
   if (parseRate(qty)) throw new Error(`inline: ${qty} is a rate, not an amount to scale by`);
-  const factor = quantityRatio(parseQuantity(qty), parseQuantity(scale[1].default));
+  const demand = parseQuantity(qty);
+  const factor = quantityRatio(demand, parseQuantity(scale[1].default));
+  const approx = demand.terms[0]?.approx ?? false;
   if (factor === undefined)
     throw new Error(`inline: ${qty} is not comparable with ${child.id}'s ${scale[0]} (${scale[1].default})`);
   // A child id the parent already has takes the use's name as a prefix; so does a slot it differs on.
@@ -349,7 +352,7 @@ export function inlineWithLineage(
       : n,
   );
   const childNodes = carried
-    .map((n) => scaleNode(n, factor, scale[0], qty))
+    .map((n) => scaleNode(n, factor, scale[0], qty, approx))
     .map((n) => renameNode(n, renameId, (slot) => slotRenames.get(slot) ?? slot));
   const kept = impl.nodes
     .filter((n) => n.id !== useNodeId)
