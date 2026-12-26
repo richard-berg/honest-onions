@@ -19,7 +19,10 @@
 #   Q12 Discards: an explicit `discard` edge (this draft), or leave the output unconsumed and lint it?
 #   Q13 "As needed" quantities: `{ remainder, as_needed: true }` = 0..remainder (this draft). Should the
 #       scheduler and shopping list treat it as the max?
-#   Q14 Side-effect equipment state (`effects: { bowl: warm }`): is that worth modeling, or a prose note?
+#   Q14 Settled (2026-12-25, #121). The effect of drain belongs to the bowl assigned to big_bowl.
+#       Releasing it leaves it warm for return_pasta within the declared window unless another
+#       effect invalidates the warmth. See domain-model.md › Equipment. This draft shows only
+#       the effect. The requirement and window syntax are still open.
 #   Q15 Utility inputs (water for boiling): scale them? Here the pasta water scales linearly because the
 #       starch concentration matters. A boil-only pot would be `scaling: fixed` or step.
 #   Q16 Ratio groups: declare emulsion-critical inputs as a group that scales together and rounds jointly
@@ -27,7 +30,7 @@
 #   Q17 Dropped source content: brand recommendations are dropped; record the drop in provenance?
 #
 # Status (2026-10-31, #8): Q15 and Q17 are settled by use in fixtures/recipes (see domain-model.md ›
-# Open questions); Q14 is deferred to #121. Q12, Q13, Q16 were settled 2026-10-11.
+# Open questions). Q12, Q13, Q16 were settled 2026-10-11.
 
 format: recipe-graph/1.0
 fixture: carbonara
