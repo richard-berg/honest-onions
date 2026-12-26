@@ -272,6 +272,38 @@ Cookbooks hide work in the ingredient list ("2 onions, chopped"). The recipe gra
     - **Purchase units** (*Settled by use* 2026-10-31, #7; reviewed in H3; the shopping list implements it): a Product may list `purchase_units` (butter: `[lb_av]`, `{stick}`). The shopping list totals the Product in the biggest one that wastes at most one of the smallest (5½ sticks → 6 sticks, not 2 lb; 3¾ lb → 4 lb). Merged and converted totals keep the "about" wording, even through an exact unit fact (operator 2026-10-14). If the need doesn't convert to every purchase unit, the waste can't be measured, so the list shows the amounts as written ("1 pat"), in no purchase unit (#140). *Proposed* (driver, #42): cream is bought by the cup, pint, or quart, whole milk by the quart or gallon, and stock in 32 fl oz cartons (US retail sizes, ⚠️ unverified).
     - **No recipe-relative unit** (*Settled* by the operator 2026-10-11): a source's "1 recipe Easy Pie Dough" or "0.25 recipe stock" is written in the Product's own unit (`2 {crust}`, `750 g`), with the source's wording in provenance. Not every sub-recipe has a canonical batch, and Product units stay accurate across refactors. Fixing a source's demand (Apple-Pecan says "1 recipe" but rolls one crust) is the author's call; a lint may suggest it.
 
+### Source measurements, Cook rounding and purchases
+
+*Settled* by the operator 2026-12-25 ([#120](https://github.com/richard-berg/honest-onions/issues/120), Q11 in the [whipped cream probe](../fixtures/probes-yaml/whipped-cream.yaml)). **Changing display units alone must never change the food, yield or shopping demand.** Keep four representations of a measurement distinct.
+
+| Layer | What it records | Unsalted butter at ¾ scale |
+|---|---|---|
+| Source | The complete measurement expression and its provenance, unchanged by scaling. | “2 sticks” |
+| Recipe | The Product, measurement basis and exact rational quantity. A Product-scoped named unit can be canonical. | `2 {stick}` of `butter-unsalted`, measured before preparation |
+| Cook | The target for the chosen scale and method, then the amount actually measured. | `3/2 {stick}`, displayed as 1½ sticks or about 170 g |
+| Shopping | The net need and what to buy in available package sizes. | With none on hand and only one-pound boxes available, buy one box. |
+
+**Current behavior.** The recipe format supports `qty`, `measured`, `equivalent` and provenance. Expansion applies the Product's `round_to` to matching input counts and rounds demand up to whole batches where a `step` applies. Both affect what gets used or made. Kitchen-fraction rounding affects only the display. The shopping list combines compatible requirements within an expansion and uses the general `purchase_units` heuristic above (#42). A `buy` pin can name a SKU, but the list has no store availability or pantry balance.
+
+**Proposed extensions.** The examples below describe settled behavior for future tests. The field layout is illustrative. The current `recipe-graph/1.0` schema does not accept `as_written` on an input.
+
+```json
+{
+  "product": "butter-unsalted",
+  "qty": "2 {stick}",
+  "measured": "before",
+  "as_written": { "text": "2 sticks", "quantity": "2", "unit": "sticks" },
+  "provenance": { "spans": ["src-example ing 1"] }
+}
+```
+
+- **Schema and import.** Keep the complete expression in structured `as_written` alongside the resolved quantity. Preserve the original number, unit token, qualifiers and source span, even when parsing fails. For example, keep “a scant cup” intact if the parser cannot interpret “scant”. Keep “oz” whether source context and Product facts indicate fluid volume in a US cocktail (`[foz_us]`) or mass for chocolate (`[oz_av]`). Flag unresolved ambiguity for import review. The original supports parser comparison (#162) and source-unit lint (#38). Reserve `equivalent` (#4) for a second meaningful measure, such as a whole onion before mincing and its volume afterward.
+- **Scaling.** Scale the resolved quantity with exact rational arithmetic using the applicable parameter (#73). Never use a rounded display value for another conversion, scale operation or purchase. Switching the butter display to grams and back must leave the target at exactly `3/2 {stick}`.
+- **Display.** Source and editing views lead with the literal expression alongside its interpretation or conversion. Cook mode leads with the practical scaled amount and keeps the labeled original accessible. Apply kitchen fractions to rendered amounts and preserve the original notation. Honor separate preferences for mass, volume and temperature, ingredient-specific units and available equipment. Converting cups of flour to grams requires facts for that Product in that state. Account for the Implementation's yield when moving between preparation states. Mark estimates and leave unsupported conversions unresolved.
+- **Cook decisions.** Practical increments depend on Product state, operation and equipment. For a target of 1⅓ eggs, frying may require a whole egg. The cook can accept whole-egg rounding with a ratio warning, weigh a portion of beaten egg if the method allows it and a reliable conversion exists, or adjust the batch scale. Record the target, choice and resulting quantity on the Cook. Preserve the recipe and source. These choices are separate from automatic `round_to` and `step` rules. Nutrition uses the amount consumed.
+- **Shopping.** Combine the amounts the Cooks will actually use across all chosen recipes and components. Keep amounts separate when units cannot be reconciled reliably. Subtract usable pantry stock once, then round the net need up to available package increments. Lead with what to buy and show the need and surplus separately. A larger package never increases a Cook's ingredient amount.
+  - In a separate example, three recipes specify butter in grams. They need 170 g + 115 g + 45 g = 330 g. With 80 g on hand, the net need is 250 g. Depending on which SKUs the store carries (#106), buy a 250 g block, three individual US sticks or a one-pound box. Anything purchased over 250 g is surplus.
+
 ## Time model (on `op`; *Settled*: all of the following are in the v1 data model)
 - **Attention class:**
   - `active`: hands busy;
@@ -580,7 +612,7 @@ The two YAML probes are in `fixtures/probes-yaml/`.
 
 ## Open questions
 Each open question is tracked as an issue; record the outcome here (marked *Settled*) when it closes.
-- **From the fixture probes** (#8, closed 2026-10-31; Q numbers refer to the probe headers). *Settled by use*, as the reviewed fixtures and engines already do it:
+- **From the fixture probes** (#8, closed 2026-10-31). Q numbers refer to the probe headers. Unless marked otherwise, these are *Settled by use* in the reviewed fixtures and engines.
   - Q6: staple Product stubs live in `fixtures/recipes/staples.json` (opaque ids come with #59);
   - Q7: source spans are `"<source-id> step N"` / `"ing N"` strings in `provenance.spans`; source text is never committed (importers may refine the addressing, #52);
   - Q8: applicability is declared (`applies` min/max on the Implementation); scaling outside it is an issue, never a silent switch;
@@ -589,7 +621,8 @@ Each open question is tracked as an issue; record the outcome here (marked *Sett
   - Q15: utility inputs carry `utility: true` and scale linearly unless `scaling: "fixed"` (the fool's soaking water);
   - Q17: dropped source content is listed in the source's `dropped` array;
   - compound quantities: ` + ` notation (see *Units › Notation*).
-  - **Deferred:** Q11, keeping the as-written unit ([#120](https://github.com/richard-berg/honest-onions/issues/120), with the R3 spike); Q14, side-effect equipment state ([#121](https://github.com/richard-berg/honest-onions/issues/121), with the scheduler's equipment slices).
+  - **Q11** (*Settled* 2026-12-25, [#120](https://github.com/richard-berg/honest-onions/issues/120)). Keep the full source measurement in `as_written` alongside the resolved quantity. See [Source measurements, Cook rounding and purchases](#source-measurements-cook-rounding-and-purchases).
+  - **Deferred:** Q14, side-effect equipment state ([#121](https://github.com/richard-berg/honest-onions/issues/121), with the scheduler's equipment slices).
 - **Product taxonomy and state algebra (G13).** This blocks L3. *Proposed* in *Product › State algebra*, awaiting operator review. ([#58](https://github.com/richard-berg/honest-onions/issues/58))
 - **Parameterized child prose (G7)** ([#34](https://github.com/richard-berg/honest-onions/issues/34)). Options:
   - template slots bound by the parent (`{ingredients}`, `{vessel}`);
