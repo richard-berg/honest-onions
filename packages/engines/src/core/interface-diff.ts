@@ -83,11 +83,13 @@ function explore(side: Resolved, impl: Implementation): Choices {
     }
     for (const d of exp.decisions) {
       if (d.by !== "cook" && !paths.has(d.path)) paths.set(d.path, { options: d.options, dflt: d.option });
+      // The same nested path can name different choices under different enclosing picks.
+      const enclosing = Object.entries(choose).filter(([path]) => d.path.startsWith(`${path}/`));
       for (const option of d.options) {
-        const key = `${d.path}\u0000${option}`;
-        if (tried.has(key) || (choose[d.path] ?? d.option) === option) continue;
+        const key = JSON.stringify([enclosing, d.path, option]);
+        if (tried.has(key)) continue;
         tried.add(key);
-        queue.push({ ...choose, [d.path]: option });
+        if (option !== d.option) queue.push({ ...choose, [d.path]: option });
       }
     }
   }
