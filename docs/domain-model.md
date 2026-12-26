@@ -136,8 +136,8 @@ Tested on the 100 most frequent intermediate names from R3: [research/product-st
   - **the Lock**: the resolved Versions of every dependency, so the content hash covers the resolution and a version is reproducible.
 - **Human label:** a per-branch counter (v12) for display. The hash is the identity.
 - **Objects** (*Proposed*, #18; `Version` and `Ref` in `recipe-schema`):
-  - A **Version** is `{ format, implementation, parents, lock, meta? }`. It embeds the whole Implementation, so one object is the whole recipe. `parents` is ordered and holds none (the first Version), one, or two Version ids. `meta` is `{ author?, created?, message? }`, and it is hashed.
-  - The **Lock** maps each recipe-pinned `use` (`"node"`) and choice option (`"choice:option"`) to the child's Version id, whose own Lock covers the next level down. A bought use is resolved by its pin, so it has no entry. A pin's optional `version` still names the child Implementation's content id, and the locked Version must hold that recipe.
+  - A **Version** is `{ format, implementation, parents, lock, meta?, lineage? }`. It embeds the whole Implementation, so one object is the whole recipe. `parents` is ordered and holds none (the first Version), one, or two Version ids. `meta` is `{ author?, created?, message? }`, and it is hashed.
+  - The **Lock** maps every recipe pin to the exact child Version id, including pins in every choice alternative. The existing keys are `node` for a recipe-pinned `use` and `choice:option` for a recipe-pinned option. Each child's own Lock covers the next level down. Purchases resolve through their pins. Neither purchases nor plain ingredients need Lock entries. A pin's optional `version` still names the child Implementation's content id, and the locked Version must hold that recipe.
   - A **Ref** is `{ name, target, seq? }`: a mutable branch. The display counter is its `seq`, so it is never hashed.
   - A **golden history** (*Proposed*, #48; `fixtures/history/`) is `{ description, format, provenance?, products, versions }`: Versions under names the conformance cases use. Every parent and Lock entry is another Version of the same file.
 - The **[interface diff](#interface-diff)** compares the outputs, scaling behavior, and required inputs of two resolved Versions. It classifies the change as **compatible** or **breaking**. It never selects an upstream.
@@ -153,22 +153,22 @@ Recipe dependencies are **pinned by default**. The parent author can opt an indi
 For example, a lasagna follows Alice's béchamel first and Bob's fork second. A compatible technique update from Alice can advance automatically within the version constraint. Bob's addition of nutmeg appears as a suggested diff even if it's compatible and newer. If only Bob updates, the lasagna keeps its current béchamel Version until the author acts.
 
 ## Nodes (inside the recipe graph)
-**Stable node IDs (invariant):** a node keeps its ID across edits, so diffs, merges, timing telemetry, and provenance can follow it through history. Only extract, split, and merge refactors mint new IDs, and they record lineage (*Change requests › Lineage*).
+**Stable node IDs (invariant):** a node keeps its ID across edits, so diffs, merges, timing telemetry, and provenance can follow it through history. Only extract, inline, split, and merge refactors mint new IDs, and they record lineage (*Change requests › Lineage*).
 
 | Kind | Meaning |
 |---|---|
 | `input` | Requires a Product at a quantity expression. It is resolved from the pantry, the shopping list, or a `use`. |
 | `op` | An operation: a **Technique** reference plus a prose template. It consumes input ports and produces **one or more** output ports. It carries equipment requirements, a time model, an endpoint, and storage for its output. The **actor** is the cook (default), the food ("let rise", "cool"), or the appliance ("rice cooker runs", "bread machine program"). These correspond to the flow-graph tags Ac, Af, and At. |
 | `use` | A dependency on a Product, with a **pin**: a recipe (namespace/implementation, branch, pinned or floating, optional version constraint) or a purchase (optional SKU). At compile time a recipe pin expands to the child's graph; a purchase pin is a shopping-list leaf. |
-| `choice` | A closed set of alternatives inside one recipe, with the author's default. An option is plain ingredients (butter OR oil) or a pinned `use` (homemade stock OR bought). Resolved per Cook; see *Choices*. |
+| `choice` | A closed set of named alternatives for the same output, with the author's default. Today an option supplies plain ingredients and amounts (butter or oil) or a pinned `use` (homemade or bought stock). [Inline subgraphs](#inline-choice-subgraphs) are approved for a future extension. |
 
 - **Optional:** any node can be optional (garnish). Optional subtrees drop out of the shopping list unless the user picks them.
   - *Settled by use* 2026-10-31 (#7; reviewed in R4b H1; the expander and shopping list implement it; `baking.json`'s crumb coat): an optional `use` drops out and is listed as optional. An optional `op` drops out and passes its first input through, so a topping or an "if needed" step doesn't break the chain.
   - An optional node is a yes/no choice (`include` / `omit`, default omit), resolved like any other.
 - **Choices** (*Settled* by the operator 2026-10-13):
   - **The engine that turns a recipe into a Cook stays rote:** lookups, arithmetic, and search over options the data declares. It never invents a substitute or ranks alternatives.
-  - **People make the choices,** and every choice is recorded. An author may bake a choice in (a pin) or defer it to Cook time (a `choice`). A deferred choice is resolved, in order, by a parent recipe that fixes it, the cook's explicit pick, a saved preference, then the author's default. The expansion lists every decision with who made it: the up-front prompts for a Cook.
-  - **A parent may fix a child's choice:** `"choose": { "stock": "bought" }` on the `use` (paths relative to the child). Unfixed choices bubble up as one flat list of prompts, so nesting doesn't multiply forks.
+  - **People make the choices,** and a Cook records every choice it reaches. An author may bake a choice in (a pin) or defer it to Cook time (a `choice`). A deferred choice is resolved, in order, by a parent recipe that fixes it, the cook's explicit pick, a saved preference, then the author's default. The expansion lists each decision and who made it.
+  - **A parent may fix a child's choice.** The binding belongs to the authored parent recipe, e.g. `"choose": { "stock": "bought" }` on its `use` (paths relative to the child). Unfixed choices bubble up as one flat list of up-front prompts, so nesting doesn't multiply forks.
   - **Saved preferences** pick only among offered options: per recipe (`"demi-glace-beef/stock": "bought"`) or per Product and pin (`"stock-chicken": "stock-chicken-brown-pressure-cooked"`), matched by equality. If several options match, the default stands and the cook is asked.
   - *Settled by use* 2026-10-31 (#7; reviewed in R4b H3; the expander implements it): an option that is a `use` may `bind` the parent's inputs into the child's open inputs, like a plain `use` (the menu's sugar into whichever whipped cream the cook picks).
   - **Forks** are for real divergence (an author's edits), not for enumerating combinations of choices.
@@ -177,11 +177,43 @@ For example, a lasagna follows Alice's béchamel first and Bob's fork second. A 
   - Extracting a sub-recipe promotes the intermediate to a Product, or matches it to an existing one.
 - **Selecting an Implementation** (*Settled* by the operator 2026-10-11; revised 2026-10-13):
   - Which Implementations a `use` may get is **authoring**: a single pin, or a `choice` of pinned options. Picking among offered options may happen at Cook time (see *Choices*); nothing outside the offered set is ever picked.
-  - **Every `use` and every option names one** (invariant 2). A recipe with a dangling or unresolved child link is not a valid recipe; there is no `any`.
+  - **Every `use` pins a recipe or a purchase** (invariant 2). This applies equally to a `use` offered as an option. A dangling or unresolved child link makes a recipe invalid. There is no `any`.
   - The author pins what the source implies: the cornbread's note makes its buttermilk from powder; a source that just says "buttermilk" pins `buy`.
   - When an author refactors and has to pick among variants, **use frequency** ("used in N parents") and later social signals such as stars are hints in that workflow. They are never an engine order, and there is no a-priori make-before-buy.
   - Scaling a pinned Implementation outside its `applies` range is an **issue** for the author or cook. The engine doesn't silently switch methods.
   - **Reverse dependencies follow pins** (R4b H1): a recipe depends on Product P if it uses P, or if a sub-recipe it pins does. A pie pinned to a graham crust doesn't depend on pie dough, even though another crust Implementation uses it.
+
+### Inline choice subgraphs
+
+*Settled* by the operator 2026-12-25 (decision C, [#74](https://github.com/richard-berg/honest-onions/issues/74)). The decision adds a third option form to the same `choice`. [Recipe Graph 1 §9](spec/recipe-graph-1.md#9-choices-and-optional-nodes) and the engines still support only plain ingredients and pinned uses. Existing recipes stay valid. The inline syntax and encoding of nested paths remain open.
+
+An author can embed a local recipe subgraph of operations and edges in an option without naming a Product or creating a child Implementation. It can branch, rejoin and contain pinned uses. Each method receives the shared inputs and must satisfy the same output contract. Shared steps draw from the choice's output. They cannot refer to a branch's private nodes, and one option cannot depend on another.
+
+**Gooey Apple Pie.** The [pie fixture](../fixtures/recipes/pie-dough.json) currently models only the stovetop method. With inline options, peeling, slicing and macerating would stay in the shared preparation. After `macerate`, the `filling-method` choice would pass the apples and their juices to exactly one option.
+
+| Option | Local operations |
+|---|---|
+| `stovetop` | Warm gently, then steep in a covered pot. |
+| `sous-vide` | Bag the apples with their juices, cook at 160 °F for 1 h with a circulator, then empty the bag into the pot. |
+
+The selected method returns the cooked apples and juices to the pot. The shared `thicken` step consumes that result exactly once on the stove. Assembly and baking stay shared. Expansion includes only the selected branch alongside the shared steps. Inactive branches contribute no ingredients, equipment reservations or scheduled work.
+
+**What is saved.** The Implementation includes every option name and subgraph, the edges connecting shared inputs and outputs, and the author's default. The immutable parent Version hashes that entire Implementation together with its Lock, parents and other Version fields. The Lock resolves dependencies across all options without selecting one.
+
+- With two external recipes, both `filling-method:stovetop` and `filling-method:sous-vide` lock their respective child Versions.
+- With two inline methods, neither method has its own Version or Lock entry. With no recipe pins inside them, the pie keeps just its usual `dough` entry. A recipe pin inside an inline option needs a key qualified by choice, option and inner node.
+
+**Extraction and inlining.** An author can extract a method into a reusable Implementation and replace just that option with a pinned `use`, or inline a pinned method in place. Both refactors preserve [lineage](#lineage) between the local nodes and the `use`, including any ID changes. Selecting a method during a Cook never extracts, forks or rewrites a recipe.
+
+**Acceptance cases for future implementation**
+
+| Area | Expected behavior |
+|---|---|
+| Schema and Version identity | Editing either inline method changes the parent Version, even if the last Cook skipped it. Replaying that Cook still uses the old Version and recorded option, even after preferences change. |
+| Validation | Both methods can use the same local node ID. Their recipe pins must resolve independently, including on an unselected branch. Changing either resolution changes the parent Version. |
+| Expansion | Two Cooks share a Version and Lock. At `filling-method`, one takes `stovetop` by default and the cook picks `sous-vide` for the other. Each runs preparation and thickening once. Only `sous-vide` reserves a circulator. |
+| Compatibility | Existing options, Lock keys, prompts and choice precedence carry over. A parent's `choose` overrides the cook's conflicting pick or preference. The Cook records `by` as `parent`. |
+| Authoring | Extracting `stovetop` gives it its own Version and Lock. It still delivers the same result to `thicken`, and `sous-vide` remains available at the same choice. |
 
 ### Ingredient-line prep (*Proposed*, operator 2026-12-24, [#558](https://github.com/richard-berg/honest-onions/issues/558))
 Cookbooks hide work in the ingredient list ("2 onions, chopped"). The recipe graph models it, so that it has a time, an order, and a place on the timeline.
@@ -399,7 +431,7 @@ Cookbooks hide work in the ingredient list ("2 onions, chopped"). The recipe gra
   - the Version, through its Lock;
   - the scale or demanded quantity;
   - the **serve-by deadline**;
-  - choice bindings, each with who made it (a parent recipe, the cook, a preference, or the default; see *Choices*);
+  - for each reached choice, its `path`, selected `option` and `by` (`parent`, `cook`, `preference` or `default`, in priority order). The path and option identify the selection within the recorded Version. Replay uses that decision even if preferences have changed.
   - an equipment snapshot, with each item's `unattended` resolved (type default, then household override);
   - the **lexicon version**: the content id of the Technique lexicon whose defaults (polling, attention, duration, never unattended) the schedule used (*Settled* by the operator 2026-11-01, #123). Lexicon defaults live outside the recipe's Version, so without it a Cook couldn't reproduce its schedule;
   - the cook or cooks (one in v1);
@@ -601,7 +633,7 @@ The implementations test these with fast-check, comparing canonical JSON:
 
 ## Invariants
 1. The recipe graph is acyclic. Loops are expressed as batched or periodic durations.
-2. Every `use`, and every option of a `choice`, in a Version is resolved in that Version's Lock (a bought one by its pin, *Proposed*, #18). A Cook binds exactly one option per choice.
+2. A Version's Lock resolves every recipe pin across all alternatives and contains no other entries. A purchase resolves through its pin. A Cook binds exactly one declared option per reached choice.
 3. Node IDs are stable across edits. Refactors that mint IDs record lineage.
 4. Cross-dimension conversions go only through Product facts.
 5. Content that is public or in the commons has no verbatim third-party prose and has provenance on every node.
