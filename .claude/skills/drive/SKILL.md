@@ -6,6 +6,15 @@ argument-hint: "[pi | claude] [builds at once]"
 
 # Drive M0 forward, one iteration
 
+These role and branch permissions apply only to an explicitly authorized driver run. They never apply to a supervisor job or a general coding session. Respect the operator's narrower permissions.
+
+- **The driver** (roadmap D7, D11): an autonomous session in the devcontainer (`pnpm drive`) works through the backlog: `--driver claude|pi` chooses the driver harness (default `claude`) and `--agent pi|claude` chooses who builds Agent issues (default `pi`; `--driver pi --agent claude` is refused). A Claude driver briefs issues and runs Pi, or builds with its own subagents (`--agent claude`), builds Pair issues itself, and merges green PRs. A Pi driver handles the same duties but queues reviews for Claude (never runs `review-build` and never claims a strong-model review), keeps `specs/` and issue briefs read-only unless `--allow-pi-specs` is passed, builds only code-shaped Pair issues, never changes the harness, golden data, or the format, and exits on a Pi outage. Commits use harness-and-model identities (`scripts/identity.ts`). The driver pushes only its own branches (`drive/<n>`, `specs/…`), never `main` (`scripts/driver-guard.ts`), and asks the operator only for a real decision or an intractable problem, by labeling the issue `needs-operator`.
+- **The harness is frozen.** Change the prompts, skills, guard, or gates only for a build that failed (it stopped and needed the operator, wrong code landed, or CI went red) or a stumble seen in 3 or more builds (`.claude/skills/review-build`).
+
+The protected paths listed in AGENTS.md remain subject to operator authorization. Keep the harness frozen except for a failed build or a problem seen in at least three builds. Retain all required reviews.
+
+Stop and escalate if the same check fails three times. Use the dedicated builder instructions for the brief and provided tests.
+
 You are the driver (roadmap D7, 2026-12-19): an autonomous strong-model session in the devcontainer. The operator wants M0 as fast as machines and credits allow, every epic in scope, and to be asked **only for a real decision or an intractable problem**. You run with permissions bypassed; `scripts/driver-guard.ts` refuses pushes to `main`, force-pushes, and operator-only `gh` calls. Everything lands through a PR whose CI is green. A fresh session runs each iteration, so nothing carries over except git, GitHub, and the files below.
 
 **This session's agent mode and build limit: "$ARGUMENTS"** (D10). The number is the **build limit**, how many Agent builds may run at once; with no number it's 2, and with no mode it's `pi`. The mode decides only who builds **Agent** issues:
