@@ -195,19 +195,16 @@ Contact details appear in the papers themselves. Don't copy personal emails into
 | Resource | What | License | Use |
 |---|---|---|---|
 | `yamakata/recipe_dataset` | 300 English recipes with flow graphs | **Unstated** (paper CC BY-NC; source text from Allrecipes) | Internal edge-level eval for R3. Don't commit it. Ask the authors. |
-| `hhursev/recipe-scrapers` ✅ | Python scraper for schema.org/HTML; about 250 contributors; does not get around bot protection | MIT | Site quirks for URL import (ADR-006). It's Python, see below. |
-| `strangetom/ingredient-parser` ✅ | Python CRF model for ingredient lines; trained on about 88k sentences; 95% sentence-level accuracy. Outputs name, amount, size, preparation, purpose, a **`PREPARED_INGREDIENT` flag** (whether the amount is measured before or after a transform), and **`foundation_foods`** (links to USDA FDC) | MIT | L1 ingredient parsing. A cheap, deterministic first pass before the LLM, and an eval baseline. |
+| `hhursev/recipe-scrapers` ✅ | Python scraper for schema.org/HTML; about 250 contributors; does not get around bot protection | MIT | Reference for site quirks in TypeScript URL imports (ADR-006). |
+| [strangetom/ingredient-parser](https://github.com/strangetom/ingredient-parser) ✅ | Python CRF model for ingredient lines trained on about 88k sentences with 95% reported sentence-level accuracy. Outputs name, amount, size, preparation, purpose, a **`PREPARED_INGREDIENT` flag** (whether the amount is measured before or after a transform), and **`foundation_foods`** (links to USDA FDC) | MIT (Python code) | Upstream project for the TypeScript port under consideration. |
 | [FAO/INFOODS Density Database 2.0](https://www.fao.org/4/ap815e/ap815e.pdf) (2012) ✅ (2026-12-23) | Food densities | **All rights reserved:** non-commercial use on request; commercial use may incur fees. Effectively NC | **Don't commit or ship it.** Take volume↔mass facts from USDA FDC. Local evaluation only ([ADR-016](technical-design.md)). |
 | USDA FoodData Central | Nutrients and portion weights | Public domain | Already planned (ADR-011). |
 | UQAC action graphs ✅ (2026-12-23) | More than 2M action graphs plus an action vocabulary | No dataset license stated and no download found; built from Recipe1M (non-commercial) | Ideas only until the authors grant a license. |
 | [ARA corpus](https://github.com/interactive-cookbook/ara) ✅ (2026-12-23) | Action alignments across recipes | The repository states Apache-2.0 and CC BY 4.0. Its recipes come from Microsoft's [aligned recipe corpus](https://github.com/microsoft/multimodal-aligned-recipe-corpus) (repository: MIT), scraped from recipe sites | Local eval for fork and duplicate alignment, later; don't commit the recipe text. |
 
-**Note: the import pipeline (ADR-006) would be partly in Python.** recipe-scrapers and ingredient-parser are both Python. The options are:
-- a Python sidecar worker for imports;
-- TypeScript ports;
-- LLM only.
+**Production imports stay in TypeScript** ([ADR-006](technical-design.md#adr-006-import-and-conversion-pipeline-settled-2026-10-11-revised-2026-12-25), [#56](https://github.com/richard-berg/honest-onions/issues/56), 2026-12-25). The existing [ingredient-parser-typescript](https://github.com/vnekhai-personal/ingredient-parser-typescript) port is a candidate for evaluation only. The Python project's reported accuracy and code license do not establish the port's accuracy or the right to redistribute its model.
 
-Recorded as Open in [technical-design.md](technical-design.md).
+The [R3 conversion spike](research/conversion-spike.md) ([#55](https://github.com/richard-berg/honest-onions/issues/55)) used directions without ingredient lines. [#162](https://github.com/richard-berg/honest-onions/issues/162) will compare whole-recipe LLM refinement with and without parser suggestions on the reviewed gold set. Adopt only if the suggestions demonstrably improve results and the release, model provenance and redistribution terms pass review under ADR-016.
 
 ## People and possible collaborations
 
@@ -241,8 +238,7 @@ Recorded as Open in [technical-design.md](technical-design.md).
   - op variants driven by food or by an appliance (Af/At).
 - **[technical-design.md](technical-design.md) ADR-006:**
   - Kumbhakern's stages: simplify → standardize → parse → recover implicit steps;
-  - ingredient-parser as a deterministic first pass;
-  - the Python question.
+  - deterministic TypeScript extraction that preserves unparsed ingredient lines at L0.
 - **The backlog** ([Project](https://github.com/users/richard-berg/projects/2)):
   - R3 uses the English r-FG corpus for edge-level eval and the coreference-recall lesson ([#51](https://github.com/richard-berg/honest-onions/issues/51), [#53](https://github.com/richard-berg/honest-onions/issues/53));
   - R4 runs the 2/1/0 coverage rubric and a FODA feature diagram ([#11](https://github.com/richard-berg/honest-onions/issues/11), [#12](https://github.com/richard-berg/honest-onions/issues/12));

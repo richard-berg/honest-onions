@@ -33,11 +33,14 @@
 #       equipment capacity (mixer bowl minimum fill, blender blade height)?
 #   Q9  Mixer speed stages as separate ops (this draft; focus mode shows each) vs one op with stages.
 #   Q10 Equipment declared once per Implementation as named slots; ops reference slots (this draft).
-#   Q11 "oz" in a cocktail is fl oz; in chocolate it's mass. The importer resolves by Product dimension;
-#       should the fixture keep the as-written unit too?
+#   Q11 Settled (2026-12-25, #120). Preserve the full measurement in structured `as_written`
+#       alongside the resolved quantity and source span. Keep the original "oz" even when source
+#       context and Product facts support fl oz for Irish coffee or mass for chocolate. Flag any
+#       unresolved ambiguity for review. Scaling preserves the original. The field layout is open.
+#       See docs/domain-model.md › Source measurements, Cook rounding and purchases.
 #
 # Status (2026-10-31, #8): Q6-Q10 are settled by use in fixtures/recipes (see domain-model.md › Open
-# questions); Q11 is deferred to #120.
+# questions).
 
 format: recipe-graph/1.0
 fixture: whipped-cream

@@ -182,9 +182,11 @@ export function Editor(props: {
     }
   };
 
-  /** Adds a step with the first free `step` id, as one undo step. */
+  /** Adds a step with the first free `step` id, continuing the ordered chain on an L0 import. */
   const addStep = () => {
-    commit(withNode(draft, { id: nextId(draft, "step"), kind: "op", technique: "combine", text: "New step" }));
+    const step: Node = { id: nextId(draft, "step"), kind: "op", technique: "combine", text: "New step" };
+    const previous = impl.maturity === "L0" ? nodes.at(-1) : undefined;
+    commit(withNode(draft, previous === undefined ? step : { ...step, after: [previous.id] }));
   };
 
   /** Adds an ingredient for a Product from the search, its id the Product's, as one undo step. */
