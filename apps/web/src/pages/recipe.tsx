@@ -32,8 +32,6 @@ export function RecipePage() {
   const navigate = useNavigate();
   const [serveAt, setServeAt] = useState("");
   const { saving: starting, message: startMessage, write } = useWrite();
-  const [addingToGrocery, setAddingToGrocery] = useState(false);
-  const [grocery, setGrocery] = useState<{ readonly text: string; readonly failed: boolean }>();
   // The address holds the params and choices, as `name=value` entries the API reads as they are.
   const load = useCallback(
     (signal: AbortSignal) => {
@@ -46,6 +44,12 @@ export function RecipePage() {
     [api, ref, query],
   );
   const view = useLoad(load);
+  // Keep one add in flight, but show its result only for the ref, scale and choices that started it.
+  const [grocery, setGrocery] = useState<{
+    readonly load: typeof load;
+    readonly status: "adding" | "added" | "failed";
+  }>();
+  const groceryStatus = grocery?.load === load ? grocery.status : undefined;
   const title = view.state === "ready" ? view.data.title : "Recipe";
 
   /** Keeps existing overrides and adds edits so the engine can scale untouched quantities. */
@@ -99,21 +103,14 @@ export function RecipePage() {
 
   /** Adds this recipe's shopping list, at the address's scale and choices, to the household's grocery list. */
   const addToGrocery = async () => {
-    setAddingToGrocery(true);
-    setGrocery(undefined);
+    setGrocery({ load, status: "adding" });
     try {
       const { response } = await api.POST("/api/v1/grocery/from-recipe", {
         body: { ref, params: entriesOf("param"), choose: entriesOf("choose") },
       });
-      setGrocery(
-        response.ok
-          ? { text: "Added to your grocery list.", failed: false }
-          : { text: "Couldn't add to your grocery list. Try again.", failed: true },
-      );
+      setGrocery({ load, status: response.ok ? "added" : "failed" });
     } catch {
-      setGrocery({ text: "Couldn't add to your grocery list. Try again.", failed: true });
-    } finally {
-      setAddingToGrocery(false);
+      setGrocery({ load, status: "failed" });
     }
   };
 
@@ -169,18 +166,15 @@ export function RecipePage() {
                 <h2>Groceries</h2>
                 <button
                   type="button"
-                  disabled={addingToGrocery}
+                  disabled={grocery?.status === "adding"}
                   onClick={() => {
                     void addToGrocery();
                   }}
                 >
                   Add to grocery list
                 </button>
-                {grocery === undefined ? null : grocery.failed ? (
-                  <p role="alert">{grocery.text}</p>
-                ) : (
-                  <p>{grocery.text}</p>
-                )}
+                {groceryStatus === "failed" ? <p role="alert">Couldn't add to your grocery list. Try again.</p> : null}
+                {groceryStatus === "added" ? <p>Added to your grocery list.</p> : null}
               </section>
             )}
             {data.expanded === null ? null : (
