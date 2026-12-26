@@ -16,7 +16,7 @@ import {
   productName,
   resolveEquipment,
 } from "@honestonions/engines/core";
-import { endpointWarnings, fillText, stepText } from "@honestonions/engines/render";
+import { endpointWarnings, equivalentText, fillText, stepText } from "@honestonions/engines/render";
 import { type Progress, type Timeline, replan, schedule, setting, stationDataOf } from "@honestonions/engines/schedule";
 import { EquipmentSnapshot, EquipmentTypes, type Implementation, Ref } from "@honestonions/recipe-schema";
 import { loadLexicon } from "@honestonions/techniques";
@@ -352,8 +352,9 @@ function edgeAmount(
   src: XNode | undefined,
 ): string | null {
   if (edge.qty === "remainder") return "the rest";
-  const qty = edge.qty ?? src?.qty;
-  return qty === undefined ? null : displayAmount(lib, product, qty);
+  if (edge.qty) return displayAmount(lib, product, edge.qty);
+  if (!src?.qty) return null;
+  return displayAmount(lib, product, src.qty) + equivalentText(lib, src);
 }
 
 /** What is added to a step while it runs: one entry per source its interjecting edges draw from, in their order. */
