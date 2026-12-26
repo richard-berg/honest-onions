@@ -272,7 +272,7 @@ const equivalentMismatch: Rule = {
   check(impl, lib) {
     const found: Finding[] = [];
     for (const n of impl.nodes) {
-      if (n.kind !== "input" || !n.equivalent || typeof n.qty !== "string" || n.qty.startsWith("$")) continue;
+      if (n.kind !== "input" || !n.equivalent || typeof n.qty !== "string" || !isCanonicalQuantity(n.qty)) continue;
       const [stated, said] = [parseQuantity(n.qty), parseQuantity(n.equivalent.qty)];
       const predicted = convertQuantity(stated, said, conversionsOf(lib, n.product));
       const [p, s] = [predicted?.terms[0], said.terms[0]];
