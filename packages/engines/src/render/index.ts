@@ -1,5 +1,6 @@
 import {
   type Implementation,
+  type InputNode,
   type Node,
   type Quantity,
   type StorageCondition,
@@ -55,6 +56,20 @@ const amountText = (lib: Library, product: string, q: string | undefined) =>
     ? qtyText(q)
     : displayAmount(lib, product, parseQuantity(q));
 
+/**
+ * The source's other measure in parentheses, with the preparation when measured after it.
+ * @experimental
+ */
+export function equivalentText(input: InputNode | XNode): string {
+  const { equivalent } = input;
+  if (!equivalent) return "";
+  const node = "node" in input ? input.node : input;
+  const prep = node.kind === "input" && node.prep;
+  const when =
+    equivalent.measured === "after" ? prep || "after prep" : equivalent.measured === "before" ? "before prep" : "";
+  return ` (${qtyText(equivalent.qty)}${when ? " " + when : ""})`;
+}
+
 /** Whether two words name one noun, in either number: "egg", "eggs". */
 const sameNoun = (a: string, b: string): boolean => a === b || pluralizeNamed(a) === b || a === pluralizeNamed(b);
 
@@ -97,7 +112,7 @@ export function fillText(
   impl: Implementation,
   lib: Library,
   state: Readonly<Record<string, string>> = {},
-  amountOf: (id: string) => string | undefined = () => undefined,
+  amountOf: (id: string) => string | { amount: string; suffix: string } | undefined = () => undefined,
   optionOf: (id: string) => string | undefined = () => undefined,
 ): string {
   const byId = new Map(impl.nodes.map((n) => [n.id, n]));
@@ -105,8 +120,9 @@ export function fillText(
     if (state[id] !== undefined) return state[id];
     const n = byId.get(id);
     if (!n) return whole;
-    const amount = amountOf(id);
-    const named = (name: string) => (amount ? amountWithName(amount, name) : name);
+    const value = amountOf(id);
+    const { amount, suffix } = typeof value === "object" ? value : { amount: value, suffix: "" };
+    const named = (name: string) => (amount ? amountWithName(amount, name) + suffix : name);
     if (n.kind === "input" || n.kind === "use") return named(productName(lib, n.product));
     if (n.kind === "choice") {
       const p = n.options[optionOf(id) ?? n.default]?.product;
@@ -246,11 +262,13 @@ export function renderImplementation(
     for (const n of impl.nodes) {
       const opt = n.optional ? " (optional)" : "";
       if (n.kind === "input") {
-        L.push(
-          n.open
-            ? `     - (open) ${productName(lib, n.product)}${opt}`
-            : `     - ${amountText(lib, n.product, n.qty)} ${productName(lib, n.product)}${n.utility ? " (utility)" : ""}${opt}`,
-        );
+        const name = productName(lib, n.product);
+        if (n.open) L.push(`     - (open) ${name}${opt}`);
+        else {
+          const amount = amountText(lib, n.product, n.qty);
+          const label = n.equivalent ? amountWithName(amount, name) + equivalentText(n) : `${amount} ${name}`;
+          L.push(`     - ${label}${n.utility ? " (utility)" : ""}${opt}`);
+        }
       } else if (n.kind === "use") {
         const st = n.state ? ` [${Object.values(n.state).join(", ")}]` : "";
         L.push(
@@ -429,7 +447,7 @@ export function stepText(n: XNode, exp: Expansion, lib: Library): string {
     if (e?.qty) return e.qty === "remainder" ? "the rest of the" : `${displayQuantity(e.qty)} of the`;
     const src = exp.nodes.find((x) => x.path === prefix + id);
     return src?.qty && (src.node.kind === "input" || src.node.kind === "choice")
-      ? displayAmount(lib, src.product, src.qty)
+      ? { amount: displayAmount(lib, src.product, src.qty), suffix: equivalentText(src) }
       : undefined;
   };
   const optionOf = (id: string) => exp.decisions.find((d) => d.path === prefix + id)?.option;
@@ -453,7 +471,7 @@ function edgeText(
   const src = exp.nodes.find((n) => n.path === e.from || e.from.startsWith(n.path + "."));
   let label = e.from;
   if (src && (src.node.kind === "input" || src.node.kind === "choice" || src.batch) && src.qty)
-    label = amountWithPath(displayAmount(lib, src.product, src.qty), e.from);
+    label = amountWithPath(displayAmount(lib, src.product, src.qty), e.from) + equivalentText(src);
   if (e.qty)
     label += ` (${e.qty === "remainder" ? "the rest" : displayQuantity(e.qty)}${e.asNeeded ? ", as needed" : ""})`;
   return label;

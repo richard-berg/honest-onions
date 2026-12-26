@@ -1,6 +1,7 @@
 import {
   type Implementation,
   type InItem,
+  type InputNode,
   type Node,
   type Pin,
   type Quantity,
@@ -104,6 +105,8 @@ export interface XNode {
   /** On a split batch's continuing step: the lower state the food has already reached. */
   reached?: Readonly<Record<string, string>>;
   qty?: Quantity;
+  /** The source's other measure, scaled independently of any whole-count rounding. */
+  equivalent?: { qty: Quantity; measured?: InputNode["measured"] };
   /** The exact scaled amount, where `qty` was rounded to a whole count (the Product's `round_to`). */
   exact?: Quantity;
   option?: string;
@@ -759,7 +762,9 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
             continue;
           }
           const xn: XNode = { ...base, product: node.product };
-          if (node.qty) use(xn, qty(node.qty, f, node.scaling === "fixed"));
+          const fixed = node.scaling === "fixed";
+          if (node.qty) use(xn, qty(node.qty, f, fixed));
+          if (node.equivalent) xn.equivalent = { ...node.equivalent, qty: qty(node.equivalent.qty, f, fixed) };
           nodes.push(xn);
           continue;
         }
