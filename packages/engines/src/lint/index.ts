@@ -3,6 +3,7 @@ import {
   type Node,
   type Rational,
   type Term,
+  type UseOption,
   ZERO,
   add,
   cmp,
@@ -48,6 +49,8 @@ interface Draw {
   /** "As needed" is anything from 0 to the rest (domain model), so it never competes for the rest. */
   readonly asNeeded?: boolean;
   readonly by: string;
+  /** For a choice binding, the option key within the consuming node. */
+  readonly option?: string;
   /** An Implementation output: what is left over, which may be nothing. */
   readonly output?: boolean;
   /** A discard's draw: what is thrown away, which may be nothing. */
@@ -56,12 +59,17 @@ interface Draw {
 
 function draws(impl: Implementation): Draw[] {
   const out: Draw[] = [];
-  const binds = (n: Node) =>
-    n.kind === "use"
-      ? [n.bind]
-      : n.kind === "choice"
-        ? Object.values(n.options).map((o) => ("bind" in o ? o.bind : undefined))
-        : [];
+  const addBindings = (by: string, bind: UseOption["bind"], option?: string) => {
+    for (const b of Object.values(bind ?? {})) {
+      if (!b.from) continue;
+      out.push({
+        ref: b.from,
+        ...(b.qty !== undefined ? { qty: b.qty } : {}),
+        by,
+        ...(option !== undefined ? { option } : {}),
+      });
+    }
+  };
   for (const n of impl.nodes) {
     if ("in" in n) {
       for (const i of n.in ?? []) {
@@ -75,8 +83,9 @@ function draws(impl: Implementation): Draw[] {
         });
       }
     }
-    for (const b of binds(n).flatMap((x) => Object.values(x ?? {}))) {
-      if (b.from) out.push({ ref: b.from, ...(b.qty !== undefined ? { qty: b.qty } : {}), by: n.id });
+    if (n.kind === "use") addBindings(n.id, n.bind);
+    if (n.kind === "choice") {
+      for (const [key, option] of Object.entries(n.options)) if ("bind" in option) addBindings(n.id, option.bind, key);
     }
   }
   // An output alongside measured draws is what's left (the menu's leftover pie).
@@ -88,6 +97,29 @@ function draws(impl: Implementation): Draw[] {
 const takesAll = (d: Draw) => d.qty === undefined && !d.asNeeded;
 const takesRest = (d: Draw) => d.qty === undefined || d.qty === "remainder";
 const list = (ds: readonly Draw[]) => ds.map((d) => d.by).join(", ");
+
+/** Keep draws that can occur together for a whole or remainder check. */
+function competing(ds: Draw[], takes: (d: Draw) => boolean) {
+  if (ds.some((d) => d.option !== undefined)) {
+    // Choices are independent. Maximize the number of takers in each, breaking ties
+    // by all draws so a whole draw alongside a measured one wins over a lone whole draw.
+    const together: Draw[] = [];
+    for (const consumer of Map.groupBy(ds, (d) => d.by).values()) {
+      let chosen: Draw[] = [];
+      let most = 0;
+      for (const option of Map.groupBy(consumer, (d) => d.option).values()) {
+        const count = option.filter(takes).length;
+        if (count > most || (count === most && option.length > chosen.length)) {
+          chosen = option;
+          most = count;
+        }
+      }
+      together.push(...chosen);
+    }
+    ds = together;
+  }
+  return { takers: ds.filter(takes), others: ds.filter((d) => !takes(d)) };
+}
 
 /** Something taken whole can't also be taken by anyone else; "the rest" can only go one place. */
 const doubleUse: Rule = {
@@ -103,26 +135,29 @@ const doubleUse: Rule = {
       if (n?.kind === "input" && n.qty === undefined) continue;
       // A use's "node.port" is another of its sub-recipe's outputs (a byproduct), not part of the asked-for one.
       const mine = n?.kind === "use" ? ds.filter((d) => d.ref === id) : ds;
-      const whole = mine.filter((d) => d.ref === id && takesAll(d));
+      const { takers: whole, others } = competing(mine, (d) => d.ref === id && takesAll(d));
       if (whole.length > 1) {
         found.push({ at: `${impl.id}/${id}`, message: `taken whole by more than one step: ${list(whole)}` });
         continue;
       }
-      if (whole.length && mine.length > 1) {
+      if (whole.length && others.length) {
         found.push({
           at: `${impl.id}/${id}`,
-          message: `taken whole by ${list(whole)}, but also drawn by ${list(mine.filter((d) => !whole.includes(d)))}; split it with quantities and "remainder"`,
+          message: `taken whole by ${list(whole)}, but also drawn by ${list(others)}; split it with quantities and "remainder"`,
         });
         continue;
       }
       for (const [ref, same] of Map.groupBy(ds, (d) => d.ref)) {
-        const rest = same.filter((d) => takesRest(d) && !d.asNeeded);
-        if (rest.length > 1)
+        const { takers: rest } = competing(same, (d) => takesRest(d) && !d.asNeeded);
+        if (rest.length > 1) {
           found.push({ at: `${impl.id}/${ref}`, message: `the rest goes to more than one place: ${list(rest)}` });
-        else if (same.some(takesAll) && same.length > 1)
+          continue;
+        }
+        const { takers: all, others: partial } = competing(same, takesAll);
+        if (all.length && partial.length)
           found.push({
             at: `${impl.id}/${ref}`,
-            message: `taken whole by ${list(same.filter(takesAll))} and partly by ${list(same.filter((d) => !takesAll(d)))}; the whole draw should be "remainder"`,
+            message: `taken whole by ${list(all)} and partly by ${list(partial)}; the whole draw should be "remainder"`,
           });
       }
     }
