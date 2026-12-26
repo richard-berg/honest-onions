@@ -342,7 +342,28 @@ Cookbooks hide work in the ingredient list ("2 onions, chopped"). The recipe gra
   - a type has an `id` (a slug until opaque ids, [#59](https://github.com/richard-berg/honest-onions/issues/59)), a `name`, `aliases` (the other ids recipes use: `mixing-bowl` for `bowl`), `satisfies` (types it can stand in for: a Dutch oven for a pot; transitive, never the reverse), `unattended` (required), `holds` (how many ops one item serves at once: 1 by default, 2 racks for an oven, `"unlimited"` for the fridge), `preheat`, `vessel` (it holds food between steps: a bowl, a pan), and `clean` (time to wash it between uses). `consumable` types (foil, twine, plastic wrap) are never scheduling resources;
   - a recipe's equipment slot names a type by id or alias, or a `choice` of them; `pnpm hon check` fails on an unknown type;
   - an **equipment snapshot** (a kitchen profile or a household's inventory; sample: `kitchens/typical-us-apartment.json`) lists items with a `count`, free-form `attributes`, and optional `holds` and `unattended` overrides. A Cook binds it **resolved**: canonical type ids, with count, holds, and `unattended` filled from the type unless the household overrides them;
-  - *Settled by use* (the library check, snapshot resolution, and the scheduler implement them): ids, aliases, `consumable`, `unattended`, `holds` (#25), and `preheat` ([#26](https://github.com/richard-berg/honest-onions/issues/26)). *Proposed* until the scheduler uses them: `clean` and `satisfies` ([#27](https://github.com/richard-berg/honest-onions/issues/27)). Matching sizes (a 5 qt bowl for a 3 qt slot) is #27's.
+  - *Settled by use* (the library check, snapshot resolution, and the scheduler implement them): ids, aliases, `consumable`, `unattended`, `holds` (#25), and `preheat` ([#26](https://github.com/richard-berg/honest-onions/issues/26)). The scheduler also uses `satisfies` to find substitutes ([#27](https://github.com/richard-berg/honest-onions/issues/27)) and `clean` to time inferred cleanings ([#348](https://github.com/richard-berg/honest-onions/issues/348)). These rules remain *Proposed*. Matching sizes (a 5 qt bowl for a 3 qt slot) is #27's.
+
+### Operation effects and validity windows
+
+**Q14** (*Settled* by the operator 2026-12-25, [#121](https://github.com/richard-berg/honest-onions/issues/121), option A). An op can declare `effects` on any equipment slot it uses. A **requirement** says what must already be true of the physical item assigned to the slot. An **effect** declares how the op changes that item. A later op can depend on the resulting state even when it was a side effect of the earlier op. Releasing the item frees its capacity without erasing its state.
+
+Each fact has its own lifetime. A transient fact holds only within its declared **validity window**. An explicit transition can invalidate it sooner. If the required state is missing, expired or invalidated, report the unmet requirement or use a declared way to restore the state. Never guess a cooling duration. No thermodynamic simulation is needed.
+
+A skillet can retain both heat and fond between ops. The fond can still be used for a sauce after the heat window expires, unless a step has removed it. A step that needs a clean cutting board or a grease-free mixing bowl can rely on a cleaning or degreasing effect. Neither waiting nor emptying the vessel establishes cleanliness.
+
+**Carbonara.** In the [probe](../fixtures/probes-yaml/carbonara.yaml), `drain` leaves the pasta in the `colander`. Hot water runs through into `big_bowl`, warming the bowl as a side effect. The cook saves some water in `reserve` and discards the rest in `discard_water`. The bowl is now empty and available. When `return_pasta` needs a warm bowl, the cook can reuse that bowl while the warmth window holds.
+
+**Scheduler today.** For types with a `preheat` time, the scheduler tracks heat per item, uses `effects` or falls back to `settings`, and infers missing preheats (#26). Steps at the same temperature can share an oven within its `holds` capacity. The scheduler separately accounts for vessels holding food between steps (#27) and can insert a cleaning between ordered slots when an item must be reused, preserving residue a step draws on (#348). See *Time model › Equipment state* for limits. It does not yet track general effects or their validity windows.
+
+**Follow-up.** The exact schema, window definitions and durations, and scheduler implementation remain open. Carry these cases into the scheduler tests.
+
+| Case | Expected result |
+| --- | --- |
+| Release the bowl while warm | The same empty bowl satisfies `return_pasta` within the window. |
+| Assign an identical second bowl | The second bowl inherits no warmth from the first and cannot satisfy the requirement on that basis. |
+| Delay `return_pasta` past the window | The original warming no longer satisfies the requirement, even on the same bowl. |
+| Rinse the bowl with an explicit cooling effect inside the window | The rinse invalidates the earlier warmth before it would expire. |
 
 ## Household
 - Members and roles.
@@ -589,7 +610,8 @@ Each open question is tracked as an issue; record the outcome here (marked *Sett
   - Q15: utility inputs carry `utility: true` and scale linearly unless `scaling: "fixed"` (the fool's soaking water);
   - Q17: dropped source content is listed in the source's `dropped` array;
   - compound quantities: ` + ` notation (see *Units › Notation*).
-  - **Deferred:** Q11, keeping the as-written unit ([#120](https://github.com/richard-berg/honest-onions/issues/120), with the R3 spike); Q14, side-effect equipment state ([#121](https://github.com/richard-berg/honest-onions/issues/121), with the scheduler's equipment slices).
+  - **Deferred:** Q11, keeping the as-written unit ([#120](https://github.com/richard-berg/honest-onions/issues/120), with the R3 spike).
+- **Q14, equipment state as a side effect** (*Settled* by the operator 2026-12-25, [#121](https://github.com/richard-berg/honest-onions/issues/121)). See [Operation effects and validity windows](#operation-effects-and-validity-windows).
 - **Product taxonomy and state algebra (G13).** This blocks L3. *Proposed* in *Product › State algebra*, awaiting operator review. ([#58](https://github.com/richard-berg/honest-onions/issues/58))
 - **Parameterized child prose (G7)** ([#34](https://github.com/richard-berg/honest-onions/issues/34)). Options:
   - template slots bound by the parent (`{ingredients}`, `{vessel}`);
