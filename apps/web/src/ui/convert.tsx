@@ -62,7 +62,7 @@ export function Convert({ ref }: { readonly ref: string }) {
       {id === null ? (
         <Start ref={ref} button={button} />
       ) : (
-        <Follow key={`${id}:${attempt}`} ref={ref} id={id} button={button} />
+        <Follow key={`${ref}:${id}:${attempt}`} ref={ref} id={id} button={button} />
       )}
       {message === undefined ? null : <p role="alert">{message}</p>}
     </>
@@ -85,8 +85,7 @@ function Start({ ref, button }: { readonly ref: string; readonly button: ReactNo
 function Follow(props: { readonly ref: string; readonly id: string; readonly button: ReactNode }) {
   const { ref, id, button } = props;
   const api = useApi();
-  const [seen, setSeen] = useState<Conversion>();
-  const [unknown, setUnknown] = useState(false);
+  const [seen, setSeen] = useState<Conversion | "unknown" | "mismatch">();
 
   useEffect(() => {
     const abort = new AbortController();
@@ -100,11 +99,15 @@ function Follow(props: { readonly ref: string; readonly id: string; readonly but
         if (abort.signal.aborted) return;
         // An id the server doesn't know names no conversion here, so the button is offered again.
         if (response.status === 404) {
-          setUnknown(true);
+          setSeen("unknown");
           return;
         }
         if (!response.ok || data === undefined) {
           timer = setTimeout(() => void look(), AGAIN_MS);
+          return;
+        }
+        if (data.ref !== ref) {
+          setSeen("mismatch");
           return;
         }
         setSeen(data);
@@ -121,9 +124,10 @@ function Follow(props: { readonly ref: string; readonly id: string; readonly but
       abort.abort();
       if (timer !== undefined) clearTimeout(timer);
     };
-  }, [api, id]);
+  }, [api, id, ref]);
 
-  if (unknown) return <>{button}</>;
+  if (seen === "unknown") return <>{button}</>;
+  if (seen === "mismatch") return <Start ref={ref} button={button} />;
   if (seen === undefined) return null;
   if (seen.status === "queued") return <p role="status">Conversion queued.</p>;
   if (seen.status === "running") return <p role="status">Converting…</p>;
