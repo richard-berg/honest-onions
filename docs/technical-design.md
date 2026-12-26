@@ -22,7 +22,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 ## ADR-001 Inherit Tactus defaults (Settled)
 - **Default to the Tactus ADRs (`docs/technical-design.md` in the Tactus repository).** Diverge only with a reason recorded here.
 - **The defaults:**
-  - TypeScript strict everywhere;
+  - TypeScript strict everywhere, including production imports ([ADR-006](#adr-006-import-and-conversion-pipeline-settled-2026-10-11-revised-2026-12-25));
   - a pnpm and Turborepo monorepo on GitHub;
   - Hono with zod-openapi, API-first;
   - Postgres with Drizzle;
@@ -30,7 +30,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - Better Auth;
   - Expo for native;
   - OpenTofu.
-- **Known divergences:** listed in ADR-004, ADR-005, ADR-006 (possibly Python in the import path), ADR-010, ADR-011, ADR-013 (public packages under non-AGPL licenses), and ADR-017 (the agent harness).
+- **Known divergences:** listed in ADR-004, ADR-005, ADR-010, ADR-011, ADR-013 (public packages under non-AGPL licenses), and ADR-017 (the agent harness).
   - Tactus is an org-tenant SaaS (`org_id` leads every key). Honest Onions instead has **namespaces** (user, household, org, canonical) plus a **public commons**.
   - Treat a household namespace like a Tactus tenant: RLS plus app checks. Commons reads are public.
   - **The M0 scaffold** (*Proposed* by the driver, #145, #192): a trimmed copy of Tactus's, with no command layer, clock, redacting logger, or Swagger UI. Tests get Postgres from `embedded-postgres` (MIT, dev-only), not Testcontainers, so neither the devcontainer nor CI needs Docker: one server per test file, and a fresh database per test cloned from a migrated template. `namespace_id` is a `uuid`. Two database roles: `hon_app`, subject to RLS, which enqueues jobs only through `hon_enqueue_job()`, and `hon_migrator`, which owns the schema and runs the worker. Turborepo runs `build` only.
@@ -132,31 +132,26 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - **M0 (*Settled* 2026-10-11, D1):** the web client is online-only. Offline storage arrives with the Expo apps in v1.0. A web PWA with offline support is reconsidered after v1.0.
   - **M0 household state (*Settled* 2026-10-11):** plain server state (Postgres plus refetch or push). The R6 spike happens before v1.0 offline work.
 
-## ADR-006 Import and conversion pipeline (Settled 2026-10-11, except the Python question)
+## ADR-006 Import and conversion pipeline (Settled 2026-10-11, revised 2026-12-25)
+- **Runtime** ([#56](https://github.com/richard-berg/honest-onions/issues/56)). Production imports stay in TypeScript, with no Python sidecar or new in-house port.
 - **Stages:**
   1. **Fetch.**
-  2. **Extract:**
+  2. **Extract.** Keep extraction deterministic for structured formats such as schema.org and Paprika.
      - schema.org JSON-LD/microdata first (borrow ideas from MIT-licensed `recipe-scrapers` for site quirks);
      - fall back to an LLM over readable HTML;
      - `.paprikarecipes` (a zip of gzipped JSON);
      - photo or PDF through a vision LLM.
-  3. **L0 graph.**
-  4. **Ingredient lines → L1:** a deterministic first pass with `ingredient-parser` (MIT, a CRF model). It extracts amount, unit, preparation, the `PREPARED_INGREDIENT` flag (whether the amount is measured before or after a transform), and FDC links. The LLM handles the leftovers.
+  3. **L0 recipe graph.** Preserve the original ingredient lines as unparsed `raw_ingredients` alongside the ordered steps.
+  4. **Structured ingredients (L1).** The LLM uses the ingredient lines and directions together to resolve quantities, units and Products during refinement.
   5. **LLM conversion to L2,** in the stages Kumbhakern et al. 2025 proposed (see [academic-prior-art](academic-prior-art.md)):
      1. **simplify** into atomic steps and resolve coreference;
      2. **standardize** against the Product registry and the Technique lexicon;
-     3. **build the graph** as structured output validated against the Zod schema, with a repair loop on validation errors;
+     3. **build the recipe graph** as structured output validated against the Zod schema, with a repair loop on validation errors;
      4. **recover implicit steps** (preheat, a missing transfer, cleaning). These are marked `inferred` in provenance.
   6. **Lint.**
   7. **The user reviews the diff.**
      - The review UI **highlights identity edges**: "is 'the batter' the output of step 2?" and splits.
      - The flow-graph literature shows these are the least reliable to extract (12–37% recall).
-- **Open: Python in the import path.** recipe-scrapers and ingredient-parser are Python. The options are:
-  - a Python sidecar import worker (a divergence from Tactus ADR-001; contained behind the `Importer` adapter);
-  - TS ports;
-  - LLM only.
-
-  Decide after R3 ([#56](https://github.com/richard-berg/honest-onions/issues/56)).
 - **Rules:**
   - Every LLM-produced node carries **source-span provenance**.
   - Narrative prose is dropped at extraction; instructional asides are kept as notes to fold in later.
@@ -167,11 +162,15 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
     - edge precision and recall, **per label**, with identity and coreference edges reported separately;
     - quantity and unit accuracy;
     - Product resolution;
-    - time-model plausibility;
-  - baselines:
-    - edge F1 71.1 with gold entities and 43.3 end-to-end (Yamakata 2020);
-    - ingredient-parser on ingredient lines.
+    - time-model plausibility.
+  - Published edge F1 baselines are 71.1 with gold entities and 43.3 end-to-end (Yamakata 2020).
   - Evaluate against **partial orders, not one gold sequence**. Nevens et al. 2024 show that a single gold plan penalizes valid alternative orderings.
+- **Parser-assisted refinement** (evaluation only). [#162](https://github.com/richard-berg/honest-onions/issues/162) will evaluate [ingredient-parser-typescript](https://github.com/vnekhai-personal/ingredient-parser-typescript), an existing port of the Python project [ingredient-parser](https://github.com/strangetom/ingredient-parser). The port is not a production dependency. The [R3 conversion spike](research/conversion-spike.md) had no ingredient lines, so it could not show whether parser suggestions help.
+  - Use current LLM refinement as the baseline on the reviewed gold set. Repeat it on the same recipes, adding only the parser's suggestions for quantity, unit, preparation and measurement order (before or after preparation).
+  - In both runs, let the model use the whole recipe and retain source-span provenance. Flag meaningful disagreements between the parser and the model for review against the original line.
+  - Adopt the dependency only if it demonstrably improves refinement on the reviewed gold set. If results are inconclusive, keep the current path.
+  - Before adoption, verify the candidate release, model provenance and redistribution terms for the code, model and bundled data. Apply [ADR-016](#adr-016-one-way-borrowing-policy-settled-2026-10-11) to every shipped asset.
+  - Prefer contributing maintenance fixes upstream. Get separate approval before publishing patches or spending funds.
 - **Cost:**
   - order of $0.001–0.01 per recipe with a small model;
   - charged against the per-user quota; patrons get higher quotas (*Settled*).
@@ -350,8 +349,8 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 
   | Need | Source | License | Tier |
   |---|---|---|---|
-  | URL import quirks | `recipe-scrapers` | MIT ✅ | converters (port) or Python worker |
-  | Ingredient-line parsing | `ingredient-parser` (model plus training data ⚠️) | MIT ✅ code | converters / worker |
+  | URL import quirks | `recipe-scrapers` | MIT ✅ | converters (site quirks, see ADR-006) |
+  | Ingredient-line parsing | `ingredient-parser-typescript` (port of `ingredient-parser`) | Python code MIT ✅. Port, model and training data ⚠️ | Evaluation only ([#162](https://github.com/richard-berg/honest-onions/issues/162)) |
   | Cooklang interop | the official Cooklang parser ⚠️ | ⚠️ | converters |
   | Paprika and other app importers | Mealie importers; Tandoor for ideas only | Mealie: AGPL-3.0 ✅. Tandoor: AGPL-3.0 **plus the Commons Clause** ✅ (2026-12-23), a restriction our AGPL tier can't carry | app tier, separable module; copy no Tandoor code (*Proposed*) |
   | Product registry seed | Wikidata food items | CC0 ✅ | reference data |
@@ -395,7 +394,7 @@ Adopts Tactus ADR-020's "Cheap-model builders" (2026-11-27), adapted. Routine en
 
 ## Open items (in phase order)
 Tracked in the [Honest Onions Project](https://github.com/users/richard-berg/projects/2):
-1. Corpus analysis and conversion-quality spike, R3 ([#49](https://github.com/richard-berg/honest-onions/issues/49)); the Python question ([#56](https://github.com/richard-berg/honest-onions/issues/56)).
+1. Evaluate parser-assisted refinement on the reviewed gold set ([#162](https://github.com/richard-berg/honest-onions/issues/162)) following the [R3 conversion spike](research/conversion-spike.md) ([#49](https://github.com/richard-berg/honest-onions/issues/49)).
 2. Golden fixtures and schema v0, R4 ([#1](https://github.com/richard-berg/honest-onions/issues/1)); format spec and conformance ([#14](https://github.com/richard-berg/honest-onions/issues/14)).
 3. Prototype engines: scale and schedule, R5 ([#22](https://github.com/richard-berg/honest-onions/issues/22)).
 4. Sync spike for mutable household state, R6, deferred until before v1.0 offline ([#105](https://github.com/richard-berg/honest-onions/issues/105)).
