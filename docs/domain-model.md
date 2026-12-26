@@ -243,7 +243,7 @@ Cookbooks hide work in the ingredient list ("2 onions, chopped"). The recipe gra
   - Example: a blender loses more than a bowl.
 - **Demand-driven scaling:**
   - The parent asks for a quantity of Product P.
-  - The scaler solves for the child's scale factor in reverse topological order, from sinks to sources.
+  - The scaler works in reverse topological order, from sinks to sources. In recipe-graph 1.0 it solves for one scale factor per child.
   - In the linear case this is closed-form. With discrete or piecewise rules it iterates and may produce surplus, which is shown to the user.
   - **Whole batches** (*Settled* by the operator 2026-10-14 for pies: only bake whole pies). A scale param may declare `step` (`"step": "1 {pie}"`): a parent's demand, or a cook's `--set`, rounds up to a whole number of steps, and the expansion shows what is made (6 servings of pie is ¾ pie, so 1 pie). Things made at any granularity, like stock, declare no step and scale exactly.
     - A source that says not to scale its recipe down (the Fat Duck's foie gras parfait, "made at full quantity rather than scaled") declares the same `step` (`1 {terrine}`); parents ask in grams through the output's `{terrine}` conversion, and 28 g makes one whole terrine (#126). `applies` bounds what is made, after that rounding (*Settled* by the operator 2026-11-01, #13): a 28 g demand under an `applies.min` of one terrine is fine, and 5/2 terrines that round up to 3 exceed a max of 2.
@@ -271,6 +271,27 @@ Cookbooks hide work in the ingredient list ("2 onions, chopped"). The recipe gra
     - **Rates** (*Settled* by the operator 2026-10-14: real data over notes): any amount a recipe writes (an input, a `use`, a choice option, an edge, a bind) may be a rate on one of its params' units: `"1 [cup_us] per {guest}"`. The engine multiplies it by the param's value, so a menu's portions read directly and scale with the guest count.
     - **Purchase units** (*Settled by use* 2026-10-31, #7; reviewed in H3; the shopping list implements it): a Product may list `purchase_units` (butter: `[lb_av]`, `{stick}`). The shopping list totals the Product in the biggest one that wastes at most one of the smallest (5½ sticks → 6 sticks, not 2 lb; 3¾ lb → 4 lb). Merged and converted totals keep the "about" wording, even through an exact unit fact (operator 2026-10-14). If the need doesn't convert to every purchase unit, the waste can't be measured, so the list shows the amounts as written ("1 pat"), in no purchase unit (#140). *Proposed* (driver, #42): cream is bought by the cup, pint, or quart, whole milk by the quart or gallon, and stock in 32 fl oz cartons (US retail sizes, ⚠️ unverified).
     - **No recipe-relative unit** (*Settled* by the operator 2026-10-11): a source's "1 recipe Easy Pie Dough" or "0.25 recipe stock" is written in the Product's own unit (`2 {crust}`, `750 g`), with the source's wording in provenance. Not every sub-recipe has a canonical batch, and Product units stay accurate across refactors. Fixing a source's demand (Apple-Pecan says "1 recipe" but rolls one crust) is the author's call; a lint may suggest it.
+
+### Multiple params per recipe (*Settled* by the operator 2026-12-25, [#73](https://github.com/richard-berg/honest-onions/issues/73), option C)
+
+An author can give components of one recipe independent scaling parameters. A recipe needs no primary parameter.
+
+**One way to author a cake.** The [Devil's food cake fixture](../fixtures/recipes/baking.json) has one scale param today, `servings`, defaulting to 16. An author could choose to scale the batter ingredients by desired batter volume, the frosting by surface area to cover, and the decorations by servings.
+
+- Cut the same cake into 24 slices instead of 16. At one decoration per slice, the count rises from 16 to 24 while batter and frosting stay the same.
+- Keep 16 servings and divide the same batter into more layers. Frosting between layers means more surface to cover. For a cake frosted only on top, increasing depth at the same diameter takes more batter and the same frosting.
+
+Pan substitutions stay advisory. For two 9-inch round pans in place of three 8-inch pans, the helper can suggest about 15% less batter and warn about depth and bake time. The cook confirms any change. The helper never swaps pans, guarantees a fit, or sets a baking time.
+
+**Target behavior**
+- Where several parameters could apply, the author names the one governing each scalable amount. If `adults` and `children` both count `{guest}`, a rate per guest must distinguish which count it uses. Neither the unit nor declaration order can decide.
+- Each independent parameter starts at its own default unless supplied. A linear amount scales by its parameter's effective value divided by that default. Fixed amounts stay fixed. Existing single-parameter rates still multiply by the parameter value once, so `1 [cup_us] per {guest}` for four guests gives four cups.
+- A whole-batch `step` rounds its parameter up before evaluating dependent amounts and checking `applies`. The parent draws its demand and the surplus is reported. Unrelated parameters keep their values.
+- A parent's `use` identifies the child parameter its demand sets and can supply other child parameters by name. A menu could request one cake and pass its guest count as the number of slices to decorate, leaving volume and area at the child's defaults.
+
+**Current support.** [recipe-graph 1.0](spec/recipe-graph-1.md#7-params-and-scaling) allows multiple `quantity` and `scale` params. The cook can set several at the root, and `$name` refers directly to a value. Expansion still uses one factor per recipe instance for ordinary linear amounts and unset quantity and scale params. A rate uses the first parameter whose unit matches. A `use` supplies one demand, for the child's input (`measured: before`) or output (`measured: after`).
+
+**Still open.** A separate format change would specify how to write parameter references on scaled amounts and rates and how to map a parent's demand and other values to child parameters. This decision prescribes no formula language. The engine would then need to resolve those references and scale components independently.
 
 ## Time model (on `op`; *Settled*: all of the following are in the v1 data model)
 - **Attention class:**
@@ -595,6 +616,5 @@ Each open question is tracked as an issue; record the outcome here (marked *Sett
   - template slots bound by the parent (`{ingredients}`, `{vessel}`);
   - LLM rendering at compile time, cached per Version;
   - both.
-- **Multiple params per recipe.** Can a recipe scale by servings *and* by pan size? ([#73](https://github.com/richard-berg/honest-onions/issues/73))
 - **Floating range** ([#45](https://github.com/richard-berg/honest-onions/issues/45)). Do floating dependents float over compatible changes only on the same branch, or also across forks?
 - **Namespacing for canonical Products vs Implementations** ([#60](https://github.com/richard-berg/honest-onions/issues/60)). Should Products be global (one shared registry, as in Wikidata) while Implementations stay namespaced (as on GitHub)?
