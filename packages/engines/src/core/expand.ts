@@ -1,6 +1,7 @@
 import {
   type Implementation,
   type InItem,
+  type InputNode,
   type Node,
   type Pin,
   type Quantity,
@@ -104,6 +105,8 @@ export interface XNode {
   /** On a split batch's continuing step: the lower state the food has already reached. */
   reached?: Readonly<Record<string, string>>;
   qty?: Quantity;
+  /** The source's other measure at the input's scale, before rounding to whole counts. */
+  equivalent?: { qty: Quantity; measured?: InputNode["measured"] };
   /** The exact scaled amount, where `qty` was rounded to a whole count (the Product's `round_to`). */
   exact?: Quantity;
   option?: string;
@@ -208,11 +211,14 @@ interface Sub {
 
 type Binding = { from?: string; product?: string; qty?: Quantity | "remainder" };
 
+/** A param keeps its own scale when the cook sets several independently. */
+type ScaledAmount = { value: Quantity; factor: Rational; approx: boolean };
+
 interface Frame {
   readonly impl: Implementation;
   readonly prefix: string;
   readonly factor: Rational;
-  readonly quantities: ReadonlyMap<string, Quantity>;
+  readonly quantities: ReadonlyMap<string, ScaledAmount>;
   readonly state: Readonly<Record<string, string>>;
   readonly bindings: Readonly<Record<string, Binding>>;
   /** Choices fixed by enclosing recipes, by path relative to this one. */
@@ -759,7 +765,16 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
             continue;
           }
           const xn: XNode = { ...base, product: node.product };
-          if (node.qty) use(xn, qty(node.qty, f, node.scaling === "fixed"));
+          const fixed = node.scaling === "fixed";
+          const amount = node.qty ? resolveQty(node.qty, f, fixed) : undefined;
+          if (amount) use(xn, amount.value);
+          if (node.equivalent) {
+            const other = node.equivalent.qty;
+            xn.equivalent = {
+              ...node.equivalent,
+              qty: amount ? scaled(parseQuantity(other), amount.factor, amount.approx) : qty(other, f, fixed),
+            };
+          }
           nodes.push(xn);
           continue;
         }
@@ -938,11 +953,14 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     const made = batchMade(child, pname, param, measure);
     const factor = quantityRatio(made, parseQuantity(param.default))!;
     const approx = approxIn || made.terms[0]!.approx;
-    const quantities = new Map<string, Quantity>([[pname, made === measure ? shown : made]]);
+    const quantities = new Map<string, ScaledAmount>([
+      [pname, { value: made === measure ? shown : made, factor, approx }],
+    ]);
     const childState: Record<string, string> = {};
     for (const [k, p] of Object.entries(child.params)) {
       if (p.kind === "state") childState[k] = state[stateKey(k, p.of)] ?? p.default;
-      else if (k !== pname) quantities.set(k, scaled(parseQuantity(p.default), factor, approx));
+      else if (k !== pname)
+        quantities.set(k, { value: scaled(parseQuantity(p.default), factor, approx), factor, approx });
     }
     visit({ impl: child, prefix: `${path}/`, factor, quantities, state: childState, bindings, fixed, stack, approx });
     return made === measure ? undefined : made;
@@ -1033,6 +1051,10 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
   }
 
   function qty(q: string, f: Frame, fixed: boolean): Quantity {
+    return resolveQty(q, f, fixed).value;
+  }
+
+  function resolveQty(q: string, f: Frame, fixed: boolean): ScaledAmount {
     if (q.startsWith("$")) {
       const v = f.quantities.get(q.slice(1));
       if (!v) throw new Error(`${f.impl.id}: unknown param ${q}`);
@@ -1040,13 +1062,19 @@ export function expand(lib: Library, rootId: string, opts: ExpandOptions = {}): 
     }
     const rate = parseRate(q);
     if (rate) {
-      const per = [...f.quantities.values()].find((v) => v.terms.length === 1 && v.terms[0]!.unit === rate.per)
-        ?.terms[0];
-      if (!per) throw new Error(`${f.impl.id}: no param counted in ${rate.per} for ${q}`);
-      return scaled(rate.qty, per.lo, f.approx || per.approx);
+      const param = [...f.quantities.values()].find(
+        ({ value: v }) => v.terms.length === 1 && v.terms[0]!.unit === rate.per,
+      );
+      const per = param?.value.terms[0];
+      if (!param || !per) throw new Error(`${f.impl.id}: no param counted in ${rate.per} for ${q}`);
+      // The rate is per unit, but the equivalent describes the recipe at the param's default.
+      const approx = f.approx || per.approx;
+      return { value: scaled(rate.qty, per.lo, approx), factor: param.factor, approx };
     }
     const parsed = parseQuantity(q);
-    return fixed ? parsed : scaled(parsed, f.factor, f.approx);
+    return fixed
+      ? { value: parsed, factor: ONE, approx: false }
+      : { value: scaled(parsed, f.factor, f.approx), factor: f.factor, approx: f.approx };
   }
 }
 
@@ -1170,7 +1198,7 @@ export function demandParam(impl: Implementation, measured: "before" | "after") 
 function initParams(impl: Implementation, overrides: Readonly<Record<string, string>>, issues: string[]) {
   let factor: Rational = ONE;
   let rounded: { param: string; asked: Quantity; made: Quantity } | undefined;
-  const quantities = new Map<string, Quantity>();
+  const quantities = new Map<string, ScaledAmount>();
   const state: Record<string, string> = {};
   for (const [k, p] of Object.entries(impl.params)) {
     const override = Object.hasOwn(overrides, k) ? overrides[k] : undefined;
@@ -1194,11 +1222,11 @@ function initParams(impl: Implementation, overrides: Readonly<Record<string, str
       if (made !== q) [rounded, q] = [{ param: k, asked: q, made }, made];
     }
     factor = quantityRatio(q, parseQuantity(p.default)) ?? askedRatio;
-    quantities.set(k, q);
+    quantities.set(k, { value: q, factor, approx: false });
   }
   for (const [k, p] of Object.entries(impl.params)) {
     if (p.kind === "state" || quantities.has(k)) continue;
-    quantities.set(k, scaled(parseQuantity(p.default), factor, false));
+    quantities.set(k, { value: scaled(parseQuantity(p.default), factor, false), factor, approx: false });
   }
   for (const name of Object.keys(overrides)) {
     if (!Object.hasOwn(impl.params, name)) issues.push(`unknown param ${name}`);

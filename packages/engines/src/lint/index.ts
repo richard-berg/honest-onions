@@ -9,6 +9,7 @@ import {
   convertQuantity,
   displayQuantity,
   isCanonicalQuantity,
+  isCanonicalRate,
   mul,
   parseQuantity,
   rat,
@@ -238,7 +239,10 @@ const equivalentMismatch: Rule = {
     const found: Finding[] = [];
     for (const n of impl.nodes) {
       if (n.kind !== "input" || !n.equivalent || typeof n.qty !== "string" || n.qty.startsWith("$")) continue;
-      const [stated, said] = [parseQuantity(n.qty), parseQuantity(n.equivalent.qty)];
+      // A rate, like a param reference, needs a binding before it can be compared with a total.
+      const stated = isCanonicalRate(n.qty) ? undefined : parseQuantity(n.qty);
+      const said = parseQuantity(n.equivalent.qty);
+      if (!stated) continue;
       const predicted = convertQuantity(stated, said, conversionsOf(lib, n.product));
       const [p, s] = [predicted?.terms[0], said.terms[0]];
       if (!p || !s || predicted!.terms.length !== 1 || said.terms.length !== 1) continue;
