@@ -73,7 +73,7 @@ function notesOf(recipe: Record<string, unknown>): string[] {
 }
 
 /** The first stem no recipe has used yet: the one given, else `-2`, `-3`, … after it. */
-export function nextFree(taken: ReadonlySet<string>, stem: string): string {
+export function nextFree(taken: Pick<ReadonlySet<string>, "has">, stem: string): string {
   let candidate = stem;
   for (let n = 2; taken.has(candidate); n += 1) candidate = `${stem}-${n}`;
   return candidate;
@@ -114,6 +114,8 @@ export function fromPaprika(
     readonly retrieved: string;
     /** Id stems an entry must not take, because the household already holds one. */
     readonly takenStems?: Iterable<string>;
+    /** Stems from earlier attempts at this import, reserved for replay with the same uid (null for none). */
+    readonly savedUids?: ReadonlyMap<string, string | null>;
     /** Paprika uids the household already holds; an entry with one is counted and left out. */
     readonly skipUids?: Iterable<string>;
     /** Size limits for the archive's recipe entries; defaults to 16 MiB per gunzipped entry and 96 MiB total. */
@@ -156,7 +158,11 @@ export function fromPaprika(
         duplicates += 1;
         continue;
       }
-      const stem = nextFree(taken, idStemOf(name));
+      const occupied = (candidate: string) => {
+        const saved = source.savedUids?.get(candidate);
+        return taken.has(candidate) || (saved !== undefined && saved !== (uid ?? null));
+      };
+      const stem = nextFree({ has: occupied }, idStemOf(name));
       const bundle = fromSchemaOrg(forConversion(held), {
         retrieved: source.retrieved,
         via: VIA,
