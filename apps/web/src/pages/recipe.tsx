@@ -20,6 +20,14 @@ function failureOf(status: number): string | undefined {
   return undefined;
 }
 
+/** Update can reorder the address without changing the submitted params or choices. */
+function sameEntries(left: Record<string, string>, right: Record<string, string>): boolean {
+  return (
+    Object.keys(left).length === Object.keys(right).length &&
+    Object.entries(left).every(([name, value]) => right[name] === value)
+  );
+}
+
 /** A recipe's card, its expansion at the chosen scale and choices, its shopping list, and its problems. */
 export function RecipePage() {
   const api = useApi();
@@ -32,8 +40,6 @@ export function RecipePage() {
   const navigate = useNavigate();
   const [serveAt, setServeAt] = useState("");
   const { saving: starting, message: startMessage, write } = useWrite();
-  const [addingToGrocery, setAddingToGrocery] = useState(false);
-  const [grocery, setGrocery] = useState<{ readonly text: string; readonly failed: boolean }>();
   // The address holds the params and choices, as `name=value` entries the API reads as they are.
   const load = useCallback(
     (signal: AbortSignal) => {
@@ -48,11 +54,33 @@ export function RecipePage() {
   const view = useLoad(load);
   const title = view.state === "ready" ? view.data.title : "Recipe";
 
+  /** The address's `name=value` entries under one key, split at the first `=`, as the API reads them. */
+  const entriesOf = (key: string): Record<string, string> =>
+    Object.fromEntries(
+      searchParams.getAll(key).map((entry) => {
+        const at = entry.indexOf("=");
+        return at < 0 ? [entry, ""] : [entry.slice(0, at), entry.slice(at + 1)];
+      }),
+    );
+
+  const selection = { ref, params: entriesOf("param"), choose: entriesOf("choose") };
+  const [grocery, setGrocery] = useState<{
+    readonly selection: typeof selection;
+    readonly status: "adding" | "added" | "failed";
+  }>();
+  // Only the submitted selection gets the result, but a pending add disables the button for all selections.
+  const groceryStatus =
+    grocery?.selection.ref === ref &&
+    sameEntries(grocery.selection.params, selection.params) &&
+    sameEntries(grocery.selection.choose, selection.choose)
+      ? grocery.status
+      : undefined;
+
   /** Keeps existing overrides and adds edits so the engine can scale untouched quantities. */
   const updateScale = (event: SubmitEvent<HTMLFormElement>, params: readonly Param[]) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const overrides = entriesOf("param");
+    const overrides = selection.params;
     const next = new URLSearchParams(searchParams);
     next.delete("param");
     for (const param of params) {
@@ -62,15 +90,6 @@ export function RecipePage() {
     }
     setSearchParams(next);
   };
-
-  /** The address's `name=value` entries under one key, split at the first `=`, as the API reads them. */
-  const entriesOf = (key: string): Record<string, string> =>
-    Object.fromEntries(
-      searchParams.getAll(key).map((entry) => {
-        const at = entry.indexOf("=");
-        return at < 0 ? [entry, ""] : [entry.slice(0, at), entry.slice(at + 1)];
-      }),
-    );
 
   /**
    * Starts a Cook of this recipe at the address's scale and choices for the time chosen, then opens focus
@@ -82,12 +101,7 @@ export function RecipePage() {
     if (serveAt === "") return;
     await write(async () => {
       const { data, response } = await api.POST("/api/v1/cooks", {
-        body: {
-          ref,
-          serveBy: new Date(serveAt).toISOString(),
-          params: entriesOf("param"),
-          choose: entriesOf("choose"),
-        },
+        body: { ...selection, serveBy: new Date(serveAt).toISOString() },
       });
       if (response.ok && data !== undefined) {
         void navigate(`/cooks/${data.id}`);
@@ -99,21 +113,12 @@ export function RecipePage() {
 
   /** Adds this recipe's shopping list, at the address's scale and choices, to the household's grocery list. */
   const addToGrocery = async () => {
-    setAddingToGrocery(true);
-    setGrocery(undefined);
+    setGrocery({ selection, status: "adding" });
     try {
-      const { response } = await api.POST("/api/v1/grocery/from-recipe", {
-        body: { ref, params: entriesOf("param"), choose: entriesOf("choose") },
-      });
-      setGrocery(
-        response.ok
-          ? { text: "Added to your grocery list.", failed: false }
-          : { text: "Couldn't add to your grocery list. Try again.", failed: true },
-      );
+      const { response } = await api.POST("/api/v1/grocery/from-recipe", { body: selection });
+      setGrocery({ selection, status: response.ok ? "added" : "failed" });
     } catch {
-      setGrocery({ text: "Couldn't add to your grocery list. Try again.", failed: true });
-    } finally {
-      setAddingToGrocery(false);
+      setGrocery({ selection, status: "failed" });
     }
   };
 
@@ -169,18 +174,15 @@ export function RecipePage() {
                 <h2>Groceries</h2>
                 <button
                   type="button"
-                  disabled={addingToGrocery}
+                  disabled={grocery?.status === "adding"}
                   onClick={() => {
                     void addToGrocery();
                   }}
                 >
                   Add to grocery list
                 </button>
-                {grocery === undefined ? null : grocery.failed ? (
-                  <p role="alert">{grocery.text}</p>
-                ) : (
-                  <p>{grocery.text}</p>
-                )}
+                {groceryStatus === "failed" ? <p role="alert">Couldn't add to your grocery list. Try again.</p> : null}
+                {groceryStatus === "added" ? <p>Added to your grocery list.</p> : null}
               </section>
             )}
             {data.expanded === null ? null : (
