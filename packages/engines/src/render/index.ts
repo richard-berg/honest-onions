@@ -417,6 +417,20 @@ function countDifference(exact: Quantity, used: Quantity): string {
 }
 
 /**
+ * How much a step takes, with an as-needed draw shown as a limit.
+ * @experimental
+ */
+export function displayDraw(
+  lib: Library,
+  product: string | undefined,
+  qty: Quantity | "remainder",
+  asNeeded?: boolean,
+): string {
+  const amount = qty === "remainder" ? "the rest" : displayAmount(lib, product, qty);
+  return asNeeded ? `up to ${amount}` : amount;
+}
+
+/**
  * What one expanded step says, at the cook's params and choices: its words, with Product names and amounts.
  * @experimental
  */
@@ -426,10 +440,10 @@ export function stepText(n: XNode, exp: Expansion, lib: Library): string {
   const prefix = n.path.slice(0, n.path.lastIndexOf("/") + 1);
   const amountOf = (id: string) => {
     const e = n.inputs.find((x) => x.from === prefix + id || x.from.startsWith(`${prefix}${id}/`));
-    if (e?.qty) return e.qty === "remainder" ? "the rest of the" : `${displayQuantity(e.qty)} of the`;
+    if (e?.qty) return `${displayDraw(lib, undefined, e.qty, e.asNeeded)} of the`;
     const src = exp.nodes.find((x) => x.path === prefix + id);
     return src?.qty && (src.node.kind === "input" || src.node.kind === "choice")
-      ? displayAmount(lib, src.product, src.qty)
+      ? displayDraw(lib, src.product, src.qty, e?.asNeeded)
       : undefined;
   };
   const optionOf = (id: string) => exp.decisions.find((d) => d.path === prefix + id)?.option;
@@ -453,7 +467,7 @@ function edgeText(
   const src = exp.nodes.find((n) => n.path === e.from || e.from.startsWith(n.path + "."));
   let label = e.from;
   if (src && (src.node.kind === "input" || src.node.kind === "choice" || src.batch) && src.qty)
-    label = amountWithPath(displayAmount(lib, src.product, src.qty), e.from);
+    label = amountWithPath(displayDraw(lib, src.product, src.qty, e.qty === undefined && e.asNeeded), e.from);
   if (e.qty)
     label += ` (${e.qty === "remainder" ? "the rest" : displayQuantity(e.qty)}${e.asNeeded ? ", as needed" : ""})`;
   return label;
