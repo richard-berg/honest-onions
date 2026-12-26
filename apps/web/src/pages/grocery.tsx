@@ -30,6 +30,8 @@ function lineOf(item: Item): string {
 function Items({ items, refresh }: { items: readonly Item[]; refresh: () => Promise<void> }) {
   const api = useApi();
   const [typed, setTyped] = useState("");
+  // Retyping the same words can start another item.
+  const edits = useRef(0);
   const { saving, message, write } = useWrite();
 
   // Aisle-like categories come from Products, which have none yet, so the list is alphabetical.
@@ -60,10 +62,11 @@ function Items({ items, refresh }: { items: readonly Item[]; refresh: () => Prom
     const text = typed.trim();
     // A blank box has nothing to buy, so nothing is sent.
     if (text === "") return;
+    const submittedEdit = edits.current;
     await save(
       async () => (await api.POST("/api/v1/grocery", { body: { text } })).response,
       () => {
-        setTyped("");
+        if (edits.current === submittedEdit) setTyped("");
       },
     );
   };
@@ -104,6 +107,7 @@ function Items({ items, refresh }: { items: readonly Item[]; refresh: () => Prom
           <input
             value={typed}
             onChange={(event) => {
+              edits.current += 1;
               setTyped(event.target.value);
             }}
           />
