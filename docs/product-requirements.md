@@ -1,8 +1,8 @@
-# Honest Onions — product requirements (v0, from interview 2026-10-11)
+# Honest Onions — product requirements
 
 For people defining product scope and behavior.
 
-The product name is **Honest Onions**; `grapheaty` was the codename (see [Branding](#branding)).
+See [Branding](#branding) for the product name and domain.
 
 Decisions marked **Settled** stand unless the user reopens them. Items marked **Open** are listed in [Open design gaps](#open-design-gaps).
 
@@ -15,7 +15,7 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
   - self-hosting is possible but secondary;
   - licenses: AGPL-3.0-only app, MIT schema/SDK, CC0 public recipe and reference data (see [Licensing](#licensing-and-content)).
 - **Beachhead (Settled): households first.** The first goal is to get the operator's family off Paprika. A public commons grows later on top of the same data model.
-  - Day one is private-first, offline-capable, and family-shared.
+  - M0 serves one household online. Native apps support offline use.
   - A wiki/GitHub-style commons comes after.
 - **Effort (Settled; revised 2026-12-19, roadmap D7):** a side project with heavy AI delegation, like Tactus. M0 runs in parallel with Tactus. Conductor handles automated work to conserve operator time.
 - **TAM caveat:**
@@ -81,10 +81,7 @@ Decisions marked **Settled** stand unless the user reopens them. Items marked **
   - meal planner;
   - pantry;
   - photo/OCR import (a cookbook page).
-- **Also in v1** (they were not marked "out" at the interview; flagged in G1):
-  - nutrition;
-  - voice control;
-  - video per step.
+- **Nutrition** is part of v1.0. Voice control and video per step follow in [v1.x](roadmap.md#phases).
 - **Editor:** WYSIWYG is required. The DSL/AST is never required reading for users.
 - **Locale:** English only, with US customary and metric units both first-class.
 - **Scheduling:**
@@ -155,9 +152,8 @@ See the [legal brief](legal-posture.md) for the legal questions and the [license
 - **Settled (2026-10-11): the name is Honest Onions.**
   - **Domains:**
     - honestonions.org is canonical and **owned** (bought 2026-10-11). It fits the Lichess and donation posture: "honest" with no commercial motive.
-    - honestonions.com redirects to it.
-    - honestonions.app is optional, for deep links and short links.
-    - Defensively register honestonion.org and honestonion.app. The singular .com has been registered by someone else since October 2025, with expiry in October 2027; watch it in case it lapses.
+    - The only planned additional domain is `honestonions.com`, for a redirect. [Verify ownership, cost and redirect status](https://github.com/richard-berg/honest-onions/issues/91) before relying on it.
+    - Defer `honestonion.org`, `honestonion.app` and `honestonions.app`.
   - **Forms:**
     - The brand is plural: "Honest Onions". Use a singular verb, as with "Whole Foods is".
     - The **Honest Onion** (singular) is the mascot.
@@ -247,6 +243,6 @@ See the [review records](legal-posture.md#selected-records-for-richard).
   - Per-user models need a lot of data.
   - **v1:** a commons prior × a per-user speed multiplier, with Bayesian shrinkage.
   - Off-app distraction shows up as outliers, so use robust estimators.
-- **G11. Hands-free in the kitchen** ([#101](https://github.com/richard-berg/honest-onions/issues/101), [#116](https://github.com/richard-berg/honest-onions/issues/116)). Tapping to time steps conflicts with messy hands. Voice is in v1 per the interview, but see G1. The alternatives are large tap targets, a knuckle-friendly "next" area, and possibly proximity or gesture input.
+- **G11. Hands-free in the kitchen.** Tapping to time steps conflicts with messy hands. [Voice control](https://github.com/richard-berg/honest-onions/issues/116) follows in v1.x. Alternatives include large tap targets, a knuckle-friendly "next" area and possibly proximity or gesture input.
 - **G12. Meal planner = planned Cooks.** *Settled* (roadmap D3): a planner entry *is* a Cook with a scheduled serve time. See [domain-model](domain-model.md).
 - **G13. Product taxonomy design.** *Settled* 2026-12-25 in [State algebra](domain-model.md#state-algebra). A Product declares its supported state dimensions and values. A parent lists acceptable alternatives explicitly. Conversion facts may vary by state. See the [operator decision](https://github.com/richard-berg/honest-onions/issues/58).

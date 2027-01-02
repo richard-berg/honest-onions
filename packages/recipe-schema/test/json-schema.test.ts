@@ -7,6 +7,7 @@ import {
   AMOUNT_PATTERN,
   Bundle,
   EQUIPMENT_COUNT_PATTERN,
+  FORMAT,
   JSON_SCHEMA_ID,
   QUANTITY_PATTERN,
   UNEXPRESSED_RULES,
@@ -41,6 +42,15 @@ describe("the checked-in JSON Schema", () => {
     for (const rule of UNEXPRESSED_RULES) expect(schema["$comment"]).toContain(rule);
     expect(UNEXPRESSED_RULES).toHaveLength(5);
   });
+
+  it.each([FORMAT, "recipe-graph/1.0", "recipe-graph/2.1", "recipe-graph/2x0"])(
+    "accepts only the writer's exact format in both readers (%s)",
+    (format) => {
+      const bundle = { format, implementations: [] };
+      expect(validate(bundle)).toBe(format === FORMAT);
+      expect(Bundle.safeParse(bundle).success).toBe(format === FORMAT);
+    },
+  );
 
   it("checks the kind and alphabet of a reference and leaves the checksum to the Reader", () => {
     const bundle = (id: string) => ({

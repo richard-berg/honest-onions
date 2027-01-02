@@ -28,10 +28,8 @@ For example, rename `stock-chicken` to `chicken-stock` and retain `aliases: ["ch
 
 The permanent IRI uses the kind path and opaque ID. Machine references keep that ID across renames. The public HTML page at `https://honestonions.org/p/chicken-stock` returns HTTP 200 and declares itself canonical. Requests for either `/p/p-7q3k5rh2nu9` or `/p/stock-chicken` return HTTP 301 directly to the current slug. Resolve each name through its ID on every request. Never chain redirects or redirect the current slug back to the ID. Use the same rule under `/t/` and `/e/`.
 
-## Prerelease migration
+## Reader requirements
 
-Under [D9](../decision-log.md) and the [version policy](recipe-graph-2.md#20-version-policy), these requirements apply to 1.0 immediately. Readers MUST reject old ID spellings. Do not translate them during parsing or hashing.
-
-1. Allocate one checked ID per distinct record and bind the old spelling as its slug. The initial migration may use deterministic candidates checked for collisions before issuance. Persist IDs independently of names thereafter.
-2. Migrate fixtures, reference data, conformance vectors and history in place by typed reference. Preserve local node, port and slot names, Implementation IDs and allergen codes.
-3. Recompute affected content IDs, parents, pins and locks in dependency order. Preserve the history graph and check the expected expansion and scheduling behavior under the mapping. The canonicalization algorithm stays unchanged.
+Readers MUST reject invalid shared IDs. Never translate slugs to IDs during parsing or hashing.
+Local node, port and slot names, Implementation IDs and allergen codes retain their own grammar.
+See the [version policy](recipe-graph-2.md#20-version-policy) for changes to this contract.

@@ -15,14 +15,13 @@ The goal is a "Lichess model": one free, donation-funded hosted instance, with s
 
 ## Status
 
-- **M0 is being built now** ([roadmap](docs/roadmap.md) D7, 2026-12-19), in parallel with Tactus. Phase R research and engine work continue alongside. Households come first (replacing the operator's family's Paprika); a public commons grows later.
-- **Built so far:** the recipe-graph schema with content hashing (`packages/recipe-schema`), engines for expansion, scaling, shopping lists, lint, rendering, and scheduling (`packages/engines`), recipe-format converters (`packages/converters`), the Technique lexicon (`packages/techniques`), LLM conversion (`packages/conversion`), the database (`packages/db`), the API and web client (`apps/`), reference data (`packages/reference-data`), and golden fixtures (`fixtures/recipes`).
-- **Done:** the concept interview, domain model v0, technical design v0, competitor landscape, and academic prior-art review (2026-10-11).
-- **Backlog:** every task, operator action, and open decision is an issue in the [Honest Onions Project](https://github.com/users/richard-berg/projects/2).
+The [roadmap](docs/roadmap.md) starts with an online kitchen library for one household. Native offline apps and a public commons follow.
 
-**Names:** Honest Onions is the product; honestonions.org the canonical domain; `hon` the code and CLI short form; `@honestonions/*` the npm scope. Fixtures use the vendor-neutral format id `recipe-graph/<version>`. The former codename `grapheaty` still appears in git history and older notes.
+**Backlog:** every task, operator action, and open decision is an issue in the [Honest Onions Project](https://github.com/users/richard-berg/projects/2).
 
-Not accepting code contributions yet. When we do, contributors will sign a CLA.
+**Names:** Honest Onions is the product; honestonions.org the canonical domain; `hon` the code and CLI short form; `@honestonions/*` the npm scope. Fixtures use the vendor-neutral format id `recipe-graph/<version>`.
+
+Not accepting code contributions yet. Pull requests require the [individual CLA](CONTRIBUTING.md#signing-the-individual-cla).
 
 ## Developing
 
@@ -43,7 +42,7 @@ See [Contributing](CONTRIBUTING.md) for setup and usage, [the devcontainer guide
 - [Technical design](docs/technical-design.md)
 - [Competitor landscape and prior art](docs/competitor-landscape.md)
 - [Academic prior art](docs/academic-prior-art.md)
-- [Roadmap](docs/roadmap.md) (phases and decisions; tasks are in the [Project](https://github.com/users/richard-berg/projects/2))
+- [Roadmap](docs/roadmap.md) and [Project backlog](https://github.com/users/richard-berg/projects/2)
 - [Fixture authoring guide](docs/fixture-authoring.md)
 
 ## License

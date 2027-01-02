@@ -1,4 +1,4 @@
-// Fails if any workflow or local action uses a third-party action not pinned to a full commit SHA (technical-design ADR-017).
+// Fails if any workflow or local action uses a third-party action not pinned to a full commit SHA.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 

@@ -1,6 +1,7 @@
-# Honest Onions — domain model (v0 sketch, 2026-10-11)
+# Honest Onions — domain model
 
-This is the conceptual model, not yet a schema. Names are provisional. Where the user settled something in the interview, it is marked *Settled*. Everything else is a proposal for review.
+This guide describes the product rules and identifies proposals and open questions.
+The [Recipe Graph 2 specification](spec/recipe-graph-2.md) defines the document format.
 
 **Terminology.**
 - There are two different graphs:
@@ -211,7 +212,7 @@ It leaves sub-recipe selections unchanged.
   - **Purchase specs** (`process`, `cacao`, `strength`, `ripeness`) say which one to buy. No step produces them. One that changes which recipe a parent pins should become a subtype.
   - A cut's measurement ("1-inch cubes", "¼-inch dice") stays in the input's `prep` or in the text of the cutting step until something needs to compare it.
   - **Fixture Versions.** The current recipes use `temp` for temperature and `treatment: marinated` for marinated meat. Grated, ground and whole are values of `cut`. Toasted and ground chiles carry both `doneness: toasted` and `cut: ground`. The beef’s `cut` is diced and the trimming step gives the cube size. Purchase specs, including fresh bay leaves, go in the input’s `note` or a choice’s `note` naming the option. Recipe-graph 2.0 has no separate field for them.
-  - Moving the cacao and coffee specifications to choice notes changes the recipe content ID. The [fixture tests](../packages/engines/test/composition.test.ts) pin separate IDs for the current chocolate pots de crème and a copy with those specifications restored as states. Both use [checked reference IDs](spec/reference-ids.md#prerelease-migration). Readers still accept legacy state names. Rewriting them during parsing or canonicalization would invalidate existing locks.
+  - State keys are part of the [canonical form](spec/recipe-graph-2.md#17-canonical-form-and-content-ids). Preserve them exactly when reading a Version.
 - **Composition:** dimensions are independent. The state has no order across them; the order of work is the recipe graph's. A dimension a parent leaves out is no requirement. Only a `progressive` dimension has an order within it, used to split batches (*Settled*, below).
 - **Specialization and explicit matching.** Yellow onion can be a subtype of onion. Chopped and diced are values of `cut` on the same Product. Even when a parent accepts yellow onion through `is_a`, a request for chopped onion accepts diced onion only if the parent lists both cuts, as in `"cut": ["chopped", "diced"]`. A stiffer peak cannot stand in for a softer one. The engine infers no hierarchy or preference. Among explicitly accepted alternatives the existing [use rule](spec/recipe-graph-2.md#8-uses-pins-and-sub-recipes) picks the first in the Product's declared value order. While refining an L0 import, authoring tools may suggest other values from context. Only alternatives the author records in the recipe graph apply.
 - **Expansion.** Each state requested by a [use](spec/recipe-graph-2.md#8-uses-pins-and-sub-recipes) of a sub-recipe needs a matching state param for the selected output Product or an ancestor, even for a fixed output. A param without `of` uses its own name. The requested value must be supported wherever the requested Product, selected Product or param's Product declares that dimension. An output list restricts the values the param can supply. A single listed value fixes the state for conversions just as a literal value does. If the output declares a state that contradicts the request, expansion reports the problem and leaves the use unresolved. At the root, an override outside the values of the Product dimension named by `of` reports an issue and leaves the default in place.
@@ -787,7 +788,7 @@ A step that requires a clean cutting board can rely on a cleaning effect.
 A step that requires a grease-free mixing bowl can rely on a degreasing effect.
 Neither waiting nor emptying the vessel establishes cleanliness.
 
-In the [carbonara example](../fixtures/probes-yaml/carbonara.yaml), `drain` leaves the pasta in the `colander`.
+In a carbonara recipe, `drain` leaves the pasta in the `colander`.
 Hot water flows into `big_bowl` and warms it.
 The cook saves some water in `reserve` and discards the rest in `discard_water`.
 The bowl is now empty and available. The step `return_pasta` requires a warm bowl.
@@ -935,7 +936,7 @@ The app uses [different sync rules](technical-design.md#adr-005-two-sync-models-
     - several Cooks (*Proposed*, driver 2026-12-23, [#413](https://github.com/richard-berg/honest-onions/issues/413)): `combineCooks([{ name, expansion, serveAt?, serveBy? }])` puts each Cook's node paths and output ports under its name (`mon/bake_ajar`) and returns one expansion with its serve-by times, so `schedule`, `replan`, and `validateTimeline` treat a week's dinners as one problem: one cook, one kitchen, and freshness decides what a prep window makes ahead. A sub-recipe two Cooks use is made once for each; batching across Cooks is not done;
     - not yet: the cook's presence to start a preheat (an inferred preheat has no cook load, so availability windows don't move it).
 - **CookEvents:** step start and stop, timer events, notes, photos, a rating, and deviations ("used 2 onions").
-- **Meal planner entries are planned Cooks** (*Settled* 2026-10-11; G12, [roadmap](roadmap.md#decision-log) D3).
+- **Meal planner entries are planned Cooks** with a scheduled serve time.
 
 ## Timing telemetry
 - **TimingSample:** derived from CookEvents and keyed by (implementation, stable node ID, version, quantity, equipment, user).
@@ -989,7 +990,7 @@ The [preview](../apps/api/src/commons-preview.ts) withholds the sample for L0, L
   - conflicts are reported per node and per field;
   - text fields merge line by line within a field.
 
-The merge and interface rules below are *Settled* by operator review 2027-01-02 ([#43](https://github.com/honest-onions/honest-onions/issues/43)). The [review](research/merge-review.md) tracks gaps in the prototype. Household submission and permissions remain separate decisions. [#46](https://github.com/richard-berg/honest-onions/issues/46) implements the diffs, [#47](https://github.com/richard-berg/honest-onions/issues/47) the merge.
+The [acceptance cases](choice-coverage.md) cover merge and interface checks. [Household change requests](research/merge-review.md) have separate requirements for submission and permissions.
 
 ### Identity across Versions
 Diff and merge compare **entities** matched by key, never by position. Each entity has **fields**; a field is compared whole, by canonical JSON.
@@ -1105,7 +1106,7 @@ The implementations test these with fast-check, comparing canonical JSON:
 5. Content that is public or in the commons has no verbatim third-party prose and has provenance on every node.
 6. A Version is immutable. Every mutation creates a new Version and moves a ref.
 
-## Decisions from the first fixture probes (*Settled* 2026-10-11)
+## Recipe authoring rules
 - **Edges are inline on the consuming node:** `in: [...]`. Each item is a port reference or `{from, qty}`. There is no separate edge list.
 - **Flavored or sweetened variants** (sweetened whipped cream): the child declares optional **open inputs** (sweetener, flavoring) that the parent's `use` binds. A lint suggests a named Product once a variant becomes common.
 - **Storage limits:** the Product carries defaults per condition. A parent's `use` (`hold`) and an Implementation's output (`storage`) may only **tighten** them for the same condition; the library check enforces this.
@@ -1114,16 +1115,12 @@ The implementations test these with fast-check, comparing canonical JSON:
 - **"As needed" amounts** mean anything from 0 to the remainder; the shopping list uses the maximum.
 - **Ratio groups:** inputs that must keep a ratio (eggs and yolks in an emulsion) declare a `ratio_group`. They scale together; when rounding to a whole count changes a member, the expansion carries one warning per group with the authored and rounded ratios (#41).
 
-## Open questions
-Each open question is tracked as an issue; record the outcome here (marked *Settled*) when it closes.
-- **From the fixture probes** (#8, closed 2026-10-31). Q numbers refer to the probe headers. Unless marked otherwise, these are *Settled by use* in the reviewed fixtures and engines.
-  - Q6: staple Product stubs live in `fixtures/recipes/staples.json`;
-  - Q7: source spans are `"<source-id> step N"` / `"ing N"` strings in `provenance.spans`; source text is never committed (importers may refine the addressing, #52);
-  - Q8: applicability is declared (`applies` min/max on the Implementation); scaling outside it is an issue, never a silent switch;
-  - Q9: one op per mixer speed stage (the electric-mixer whipped cream); split batches rely on it;
-  - Q10: equipment is named slots per Implementation, referenced by ops' `uses` (the graph check rejects unknown slots);
-  - Q15: utility inputs carry `utility: true` and scale linearly unless `scaling: "fixed"` (the fool's soaking water);
-  - Q17: dropped source content is listed in the source's `dropped` array;
-  - compound quantities: ` + ` notation (see *Units › Notation*).
-  - **Q11** (*Settled* 2026-12-25, [#120](https://github.com/richard-berg/honest-onions/issues/120)). Keep the full source measurement in `as_written` alongside the resolved quantity. See [Source measurements, Cook rounding and purchases](#source-measurements-cook-rounding-and-purchases).
-- **Q14, equipment state as a side effect** (*Settled* by the operator 2026-12-25, [#121](https://github.com/richard-berg/honest-onions/issues/121)). See [Operation effects and validity windows](#operation-effects-and-validity-windows).
+### Fixture conventions
+
+- Define staple Products in [staples.json](../fixtures/recipes/staples.json).
+- Cite source steps and ingredients in `provenance.spans` using `<source-id> step N` or `ing N`. Keep source text out of the repository. List omissions in the source's `dropped` array.
+- Declare scaling limits with `applies`. Report an out-of-range scale without changing the pin.
+- Use one operation per mixer speed so a batch can split between stages.
+- Reference declared equipment slots in `uses`. Unknown slots are errors. See [operation effects and validity windows](#operation-effects-and-validity-windows).
+- Mark utility inputs with `utility: true`. They scale linearly unless marked `scaling: "fixed"`.
+- Join compound quantities with ` + `. Keep the full [source measurement](#source-measurements-cook-rounding-and-purchases) in `as_written` alongside the resolved quantity.

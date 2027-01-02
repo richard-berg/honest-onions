@@ -35,8 +35,9 @@ const EdgeQty = z.union([Amount, z.literal("remainder")]);
 const Loose = z.record(z.string(), z.unknown());
 /** State name -> a value, or the values accepted (at least one). */
 const State = z.record(z.string(), z.union([z.string(), z.array(z.string()).min(1)]));
-/** The format ids this Reader knows: only 2.0 (spec §2). */
-const Format = z.string().regex(/^recipe-graph\/2\.0$/, "unknown format version");
+/** The recipe graph format accepted by readers and emitted by writers (spec §2). */
+export const FORMAT = "recipe-graph/2.0";
+const Format = z.string().regex(new RegExp("^" + FORMAT.replace(".", "\\.") + "$"), "unknown format version");
 const Measured = z.enum(["before", "after"]);
 
 const Provenance = z.looseObject({
@@ -121,7 +122,7 @@ export const InItem = z.union([
     /** This occurrence supplies the quantity for the consuming op's per duration. */
     timing: z.literal(true).optional(),
     accepts_absence: z.literal(true).optional(),
-    /** The state the food must be in when this step starts ("dough at 65-70 °F when rolled"); the scheduler picks how to get it there (#29). */
+    /** The state the food must be in when this step starts ("dough at 65-70 °F when rolled"); the scheduler picks how to get it there. */
     requires: State.optional(),
     interject: Interjection.optional(),
   }),
@@ -143,7 +144,7 @@ export const Placement = z.strictObject({
 });
 
 export const ControlEdge = z.discriminatedUnion("type", [
-  /** B starts when A starts, or `offset` after (operator, 2026-10-31, #119); `note` is the source's wording, for people. */
+  /** B starts when A starts, or `offset` after. `note` is the source's wording, for people. */
   z.strictObject({ type: z.literal("start-when"), from: Id, offset: QtyStr.optional(), note: z.string().optional() }),
   z.strictObject({ type: z.literal("finish-together"), with: Id }),
 ]);

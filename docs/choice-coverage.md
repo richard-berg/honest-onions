@@ -1,6 +1,6 @@
 # Choice and merge acceptance cases
 
-Acceptance cases for [#961](https://github.com/honest-onions/honest-onions/issues/961) and [#43](https://github.com/honest-onions/honest-onions/issues/43) in [Recipe Graph 2](spec/recipe-graph-2.md).
+Acceptance cases for [Recipe Graph 2](spec/recipe-graph-2.md).
 
 ## Implementation coverage
 
@@ -10,10 +10,10 @@ The current inline representation requires Implementation-wide IDs. Repeated loc
 
 ## Recipe cases
 
-| Fixture | Assertions for new graphs |
+| Fixture | Assertions |
 |---|---|
 | [Baking](../fixtures/recipes/baking.json) | One coat decision. Include draws cake and ground crumbs once. Omit routes `chill` to `temper`, with no crumbs, grinding, processor reservation or coating. Neither partial combination is selectable. |
-| [Pie dough](../fixtures/recipes/pie-dough.json) | Run the [#74 method cases](domain-model.md#inline-choice-subgraphs). Skipping browning returns `unload.shell` with its port intact. Omit the pinned cream without sugar or sweetening work. Test cream alone and sweetened cream where offered. Omit the chocolate drizzle as a unit and retain the set pie. |
+| [Pie dough](../fixtures/recipes/pie-dough.json) | Run the [method cases](domain-model.md#inline-choice-subgraphs). Skipping browning returns `unload.shell` with its port intact. Omit the pinned cream without sugar or sweetening work. Test cream alone and sweetened cream where offered. Omit the chocolate drizzle as a unit and retain the set pie. |
 | [Whipped cream](../fixtures/recipes/whipped-cream.json) | Exercise bound and unbound open inputs, absent garnish and each named garnish. Skipping bowl chilling leaves whisking runnable without an unmet `after`, cold equipment effects or chill time. Including it enforces the dependency. Test the progressive state split separately. |
 | [Buttermilk](../fixtures/recipes/buttermilk.json) and [jollof](../fixtures/recipes/jollof.json) | Toggle independent ingredients singly, together and all off. In particular check the allergen difference with crayfish. Preserve amounts for remaining draws. |
 | [Stock](../fixtures/recipes/stock.json) and [plated food](../fixtures/recipes/plated.json) | Test herbs and chopping together. An absent lime draw leaves the shared finishing work intact. |
@@ -23,7 +23,7 @@ Validate **all** alternatives before selection. Reject missing defaults, invalid
 
 ## Partial preparations
 
-- **Baby roots.** Both consumers pin a preparation ending at `shock`. Bourguignon's `finish_roots` takes those roots and its own steam water. Exclude the standalone steam water, mushrooms, lemon, oil, salt and pepper even with a saved preference for lemon. The standalone consumer runs `steam` and `season` once each. Check both consumers together and separately against [composition](../packages/engines/test/composition.test.ts) and [shopping](../packages/engines/test/partial-preparations.test.ts) (#130).
+- **Baby roots.** Both consumers pin a preparation ending at `shock`. Bourguignon's `finish_roots` takes those roots and its own steam water. Exclude the standalone steam water, mushrooms, lemon, oil, salt and pepper even with a saved preference for lemon. The standalone consumer runs `steam` and `season` once each. Check both consumers together and separately against [composition](../packages/engines/test/composition.test.ts) and [shopping](../packages/engines/test/partial-preparations.test.ts).
 - **Mixer cream.** Compare pourable, soft and stiff individually, in pairs and together. For compatible direct and nested demands run low and medium once. Remove the pourable share before high speed, then the soft share before continuing to stiff. Check the amounts remaining, state-specific yields, before and after measures, minimum batch size, equipment continuity, incremental durations and per-batch consumables. Preserve separate batches for bound inputs, incompatible choices or an explicit split. See [split timing](../packages/engines/test/schedule-split.test.ts) and [consumables](../packages/engines/test/per-batch.test.ts).
 
 ## Quantity-dependent durations
@@ -43,9 +43,9 @@ For new examples, identify [one input](domain-model.md#duration-quantities) for 
 
 ## Merge cases
 
-Extend the [fork fixture](../fixtures/history/fork-with-upstream.json) in tests. Exercise both branch orders for merge and the actual receiving direction for compatibility.
+Use the [fork fixture](../fixtures/history/fork-with-upstream.json). Exercise both branch orders for merge and the actual receiving direction for compatibility.
 
-- Keep deterministic additions elsewhere, competing placement conflicts and deliberate repeated draws (#953). With explicit choices, merge independent branch edits and conflict on competing result edits. Verify topology after deletion and refactor.
+- Keep deterministic additions elsewhere, competing placement conflicts and deliberate repeated draws. With explicit choices, merge independent branch edits and conflict on competing result edits. Verify topology after deletion and refactor.
 - For the same pin changed on both sides, test a compatible descendant, a descendant changing yield or adding an allergen, unavailable comparison and divergent histories. Only the first auto-selects. Repeat for choice options. Never splice a pin to another resolution. Test a switch to purchase.
 - Retain both F5 outcomes. Resolve the sugar conflict both ways. The yield change still requires acknowledgement. Test a draft different from both heads, a Lock-only change, affected parents, an unavailable resolution, and changing a trial choice after review. Recompute comparison and acknowledgement for the actual draft. Keep checks independent of write permission.
 - With fridge storage retained, compare an absent maximum (three days imputed) to two, three and four days in both directions. Only shortening breaks. Show which side was imputed. Test adding or losing the whole condition separately.

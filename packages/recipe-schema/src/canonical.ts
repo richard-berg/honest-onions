@@ -42,12 +42,6 @@ export function contentId(value: unknown): string {
   return "sha-256:" + bytesToHex(sha256(utf8ToBytes(canonicalJson(value))));
 }
 
-/**
- * The format id a writer stamps on a new document. A writer declares the lowest version that defines what
- * it writes (spec §2).
- */
-export const FORMAT = "recipe-graph/2.0";
-
 /** The part of a format id that content ids hash: its major version ("recipe-graph/2" for "recipe-graph/2.0"). */
 export const formatMajor = (format: string): string => format.replace(/\.\d+$/, "");
 

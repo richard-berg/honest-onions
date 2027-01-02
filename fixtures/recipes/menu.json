@@ -185,7 +185,7 @@
       "Default US packages (#42, operator 2026-12-26) are 5 lb of flour, 4 lb of sugar and a dozen eggs. With none on hand, show 1 × 4 lb bag (need ¼ oz) or 1 dozen (need 2 eggs).",
       "Serving sizes (operator, 2026-11-01, #13): risotto 1 1/4 cups, French onion soup 1 1/2 cups, pancakes 3, tortillas 2, and biscuits 1 are confirmed; the sources give only counts or 'serves N'.",
       "Serving facts (operator, 2026-10-14): every dish Product carries one, and a recipe's {serving} param counts the Product's servings. The library flags anything counted in {serving} without one.",
-      "Split batches (operator, 2026-10-14; revises 2026-10-13): a Product state may be progressive (soft peaks on the way to stiff). Uses differing only in it share one batch made to the highest value; each lower value's share comes out where the recipe's one state-dependent op reaches it, and the rest goes on. The pie's cream is now unsweetened so it can share the risotto's batch (a bound sweetener would keep them apart).",
+      "Split batches: a Product state may be progressive (soft peaks on the way to stiff). Uses differing only in it share one batch made to the highest value; each lower value's share comes out where the recipe's one state-dependent op reaches it, and the rest goes on. The pie's cream is unsweetened so it can share the risotto's batch (a bound sweetener would keep them apart).",
       "Per-guest amounts (operator, 2026-10-14): real data over notes. A menu writes each amount as a rate on its param's unit ('1 [cup_us] per {guest}'); the engine multiplies by the param's value.",
       "Shared-batch matching key (operator, 2026-10-14): same recipe (after any what-if), version lock, output port, measuring basis, requested state, and resolved inner choices; never for uses that bind parent inputs. Holds and the parent's units are ignored.",
       "Exact conversions may keep the 'about' wording (operator, 2026-10-14).",
@@ -198,8 +198,7 @@
       "Portions (operator): both. A Product may carry a default serving fact, and the menu may override it by writing the Product's own unit.",
       "Shared batches (operator): same pinned recipe, version, and resolved choices make one batch with the summed demand and split edges, recorded as a decision the cook can override (separate).",
       "Stock (operator): homemade brown chicken stock for the soup and the risotto, fixed by the menu's 'choose'. The risotto offers it as an author's option (its source names only low-sodium broth; the ChefSteps stock is unsalted).",
-      "Pie cream (operator): a choice of mixer, by hand, or blender; mixer by default.",
-      "Whipped cream at different peaks never shares a batch (operator, 2026-10-13; superseded 2026-10-14 by split batches)."
+      "Pie cream (operator): a choice of mixer, by hand, or blender; mixer by default."
     ]
   }
 }

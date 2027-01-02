@@ -241,7 +241,7 @@ These requirements travel with the recipe. Each Cook supplies the actual people 
 
 ### 6.8 Consumables per batch
 
-**Proposed notation.** A purchased input MAY name an equipment slot in `per_batch`. Its `qty` is a single literal term with `scaling: "fixed"`. Use a count (bare or named), mass, volume or length. The term may express a range, a one-sided bound or an approximation. A Reader MUST reject a `per_batch` input with a compound quantity, an unsupported measure, a `ratio_group`, no fixed amount, or `open` or `utility` set to true. Exactly one op draws the entire input once, without an edge quantity or `as_needed`. An `after` dependency orders steps without drawing the input. The input cannot also supply a recipe output or be the first input that a skipped op passes through. A Reader MUST reject a `per_batch` input without this single draw or without the named slot in the consuming op's `uses`.
+**Proposed notation.** A purchased input MAY name an equipment slot in `per_batch`. Its `qty` is a single literal term with `scaling: "fixed"`. Use a count (bare or named), mass, volume or length. The term may express a range, a one-sided bound or an approximation. A Reader MUST reject a `per_batch` input with a compound quantity, an unsupported measure, a `ratio_group`, no fixed amount, or `open` or `utility` set to true. Exactly one op draws the entire input once, without an edge quantity or `as_needed`. An `after` dependency orders steps without drawing the input. The input cannot also supply a recipe output. A Reader MUST reject a `per_batch` input without this single draw or without the named slot in the consuming op's `uses`.
 
 For example, `"qty": "1 {liner}", "scaling": "fixed", "per_batch": "box"` specifies a liner for each batch in the box. Count each full or partial batch at the scaled demand and usable fill limit of this Cook's assigned items. Apply the Product's `round_to` to the amount for one batch before multiplying by the batch count. When rounding changes that amount, report the exact per-batch quantity too. When a shared batch progresses through multiple states, each active instance of the consuming op needs its own batches. Skipped ops and zero demand consume nothing. If the required data are missing, keep the per-batch amount and report the gap. Nominal capacity alone cannot determine a count.
 
@@ -440,7 +440,7 @@ An expansion's result MUST depend only on the documents and the options given: n
 ## 20. Version policy
 
 - The format is versioned on its own, not with any app or package, by semantic versioning.
-- Format `2.0` replaces `1.0`. The reader rejects earlier formats. Rebuild Version identities, parents and Locks together. Saved decisions and Cooks from the previous format cannot be replayed.
+- Readers accept only `recipe-graph/2.0` during this prerelease. Rebuild Version identities, parents and Locks together. Saved decisions and Cooks from the previous format cannot be replayed.
 - Until the first public format release, approved breaking changes amend 2.0 in place. Migrate all affected fixtures and conformance cases together. Readers accept only the current contract. The following compatibility rules apply from the first public release.
 - A change is **breaking**, and needs a new major version, if it changes the id of an existing valid document, makes a valid document invalid, changes what an existing document means, or breaks lineage.
 - Adding an optional member or a new node member that older Readers reject is a new minor version.

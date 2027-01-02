@@ -1,16 +1,16 @@
-# Honest Onions — technical design (v0, 2026-10-11)
+# Honest Onions — technical design
 
 For developers looking up architecture and implementation constraints.
 
 **Statuses:**
-- **Settled:** decided in the interview; stands unless the user reopens it.
+- **Settled** decisions apply unless the operator reopens them.
 - **Proposed:** a recommendation awaiting the user's review.
 - **Open:** needs a spike or research.
 
 Prices and limits are order-of-magnitude figures as of 2026-10. Verify them before relying on them.
 
 ## Guiding constraints
-- **One operator, side project, heavy AI delegation.** Since roadmap D7 (2026-12-19), M0 is built now, in parallel with Tactus, by an autonomous agent loop.
+- One operator runs M0 alongside Tactus. See the [working mode](operator-guide.md#working-mode).
 - **Optimize for AI fluency and verifiability:**
   - strict types;
   - schema-first contracts;
@@ -35,25 +35,15 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 - **Known divergences:** listed in ADR-004, ADR-005, ADR-010, ADR-011 and ADR-013 (public packages under non-AGPL licenses).
   - Tactus is an org-tenant SaaS (`org_id` leads every key). Honest Onions instead has **namespaces** (user, household, org, canonical) plus a **public commons**.
   - Treat a household namespace like a Tactus tenant: RLS plus app checks. Commons reads are public.
-  - **The M0 scaffold** (*Proposed* by the driver, #145, #192): a trimmed copy of Tactus's, with no command layer, clock, redacting logger, or Swagger UI. Tests get Postgres from `embedded-postgres` (MIT, dev-only), not Testcontainers, so neither the devcontainer nor CI needs Docker: one server per test file, and a fresh database per test cloned from a migrated template. `namespace_id` is a `uuid`. Two database roles: `hon_app`, subject to RLS, which enqueues jobs only through `hon_enqueue_job()`, and `hon_migrator`, which owns the schema and runs the worker. Turborepo runs `build` only.
+  - `namespace_id` is a UUID. `hon_app` is subject to row-level security and enqueues jobs only through `hon_enqueue_job()`. `hon_migrator` owns the schema and runs the worker.
+  - Tests use `embedded-postgres` (MIT, development only). Each file gets a server and each test gets a database cloned from a migrated template. Turborepo runs builds.
 
 ## ADR-002 Canonical format: our own JSON format with an MIT schema (Settled; revised 2026-10-11 after R4a)
-- **Adopt nothing wholesale** (R4a, [schema-adoption](research/schema-adoption.md)).
-  - No existing representation models Products/Implementations, choices, hold windows, or versions.
-  - The most expressive candidate (Ashoka's Action-Graph) has no spec or code, and its paper is CC BY-NC-ND.
-  - We borrow ideas from Action-Graph (Process/Transfer, interjections) and MILK (`separate`, `set`, `leave`, `chefcheck`), and map to the others through converters.
+- The format models Products, Implementations, choices, hold windows and Versions. Converters handle interchange with other representations.
 - **Package:** `packages/recipe-schema`. It holds Zod schemas → a published JSON Schema → generated types, plus canonicalization and hashing (ADR-004).
 - **Licenses.** The [specification text](spec/recipe-graph-2.md) uses CC BY 4.0. The schema and conformance data use MIT.
-- **Serialization: JSON only** (*Settled* 2026-10-11).
-  - **Canonical form,** used for hashing: RFC 8785 JCS, plus these rules:
-    - NFC-normalize all strings (writers normalize; the hasher refuses a string that isn't NFC, *Proposed*, #16);
-    - no non-integer JSON numbers (quantities are grammar strings, integers stay below 2^53);
-    - reject duplicate keys before parsing;
-    - sort set-like arrays (`tags`, `after`, `uses`, `control`, `storage`, `conversions`, `is_a`, `aliases`, `allergens`, `purchase_units`, a choice option's `inputs`, `provenance.spans` and `authored`, and the value lists in a `state` or `when` requirement) by each element's canonical JSON, compared by UTF-16 code units; a duplicate element is an error. Arrays whose order an engine reads stay as authored: `nodes`, `in`, `produces`, a Product's `state` `values`, `raw_ingredients`, and `notes`. Arrays inside loose records stay as authored;
-    - omit defaults: `false` for `optional`, `utility`, `open`, `as_needed`, and `progressive`; `scaling: "linear"`; empty optional arrays and records; an empty `provenance`. An `in` item with only `from` is written as the string where a string form allows it, and an `attention` with only `class` as the class;
-    - an Implementation is hashed inside an envelope, `{ "format": …, "implementation": … }`, so the format's major version is part of its id (`recipe-graph/2`);
-    - a Version's id (*Proposed*, #18) is the hash of its canonical form, with `format` cut to its major version: its Implementation canonical, an empty `meta` omitted, and `parents` in authored order;
-    - publish golden vectors (document → canonical bytes → digest) in the conformance suite (`conformance/canonical/`);
+- **Serialization.** Use JSON for every recipe. Follow the [canonical form](spec/recipe-graph-2.md#17-canonical-form-and-content-ids) for normalization, defaults, set ordering and hashing. Preserve authored order for ordered arrays.
+  - Hash Implementations and Versions with the format major (`recipe-graph/2`). Verify canonical bytes and digests against the [conformance vectors](../conformance/canonical/).
     - library: `canonicalize` (Apache-2.0; keep its NOTICE).
   - **Pretty-printed JSON** for fixtures and the GitHub mirror.
   - **Humans author through the WYSIWYG editor.** No YAML, KDL, or text DSL.
@@ -66,10 +56,6 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - import **schema.org/Recipe** JSON-LD;
   - export schema.org on public pages;
   - **import r-FG** flow graphs, for evaluation only.
-- **Rejected:**
-  - extending Cooklang as the canonical form. Cooklang is built around prose and linear steps, with markup attached to the text. Explicit edges, multi-output ports, and stable node IDs would be awkward add-ons. Interop is enough.
-  - IPLD DAG-JSON or DAG-CBOR: DAG-JSON isn't JCS-compatible, and its specs are ecosystem-governed.
-  - YAML authoring (implicit typing pitfalls; a second serialization to maintain).
 
 ## ADR-003 Versioning: content-addressed objects in our own DB; GitHub as a mirror (Settled; ID format revised 2026-10-11 after R4a)
 - **Objects:**
@@ -98,15 +84,14 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - `packages/converters` (MIT): schema.org, Cooklang, Paprika, RecipeSage, r-FG;
   - `packages/reference-data` (CC0, added 2026-11-01 with #63): shared reference data as JSON with no code: equipment types and sample kitchens now; storage conditions ([#62](https://github.com/richard-berg/honest-onions/issues/62)) and the allergen vocabulary ([#118](https://github.com/richard-berg/honest-onions/issues/118)) may join it. Its schemas live in `recipe-schema`; engines take the data as arguments and never import it (only the CLI and tests read it);
   - `packages/engines` (MPL-2.0), with one folder per engine, each a subpath export (`@…/engines/schedule`):
-    - `core`: graph model, validation, invariants, interface diff, **semantic diff and merge**;
-    - `units`: dimensions, Product conversion facts, practical rounding (*not built for now*, #23: see "Built" below);
+    - `core`: graph model, validation, invariants, interface diff, semantic diff and merge;
     - `scale`: the demand-driven scaling solver;
     - `schedule`: resource-constrained list scheduling, working backward from the deadline, with live replanning;
     - `lint`: maturity levels and refactor suggestions;
     - `render`: graph → flat printable recipe, focus-mode steps, mise-en-place grouping.
-- **Folder boundaries are lint-enforced** (e.g. dependency-cruiser): allowed edges are `core ← units ← scale`, and `core ← schedule|lint|render` (as built: `core ← scale ← render`, with no `units`). This keeps a later split into separate packages cheap.
-  - **Built (2026-11-27):** a Vitest import scan, `scripts/boundaries.test.ts`, rather than dependency-cruiser. It also checks the license tiers (no MIT package imports MPL or AGPL code), that only the CLI and tests read `reference-data`, and engine purity (no Node built-ins, `Date`, `Math.random`, `process`, `console`, `fetch`, or timers outside `cli.ts`). Since 2026-11-28 it parses each file with TypeScript instead of scanning it with regexes, which missed computed `import()` specifiers, `./../` paths, code after a string holding `/*`, and chained or aliased test modifiers. Purity also bans `Intl` and locale-dependent methods such as `localeCompare()`, so sorts use `compareCodeUnits()`. `render` may also import `scale`: `renderExpansion()` prints the shopping list (*Settled* by the operator 2026-11-27, #23). **No `units` folder for now** (#23): units, the quantity grammar, and kitchen rounding stay in `@honestonions/recipe-schema`, because anyone reading the format needs them, and conversion through Product facts is `conversionsOf()` in `core` with `convertQuantity()` in the schema. Revisit when practical rounding (#41) adds engine-side rounding rules. **Engine exports are marked `@experimental`** until v1.0 (ADR-013 #6; `packages/engines/test/experimental.test.ts`).
-- **Why not one package per engine:** they share a license, a release cadence, and consumers. Separate packages would add config and coordinated releases with no benefit before v1.0.
+- [Boundary tests](../scripts/boundaries.test.ts) enforce purity, licenses and imports. `core` has no engine dependencies. `scale`, `schedule` and `lint` import only `core` within the engines. `render` may import `core` and `scale`.
+- The MIT schema owns units, the quantity grammar, kitchen rounding and `convertQuantity()`. The engine supplies Product facts through `conversionsOf()`. Sort strings with `compareCodeUnits()` for deterministic results across locales.
+- Engine exports remain `@experimental` until v1.0. The engines share a license and release cadence.
 - **Rules:**
   - no I/O in engines;
   - deterministic;
@@ -116,8 +101,6 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 
 ## ADR-005 Two sync models (Settled)
 
-Recipes were settled by use on 2026-12-20. The household decision follows the [free hosting choice](https://github.com/richard-berg/honest-onions/issues/479) of 2026-12-25.
-
 1. **Recipes and history:**
    - git-like sync of immutable objects: have/want negotiation, then a CAS on refs;
    - a concurrent offline ref move becomes an auto-created branch that the user merges;
@@ -125,11 +108,7 @@ Recipes were settled by use on 2026-12-20. The household decision follows the [f
    - **Built** (#154): `POST /api/v1/sync/fetch` and `/push`, specified in [sync-protocol.md](sync-protocol.md). The client makes the branch on a conflict.
 2. **Mutable household state** (grocery list, pantry, meal plan, Cook progress later):
    - needs near-real-time multi-device sync with field-level merge (G4);
-   - **Options:**
-     - a hosted local-first sync engine on Postgres (PowerSync, ElectricSQL, Zero);
-     - a CRDT library (Automerge, Yjs, Loro);
-     - hand-rolled LWW-per-field with server ordering;
-   - **Settled** ([#105](https://github.com/richard-berg/honest-onions/issues/105)). Use the [grocery prototype](research/household-sync.md) as the basis for offline work. Each device queues changes by field. The server serializes writes per household in Postgres and applies each operation ID once. The last new write received for a field wins. A delete takes precedence over edits to that row.
+   - Use [server-ordered field updates](research/household-sync.md). Each device queues changes by field. Postgres serializes writes per household and applies each operation ID once. The last new write received for a field wins. Deletion takes precedence over edits to that row.
    - The AGPL implementation can run with the existing API and Postgres. It needs neither a replication subscriber nor a separate sync service. Keep M0 online-only. Revisit stale writes, deletes, duplicate items and durable client storage before shipping offline support.
 - **Storage:**
   - device: SQLite (expo-sqlite);
@@ -202,7 +181,6 @@ A live crawl requires a separate decision.
 - The [data contributor terms](legal/data-contributor-terms.md) are inactive. They specify a CC0 dedication on publication and let the operator relicense contributions under any other free and open license.
 - The [AGPL §7 permission](../LICENSE.app-store) for app-store distribution is in force. See the [rationale](legal/app-store-permission.md).
 - The [individual contributor license agreement](legal/cla.md) is active. [CLA assistant](../CONTRIBUTING.md#signing-the-individual-cla) checks pull requests to `main`. The agreement keeps relicensing or sale possible.
-- Tactus should adopt the same.
 - **License for each public surface** (D5; see ADR-013):
 
   | Surface | License | Why |
@@ -210,7 +188,7 @@ A live crawl requires a separate decision.
   | Specification text | CC BY 4.0 | Credit the authors of the written specification |
   | JSON Schema, conformance fixtures | MIT | Maximum adoption; this is how the format becomes the standard |
   | Converters (schema.org, Cooklang, Paprika, RecipeSage, r-FG) | MIT | Other apps adopt our format through these |
-  | Engines (`packages/engines`: `core`, `units`, `scale`, `schedule`, `lint`, `render`) | **MPL-2.0** | File-level copyleft: improvements to the engines come back, while closed apps and app stores can still embed them. The moat is the commons, not the engines |
+  | Engines (`packages/engines`: `core`, `scale`, `schedule`, `lint`, `render`) | **MPL-2.0** | File-level copyleft lets other applications embed the engines while keeping engine improvements open |
   | Product registry, conversion facts, Equipment types | **CC0** | Maximum adoption; data can flow both ways with Wikidata (CC0 only). Facts carry little copyright anyway |
   | Technique lexicon | CC BY 4.0 | Co-developed with academics (R10), who expect credit |
   | Public recipe commons | **CC0** | The Lichess model (its game database is CC0 ✅ 2026-10-11). Attribution is a platform norm, shown through provenance |
@@ -327,7 +305,7 @@ A live crawl requires a separate decision.
   - Each directory must carry the applicable license and retain third-party notices. The root README, package metadata and shipped files must agree. Keep the CC BY specification text separate from the MIT schema and conformance data.
   - Before publishing, inspect the actual archive against an explicit file list. Verify its notices and dependencies and test it in isolation. Exclude private recipes, development fixtures and app code. Block release on any discrepancy. Contributor terms require separate approval.
 - **A design essay** after R4: "Recipes as code: Products, Implementations, and versioned recipe graphs." The ideas survive even if the code doesn't.
-- **Start from Tactus, not from zero:** when M0 starts, copy and paste the scaffold from Tactus (monorepo, auth, API skeleton, jobs, Expo shell, CI, deploy, agent instructions). No shared packages between the two projects.
+- Keep the Tactus and Honest Onions workspaces independent. They share no packages.
 - **Sunset protocol** written up front ([product-requirements](product-requirements.md#sunset-protocol)).
 - **Ordering rule:** when there's a choice, build the harvestable piece (format, lexicon, engine, converter) before the app-only piece.
 
@@ -378,12 +356,7 @@ A live crawl requires a separate decision.
 
 ---
 
-## ADR-017 Repository driver (superseded 2026-12-27)
-
-Conductor handles automated delivery. See the [decision log](decision-log.md) and
-[current working mode](operator-guide.md#working-mode). The repository enforces
-architecture and license boundaries, deterministic engines, test coverage rules
-and pinned workflow actions through its checks.
+See the [working mode](operator-guide.md#working-mode) for delivery and review. CI enforces architecture and license boundaries, deterministic engines, test coverage rules and pinned workflow actions.
 
 ## Hard rules (draft)
 - Recipe content is only mutated by creating new Versions; refs move by CAS.

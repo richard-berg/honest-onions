@@ -40,29 +40,18 @@ For maintainers tracing the reasons behind the [project phases](roadmap.md).
   - AGPL-3.0-only for the app.
   - Data from sources that require attribution or share-alike (Open Food Facts, CIQUAL) lives in separate linked datasets.
   - The data contributor terms include a relicense clause.
-- **ADR review [2026-10-11]:**
-  - Settled: ADR-004, ADR-006 (Python still open until R3), ADR-009, ADR-011, ADR-013, ADR-014.
-  - Still Proposed: ADR-005 (R6), ADR-007 (G2), ADR-010 (later).
-- **D6, D8, D10–D12 [superseded]** See the delivery decision below.
-- **D7 [settled 2026-12-19] Start M0 now, autonomously:**
-  - M0 starts now instead of after the Tactus cutover, in parallel with Tactus. Every M0 epic stays in scope, including the editor (#100) and the sync protocol (#97).
+- **D7. Household delivery.** M0 runs alongside Tactus and includes the editor and sync protocol.
   - Hosting: Cloud Run, as in Tactus (its ADR-014), in its own GCP project under the billing account Tactus will share; Postgres on Neon's free plan, as Tactus's testbed plans, until usage outgrows it. A home server is the fallback. The OpenTofu is written to be copied into Tactus.
   - The conversion model is chosen by an eval on a gold set from the operator's Paprika library (#99), not up front.
-  - Format work that changes stored hashes (#15, #18) lands before the app stores Versions.
-- **Backlog moved to GitHub [2026-10-23]:** the R/H task lists in the [roadmap](roadmap.md) became issues in the Project. Concrete todos no longer live in the docs.
-- **D9 [settled 2026-12-22] `recipe-graph/1.0` and semantic versioning (#366, #404):**
-  - the format is versioned by semantic versioning, starting at 1.0, and content ids hash only the major version;
-  - 1.0 replaced the `0.x` drafts, breaking earlier recipe and Version ids;
-  - amended 2026-12-29 ([#59](https://github.com/honest-onions/honest-onions/issues/59)). Compatibility begins at the first public format release. Until then, approved breaking changes amend 1.0 directly. Require [checked reference IDs](spec/reference-ids.md) and slugs now, migrate the fixtures and history in place and reject legacy IDs. The hash algorithm stays unchanged.
-  - The reset to 1.0 discarded the previous raw L0 imports.
-  - **Amended 2027-01-02.** The operator approved a breaking reset for [#963](https://github.com/honest-onions/honest-onions/pull/963). [Format 2.0](spec/recipe-graph-2.md) requires explicit choices, composed preparations and measured timing draws. Rebuild fixture histories and Locks with the new major. Older Versions and recorded Cooks are outside the reader contract.
+- **D9. Recipe Graph 2.0 and semantic versioning.** Follow the [version policy](spec/recipe-graph-2.md#20-version-policy). Content IDs hash only the format major. Compatibility begins at the first public release. Until then, approved breaking changes amend 2.0 in place.
+  - Require [checked reference IDs](spec/reference-ids.md), slugs, explicit choices, composed preparations and measured timing draws. Rebuild affected fixture histories and Locks together. Readers reject other versions and cannot replay Cooks from them.
 
 - **D13 [settled 2026-12-26] Continuous development** ([#177](https://github.com/richard-berg/honest-onions/issues/177)):
-  - We retired the four-week family trial and the formal alpha sign-off requirement. File each problem as it arises during family use, with the affected workflow and steps to reproduce it.
+  - File each problem as it arises during family use, with the affected workflow and steps to reproduce it.
   - Milestones group features we'd like to ship together. Independent work can start and land across milestones as soon as its prerequisites are met, without waiting for a usage target, a coordinated release or milestone completion.
   - Technical dependencies still apply. External actions such as publishing packages or deploying the app still require separate authorization.
 
-- **Delivery [settled 2026-12-27]** ([#500](https://github.com/honest-onions/honest-onions/issues/500)). Conductor replaces the Claude and Pi workflows, their harness freeze, and the automation portion of D7. The repository retains product guides, fixtures, tests and CI. Use independent review of the actual change instead of per-file approvals. The M0 scope, D9 format guarantees and D13 release boundaries still apply.
+- **Delivery.** Conductor handles automated work. Follow the [working mode](operator-guide.md#working-mode) for independent review and CI.
 
 ## Technique lexicon
 
@@ -122,7 +111,7 @@ A written limit still takes precedence.
 **Settled 2026-12-25.** The operator chose option C for service in [issue 132](https://github.com/honest-onions/honest-onions/issues/132).
 The guava recipe specifies where to pour the soda and leaves the performer to the household.
 Keeping assignments in the [Cook](domain-model.md#cook-an-execution-instance) lets the household change servers without editing the recipe.
-Under the [version policy](spec/recipe-graph-2.md#20-version-policy) in D9, the proposed service fields extend prerelease 1.0 in place.
+The proposed service fields follow the [version policy](spec/recipe-graph-2.md#20-version-policy) for prerelease 2.0.
 
 **Open** — [Issue 117](https://github.com/honest-onions/honest-onions/issues/117) covers scheduling and focus mode for multiple people in one Cook.
 The first experiment used one cook's attention limit for all pending work.
@@ -131,7 +120,7 @@ The first experiment used one cook's attention limit for all pending work.
 ## Version history
 
 **Settled 2026-10-11.** The operator chose SHA-256 to hash [canonical JSON](technical-design.md#adr-002-canonical-format-our-own-json-format-with-an-mit-schema-settled-revised-2026-10-11-after-r4a) for [Version IDs](domain-model.md#version-immutable-content-addressed).
-The [schema adoption review](research/schema-adoption.md#2-content-addressing) (R4a) led to the `sha-256:` prefix.
+The content ID prefix is `sha-256:`.
 Including the algorithm name allows a future change of algorithm.
 
 **Open** — [Issue 18](https://github.com/honest-onions/honest-onions/issues/18) covers the proposed [Version and Ref objects](domain-model.md#version-and-ref-objects).
@@ -156,7 +145,7 @@ The operator also chose one-way substitution and separate [recipe and purchase p
 The operator clarified that Product conversions supply defaults for the bought form because yield and evaporation can change density.
 On 2026-10-14 the operator approved progressive states so that one batch can supply several endpoints.
 
-**Settled by use 2026-10-31.** The [composition review](roadmap.md#done-so-far) (R4b) and [issue 4](https://github.com/honest-onions/honest-onions/issues/4) examined the conversion notation.
+Use the [composition tests](../packages/engines/test/composition.test.ts) to check conversion behavior.
 Expansion and shopping use the [conversion facts](domain-model.md#product-registry-and-conversion-facts) from [issue 7](https://github.com/honest-onions/honest-onions/issues/7).
 
 ## Package scans
