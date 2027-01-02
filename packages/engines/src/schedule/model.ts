@@ -196,22 +196,25 @@ export interface Want {
   readonly units: number;
 }
 
-/** The recipe instance owning a step. Only the step path has separators.
+/** The recipe instance owning a step's equipment. Only the step path has separators.
  * Equipment names can contain a literal slash, even at the root.
  * @experimental
  */
-export const slotScope = (step: string) => step.slice(0, step.lastIndexOf("/") + 1);
+export function slotScope(step: XNode) {
+  const path = step.equipmentFrom ?? step.path;
+  return path.slice(0, path.lastIndexOf("/") + 1);
+}
 
 /** Qualify a literal equipment name with the scope of its owning step.
  * @experimental
  */
-export const slotPath = (step: string, name: string) => slotScope(step) + name;
+export const slotPath = (step: XNode, name: string) => slotScope(step) + name;
 
-/** Only recipe steps in the same instance can share a slot. A generated
+/** Only recipe steps with the same equipment owner can share a slot. A generated
  * wash can have the same task id as a literal equipment name.
  * @experimental
  */
-export const sharesSlotScope = (a: Op, b: Op) => !a.action && !b.action && slotScope(a.x.path) === slotScope(b.x.path);
+export const sharesSlotScope = (a: Op, b: Op) => !a.action && !b.action && slotScope(a.x) === slotScope(b.x);
 
 /** The kitchen's items, per type: how many places each type has, and which types hold food between steps.
  * @experimental

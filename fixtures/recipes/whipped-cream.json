@@ -141,8 +141,8 @@
         "note": "Extracted from two parents whose inline whipping steps agree: low, medium, high."
       },
       "equipment": {
-        "mixer": { "choice": [{ "type": "e-ymw69kv4q24", "attachment": "whisk" }, { "type": "e-cn5d6wyhxzu" }] },
-        "bowl": { "type": "e-xag44r7ghjv", "note": "the stand mixer's bowl, or any deep bowl" }
+        "mixer": { "continue_from": "medium", "choice": [{ "type": "e-ymw69kv4q24", "attachment": "whisk" }, { "type": "e-cn5d6wyhxzu" }] },
+        "bowl": { "continue_from": "medium", "type": "e-xag44r7ghjv", "note": "the stand mixer's bowl, or any deep bowl" }
       },
       "nodes": [
         { "id": "sweetener", "kind": "input", "open": true, "product": "p-b56wznxngqd" },

@@ -131,6 +131,8 @@ export interface XNode {
   readonly node: Node;
   /** An output whose selected inline alternative resolves to this producer. */
   choiceOutputPort?: string;
+  /** Output step whose equipment this finishing step continues using. */
+  equipmentFrom?: string;
   /** The author allows two rounds on this slot. The Cook's equipment determines whether it needs them. */
   readonly rounds?: VesselRounds;
   readonly product?: string;
@@ -213,6 +215,8 @@ export interface Batch {
   readonly product: string;
   /** The summed demand in the child's param units, rounded up to whole steps (the child's, or the largest a member's use declares). */
   readonly made: Quantity;
+  /** Portion that stays in the original vessel after the others are removed. */
+  readonly continuing?: string;
   readonly members: readonly {
     readonly path: string;
     readonly demand: Quantity;
@@ -466,6 +470,7 @@ class ExpansionBuilder {
         });
       }
     }
+    this.continuePreparations(byPath);
     const depsOf = (n: XNode) => [
       ...n.inputs.map((e) => nodeOf(e.from)),
       ...n.after,
@@ -506,6 +511,73 @@ class ExpansionBuilder {
       outputs,
       ...rounded,
     };
+  }
+
+  /** A finishing operation can keep the preparation's equipment across a pin.
+   * Resolve this only after batching and choice selection establish the actual draw.
+   */
+  private continuePreparations(byPath: ReadonlyMap<string, XNode>): void {
+    const candidates = new Map<string, Sub[]>();
+    for (const sub of this.subs) {
+      const slots = Object.entries(sub.parent.impl.equipment ?? {});
+      if (!slots.length || !slots.every(([, spec]) => spec["continue_from"] === sub.use.id)) continue;
+      const source = sub.batch ?? sub.path;
+      candidates.set(source, [...(candidates.get(source) ?? []), sub]);
+    }
+    for (const [source, [sub, other]] of candidates) {
+      // Independent finishes cannot both keep one vessel.
+      if (!sub || other) continue;
+      const { child, parent, path, port } = sub;
+      const output = child.outputs[port];
+      if (!output?.vessel) continue;
+      const producer = byPath.get(source + "/" + output.from);
+      if (producer?.node.kind !== "op" || !producer.node.uses?.includes(output.vessel)) continue;
+      // Only the final progressive portion can keep the vessel, with nothing left over.
+      const portion = byPath.get(path);
+      if (sub.batch && portion?.inputs[0]?.from !== producer.path) continue;
+      if (this.selections.find((s) => s.at === source)?.surplus) continue;
+      const producerSlots = producer.node.uses;
+      const slots = Object.entries(parent.impl.equipment ?? {});
+      const matches = slots.every(([slot, { continue_from: _source, ...spec }]) => {
+        const original = child.equipment?.[slot];
+        return (
+          original &&
+          spec.count === undefined &&
+          producerSlots.includes(slot) &&
+          canonicalJson(spec) === canonicalJson(original)
+        );
+      });
+      if (!matches || !slots.some(([slot]) => slot === output.vessel)) continue;
+      const finishes = this.nodes.filter(
+        (n) =>
+          n.impl === parent.impl.id &&
+          n.path.slice(0, n.path.lastIndexOf("/") + 1) === parent.prefix &&
+          n.node.kind === "op" &&
+          n.node.uses?.length,
+      );
+      const [step, otherDraw] = this.nodes.filter((n) =>
+        n.inputs.some((e) => e.from === (sub.batch ? path : producer.path)),
+      );
+      if (
+        !step ||
+        otherDraw ||
+        step.node.kind !== "op" ||
+        !finishes.includes(step) ||
+        !finishes.every((n) => n.node === step.node)
+      )
+        continue;
+      // A partial, indirect or repeated draw does not take over the whole vessel.
+      const [draw, repeated] = step.node.in?.filter((item) => nodeOfRef(refOf(item)) === sub.use.id) ?? [];
+      if (draw !== sub.use.id || repeated) continue;
+      const { uses } = step.node;
+      if (!slots.every(([slot]) => uses?.includes(slot))) continue;
+      for (const n of finishes) n.equipmentFrom = producer.path;
+      const batch = this.batches.get(source);
+      if (batch && portion) {
+        this.batches.set(source, { ...batch, continuing: path });
+        portion.after.push(...batch.members.filter((m) => m.path !== path).map((m) => m.path));
+      }
+    }
   }
 
   private batchInputPaths(): Set<string> {

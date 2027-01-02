@@ -6,7 +6,7 @@ Acceptance cases for [Recipe Graph 2](spec/recipe-graph-2.md).
 
 The [composition tests](../packages/engines/test/composition.test.ts) cover identity, control work and invalid joins. The [partial preparation tests](../packages/engines/test/partial-preparations.test.ts) check the shared preparations in the recipe library. The [timing tests](../packages/engines/test/schedule-batched.test.ts) exercise all six measured steps.
 
-The current inline representation requires Implementation-wide IDs. Repeated local IDs, comprehensive nested branch contracts and full equipment continuity across extraction remain open. The matrix below includes those outstanding cases.
+Authors can repeat local IDs across alternatives. `inlineAlternative` qualifies them for storage. Validate every nested option before selection. For a finishing step that keeps the preparation in the same equipment, declare `continue_from` on every equipment slot of the finishing recipe. Only compatible batches can share that equipment.
 
 ## Recipe cases
 
