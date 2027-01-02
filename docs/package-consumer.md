@@ -9,7 +9,7 @@ Run `pnpm exec vitest run scripts/license-map.test.ts scripts/boundaries.test.ts
 The tests check workspace license boundaries and use `pnpm licenses list` to
 inventory the installed external production dependencies of the five reusable
 packages, including transitive dependencies. Review new dependencies, license
-text changes and new notice files under [ADR-016](technical-design.md#adr-016-one-way-borrowing-policy-settled-2026-10-11)
+text changes and new notice files under [ADR-016](technical-design.md#adr-016-one-way-borrowing-policy)
 before updating the expected inventory. Check each installed version against
 the notices in the candidate distribution.
 

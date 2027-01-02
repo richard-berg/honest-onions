@@ -2,29 +2,28 @@
 
 For developers looking up architecture and implementation constraints.
 
-**Statuses:**
-- **Settled** decisions apply unless the operator reopens them.
-- **Proposed:** a recommendation awaiting the user's review.
-- **Open:** needs a spike or research.
+Each architecture decision record (ADR) describes the target design. Decisions apply until the operator reopens them.
+**Open** marks proposals and unresolved questions.
+See the [decision log](decision-log.md#architecture-reviews) for rationale and the [roadmap](roadmap.md#phases) for release scope.
 
-Prices and limits are order-of-magnitude figures as of 2026-10. Verify them before relying on them.
+Prices and limits are estimates. Verify them before relying on them.
 
 ## Guiding constraints
-- One operator runs M0 alongside Tactus. See the [working mode](operator-guide.md#working-mode).
+- One operator runs [M0, the household release](roadmap.md#phases), alongside Tactus. See the [working mode](operator-guide.md#working-mode).
 - **Optimize for AI fluency and verifiability:**
   - strict types;
   - schema-first contracts;
   - **pure, deterministic engines** with golden tests.
 - **AGPL self-hosting.** Every vendor (LLM, OCR, storage, email) sits behind an adapter with an open default.
 - **The free host's costs** scale with media, LLM tokens, and the commons' public read traffic.
-- **Households first**, offline-capable. The public commons comes later.
+- M0 serves one household online. Native apps add offline access. The public commons follows.
 
 ---
 
-## ADR-001 Inherit Tactus defaults (Settled)
+## ADR-001 Inherit Tactus defaults
 - **Default to the Tactus ADRs (`docs/technical-design.md` in the Tactus repository).** Diverge only with a reason recorded here.
 - **The defaults:**
-  - TypeScript strict everywhere, including production imports ([ADR-006](#adr-006-import-and-conversion-pipeline-settled-2026-10-11-revised-2026-12-25));
+  - TypeScript strict everywhere, including production imports ([ADR-006](#adr-006-import-and-conversion-pipeline));
   - a pnpm and Turborepo monorepo on GitHub;
   - Hono with zod-openapi, API-first;
   - Postgres with Drizzle;
@@ -38,7 +37,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - `namespace_id` is a UUID. `hon_app` is subject to row-level security and enqueues jobs only through `hon_enqueue_job()`. `hon_migrator` owns the schema and runs the worker.
   - Tests use `embedded-postgres` (MIT, development only). Each file gets a server and each test gets a database cloned from a migrated template. Turborepo runs builds.
 
-## ADR-002 Canonical format: our own JSON format with an MIT schema (Settled; revised 2026-10-11 after R4a)
+## ADR-002 Canonical format: our own JSON format with an MIT schema
 - The format models Products, Implementations, choices, hold windows and Versions. Converters handle interchange with other representations.
 - **Package:** `packages/recipe-schema`. It holds Zod schemas → a published JSON Schema → generated types, plus canonicalization and hashing (ADR-004).
 - **Licenses.** The [specification text](spec/recipe-graph-2.md) uses CC BY 4.0. The schema and conformance data use MIT.
@@ -57,7 +56,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - export schema.org on public pages;
   - **import r-FG** flow graphs, for evaluation only.
 
-## ADR-003 Versioning: content-addressed objects in our own DB; GitHub as a mirror (Settled; ID format revised 2026-10-11 after R4a)
+## ADR-003 Versioning: content-addressed objects in our own DB; GitHub as a mirror
 - **Objects:**
   - Versions are immutable and hashed: SHA-256 over canonical JSON (ADR-002).
   - **ID format:** `sha-256:<64 lowercase hex>`, using algorithm names from the RFC 6920 IANA registry. Like SWHID (ISO/IEC 18670), the algorithm is part of the ID, so it can change later. Short forms truncate like git hashes.
@@ -78,11 +77,11 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - an OAuth login option.
 - **Format of the mirror:** one pretty-printed JSON file per Implementation, with the Version hash and parent hashes as fields.
 
-## ADR-004 Engines are pure TS, in one package per license (Settled 2026-10-11)
+## ADR-004 Engines are pure TS, in one package per license
 - **Packages (one per license tier, ADR-008):**
   - `packages/recipe-schema` (MIT): Zod schemas, JSON Schema, generated types, **canonicalization and hashing** (anyone computing a content address needs it, so it must not sit in the MPL tier);
   - `packages/converters` (MIT): schema.org, Cooklang, Paprika, RecipeSage, r-FG;
-  - `packages/reference-data` (CC0, added 2026-11-01 with #63): shared reference data as JSON with no code: equipment types and sample kitchens now; storage conditions ([#62](https://github.com/richard-berg/honest-onions/issues/62)) and the allergen vocabulary ([#118](https://github.com/richard-berg/honest-onions/issues/118)) may join it. Its schemas live in `recipe-schema`; engines take the data as arguments and never import it (only the CLI and tests read it);
+  - `packages/reference-data` (CC0) supplies equipment, stations, storage conditions and sample kitchens as JSON. Its schemas live in `recipe-schema`. Only the CLI and tests load these files in the engines package. Callers pass data to the engines. **Open** — The allergen vocabulary may join the shared data.
   - `packages/engines` (MPL-2.0), with one folder per engine, each a subpath export (`@…/engines/schedule`):
     - `core`: graph model, validation, invariants, interface diff, semantic diff and merge;
     - `scale`: the demand-driven scaling solver;
@@ -99,25 +98,23 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
 - **Why:** offline-first needs them on the device, and pure engines are the best target for unsupervised AI agents.
 - The [golden recipe fixtures](../fixtures/recipes/) are hand-written examples of difficult cases.
 
-## ADR-005 Two sync models (Settled)
+## ADR-005 Two sync models
 
 1. **Recipes and history:**
-   - git-like sync of immutable objects: have/want negotiation, then a CAS on refs;
-   - a concurrent offline ref move becomes an auto-created branch that the user merges;
-   - no CRDT is needed (*Settled*: no live co-editing);
-   - **Built** (#154): `POST /api/v1/sync/fetch` and `/push`, specified in [sync-protocol.md](sync-protocol.md). The client makes the branch on a conflict.
+   - Use [fetch and push](sync-protocol.md) to exchange immutable objects. Negotiate missing objects first. Move refs with compare-and-swap.
+   - Edit recipes on branches. There is no live co-editing.
+   - On a concurrent offline ref move, the client creates a branch for the user to merge.
 2. **Mutable household state** (grocery list, pantry, meal plan, Cook progress later):
-   - needs near-real-time multi-device sync with field-level merge (G4);
+   - Devices need near-real-time updates. Merge concurrent edits by field.
    - Use [server-ordered field updates](research/household-sync.md). Each device queues changes by field. Postgres serializes writes per household and applies each operation ID once. The last new write received for a field wins. Deletion takes precedence over edits to that row.
    - The AGPL implementation can run with the existing API and Postgres. It needs neither a replication subscriber nor a separate sync service. Keep M0 online-only. Revisit stale writes, deletes, duplicate items and durable client storage before shipping offline support.
 - **Storage:**
-  - device: SQLite (expo-sqlite);
-  - web: SQLite-WASM on OPFS.
-  - **M0 (*Settled* 2026-10-11, D1):** the web client is online-only. Offline storage arrives with the Expo apps in v1.0. A web PWA with offline support is reconsidered after v1.0.
-  - **M0 household state (*Settled* 2026-10-11):** plain server state (Postgres plus refetch or push). The [grocery API](research/household-sync.md#grocery-storage-104) uses the household sync table and clock. The web client still refetches the list.
+  - The Expo apps use SQLite through `expo-sqlite` for offline storage in v1.0.
+  - **Open** — Reconsider an offline web app after v1.0. The browser storage target is SQLite-WASM on OPFS.
+  - Postgres holds M0 household state. The [grocery API](research/household-sync.md#grocery-storage-104) uses the household sync table and clock. The web client refetches the list.
 
-## ADR-006 Import and conversion pipeline (Settled 2026-10-11, revised 2026-12-25)
-- **Runtime** ([#56](https://github.com/richard-berg/honest-onions/issues/56)). Production imports stay in TypeScript, with no Python sidecar or new in-house port.
+## ADR-006 Import and conversion pipeline
+- Production imports run in TypeScript. Keep Python out of the production pipeline and avoid a new in-house parser port.
 - **Stages:**
   1. **Fetch.**
   2. **Extract.** Keep extraction deterministic for structured formats such as schema.org and Paprika.
@@ -149,20 +146,18 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
     - time-model plausibility.
   - Published edge F1 baselines are 71.1 with gold entities and 43.3 end-to-end (Yamakata 2020).
   - Evaluate against **partial orders, not one gold sequence**. Nevens et al. 2024 show that a single gold plan penalizes valid alternative orderings.
-- **Parser-assisted refinement** (evaluation only). [#162](https://github.com/richard-berg/honest-onions/issues/162) will evaluate [ingredient-parser-typescript](https://github.com/vnekhai-personal/ingredient-parser-typescript), an existing port of the Python project [ingredient-parser](https://github.com/strangetom/ingredient-parser). The port is not a production dependency. The [R3 conversion spike](research/conversion-spike.md) had no ingredient lines, so it could not show whether parser suggestions help.
+- **Open** — The [conversion evaluation](https://github.com/richard-berg/honest-onions/issues/162) compares refinement with and without ingredient lines parsed by [ingredient-parser-typescript](https://github.com/vnekhai-personal/ingredient-parser-typescript). This port of [ingredient-parser](https://github.com/strangetom/ingredient-parser) is for evaluation only.
   - Use current LLM refinement as the baseline on the reviewed gold set. Repeat it on the same recipes, adding only the parser's suggestions for quantity, unit, preparation and measurement order (before or after preparation).
   - In both runs, let the model use the whole recipe and retain source-span provenance. Flag meaningful disagreements between the parser and the model for review against the original line.
   - Adopt the dependency only if it demonstrably improves refinement on the reviewed gold set. If results are inconclusive, keep the current path.
-  - Before adoption, verify the candidate release, model provenance and redistribution terms for the code, model and bundled data. Apply [ADR-016](#adr-016-one-way-borrowing-policy-settled-2026-10-11) to every shipped asset.
+  - Before adoption, verify the candidate release, model provenance and redistribution terms for the code, model and bundled data. Apply [ADR-016](#adr-016-one-way-borrowing-policy) to every shipped asset.
   - Prefer contributing maintenance fixes upstream. Get separate approval before publishing patches or spending funds.
 - **Cost:**
   - order of $0.001–0.01 per recipe with a small model;
-  - charged against the per-user quota; patrons get higher quotas (*Settled*).
+  - charge the user's quota. Patrons have higher quotas.
 - **Self-host:** an LLM adapter with an OpenAI-compatible default, so an open-weight model can be pointed at it.
 
-<a name="adr-007-crawl-index-proposed-blocked-on-legal-review-g2"></a>
-
-## ADR-007 Crawl index (Proposed)
+## ADR-007 Crawl index (Open)
 
 [Planning and offline tests](https://github.com/honest-onions/honest-onions/issues/114) can proceed independently of the [legal consultation](#open-items-in-phase-order).
 A live crawl requires a separate decision.
@@ -174,14 +169,14 @@ A live crawl requires a separate decision.
 - **Search:** Postgres full-text search first, as in Tactus ADR-008, which leaves room to move to a dedicated search engine later.
 - **Scope:** start small, with the sites the operator's family actually imports from.
 
-## ADR-008 Licensing mechanics (Settled 2026-10-11; roadmap D2, D5)
+## ADR-008 Licensing mechanics
 - **App and server code** uses AGPL-3.0-only. See the [directory license map](../README.md#license) for reusable packages and data.
 - **Schema and SDK:** MIT.
 - **Commons data:** CC0 (recipes and reference data). The Technique lexicon is CC BY 4.0.
 - The [data contributor terms](legal/data-contributor-terms.md) are inactive. They specify a CC0 dedication on publication and let the operator relicense contributions under any other free and open license.
 - The [AGPL §7 permission](../LICENSE.app-store) for app-store distribution is in force. See the [rationale](legal/app-store-permission.md).
 - The [individual contributor license agreement](legal/cla.md) is active. [CLA assistant](../CONTRIBUTING.md#signing-the-individual-cla) checks pull requests to `main`. The agreement keeps relicensing or sale possible.
-- **License for each public surface** (D5; see ADR-013):
+- **Licenses for the public interfaces in ADR-013**
 
   | Surface | License | Why |
   |---|---|---|
@@ -190,33 +185,33 @@ A live crawl requires a separate decision.
   | Converters (schema.org, Cooklang, Paprika, RecipeSage, r-FG) | MIT | Other apps adopt our format through these |
   | Engines (`packages/engines`: `core`, `scale`, `schedule`, `lint`, `render`) | **MPL-2.0** | File-level copyleft lets other applications embed the engines while keeping engine improvements open |
   | Product registry, conversion facts, Equipment types | **CC0** | Maximum adoption; data can flow both ways with Wikidata (CC0 only). Facts carry little copyright anyway |
-  | Technique lexicon | CC BY 4.0 | Co-developed with academics (R10), who expect credit |
-  | Public recipe commons | **CC0** | The Lichess model (its game database is CC0 ✅ 2026-10-11). Attribution is a platform norm, shown through provenance |
+  | Technique lexicon | CC BY 4.0 | Credit academic collaborators |
+  | Public recipe commons | **CC0** | Show attribution through provenance as a platform norm |
   | Linked datasets from sources that require attribution or share-alike (Open Food Facts: ODbL; CIQUAL: Etalab) | The source's license, kept separate | Joined to Products by ID, never merged into the CC0 layers (ADR-011) |
   | App, API server, sync server | AGPL-3.0-only | Lichess model |
 
 - **Precedent:** RecipeSage uses a CLA plus a separate commercial license (see ADR-014). Its "AGPL for non-commercial use only" wording conflicts with AGPL's own terms; avoid that ambiguity.
 
-## ADR-009 Media (Settled 2026-10-11)
+## ADR-009 Media
 - **Storage:** R2-style object storage with presigned direct upload and download, as in Tactus.
 - **Images:** server-side resizing; per-household quotas.
-- **Licensing of published media (photos and video links)** (*Settled* 2026-10-11):
+- **Licensing of published media (photos and video links)**
   - each file carries its own license, author, and source in its metadata;
   - **CC0 by default** for the user's own uploads on publish;
   - third-party CC BY or CC BY-SA files (e.g. Wikimedia Commons) are allowed, with attribution shown next to the media;
   - NC, ND, and unlicensed media are never published.
-- **Video per step:** deferred to v1.x (D1).
+- **Video per step:** deferred to v1.x.
   - If kept: links to external hosts (YouTube or the user's own) rather than our own storage.
   - Hosted video only for patrons.
 
-## ADR-010 Public commons web: SSR (Proposed, later phase)
+## ADR-010 Public commons web: SSR (Open)
 - **Divergence from Tactus's SPA:**
   - Public recipe pages need server rendering, structured data (schema.org), and edge caching for SEO.
   - SEO is how recipe sites acquire users.
 - The household app can stay an SPA/PWA.
-- **Open:** the SSR framework (React Router framework mode vs Next vs Astro islands). Not needed for M0 ([#113](https://github.com/richard-berg/honest-onions/issues/113)).
+- **Open** — Select a framework for [public pages](https://github.com/richard-berg/honest-onions/issues/113). Candidates include React Router framework mode, Next and Astro islands.
 
-## ADR-011 Nutrition and food data (Settled 2026-10-11)
+## ADR-011 Nutrition and food data
 - **Rule:** the CC0 reference data takes in only CC0 and public-domain sources. Any source that requires attribution or share-alike stays in a **separate, linked dataset** under its own license, joined to Products by ID and shown with its attribution.
 - **Sources:**
   - **USDA FoodData Central** (public domain ✅): nutrients and portion weights; seeds Product conversion facts. Merged.
@@ -227,17 +222,17 @@ A live crawl requires a separate decision.
     - FDC is the only nutrition source through v1.0.
   - Other national tables (e.g. UK CoFID, Canada CNF): merged only if public domain or CC0; otherwise linked. Check each one.
   - **Open Food Facts:** branded, barcoded products (pantry and barcode features, v1.0). A **linked ODbL dataset**, never merged into the CC0 layers.
-    - ✅ verified 2026-10-11 on its terms page: the database is ODbL, individual contents are DbCL, and images are CC BY-SA 3.0. Attribution must link to OFF or the product page.
+    - Under the [reviewed terms](decision-log.md#architecture-reviews), the database is ODbL, individual contents are DbCL, and images are CC BY-SA 3.0. Attribution must link to OFF or the product page.
     - **Open** — Does ODbL §4.5 allow a [Collective Database](legal-posture.md#6-open-food-facts-next-to-cc0-data) without extending share-alike to our CC0 data?
-- **Exposure:** in the data model from L1. The UI follows the scope decision (G1).
+- **Exposure:** in the data model from L1. The UI follows the [release scope](roadmap.md#phases).
 
-## ADR-012 Telemetry privacy (Settled posture)
+## ADR-012 Telemetry privacy
 - Timing samples are opt-in and private to the household by default.
 - Anything aggregated into the commons is anonymized and thresholded (k-anonymity on implementation × node).
 - No third-party analytics SDKs in the apps.
 
-## ADR-013 Public surfaces and extension points, early (Settled 2026-10-11)
-**Distribution (2026-12-24, [#501](https://github.com/richard-berg/honest-onions/issues/501)).** Maintain each reusable component in its own directory in this public workspace. Keep format versions independent of app releases. The app uses the same package exports as other consumers. ADR-015 defines the release requirements.
+## ADR-013 Public surfaces and extension points, early
+**Distribution.** Maintain each reusable component in its own directory in this public workspace. Keep format versions independent of app releases. The app uses the same package exports as other consumers. ADR-015 defines the release requirements.
 
 **Principle:** publish early anything other projects would need to depend on, especially anything whose **identifiers or encodings become impossible to change later**. Our own apps consume exactly the same surfaces (API-first, as in Tactus ADR-003).
 
@@ -245,71 +240,43 @@ A live crawl requires a separate decision.
 |---|---|---|---|
 | 1 | **Format specification** with its own semantic version, JSON Schema and [conformance suite](../conformance/README.md) | Other tools and papers encode against it | [recipe-graph 2.0 prerelease](spec/recipe-graph-2.md) |
 | 2 | **Canonicalization and hashing** of Versions | Changing it breaks every content address, lock, and mirror | The [version policy](spec/recipe-graph-2.md#20-version-policy) freezes them per format major version from the first public release |
-| 3 | **Stable IDs for shared reference data:** Products, Techniques, EquipmentTypes. [Never-reused opaque IDs](spec/reference-ids.md) have permanent IRIs. The ID and prior slugs redirect with HTTP 301 to the current canonical slug. | External datasets, the lexicon co-authors, and other apps will link to them | R7 and R10 |
-| 4 | **Converters** (import and export): schema.org, Cooklang, Paprika, RecipeSage JSON-LD, r-FG flow graphs | They are the on-ramp for other apps and for academic evaluation | R3 and R4 |
+| 3 | **Stable IDs for shared reference data:** Products, Techniques, EquipmentTypes. [Never-reused opaque IDs](spec/reference-ids.md) have permanent IRIs. The ID and prior slugs redirect with HTTP 301 to the current canonical slug. | External datasets, the lexicon co-authors, and other apps will link to them | Product registry and Technique lexicon |
+| 4 | **Converters** (import and export): schema.org, Cooklang, Paprika, RecipeSage JSON-LD, r-FG flow graphs | They are the on-ramp for other apps and for academic evaluation | Conversion and format work |
 | 5 | **Object sync protocol** (have/want of objects plus CAS on refs; ADR-005) as a documented API | CLIs, an Obsidian plugin, the GitHub mirror, and self-hosted instances all speak it; it also makes later federation cheap | M0 |
 | 6 | **Engine APIs** (`scale`, `schedule`, `lint`, `render`) | Third parties embed them | Available as [subpath exports](../packages/engines/package.json) marked `@experimental` until v1.0 |
-| 7 | **Lint-rule plugin interface:** pure functions over the AST that return suggestions or patches (ESLint-style) | Community refactoring rules are the long tail of maturity work | After R5 |
+| 7 | **Lint-rule plugin interface:** pure functions over the AST that return suggestions or patches (ESLint-style) | Community refactoring rules are the long tail of maturity work | After the scheduler |
 | 8 | **Importer interface:** declarative site extractors (data, not code) plus a sandboxed escape hatch | Untrusted community code must never run in-process on the server | M0 |
 | 9 | **Timing-telemetry export schema:** anonymized and keyed by stable node IDs | Research partners (NAIST) need a stable shape | v1.0 |
 
 - **Not extension points (yet):** UI plugins, scheduler-strategy plugins, appliance integrations. They're expensive to stabilize and nobody is asking.
-- **Federation (ActivityPub or object-level):** not committed. Content-addressed objects plus surface #5 keep it possible.
+- **Open** — The object sync protocol allows future federation through ActivityPub or direct object exchange.
 
-## ADR-014 No code-level coupling with RecipeSage; interoperate through data (Settled 2026-10-11)
-**What RecipeSage is, verified 2026-10-11:**
-- **License:** dual. It describes itself as "AGPL-3.0 for non-commercial usage", with commercial use only under a paid license.
-- **CLA:** contributors irrevocably grant RecipeSage *all rights*.
-- **No AI-assisted code or PRs.**
-- **Stack:**
-  - an nx + pnpm monorepo;
-  - Angular/Ionic PWA;
-  - an Express backend migrating to **tRPC + Prisma**;
-  - Postgres;
-  - Vitest;
-  - an Astro landing site;
-  - its own `@recipesage/unitz-ts` units package and the RecipeClipper import service.
+## ADR-014 No code-level coupling with RecipeSage; interoperate through data
+Do not vendor, fork or share code with RecipeSage. Do not contribute upstream.
+The [architecture review](decision-log.md#recipesage-integration) explains the licensing, contribution and engineering constraints.
 
-**Decision:** don't vendor, fork, or share code with RecipeSage, and don't contribute upstream.
-
-**Why:**
-1. **License:**
-   - The non-commercial restriction is ambiguous next to AGPL's terms.
-   - It would cloud our own non-donation revenue (app-store sales are commercial).
-   - Untangling it would need a lawyer.
-2. **No AI-assisted code:** our dev model is mostly AI-delegated, so upstream contributions are ruled out by their policy.
-3. **The CLA** would assign our work to a single other owner.
-4. **Stack mismatch:**
-   - Angular vs React/Expo;
-   - tRPC vs OpenAPI;
-   - Prisma vs Drizzle.
-
-   Sharing UI or server code would cost more than writing it.
-5. **Model mismatch:** RecipeSage stores flat recipes and we store graphs, so shared backend code would bend one product to fit the other.
-
-**Do instead:**
 - **Interoperate through data:**
   - a RecipeSage export importer (JSON-LD);
   - a schema.org export from us;
   - optional MPL-2.0 engines and MIT converters they could choose to adopt.
-- **Talk to the maintainer** about hosting and donation economics (R12).
-- **Revisit only if** one of the D4 triggers fires ([roadmap](roadmap.md#decision-log); checked in [#95](https://github.com/richard-berg/honest-onions/issues/95)).
+- **Talk to the maintainer** about hosting and donation economics through [outreach](https://github.com/richard-berg/honest-onions/issues/85).
+- Revisit this decision only under the [strategy review criteria](decision-log.md) for reuse, interoperability and licensing.
 
-## ADR-015 Harvestable by design (Settled 2026-10-11, D4)
+## ADR-015 Harvestable by design
 **Risk:** the most common outcome for a solo DIY project is abandonware, with none of its ideas reaching the wider ecosystem.
 
 **Mitigation:** every phase leaves behind something useful on its own.
-- **One public repository (2026-12-24, [#501](https://github.com/richard-berg/honest-onions/issues/501)).** Keep the vendor-neutral recipe-graph format, schema, conformance cases, converters, engines and data in separate directories alongside the app. See the [license map](../README.md#license).
+- **One public repository.** Keep the vendor-neutral recipe-graph format, schema, conformance cases, converters, engines and data in separate directories alongside the app. See the [license map](../README.md#license).
   - CI runs [workspace import and dependency checks](../scripts/boundaries.test.ts) and [license map checks](../scripts/license-map.test.ts). It checks local license texts against reviewed copies and compares the root README with the workspace manifests.
   - Keep dependencies one-way. App code can use the reusable packages. Keep app code out of those packages, and engine code out of MIT packages. Review the complete dependency tree and generated files before release.
   - Each directory must carry the applicable license and retain third-party notices. The root README, package metadata and shipped files must agree. Keep the CC BY specification text separate from the MIT schema and conformance data.
   - Before publishing, inspect the actual archive against an explicit file list. Verify its notices and dependencies and test it in isolation. Exclude private recipes, development fixtures and app code. Block release on any discrepancy. Contributor terms require separate approval.
-- **A design essay** after R4: "Recipes as code: Products, Implementations, and versioned recipe graphs." The ideas survive even if the code doesn't.
+- **A design essay** after the format work: "Recipes as code: Products, Implementations, and versioned recipe graphs." The ideas survive even if the code doesn't.
 - Keep the Tactus and Honest Onions workspaces independent. They share no packages.
 - **Sunset protocol** written up front ([product-requirements](product-requirements.md#sunset-protocol)).
 - **Ordering rule:** when there's a choice, build the harvestable piece (format, lexicon, engine, converter) before the app-only piece.
 
-## ADR-016 One-way borrowing policy (Settled 2026-10-11)
+## ADR-016 One-way borrowing policy
 **Principle:** start from prior art wherever the license allows.
 - Borrow one way: no need to send changes upstream, no need to coordinate, no meetings across time zones.
 - Credit everything we borrow.
@@ -317,7 +284,7 @@ A live crawl requires a separate decision.
 
 | Destination | May borrow from | Never |
 |---|---|---|
-| MIT packages (spec, schema, converters) | MIT, BSD, ISC, Apache-2.0 (keep NOTICE), CC0, public domain | Any copyleft |
+| MIT packages (schema, conformance cases, converters) | MIT, BSD, ISC, Apache-2.0 (keep NOTICE), CC0, public domain | Any copyleft |
 | MPL-2.0 engines | All of the above, plus MPL-2.0 | GPL/AGPL |
 | AGPL app tier | All of the above, plus GPL-3.0/AGPL-3.0 | NC, ND, or unlicensed code |
 | CC0 reference data and recipe commons | CC0, public domain; uncopyrightable facts (verify database rights) | Anything that requires attribution or share-alike (CC BY, CC BY-SA, Etalab, ODbL): keep it in a linked dataset. NC, ND |
@@ -338,12 +305,12 @@ A live crawl requires a separate decision.
   | Need | Source | License | Tier |
   |---|---|---|---|
   | URL import quirks | `recipe-scrapers` | MIT ✅ | converters (site quirks, see ADR-006) |
-  | Ingredient-line parsing | `ingredient-parser-typescript` (port of `ingredient-parser`) | Python code MIT ✅. Port, model and training data ⚠️ | Evaluation only ([#162](https://github.com/richard-berg/honest-onions/issues/162)) |
+  | Ingredient-line parsing | `ingredient-parser-typescript` (port of `ingredient-parser`) | Python code MIT ✅. Port, model and training data ⚠️ | Evaluation only ([conversion evaluation](https://github.com/richard-berg/honest-onions/issues/162)) |
   | Cooklang interop | the official Cooklang parser ⚠️ | ⚠️ | converters |
-  | Paprika and other app importers | Mealie importers; Tandoor for ideas only | Mealie: AGPL-3.0 ✅. Tandoor: AGPL-3.0 **plus the Commons Clause** ✅ (2026-12-23), a restriction our AGPL tier can't carry | app tier, separable module; copy no Tandoor code (*Proposed*) |
+  | Paprika and other app importers | Mealie importers; Tandoor for ideas only | Mealie: AGPL-3.0 ✅. Tandoor: AGPL-3.0 **plus the Commons Clause** ✅, a restriction our AGPL tier can't carry | app tier, separable module; copy no Tandoor code (**Open**) |
   | Product registry seed | Wikidata food items | CC0 ✅ | reference data |
   | Conversion facts, nutrition | USDA FoodData Central | public domain ✅ | reference data |
-  | Food and process ontology (for G13) | FoodOn ⚠️ | ⚠️ | lexicon if CC BY; ideas only for CC0 reference data |
+  | Food and process ontology for Product classification | FoodOn ⚠️ | ⚠️ | lexicon if CC BY; ideas only for CC0 reference data |
   | Ingredient taxonomy | Open Food Facts taxonomies ⚠️ | ODbL / ⚠️ | ideas only, or a linked dataset |
   | Branded product nutrition | Open Food Facts products | ODbL (DB) / DbCL (items) ✅ | linked ODbL dataset (ADR-011) |
   | Non-US generic nutrition | CIQUAL ⚠️ | Etalab Open Licence 2.0 ⚠️ | linked dataset, v1.x+ (ADR-011) |
@@ -352,15 +319,15 @@ A live crawl requires a separate decision.
   | Technique lexicon seed | flow-graph Ac verbs; UQAC vocabulary ⚠️ | ideas / ⚠️ | lexicon |
   | Graph view and layout | React Flow ⚠️, dagre ⚠️, ELK.js (EPL-2.0 ⚠️) | ⚠️ | app tier |
   | Rich-text prose | ProseMirror or TipTap ⚠️ | ⚠️ | app tier |
-  | Scheduler oracle (R5) | Google OR-tools CP-SAT | Apache-2.0 | dev and test only |
+  | Scheduler oracle | Google OR-tools CP-SAT | Apache-2.0 | dev and test only |
 
 ---
 
 See the [working mode](operator-guide.md#working-mode) for delivery and review. CI enforces architecture and license boundaries, deterministic engines, test coverage rules and pinned workflow actions.
 
-## Hard rules (draft)
+## Hard rules (Open)
 - Recipe content is only mutated by creating new Versions; refs move by CAS.
-- Version canonicalization and hashing are frozen within a format major version from first public release (ADR-013 #2).
+- Version canonicalization and hashing are frozen within a format major version from first public release (ADR-013, canonicalization and hashing).
 - Shared reference IDs (Products, Techniques, EquipmentTypes) are never reused or repurposed. Deprecate them and redirect instead.
 - Engines are pure; all I/O goes through adapters.
 - Every LLM call is behind the `Llm` adapter, has a schema-validated output, and is logged with token cost against a quota.

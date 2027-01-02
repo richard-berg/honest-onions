@@ -146,7 +146,7 @@ can still load and save with the original stock-only format.
 
 ## Boundaries for follow-up work
 
-Under [ADR-011](../../docs/technical-design.md#adr-011-nutrition-and-food-data-settled-2026-10-11),
+Under [ADR-011](../../docs/technical-design.md#adr-011-nutrition-and-food-data),
 linked evidence stays separate. The optional input carries only reviewed
 barcode-to-shared-SKU links and a source with its attribution URL. Even a
 corrected or unresolved scan retains attribution when that source has a hit.

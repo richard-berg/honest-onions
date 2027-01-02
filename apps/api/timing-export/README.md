@@ -1,6 +1,6 @@
 # Synthetic timing export v1
 
-This local experiment implements the aggregate shape for [ADR-013, surface 9](../../../docs/technical-design.md#adr-013-public-surfaces-and-extension-points-early-settled-2026-10-11).
+This local experiment implements the aggregate shape for [ADR-013, surface 9](../../../docs/technical-design.md#adr-013-public-surfaces-and-extension-points-early).
 It uses synthetic observations only. It has no route, storage, connection to
 household samples or personal estimates, or external delivery.
 
@@ -68,7 +68,7 @@ no marker for the omitted group.
 
 A document alone cannot verify consent, public visibility or distinct people.
 Comparing successive aggregates could reveal individual changes.
-[ADR-012](../../../docs/technical-design.md#adr-012-telemetry-privacy-settled-posture)
+[ADR-012](../../../docs/technical-design.md#adr-012-telemetry-privacy)
 keeps samples private by default. Any real export or outreach requires
 separate approval.
 

@@ -210,7 +210,7 @@ See the [review records](legal-posture.md#selected-records-for-richard).
 - **G4. Shared mutable household state** ([#105](https://github.com/richard-berg/honest-onions/issues/105)).
   - Grocery lists, pantry, and meal plans are edited concurrently, e.g. two people in a store, so they need near-real-time sync.
   - Git-style branch and merge is wrong for them.
-  - **Settled** in [ADR-005](technical-design.md#adr-005-two-sync-models-settled). Keep M0 online-only. Base offline household sync on server-ordered changes to individual fields. For example, a phone can tick an item while a tablet renames it, and both changes survive. Revisit the [prototype's limits](research/household-sync.md) before an offline release.
+  - **Settled** in [ADR-005](technical-design.md#adr-005-two-sync-models). Keep M0 online-only. Base offline household sync on server-ordered changes to individual fields. For example, a phone can tick an item while a tablet renames it, and both changes survive. Revisit the [prototype's limits](research/household-sync.md) before an offline release.
 - **G5. Cold start of the commons** ([#54](https://github.com/richard-berg/honest-onions/issues/54)).
   - DRY only pays once canonical Products exist.
   - **Hypothesis:** usage follows a Zipf curve. A few hundred Products ("onion, diced", "garlic, minced", "butter, softened", "whipped cream, soft peaks") cover most recipe intermediates.
