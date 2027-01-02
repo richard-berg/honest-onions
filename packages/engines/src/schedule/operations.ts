@@ -200,7 +200,7 @@ export function pollTimes(
   return times;
 }
 
-const instance = (o: Op) => `${o.x.impl} ${slotScope(o.x.path)}`;
+const instance = (o: Op) => `${o.x.impl} ${slotScope(o.x)}`;
 
 // These rules use fixed identities even without a lexicon or a kitchen.
 const PREHEAT = "t-hj5jtmsvqtk";
@@ -345,11 +345,11 @@ export function buildOps(
       const reserved = new Set<string>();
       for (const edge of x.inputs) {
         const input = byPath.get(edge.from)?.perBatch;
-        if (input) reserved.add(slotPath(x.path, input.slot));
+        if (input) reserved.add(slotPath(x, input.slot));
       }
       // The Cook supplies the batch slot only when the recipe has
       // no declaration. A stale binding cannot claim a second slot.
-      if (!reserved.size && batch) reserved.add(slotPath(x.path, batch.slot));
+      if (!reserved.size && batch) reserved.add(slotPath(x, batch.slot));
       for (const w of ordinary) if (!w.batchItems && !reserved.has(w.slot)) ordinarySlots.add(w);
     }
     if (items && counts.has(x.path))
@@ -630,7 +630,7 @@ function reserveCleaningItems(
     for (const other of uses) {
       if (
         other.path === path ||
-        (other.want.slot === want.slot && slotScope(other.path) === slotScope(path)) ||
+        (other.want.slot === want.slot && sharesSlotScope(must(ops, other.path), must(ops, path))) ||
         !shared.some((l) => other.want.lanes.includes(l))
       )
         continue;
@@ -651,7 +651,7 @@ function reserveCleaningItems(
   const order = [...ops.keys()].sort((a, b) => rankOf(a) - rankOf(b) || cmpStr(a, b));
   for (const [step, path] of order.entries()) {
     const op = must(ops, path);
-    const scope = slotScope(path);
+    const scope = slotScope(op.x);
     const ordinary = op.needs
       .filter((w) => relevant.has(w))
       .sort((a, b) => a.lanes.length - b.lanes.length || cmpStr(a.slot, b.slot));
@@ -828,7 +828,7 @@ export function addCleanings(
     for (const [path, op] of [...ops]) {
       const needs = op.needs.filter((w) => w.lanes[0] === lane);
       if (!needs.length) continue;
-      const scope = slotScope(path);
+      const scope = slotScope(op.x);
       for (const w of needs) {
         // A fixed item can force a different spare on the very same
         // recipe slot next time. Keep both uses in dependency order.
@@ -1118,7 +1118,7 @@ function needsOf(
   const reg = equipment.registry;
   const attended = (type: string) => equipment.kitchen.items.some((i) => i.type === type && !i.unattended);
   const impl = lib.implementations.get(x.impl);
-  const prefix = slotScope(x.path);
+  const prefix = slotScope(x);
   const hot = new Map<string, { n: number; slots: string[] }>();
   const pooled = new Map<string, { lanes: readonly string[]; slots: [string, number][] }>();
   const needs: Want[] = [];

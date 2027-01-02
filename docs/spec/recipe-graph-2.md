@@ -360,6 +360,8 @@ A Product carries the defaults. An output's `storage` and a use's `hold` MUST on
 
 An Implementation's `equipment` maps a slot name to an open object naming a `type` (or a `choice` of types), with an optional `count`: a canonical quantity, or `<n> per {unit}`.
 
+The scheduling engine recognizes an optional `continue_from` hint on equipment slots. To finish in the same vessel, name the same pinned use on every slot of the finishing recipe. Its sole equipment-using op must take the use once as a whole input by ID and use all those slots, including the output vessel. The preparation's output op must use matching slots with identical declarations apart from the hint and no explicit count. Progressive stages of one finishing op share this equipment. Only a final portion with no surplus can continue in the vessel. When the preparation is batched, take out the other portions before continuing. If multiple finishes claim one preparation or the conditions do not hold, the slots stay independent.
+
 An **EquipmentType** is `{ id, slug, name, aliases?, satisfies?, consumable?, holds?, vessel?, unattended, preheat?, clean?, note? }`. `holds` is how many ops one item serves at once (default 1; `"unlimited"`). `vessel: true` says it holds food between steps, so it stays occupied until the next step takes over. `unattended` says it is safe to leave running. `satisfies` is transitive and never reversed.
 
 An **EquipmentSnapshot** is `{ format, id, name, provenance?, items }`, each item `{ type, count?, holds?, unattended?, attributes?, note? }`, overriding the type's values.

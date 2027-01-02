@@ -174,7 +174,7 @@ export function outputVessel(producer: Op, consumer: Op, index: number, issues?:
     issues?.add(`${consumer.x.path}: cannot confirm a vessel for the unresolved draw from ${ref}`);
     return;
   }
-  return slotPath(path, vessel);
+  return slotPath(producer.x, vessel);
 }
 
 /** A matching slot name does not imply a draw when every input from the
