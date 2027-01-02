@@ -1,3 +1,4 @@
+import { requiredPorts, missingPorts } from "./choice-branches.ts";
 import {
   type Bundle,
   type Conversion,
@@ -278,6 +279,7 @@ export function buildLibrary(bundles: readonly Bundle[], reference?: StateConver
   };
   // Invariant 2: every use resolves: a recipe of its Product or a subtype (at the locked version, if any), or a purchase.
   for (const impl of implementations.values()) {
+    const ports = requiredPorts(impl);
     for (const { at: id, use: n } of usesIn(impl)) {
       const at = `${impl.id}/${id}`;
       if ("implementation" in n.select) {
@@ -293,6 +295,8 @@ export function buildLibrary(bundles: readonly Bundle[], reference?: StateConver
       } else if ("buy" in n.select && n.measured !== "after") {
         issues.push(`${at}: a bought Product is measured as bought (measured: after)`);
       }
+      const resolved = "implementation" in n.select ? implementations.get(n.select.implementation) : undefined;
+      for (const problem of missingPorts(ports.get(id), resolved)) issues.push(at + ": " + problem);
       loosens(at, "hold", n.hold, n.product);
     }
     for (const n of impl.nodes) {

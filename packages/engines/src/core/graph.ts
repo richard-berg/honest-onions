@@ -1,4 +1,5 @@
 import {
+  type ChoiceOption,
   type Implementation,
   type InItem,
   type Interjection,
@@ -243,6 +244,28 @@ export function unusableRecipe(impl: Implementation): {
   return { ...problems, badNodes, issues: [...outputIssues, ...issues, ...paramAndCycleIssues] };
 }
 
+/** Follow all result aliases, including inactive options. Check each path only once. */
+function resultSources(ref: string, nodes: ReadonlyMap<string, Node>) {
+  const sources: Pick<ChoiceOption, "product" | "state">[] = [];
+  const seen = new Set<string>();
+  const pending = [ref];
+  for (const next of pending) {
+    if (seen.has(next)) continue;
+    seen.add(next);
+    const node = nodes.get(nodeOfRef(next));
+    if (node?.kind === "choice") {
+      for (const option of Object.values(node.options)) {
+        sources.push(option);
+        if ("inline" in option && typeof option.result === "string") pending.push(option.result);
+      }
+    } else if (node?.kind === "op") {
+      const port = node.out?.[next.split(".")[1] ?? ""];
+      if (port) sources.push(port);
+    } else if (node && node.kind !== "discard") sources.push(node);
+  }
+  return sources;
+}
+
 /** Validate every alternative, including branches no current Cook reaches. */
 function branchIssues(impl: Implementation) {
   const nodes = new Map(impl.nodes.map((n) => [n.id, n]));
@@ -254,6 +277,18 @@ function branchIssues(impl: Implementation) {
   )
     return issues;
   const at = (id: string, message: string) => issues.push(`${impl.id}/${id}: ${message}`);
+  // A private step can see inputs shared by every enclosing alternative.
+  // Stop at a repeated owner. The ordinary cycle check diagnoses that graph.
+  const visible = (id: string, dependency: string) => {
+    const source = owners.get(dependency);
+    if (!source) return true;
+    let owner = owners.get(id);
+    for (let depth = 0; owner && depth < owners.size; depth++) {
+      if (owner.scope === source.scope) return true;
+      owner = owners.get(owner.choice.id);
+    }
+    return false;
+  };
   const absent = new Set<string>();
   const controls = new Set<string>();
   for (const n of impl.nodes) {
@@ -284,43 +319,51 @@ function branchIssues(impl: Implementation) {
       const id = nodeOfRef(ref);
       const target = nodes.get(id);
       if (!target) at(scope, "unknown result " + ref);
-      if (owners.has(id) && owners.get(id)?.scope !== scope && owners.get(id)?.scope !== owners.get(n.id)?.scope)
-        at(scope, "private result " + ref);
+      if (owners.get(id)?.scope !== scope && !visible(n.id, id)) at(scope, "private result " + ref);
       if (typeof r !== "string") {
         controls.add(n.id);
         if (target?.kind !== "op") at(scope, "control result must name an operation");
       } else {
-        const source = target?.kind === "op" ? target.out?.[ref.split(".")[1] ?? ""] : target;
-        if (source && "product" in source && source.product && o.product && source.product !== o.product)
-          at(scope, "result Product does not match " + ref);
-        if (source && "state" in source && source.state && o.state) {
-          for (const [k, v] of Object.entries(o.state)) {
-            const actual = (source.state as Record<string, unknown>)[k];
-            if (typeof actual === "string" && ![v].flat().includes(actual))
-              at(scope, "result state does not match " + ref);
+        if (o.product || o.state) {
+          for (const source of resultSources(ref, nodes)) {
+            if (source.product && o.product && source.product !== o.product)
+              at(scope, "result Product does not match " + ref);
+            for (const [key, expected] of Object.entries(o.state ?? {})) {
+              const actual = source.state?.[key];
+              if (actual !== undefined && ![actual].flat().every((v) => [expected].flat().includes(v)))
+                at(scope, "result state does not match " + ref);
+            }
           }
         }
         if (target?.kind === "discard") at(scope, "discard cannot supply a result");
         const port = ref.split(".")[1];
         if (port && target?.kind === "op" && !Object.hasOwn(target.out ?? {}, port))
           at(scope, "unknown result port " + ref);
-        if (port && target && target.kind !== "op" && target.kind !== "use") at(scope, "invalid result port " + ref);
+        if (port && target && target.kind !== "op" && (target.kind !== "use" || "buy" in target.select))
+          at(scope, "invalid result port " + ref);
       }
     }
   }
   for (const n of impl.nodes) {
-    const local = owners.get(n.id)?.scope;
-    for (const [, binding] of bindingsOf(n))
-      if (binding.from && absent.has(nodeOfRef(binding.from))) at(n.id, "binding may be absent " + binding.from);
+    for (const [, binding] of bindingsOf(n)) {
+      if (!binding.from) continue;
+      const source = nodeOfRef(binding.from);
+      if (absent.has(source)) at(n.id, "binding may be absent " + binding.from);
+      if (controls.has(source)) at(n.id, "control choice cannot supply a binding " + source);
+      if (n.kind === "choice" && !visible(n.id, source)) at(n.id, "private dependency " + source);
+    }
     if (n.kind === "choice")
       for (const option of Object.values(n.options))
         if ("inline" in option && typeof option.result === "string") {
           const source = nodeOfRef(option.result);
           if (absent.has(source) || controls.has(source)) at(n.id, "result may be absent " + source);
         }
-    for (const dep of dependencies(n)) {
-      const owner = owners.get(dep);
-      if (owner && owner.scope !== local && owner.choice.id !== n.id) at(n.id, "private dependency " + dep);
+    // Choice membership and result references have option-specific rules above.
+    if (n.kind !== "choice") {
+      const refs = dependencies(n);
+      if (n.kind === "op")
+        for (const edge of n.control ?? []) if (edge.type === "finish-together") refs.push(edge.with);
+      for (const dep of refs) if (!visible(n.id, dep)) at(n.id, "private dependency " + dep);
     }
     if ("in" in n)
       for (const draw of n.in ?? []) {
@@ -384,7 +427,6 @@ function recipeChecks(impl: Implementation) {
 export function graphIssues(impl: Implementation): string[] {
   const { outputIssues, paramUnits, paramAndCycleIssues } = recipeChecks(impl);
   const { issues, ids } = nodeChecks(impl, paramUnits, "all");
-  issues.push(...timingIssues(impl));
   for (const [port, { from }] of Object.entries(impl.outputs)) {
     if (!ids.has(nodeOfRef(from))) issues.push(`${impl.id}: output ${port} from unknown node ${from}`);
   }
@@ -398,16 +440,31 @@ export function graphIssues(impl: Implementation): string[] {
  * @experimental
  */
 export function timingIssues(impl: Implementation) {
-  const issues: string[] = [];
-  for (const node of impl.nodes) {
-    if (node.kind !== "op" && node.kind !== "discard") continue;
-    const duration = node.kind === "op" ? node.time?.duration : undefined;
-    const per = typeof duration === "object" && duration["per"] !== undefined;
-    const count = node.in?.filter((i) => typeof i !== "string" && i.timing).length ?? 0;
-    if (count && !per) issues.push(`${impl.id}/${node.id}: timing requires a duration with per`);
-    if (per && count !== 1) issues.push(`${impl.id}/${node.id}: mark exactly one timing input`);
-  }
-  return issues;
+  const nodes = new Map(impl.nodes.map((n) => [n.id, n]));
+  return impl.nodes.flatMap((node) => {
+    const issue = timingIssue(node, nodes);
+    return issue ? [`${impl.id}/${node.id}: ${issue}`] : [];
+  });
+}
+
+function timingIssue(node: Node, nodes: ReadonlyMap<string, Node>) {
+  if (node.kind !== "op" && node.kind !== "discard") return;
+  const duration = node.kind === "op" ? node.time?.duration : undefined;
+  const per = typeof duration === "object" && duration["per"] !== undefined;
+  const marked = node.in?.filter((i) => typeof i !== "string" && i.timing) ?? [];
+  if (!per) return marked.length ? "timing requires a duration with per" : undefined;
+  if (marked.length !== 1 || !marked[0]) return "mark exactly one timing input";
+  const ref = refOf(marked[0]);
+  const source = nodes.get(nodeOfRef(ref));
+  const port = ref.split(".")[1];
+  if (
+    !source ||
+    source.kind === "discard" ||
+    (port && source.kind === "use" && "buy" in source.select) ||
+    (port && source.kind !== "use" && (source.kind !== "op" || !Object.hasOwn(source.out ?? {}, port)))
+  )
+    return "invalid timing source " + ref;
+  return;
 }
 
 /** Keep node issues in graph order, checking only those that prevent expansion on the API's read and write paths. */
@@ -445,6 +502,8 @@ function nodeChecks(impl: Implementation, paramUnits: ReadonlySet<string>, mode:
     for (const [, binding] of bindingsOf(n)) rateOk(n, binding.qty);
   }
   for (const n of nodes) {
+    const timing = timingIssue(n, ids);
+    if (timing) unusable(n, timing);
     const issue = nodeParamIssue(impl, n);
     if (n.kind === "input" && n.per_batch) {
       const batchIssue = batchInputIssue(impl, n.id, n.per_batch);

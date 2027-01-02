@@ -301,6 +301,10 @@ A choice option is one of:
 
 `default` MUST be a key of `options`. All alternatives are checked for dependencies, private references and cycles before selection. Private nodes belong to exactly one alternative and use unique IDs within the Implementation. Their pins use the ordinary Lock keys, including on inactive branches. An inactive branch contributes no work or decisions.
 
+An inner branch can draw shared inputs from its enclosing alternatives. Neither a binding nor a control edge can reference a sibling's private work.
+Every possible nested result must respect the enclosing result's declared Product and state. A control result cannot supply a food binding.
+Check named child outputs against the exact child Version in the Lock. A purchase has no named output ports.
+
 For example, `{"include":{"inline":["crumbs","grind","coat"],"result":"coat"},"omit":{"inline":[],"result":"chill"}}` returns the chilled cake unchanged on omission. Downstream steps draw the choice ID. A draw that permits no contribution uses `{"from":"garnish","accepts_absence":true}`. A required output cannot be absent. A step waiting on a control choice through `after` waits only for selected work.
 
 Each choice is resolved by the first of: a parent's `choose`; the cook's explicit pick; a saved preference; the author's default. A preference picks only among offered options. An Engine MUST NOT invent a substitute or choose an option not offered, and it SHOULD report every decision and who made it.
@@ -314,6 +318,10 @@ States differ → different batches, except for a state declared `progressive` o
 ## 11. Time
 
 For a duration with `per`, mark exactly one occurrence in `in`, for example `{"from":"divide.balls","timing":true}`. Measure its scaled quantity, the ingredient quantity or a declared output port quantity. Missing or incompatible measures produce an issue. Do not trace back through a previous operation’s first input. Input order remains part of canonical content.
+
+Removing the marked source or port invalidates the timing reference. A valid port can still lack a usable measure.
+For example, add carrots and potatoes directly to a pot. Mark the mixture port as the timing input to the simmer step.
+The printed method can group both instructions in that pot. Each step keeps its own duration.
 
 An op's `time` is `{ attention, duration?, endpoint? }`.
 
