@@ -108,6 +108,12 @@
     },
     { "id": "p-yz3f2fekbsp", "slug": "sugar-toasted", "name": "toasted sugar", "provenance": { "spans": ["src-dough-flaky step 5"], "note": "the sugar used as pie weights; reusable" } },
     {
+      "id": "p-e87vtjtedpv",
+      "slug": "macerated-apples",
+      "name": "macerated apples with their juices",
+      "provenance": { "spans": ["src-apple-gooey step 1"] }
+    },
+    {
       "id": "p-stquw63w23s",
       "slug": "apple-pie",
       "name": "apple pie",
@@ -1278,14 +1284,15 @@
       "provenance": { "status": "paraphrased", "hadPrimarySource": [{ "ref": "src-apple-gooey" }] },
       "notes": [
         "Serves 8 to 12.",
-        "The source's headnote picks the apples and sets the sugar by their sweetness (not in the operator's copy).",
-        "The source also gives a sous-vide method for the first cooking stage (160 °F for 1 h in a bag, then thickened on the stove). Not modeled: a choice can't swap op sequences yet."
+        "The source's headnote picks the apples and sets the sugar by their sweetness (not in the operator's copy)."
       ],
       "equipment": {
         "board": { "type": "e-8r2p5jx8vvc" },
         "peeler": { "type": "e-s3wtd9mt8g5" },
         "zester": { "type": "e-v6c4wc7q9pe" },
         "juicer": { "type": "e-25vsbar9e8z" },
+        "bath": { "type": "e-jhcm9beyrbe" },
+        "bag": { "type": "e-wsb34tw9pnr", "note": "sous vide bag" },
         "wash_bowl": { "type": "e-xag44r7ghjv" },
         "fork": { "type": "e-33dubthpxmr" },
         "oven": { "type": "e-jpjd4fvmnj6" },
@@ -1369,6 +1376,7 @@
           "technique": "t-xu32nutpadz",
           "actor": "food",
           "in": ["toss"],
+          "out": { "filling": { "product": "p-e87vtjtedpv" } },
           "uses": ["bowl"],
           "text": "Let rest.",
           "time": { "attention": "passive", "duration": "10 min" },
@@ -1378,7 +1386,7 @@
           "id": "warm",
           "kind": "op",
           "technique": "t-3xdygnumczg",
-          "in": ["macerate"],
+          "in": ["macerate.filling"],
           "uses": ["pot", "burner", "spatula"],
           "settings": { "burner": "low" },
           "text": "Move the apples and their juices to the Dutch oven and heat over low, stirring constantly, until lightly steaming.",
@@ -1397,10 +1405,52 @@
           "provenance": { "spans": ["src-apple-gooey step 2"], "authored": ["time.attention.poll_every"] }
         },
         {
+          "id": "bag_apples",
+          "kind": "op",
+          "technique": "t-txqugusg3fb",
+          "in": ["macerate.filling"],
+          "uses": ["bag"],
+          "text": "Seal the apples and all the liquid from the bowl in a sous vide bag.",
+          "time": { "attention": "active", "duration": "2 min" },
+          "provenance": { "spans": ["src-apple-gooey step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "cook_apples",
+          "kind": "op",
+          "technique": "t-33r99ytv694",
+          "actor": "appliance",
+          "in": ["bag_apples"],
+          "uses": ["bath"],
+          "settings": { "bath": "160 [degF]" },
+          "text": "Cook the sealed apples in a water bath at 160 °F for one hour.",
+          "time": { "attention": "passive", "duration": "1 h" },
+          "provenance": { "spans": ["src-apple-gooey step 2"] }
+        },
+        {
+          "id": "empty_bag",
+          "kind": "op",
+          "technique": "t-bryvesenph5",
+          "in": ["cook_apples"],
+          "uses": ["pot"],
+          "text": "Empty the bag into the Dutch oven, including all the juices.",
+          "time": { "attention": "active", "duration": "1 min" },
+          "provenance": { "spans": ["src-apple-gooey step 2"], "authored": ["time.duration"] }
+        },
+        {
+          "id": "filling-method",
+          "kind": "choice",
+          "default": "stovetop",
+          "options": {
+            "stovetop": { "inline": ["warm", "steep"], "result": "steep" },
+            "sous-vide": { "inline": ["bag_apples", "cook_apples", "empty_bag"], "result": "empty_bag" }
+          },
+          "provenance": { "spans": ["src-apple-gooey step 2"], "authored": ["default"] }
+        },
+        {
           "id": "thicken",
           "kind": "op",
           "technique": "t-4sxv9kut8fe",
-          "in": ["steep"],
+          "in": ["filling-method"],
           "uses": ["pot", "burner", "spatula"],
           "settings": { "burner": "medium-high" },
           "text": "Turn the heat to medium-high and stir frequently until a line drawn across the pan bottom with a spatula fills in only slowly.",
@@ -2062,7 +2112,7 @@
     "open": [],
     "resolved": [
       "Operator 2027-01-02 (#43, #961). Test brown versus unchanged unload.shell, absent pinned whipped cream, sweetening only with cream, and the complete drizzle branch versus unchanged set pie.",
-      "Gooey apple pie (operator, 2026-12-25, #74, decision C). The operator approved inline subgraphs alongside plain ingredients and pinned uses in a choice. After macerate, filling-method would pass the apples and juices through either stovetop or sous-vide to a single shared thicken step. Inline options await implementation, so this fixture still models only stovetop.",
+      "Gooey apple pie: filling-method cooks the macerated apples and their juices on the stovetop or sous vide. Both methods finish in the pot before thicken.",
       "partly-consumed is a recipe lint rule now (#134): measured draws that take less than a use's or an input's stated amount, with nothing taking the rest. It would have caught Apple-Pecan's '1 recipe' rolling one crust, before the author's fix; no fixture triggers it today.",
       "Two single-crust pies from one batch of dough (operator, 2026-10-14; H3, menu.json): uses anywhere in one expansion that pin the same recipe, port, state, and choices are one shared batch at the summed demand (domain model › Shared batches), so two parents' crusts from pie-dough-easy are one batch of 2 crusts.",
       "Whole pies only (operator, 2026-10-14): every pie declares 'step: 1 {pie}', so a parent's demand or a cook's --set rounds up. Apple pie carries a serving fact (8 servings = 1 pie, from the Apple-Pecan source); see menu.json.",
