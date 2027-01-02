@@ -1,6 +1,6 @@
 # Shared reference IDs
 
-This is the reference ID contract for [recipe-graph/2.0](recipe-graph-2.md#4-identifiers) and the Technique lexicon ([ADR-013 §3](../technical-design.md#adr-013-public-surfaces-and-extension-points-early-settled-2026-10-11), [#59](https://github.com/honest-onions/honest-onions/issues/59)). Examples are illustrative.
+This is the reference ID contract for [recipe-graph/2.0](recipe-graph-2.md#4-identifiers) and the Technique lexicon ([ADR-013 §3](../technical-design.md#adr-013-public-surfaces-and-extension-points-early), [#59](https://github.com/honest-onions/honest-onions/issues/59)). Examples are illustrative.
 
 ## Spelling
 

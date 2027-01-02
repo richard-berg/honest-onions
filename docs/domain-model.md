@@ -1271,7 +1271,7 @@ The Household records its equipment. Its preferences specify units and a default
 
 The Household shares a pantry, grocery lists and a [meal plan](#cook-an-execution-instance).
 More than one person can edit these records at the same time.
-The app uses [different sync rules](technical-design.md#adr-005-two-sync-models-settled) for these shared records and for recipes.
+The app uses [different sync rules](technical-design.md#adr-005-two-sync-models) for these shared records and for recipes.
 
 ## Cook (an execution instance)
 
@@ -1465,7 +1465,7 @@ The [offline preview](../apps/api/src/commons-preview.ts) withholds samples for 
 A reviewed L2 Version can show the difference between thresholds.
 Only separately approved synthetic data reaches the sample page.
 The preview records no consent, grants no rights and publishes nothing.
-The [server rendering framework](technical-design.md#adr-010-public-commons-web-ssr-proposed-later-phase) also needs a decision.
+The [server rendering framework](technical-design.md#adr-010-public-commons-web-ssr-open) also needs a decision.
 
 ### Lint and author review
 

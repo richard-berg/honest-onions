@@ -119,14 +119,14 @@ The first experiment used one cook's attention limit for all pending work.
 
 ## Version history
 
-**Settled 2026-10-11.** The operator chose SHA-256 to hash [canonical JSON](technical-design.md#adr-002-canonical-format-our-own-json-format-with-an-mit-schema-settled-revised-2026-10-11-after-r4a) for [Version IDs](domain-model.md#version-immutable-content-addressed).
+**Settled 2026-10-11.** The operator chose SHA-256 to hash [canonical JSON](technical-design.md#adr-002-canonical-format-our-own-json-format-with-an-mit-schema) for [Version IDs](domain-model.md#version-immutable-content-addressed).
 The content ID prefix is `sha-256:`.
 Including the algorithm name allows a future change of algorithm.
 
 **Open** — [Issue 18](https://github.com/honest-onions/honest-onions/issues/18) covers the proposed [Version and Ref objects](domain-model.md#version-and-ref-objects).
 [Issue 48](https://github.com/honest-onions/honest-onions/issues/48) covers the proposed format for golden histories.
 
-The [versioning decision](technical-design.md#adr-003-versioning-content-addressed-objects-in-our-own-db-github-as-a-mirror-settled-id-format-revised-2026-10-11-after-r4a) makes GitHub an optional mirror.
+The [versioning decision](technical-design.md#adr-003-versioning-content-addressed-objects-in-our-own-db-github-as-a-mirror) makes GitHub an optional mirror.
 [Issue 115](https://github.com/honest-onions/honest-onions/issues/115) covers the mirror, including [local review](domain-model.md#local-mirror-review).
 
 **Settled 2026-12-25.** The operator chose the update rules for [floating dependencies](domain-model.md#floating-dependencies) in [issue 45](https://github.com/honest-onions/honest-onions/issues/45).
@@ -154,7 +154,7 @@ Expansion and shopping use the [conversion facts](domain-model.md#product-regist
 The operator chose a shared SKU registry with private household overrides and explicit shopper confirmation on every scan.
 [Pull request 913](https://github.com/honest-onions/honest-onions/pull/913) implements [package lookup](domain-model.md#package-scans-and-pantry-balances) in memory.
 [Pull request 919](https://github.com/honest-onions/honest-onions/pull/919) adds private storage for household overrides and reviewed Product links.
-The [food data decision](technical-design.md#adr-011-nutrition-and-food-data-settled-2026-10-11) keeps external catalogs separate.
+The [food data decision](technical-design.md#adr-011-nutrition-and-food-data) keeps external catalogs separate.
 
 **Settled 2026-12-29.** The operator chose reviewed repository changes for the shared SKU registry.
 
@@ -177,3 +177,46 @@ Prefer composition of existing primitives when it preserves the required behavio
 Require [one explicit input](domain-model.md#duration-quantities) for each quantity-dependent duration. A combined quantity can come from a measured output. The editor can group work in the same vessel.
 
 The [merge contract](domain-model.md#change-requests-prs) requires compatible descendant Locks for automatic competing updates, a separate receiving-head comparison with the resolved draft, explicit acknowledgement of breaking changes and symmetric effective storage comparisons. See [acceptance cases](choice-coverage.md).
+
+## Architecture reviews
+
+The [technical design](technical-design.md) gives the current rules. Cost estimates date from October 2026.
+
+- On 2026-10-11 the format review revised canonical JSON and content IDs (ADR-002 and ADR-003). The operator settled the package boundaries, household storage, conversion, licensing, media, food data and public surfaces on that date.
+- The [reference data package](https://github.com/honest-onions/honest-onions/issues/63) dates from 2026-11-01. See [storage conditions](https://github.com/honest-onions/honest-onions/issues/62) and the [allergen proposal](https://github.com/honest-onions/honest-onions/issues/118).
+- [Object sync](https://github.com/honest-onions/honest-onions/issues/154) puts conflict branches on the client. [Household sync](research/household-sync.md) records the field-level merge decision.
+- The 2026-12-25 [conversion decision](https://github.com/honest-onions/honest-onions/issues/56) keeps production imports in TypeScript. The [conversion spike](research/conversion-spike.md) lacked ingredient lines. It could not establish whether parser suggestions improve refinement.
+- The 2026-10-11 license review covered Open Food Facts terms and the Lichess CC0 precedent. The Tandoor Commons Clause check dates from 2026-12-23. Check terms again before using external material.
+- The [distribution decision](https://github.com/honest-onions/honest-onions/issues/501) of 2026-12-24 applies to the reusable components in ADR-013 and ADR-015.
+
+### RecipeSage integration
+
+The 2026-10-11 review informed ADR-014 and the one-way borrowing policy. See the [strategy review](https://github.com/honest-onions/honest-onions/issues/95).
+
+**Evidence for the decision.** These observations describe RecipeSage at the time of the architecture review. Check the current terms before any reconsideration.
+- **License:** dual. It describes itself as "AGPL-3.0 for non-commercial usage", with commercial use only under a paid license.
+- **CLA:** contributors irrevocably grant RecipeSage *all rights*.
+- **No AI-assisted code or PRs.**
+- **Stack:**
+  - an nx + pnpm monorepo;
+  - Angular/Ionic PWA;
+  - an Express backend migrating to **tRPC + Prisma**;
+  - Postgres;
+  - Vitest;
+  - an Astro landing site;
+  - its own `@recipesage/unitz-ts` units package and the RecipeClipper import service.
+
+**Why:**
+1. **License:**
+   - The non-commercial restriction is ambiguous next to AGPL's terms.
+   - It would cloud our own non-donation revenue (app-store sales are commercial).
+   - Untangling it would need a lawyer.
+2. **No AI-assisted code:** our dev model is mostly AI-delegated, so upstream contributions are ruled out by their policy.
+3. **The CLA** would assign our work to a single other owner.
+4. **Stack mismatch:**
+   - Angular vs React/Expo;
+   - tRPC vs OpenAPI;
+   - Prisma vs Drizzle.
+
+   Sharing UI or server code would cost more than writing it.
+5. **Model mismatch:** RecipeSage stores flat recipes and we store graphs, so shared backend code would bend one product to fit the other.

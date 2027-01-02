@@ -2,7 +2,7 @@
 
 **Status: Adopted by the operator 2026-12-22** ([#78](https://github.com/richard-berg/honest-onions/issues/78)). The text in force is [`LICENSE.app-store`](../../LICENSE.app-store). No lawyer has reviewed it.
 
-Some app stores make their users accept terms (usage rules, device limits, a bar on redistributing the download) that AGPL-3.0 §10 counts as "further restrictions", and a store-signed app may not be replaceable with a modified build on a locked device. This permission lets the app be distributed that way anyway, while the source stays fully under the AGPL. It is why roadmap D2 and [ADR-008](../technical-design.md#adr-008-licensing-mechanics-settled-2026-10-11-roadmap-d2-d5) require it before app-store distribution and before outside contributions.
+Some app stores make their users accept terms (usage rules, device limits, a bar on redistributing the download) that AGPL-3.0 §10 counts as "further restrictions", and a store-signed app may not be replaceable with a modified build on a locked device. This permission lets the app be distributed that way anyway, while the source stays fully under the AGPL. It is why roadmap D2 and [ADR-008](../technical-design.md#adr-008-licensing-mechanics) require it before app-store distribution and before outside contributions.
 
 ## The text
 

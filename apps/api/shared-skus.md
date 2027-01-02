@@ -11,7 +11,7 @@ The initial file is empty because no packages have been reviewed. The
 1. Establish the source of the Product, package quantity and each barcode.
    Describe how to verify them in the pull request. Use independently authored
    facts and review redistribution and database rights under
-   [ADR-016](../../docs/technical-design.md#adr-016-one-way-borrowing-policy-settled-2026-10-11).
+   [ADR-016](../../docs/technical-design.md#adr-016-one-way-borrowing-policy).
    For any permitted borrowing, record the source URL, version and license in
    `apps/api/THIRD_PARTY.md`. Exclude unlicensed, NC and ND material.
 2. Check for an existing package. For a new one, add a row to `packages`.
@@ -43,6 +43,6 @@ changes on the revision that passes CI.
 
 Keep household scans, links and overrides out of this file and its review.
 Keep Open Food Facts records and joins in a separate linked dataset under
-[ADR-011](../../docs/technical-design.md#adr-011-nutrition-and-food-data-settled-2026-10-11).
+[ADR-011](../../docs/technical-design.md#adr-011-nutrition-and-food-data).
 The [ODbL review](../../docs/legal-posture.md#6-open-food-facts-next-to-cc0-data)
 remains open. This source reads no external catalog.

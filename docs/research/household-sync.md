@@ -1,6 +1,6 @@
 # R6: sync for mutable household state
 
-**Decision** ([ADR-005](../technical-design.md#adr-005-two-sync-models-settled), [#105](https://github.com/richard-berg/honest-onions/issues/105)). Start offline household work from the server-ordered grocery prototype. M0 stays online-only. The operator [chose free hosting](https://github.com/richard-berg/honest-onions/issues/479) on 2026-12-25 and dropped the second prototype.
+**Decision** ([ADR-005](../technical-design.md#adr-005-two-sync-models), [#105](https://github.com/richard-berg/honest-onions/issues/105)). Start offline household work from the server-ordered grocery prototype. M0 stays online-only. The operator [chose free hosting](https://github.com/richard-berg/honest-onions/issues/479) on 2026-12-25 and dropped the second prototype.
 
 PowerSync, ElectricSQL and Zero would need a continuously connected replication service. The list does not require character-level merging, and a document CRDT such as Automerge or Loro would need a design for server queries and isolation. The existing prototype keeps household isolation in Postgres and can be self-hosted with the AGPL app.
 
