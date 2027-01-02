@@ -798,7 +798,7 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase, nu
       );
 
     const expansion = expand(loaded.library, loaded.root, { params, choose });
-    const decisions = choicePrompts(loaded.library, expansion.decisions);
+    const decisions = choicePrompts(expansion.decisions);
     const list = shoppingList(expansion, loaded.library);
     const shopping = list.lines.map((line) => ({
       product: line.product,

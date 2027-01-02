@@ -83,7 +83,7 @@ export interface Decision {
  * One prompt per original use path.
  * @experimental
  */
-export function choicePrompts(_lib: Library, decisions: readonly Decision[]): Decision[] {
+export function choicePrompts(decisions: readonly Decision[]): Decision[] {
   return decisions.flatMap((d) => d.members ?? [d]);
 }
 
@@ -129,6 +129,8 @@ export interface XNode {
   readonly path: string;
   readonly impl: string;
   readonly node: Node;
+  /** An output whose selected inline alternative resolves to this producer. */
+  choiceOutputPort?: string;
   /** The author allows two rounds on this slot. The Cook's equipment determines whether it needs them. */
   readonly rounds?: VesselRounds;
   readonly product?: string;
@@ -410,6 +412,19 @@ class ExpansionBuilder {
     };
     const resolve = (ref: string) => resolveDraw(ref)?.from;
     const local = (ref: string) => ref.slice(ref.lastIndexOf("/") + 1);
+    // Resolve output choices in the same frame as their consumers, after shared
+    // batches have replaced individual uses. A pinned child keeps its own output limits.
+    for (const decision of decisions) {
+      if (!aliases.has(decision.path)) continue;
+      const impl = this.lib.implementations.get(decision.impl);
+      if (!impl) continue;
+      const id = local(decision.path);
+      const output = Object.entries(impl.outputs).find(([, o]) => o.from === id);
+      if (!output) continue;
+      const ref = resolve(decision.path);
+      const producer = ref && byPath.get(nodeOf(ref));
+      if (producer && producer.impl === impl.id) producer.choiceOutputPort = output[0];
+    }
     const drawnPools = new Set<string>();
 
     for (const n of nodes) {

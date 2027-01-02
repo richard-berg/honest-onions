@@ -113,7 +113,20 @@ const missingOption = recipe({
 });
 const duplicateId = recipe({ nodes: [water, { ...water, qty: "2 g" }] });
 
+const absentDraw = recipe({
+  nodes: [
+    {
+      id: "water",
+      kind: "choice",
+      default: "include",
+      options: { include: { product: water.product, qty: "1 g" }, omit: { inline: [], result: { absent: true } } },
+    },
+    { id: "stir", kind: "op", technique: localReferenceId("t", "stir"), text: "Stir.", in: ["water"] },
+  ],
+  outputs: { out: { from: "stir" } },
+});
 const cases = [
+  ["a required draw from a possibly absent choice", absentDraw, "/implementation/nodes"],
   ["an undeclared quantity param", unknownParam, "/implementation/nodes/0"],
   ["a state param used as an amount", stateParam, "/implementation/nodes/0"],
   ["a rate with no matching param", noGuestCount, "/implementation/nodes/0"],

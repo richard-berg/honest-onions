@@ -232,6 +232,7 @@ export function rateTerm(q: Quantity): Term | undefined {
  */
 export function unusableRecipe(impl: Implementation): {
   missingOutputs: string[];
+  invalidBranches: boolean;
   badNodes: number[];
   badDefaults: { name: string; value: string }[];
   cycle: string | undefined;
@@ -342,7 +343,8 @@ function recipeChecks(impl: Implementation) {
   const missingOutputs: string[] = [];
   for (const { port } of impl.produces) if (!Object.hasOwn(impl.outputs, port)) missingOutputs.push(port);
   const outputIssues = missingOutputs.map((port) => `${scope}: produces port ${port} has no output`);
-  outputIssues.push(...branchIssues(impl));
+  const branches = branchIssues(impl);
+  outputIssues.push(...branches);
   const badDefaults: { name: string; value: string }[] = [];
   const paramUnits = new Set<string>();
   for (const [name, p] of Object.entries(impl.params)) {
@@ -364,7 +366,15 @@ function recipeChecks(impl: Implementation) {
     ({ name, value }) => `${scope}: param ${name} default ${JSON.stringify(value)} is not a quantity`,
   );
   if (cycle !== undefined) paramAndCycleIssues.push(`${scope}: ${cycle}`);
-  return { missingOutputs, badDefaults, cycle, paramUnits, outputIssues, paramAndCycleIssues };
+  return {
+    missingOutputs,
+    invalidBranches: branches.length > 0,
+    badDefaults,
+    cycle,
+    paramUnits,
+    outputIssues,
+    paramAndCycleIssues,
+  };
 }
 
 /**

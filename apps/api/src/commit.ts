@@ -40,7 +40,8 @@ function versionProblems(
     problems.push({ pointer: `/implementation/nodes/${index}`, code: "custom", missing: false });
   for (const { name } of unusable.badDefaults)
     problems.push({ pointer: `/implementation/params/${escapePointer(name)}/default`, code: "custom", missing: false });
-  if (unusable.cycle !== undefined) problems.push({ pointer: "/implementation/nodes", code: "custom", missing: false });
+  if (unusable.cycle !== undefined || unusable.invalidBranches)
+    problems.push({ pointer: "/implementation/nodes", code: "custom", missing: false });
   version.parents.forEach((id, index) => {
     if (!held.has(id)) problems.push({ pointer: `/parents/${index}`, code: "custom", missing: true });
   });

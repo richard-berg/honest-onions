@@ -18,7 +18,7 @@ import {
   quantityRatio,
   rat,
 } from "@honestonions/recipe-schema";
-import { allergens, buildLibrary, dependents, expand, graphIssues, upstream } from "../src/core/index.ts";
+import { allergens, buildLibrary, dependents, expand, graphIssues, storedOutput, upstream } from "../src/core/index.ts";
 import { maturitySuggestions } from "../src/lint/index.ts";
 import { lintImplementation } from "../src/lint/index.ts";
 import { renderExpansion, renderImplementation } from "../src/render/index.ts";
@@ -1712,6 +1712,22 @@ describe("inline work and explicit joins", () => {
         nodes: impl.nodes.map((n) => (n.kind === "choice" ? { ...n, default: "include" } : n)),
       }).join(),
     ).toContain(message);
+  });
+  it.each([
+    ["include", "drizzle"],
+    ["omit", "set"],
+  ])("retains the declared output and storage when topping is %s", (topping, step) => {
+    const pie = structuredClone(lib.implementations.get("peanut-butter-pie")!);
+    pie.outputs.out!.storage = [{ max: "10 min" }];
+    const library = { ...lib, implementations: new Map(lib.implementations).set(pie.id, pie) };
+    const exp = expand(library, pie.id, { choose: { topping } });
+    expect(exp.outputs.out).toBe(step);
+    expect(
+      storedOutput(
+        exp.nodes.find((n) => n.path === step)!,
+        library,
+      ),
+    ).toEqual({ product: pie.produces[0]!.product, storage: [{ max: "10 min" }] });
   });
   it("prompts for a nested garnish only when reached and keeps the shared food", () => {
     const impl = Implementation.parse({
