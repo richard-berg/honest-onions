@@ -40,6 +40,8 @@ Copy the shape of `fixtures/recipes/buttermilk.json`.
 - **Conversion facts:** verify every one (density, per-count weight) against USDA FoodData Central. The API works with `api_key=DEMO_KEY`.
 - **New staples:** they go in `staples.json`, with `allergens` for their bought form.
 
+An input may supply a whole draw in each of several mutually exclusive methods. The `double-use` rule checks draws that can occur together, including those inside nested choices and options that are off by default.
+
 ## Histories
 *Proposed* (#48). `fixtures/history/` holds Versions with parents and Locks, for the diff and merge engines (`HistoryFixture` in `recipe-schema`). Parents and Lock entries are content ids, so editing one Version changes the ids of every Version that names it: recompute them with `versionId()`. `fork-with-upstream.json` is original content.
 

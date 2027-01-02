@@ -17,6 +17,7 @@ import {
 import {
   type Expansion,
   type Library,
+  branchOwners,
   conversionsOf,
   nearestOps,
   nodeOfRef,
@@ -58,8 +59,8 @@ interface Draw {
   /** "As needed" is anything from 0 to the rest (domain model), so it never competes for the rest. */
   readonly asNeeded?: boolean;
   readonly by: string;
-  /** For a choice binding, the option key within the consuming node. */
-  readonly option?: string;
+  /** Choices required to reach this draw, from the outermost to the innermost. */
+  readonly path?: readonly { choice: string; key: string }[];
   /** An Implementation output: what is left over, which may be nothing. */
   readonly output?: boolean;
   /** A discard's draw: what is thrown away, which may be nothing. */
@@ -68,6 +69,16 @@ interface Draw {
 
 function draws(impl: Implementation): Draw[] {
   const out: Draw[] = [];
+  const owners = branchOwners(impl);
+  function path(id: string, option?: string) {
+    const steps = option === undefined ? [] : [{ choice: id, key: option }];
+    let owner = owners.get(id);
+    while (owner && steps.length <= owners.size) {
+      steps.push({ choice: owner.choice.id, key: owner.key });
+      owner = owners.get(owner.choice.id);
+    }
+    return steps.reverse();
+  }
   const addBindings = (by: string, bind: UseOption["bind"], option?: string) => {
     for (const b of Object.values(bind ?? {})) {
       if (!b.from) continue;
@@ -75,7 +86,7 @@ function draws(impl: Implementation): Draw[] {
         ref: b.from,
         ...(b.qty !== undefined ? { qty: b.qty } : {}),
         by,
-        ...(option !== undefined ? { option } : {}),
+        path: path(by, option),
       });
     }
   };
@@ -89,6 +100,7 @@ function draws(impl: Implementation): Draw[] {
           ...(obj?.as_needed ? { asNeeded: true } : {}),
           ...(n.kind === "discard" ? { discard: true } : {}),
           by: n.id,
+          path: path(n.id),
         });
       }
     }
@@ -109,24 +121,30 @@ const list = (ds: readonly Draw[]) => ds.map((d) => d.by).join(", ");
 
 /** Keep draws that can occur together for a whole or remainder check. */
 function competing(ds: Draw[], takes: (d: Draw) => boolean) {
-  if (ds.some((d) => d.option !== undefined)) {
-    // Choices are independent. Maximize the number of takers in each, breaking ties
-    // by all draws so a whole draw alongside a measured one wins over a lone whole draw.
-    const together: Draw[] = [];
-    for (const consumer of Map.groupBy(ds, (d) => d.by).values()) {
+  // Each choice contributes one option. Keep the one with the most takers,
+  // then the most other draws, so a whole draw and a partial one still conflict.
+  function together(group: Draw[], depth: number): Draw[] {
+    const result: Draw[] = [];
+    for (const [choice, draws] of Map.groupBy(group, (d) => d.path?.[depth]?.choice)) {
+      if (choice === undefined) {
+        result.push(...draws);
+        continue;
+      }
       let chosen: Draw[] = [];
       let most = 0;
-      for (const option of Map.groupBy(consumer, (d) => d.option).values()) {
-        const count = option.filter(takes).length;
-        if (count > most || (count === most && option.length > chosen.length)) {
-          chosen = option;
+      for (const option of Map.groupBy(draws, (d) => d.path?.[depth]?.key).values()) {
+        const active = together(option, depth + 1);
+        const count = active.filter(takes).length;
+        if (count > most || (count === most && active.length > chosen.length)) {
+          chosen = active;
           most = count;
         }
       }
-      together.push(...chosen);
+      result.push(...chosen);
     }
-    ds = together;
+    return result;
   }
+  if (ds.some((d) => d.path?.length)) ds = together(ds, 0);
   return { takers: ds.filter(takes), others: ds.filter((d) => !takes(d)) };
 }
 
@@ -157,12 +175,16 @@ const doubleUse: Rule = {
         continue;
       }
       for (const [ref, same] of Map.groupBy(ds, (d) => d.ref)) {
+        const { takers: all, others: partial } = competing(same, takesAll);
+        if (all.length > 1) {
+          found.push({ at: `${impl.id}/${ref}`, message: `taken whole by more than one step: ${list(all)}` });
+          continue;
+        }
         const { takers: rest } = competing(same, (d) => takesRest(d) && !d.asNeeded);
         if (rest.length > 1) {
           found.push({ at: `${impl.id}/${ref}`, message: `the rest goes to more than one place: ${list(rest)}` });
           continue;
         }
-        const { takers: all, others: partial } = competing(same, takesAll);
         if (all.length && partial.length)
           found.push({
             at: `${impl.id}/${ref}`,
@@ -229,11 +251,11 @@ const unconsumedPort: Rule = {
     const ds = draws(impl);
     for (const node of impl.nodes)
       if (node.kind === "choice")
-        for (const [key, option] of Object.entries(node.options))
+        for (const option of Object.values(node.options))
           if ("inline" in option) {
             const result = option.result;
             if (typeof result === "string" || "after" in result)
-              ds.push({ by: node.id, option: key, ref: typeof result === "string" ? result : result.after });
+              ds.push({ by: node.id, ref: typeof result === "string" ? result : result.after });
           }
     const ordered = new Set(
       impl.nodes.flatMap((n) =>

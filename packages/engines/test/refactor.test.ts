@@ -137,6 +137,7 @@ describe("inlining", () => {
         text: "melt",
         in: [{ from: "butter", qty: "1 [tbs_us]" }, "salt"],
         uses: ["pan"],
+        settings: { pan: "low", rack: "middle" },
       },
     ],
     outputs: { out: { from: "melt" } },
@@ -171,7 +172,7 @@ describe("inlining", () => {
   it("renames what collides, and draws the sub-recipe's result where the use was drawn", () => {
     expect(ids(back)).toEqual(["butter", "fry", "gravy_salt", "melt", "salt"]);
     expect(node(back, "fry")).toMatchObject({ in: ["salt", "melt"], uses: ["pan"] });
-    expect(node(back, "melt")).toMatchObject({ uses: ["gravy_pan"] });
+    expect(node(back, "melt")).toMatchObject({ uses: ["gravy_pan"], settings: { gravy_pan: "low", rack: "middle" } });
     expect(back.equipment).toEqual({ pan: { type: equipmentId("skillet") }, gravy_pan: { type: equipmentId("pan") } });
     expect(graphIssues(back)).toEqual([]);
     expect(Implementation.safeParse(back).success).toBe(true);

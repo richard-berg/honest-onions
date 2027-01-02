@@ -1,4 +1,5 @@
 import {
+  type ChoiceOption,
   type ControlEdge,
   type Implementation,
   type InItem,
@@ -18,6 +19,7 @@ import {
   quantityRatio,
 } from "@honestonions/recipe-schema";
 import { bindingsOf } from "./bindings.ts";
+import { branchOwners } from "./choice-branches.ts";
 import { dependencies, graphIssues, nodeOfRef, refOf, stepPlaceholderPattern } from "./graph.ts";
 import type { Library } from "./library.ts";
 import { type Scaling, scaled } from "./scaling.ts";
@@ -110,9 +112,9 @@ function renameText(ref: string, id: (s: string) => string): string {
 }
 
 /** An `in` item with its node reference renamed, keeping the port and everything else. */
-function renameRef(item: InItem, id: (s: string) => string): InItem {
-  if (typeof item === "string") return renameText(item, id);
-  return { ...item, from: renameText(item.from, id) };
+function renameRef(item: InItem, ref: (s: string) => string): InItem {
+  if (typeof item === "string") return ref(item);
+  return { ...item, from: ref(item.from) };
 }
 
 /** A control edge with its target renamed. */
@@ -121,19 +123,19 @@ function renameControl(edge: ControlEdge, id: (s: string) => string): ControlEdg
 }
 
 /** Rename the same inputs and equipment as the op, keeping local placement ids intact. */
-function renamePlacement(p: Placement, id: (s: string) => string, slot: (s: string) => string): Placement {
+function renamePlacement(p: Placement, ref: (s: string) => string, slot: (s: string) => string): Placement {
   const { subject, at } = p;
   return {
     ...p,
-    subject: "from" in subject ? { from: renameText(subject.from, id) } : { slot: slot(subject.slot) },
+    subject: "from" in subject ? { from: ref(subject.from) } : { slot: slot(subject.slot) },
     ...(at && "vessel" in at ? { at: { ...at, vessel: slot(at.vessel) } } : {}),
   };
 }
 
 /** A node's binds with each `from` renamed, keeping its port and everything else. */
-function renameBind(bind: NonNullable<UseNode["bind"]>, id: (s: string) => string): NonNullable<UseNode["bind"]> {
+function renameBind(bind: NonNullable<UseNode["bind"]>, ref: (s: string) => string): NonNullable<UseNode["bind"]> {
   return Object.fromEntries(
-    Object.entries(bind).map(([path, b]) => [path, b.from === undefined ? b : { ...b, from: renameText(b.from, id) }]),
+    Object.entries(bind).map(([path, b]) => [path, b.from === undefined ? b : { ...b, from: ref(b.from) }]),
   );
 }
 
@@ -143,6 +145,7 @@ function renameNode(
   id: (s: string) => string,
   slot: (s: string) => string,
   states?: ReadonlySet<string>,
+  ref: (s: string) => string = (s) => renameText(s, id),
 ): Node {
   switch (node.kind) {
     case "op":
@@ -153,16 +156,19 @@ function renameNode(
         text: node.text.replace(stepPlaceholderPattern(), (token: string, key: string) =>
           states?.has(key) ? token : `{${id(key)}}`,
         ),
-        ...(node.in ? { in: node.in.map((item) => renameRef(item, id)) } : {}),
+        ...(node.in ? { in: node.in.map((item) => renameRef(item, ref)) } : {}),
         ...(node.after ? { after: node.after.map(id) } : {}),
         ...(node.control ? { control: node.control.map((edge) => renameControl(edge, id)) } : {}),
-        ...(node.placements ? { placements: node.placements.map((p) => renamePlacement(p, id, slot)) } : {}),
+        ...(node.placements ? { placements: node.placements.map((p) => renamePlacement(p, ref, slot)) } : {}),
         ...(node.uses ? { uses: node.uses.map(slot) } : {}),
+        ...(node.settings
+          ? { settings: Object.fromEntries(Object.entries(node.settings).map(([key, value]) => [slot(key), value])) }
+          : {}),
       };
     case "discard":
-      return { ...node, id: id(node.id), in: node.in.map((item) => renameRef(item, id)) };
+      return { ...node, id: id(node.id), in: node.in.map((item) => renameRef(item, ref)) };
     case "use":
-      return { ...node, id: id(node.id), ...(node.bind === undefined ? {} : { bind: renameBind(node.bind, id) }) };
+      return { ...node, id: id(node.id), ...(node.bind === undefined ? {} : { bind: renameBind(node.bind, ref) }) };
     case "choice":
       return {
         ...node,
@@ -174,15 +180,10 @@ function renameNode(
               ? {
                   ...option,
                   inline: option.inline.map(id),
-                  result:
-                    typeof option.result === "string"
-                      ? renameText(option.result, id)
-                      : "after" in option.result
-                        ? { after: id(option.result.after) }
-                        : option.result,
+                  result: renameResult(option.result, id, ref),
                 }
               : "bind" in option && option.bind !== undefined
-                ? { ...option, bind: renameBind(option.bind, id) }
+                ? { ...option, bind: renameBind(option.bind, ref) }
                 : option,
           ]),
         ),
@@ -190,6 +191,47 @@ function renameNode(
     case "input":
       return { ...node, id: id(node.id), ...(node.per_batch ? { per_batch: slot(node.per_batch) } : {}) };
   }
+}
+
+type InlineOption = Extract<ChoiceOption, { inline: string[] }>;
+
+function renameResult(
+  result: InlineOption["result"],
+  id: (s: string) => string,
+  ref: (s: string) => string = (s) => renameText(s, id),
+) {
+  if (typeof result === "string") return ref(result);
+  return "after" in result ? { after: id(result.after) } : result;
+}
+
+/**
+ * Compile option-local names into stable Implementation IDs before saving a choice.
+ * Put the returned nodes in the Implementation and the option under the supplied key.
+ * @experimental
+ */
+export function inlineAlternative(
+  impl: Implementation,
+  choiceId: string,
+  key: string,
+  nodes: readonly Node[],
+  result: InlineOption["result"],
+): { nodes: Node[]; option: InlineOption } {
+  // Length-prefix the choice and encode arbitrary option keys without underscores.
+  const encoded = Array.from(key, (c) => c.codePointAt(0)?.toString(16)).join("-");
+  const prefix = `${choiceId.length}_${choiceId}_${encoded}_`;
+  const local = new Set(nodes.map((n) => n.id));
+  if (local.size !== nodes.length) throw new Error("inline: repeated local id");
+  const scope = (id: string) => (local.has(id) ? prefix + id : id);
+  const reserved = new Set([choiceId, ...impl.nodes.map((n) => n.id)]);
+  const states = stateNames(impl);
+  const inner = branchOwners({ ...impl, nodes: [...nodes] });
+  const scoped = nodes.map((n) => {
+    if (reserved.has(scope(n.id)) || states.has(scope(n.id)))
+      throw new Error("inline: duplicate scoped id " + scope(n.id));
+    return renameNode(n, scope, (slot) => slot, states);
+  });
+  const inline = nodes.filter((n) => !inner.has(n.id)).map((n) => scope(n.id));
+  return { nodes: scoped, option: { inline, result: renameResult(result, scope) } };
 }
 
 /** An op's `out` with each string `qty` converted as a draw. */
@@ -255,8 +297,48 @@ function scaleNode(node: Node, factor: Rational, param: string, qty: string, app
   }
 }
 
+/** Keep the method's shared food in the parent and bind it to a typed open input. */
+function methodInputs(moved: Set<string>, byId: Map<string, Node>) {
+  const inputs: Node[] = [];
+  const bind: NonNullable<UseNode["bind"]> = {};
+  const names = new Map<string, string>();
+  const feed = (ref: string) => {
+    const id = nodeOfRef(ref);
+    if (moved.has(id)) return ref;
+    const existing = names.get(ref);
+    if (existing) return existing;
+    const source = byId.get(id);
+    const port = ref.split(".")[1];
+    const product =
+      source?.kind === "op" && port
+        ? source.out?.[port]?.product
+        : !port && (source?.kind === "input" || source?.kind === "use")
+          ? source.product
+          : undefined;
+    if (!product) throw new Error(`extract: shared input ${ref} needs a Product`);
+    let name = "shared_" + String(inputs.length);
+    while (byId.has(name) || Object.hasOwn(bind, name)) name += "_";
+    names.set(ref, name);
+    inputs.push({ id: name, kind: "input", product, open: true });
+    bind[name] = { from: ref };
+    return name;
+  };
+  const steps = [...byId.values()]
+    .filter((n) => moved.has(n.id))
+    .map((n) =>
+      renameNode(
+        n,
+        (id) => id,
+        (slot) => slot,
+        undefined,
+        feed,
+      ),
+    );
+  return { nodes: [...inputs, ...steps], bind };
+}
+
 /**
- * Moves the chosen nodes, and everything they depend on, into a new Implementation that the given
+ * Moves an inline method, or a shared step and its dependencies, into a new Implementation that the given
  * one draws through one `use`. Refuses when the branch has no single exit, or either recipe would
  * be structurally broken.
  * @experimental
@@ -271,22 +353,42 @@ export function extractSubRecipe(
   if (!ProductId.safeParse(product).success) throw new Error("extract: invalid Product ID");
   const nodes = impl.nodes;
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  if (nodeIds.length === 0) throw new Error("extract: choose at least one node");
+  const first = nodeIds[0];
+  if (first === undefined) throw new Error("extract: choose at least one node");
   const unknown = nodeIds.find((id) => !byId.has(id));
   if (unknown !== undefined) throw new Error(`extract: unknown node ${JSON.stringify(unknown)}`);
-  // The moved nodes: the chosen ones plus everything they depend on, transitively.
+  const owner = branchOwners(impl).get(first);
+  const option = owner?.choice.options[owner.key];
+  const method = option && "inline" in option ? option : undefined;
+  if (
+    method &&
+    (typeof method.result !== "string" ||
+      !nodeIds.includes(method.result) ||
+      nodeIds.some((id) => !method.inline.includes(id)))
+  )
+    throw new Error("extract: select the food result of one inline method");
   const moved = new Set<string>();
-  const queue = [...nodeIds];
+  const queue = [...(method?.inline ?? nodeIds)];
   for (let i = 0; i < queue.length; i++) {
     const id = queue[i];
     if (id === undefined || moved.has(id)) continue;
     const node = byId.get(id);
     if (node === undefined) throw new Error(`extract: unknown dependency ${JSON.stringify(id)}`);
     moved.add(id);
-    queue.push(...dependencies(node));
+    if (!method) queue.push(...dependencies(node));
+    else if (node.kind === "choice")
+      for (const inner of Object.values(node.options)) if ("inline" in inner) queue.push(...inner.inline);
   }
   const movedNodes = nodes.filter((n) => moved.has(n.id));
-  const stays = nodes.filter((n) => !moved.has(n.id));
+  const replaceMethod = (n: Node): Node => {
+    if (!owner || !method || n !== owner.choice || typeof method.result !== "string") return n;
+    return {
+      ...owner.choice,
+      options: { ...owner.choice.options, [owner.key]: { ...method, inline: [method.result] } },
+    };
+  };
+  const stays = nodes.filter((n) => !moved.has(n.id)).map(replaceMethod);
+  const shared = method ? methodInputs(moved, byId) : undefined;
   const outputs = Object.values(impl.outputs);
   const drawn = new Set([...stays.flatMap(dependencies), ...outputs.map((o) => nodeOfRef(o.from))]);
   const results = movedNodes.filter((n) => drawn.has(n.id)).map((n) => n.id);
@@ -312,7 +414,7 @@ export function extractSubRecipe(
     produces: [{ port: "out", product }],
     params: { batch: { kind: "scale", default: "1 {recipe}" } },
     ...(Object.keys(equipment).length ? { equipment } : {}),
-    nodes: movedNodes,
+    nodes: shared?.nodes ?? movedNodes,
     outputs: { out: { from: result } },
   };
   const childIssues = graphIssues(child);
@@ -329,17 +431,20 @@ export function extractSubRecipe(
     qty: "1 {recipe}",
     measured: "after",
     select: { implementation: childId },
+    ...(shared && Object.keys(shared.bind).length ? { bind: shared.bind } : {}),
   };
   const parent: Implementation = {
     ...impl,
-    nodes: nodes.filter((n) => n.id === result || !moved.has(n.id)).map((n) => (n.id === result ? use : n)),
+    nodes: nodes
+      .filter((n) => n.id === result || !moved.has(n.id))
+      .map((n) => (n.id === result ? use : replaceMethod(n))),
   };
   if (Object.keys(parentEquipment).length) parent.equipment = parentEquipment;
   else delete parent.equipment;
   const parentIssues = graphIssues(parent);
   if (parentIssues.length) throw new Error(`extract: the parent would be broken: ${parentIssues.join("; ")}`);
   const lineage: LineageRecord[] = [
-    { kind: "extract", from: child.nodes.map((n) => n.id), to: [result], child: childId },
+    { kind: "extract", from: movedNodes.map((n) => n.id), to: [result], child: childId },
   ];
   return { parent, child, lineage };
 }
@@ -373,7 +478,6 @@ export function inlineWithLineage(
   const use: UseNode = found;
 
   if (use.state) throw new Error(`inline: ${useNodeId} asks for a state`);
-  if (use.bind) throw new Error(`inline: ${useNodeId} binds the child's inputs`);
   if (use.choose) throw new Error(`inline: ${useNodeId} fixes choices`);
   if (use.hold) throw new Error(`inline: ${useNodeId} holds the child`);
   if (use.step) throw new Error(`inline: ${useNodeId} is made in whole batches`);
@@ -381,6 +485,20 @@ export function inlineWithLineage(
   if (!("implementation" in use.select)) throw new Error(`inline: ${useNodeId} is bought, not a recipe`);
   const child = lib.implementations.get(use.select.implementation);
   if (child === undefined) throw new Error(`inline: no implementation ${JSON.stringify(use.select.implementation)}`);
+  const feeds = new Map<string, string>();
+  for (const [name, binding] of Object.entries(use.bind ?? {})) {
+    const input = child.nodes.find((n) => n.id === name);
+    if (
+      !binding.from ||
+      binding.qty ||
+      binding.product ||
+      input?.kind !== "input" ||
+      !input.open ||
+      Object.keys(input).some((k) => !["id", "kind", "open", "product"].includes(k))
+    )
+      throw new Error("inline: cannot reproduce binding " + name);
+    feeds.set(name, binding.from);
+  }
   const [produced] = child.produces;
   if (produced === undefined || child.produces.length > 1)
     throw new Error(`inline: ${child.id} produces ${child.produces.length} ports; inline needs one`);
@@ -394,6 +512,7 @@ export function inlineWithLineage(
   if (nodeOfRef(out.from) !== out.from)
     throw new Error(`inline: ${child.id} draws its output through a port (${out.from})`);
   if (!child.nodes.some((n) => n.id === out.from)) throw new Error(`inline: ${child.id} has no node ${out.from}`);
+  if (feeds.has(out.from)) throw new Error("inline: the output is a bound input");
   const qty = use.qty;
   if (qty.startsWith("$")) throw new Error(`inline: ${qty} is a param, not an amount to scale by`);
   if (parseRate(qty)) throw new Error(`inline: ${qty} is a rate, not an amount to scale by`);
@@ -412,6 +531,7 @@ export function inlineWithLineage(
   const taken = new Set([...reserved, ...states, ...childIds, ...Object.keys(parentSlots), ...Object.keys(childSlots)]);
   // Unresolved placeholders must stay unresolved, even if we mint a new id.
   for (const { step, key } of instructionRefs(child.nodes)) {
+    if (feeds.has(key)) throw new Error("inline: instruction names bound input " + key);
     if (states.has(key)) reserved.add(key);
     if (!childIds.has(key) && reserved.has(key))
       throw new Error(`inline: ${step} would resolve {${key}} in the parent`);
@@ -429,7 +549,7 @@ export function inlineWithLineage(
   }
   const renames = new Map<string, string>();
   for (const node of child.nodes) {
-    if (!reserved.has(node.id)) continue;
+    if (feeds.has(node.id) || !reserved.has(node.id)) continue;
     const base = `${useNodeId}_${node.id}`;
     let candidate = base;
     for (let n = 2; taken.has(candidate); n++) candidate = `${base}_${n}`;
@@ -469,9 +589,20 @@ export function inlineWithLineage(
       ? { ...n, storage: out.storage }
       : n,
   );
+  const nested = branchOwners(child);
+  const privateIds = child.nodes.filter((n) => !feeds.has(n.id) && !nested.has(n.id)).map((n) => renameId(n.id));
   const childNodes = carried
+    .filter((n) => !feeds.has(n.id))
     .map((n) => scaleNode(n, factor, scale[0], qty, approx))
-    .map((n) => renameNode(n, renameId, (slot) => slotRenames.get(slot) ?? slot));
+    .map((n) =>
+      renameNode(
+        n,
+        renameId,
+        (slot) => slotRenames.get(slot) ?? slot,
+        undefined,
+        (ref) => feeds.get(ref) ?? renameText(ref, renameId),
+      ),
+    );
   // Inlining a private use places every carried step in that same alternative.
   const kept = impl.nodes
     .filter((n) => n.id !== useNodeId)
@@ -487,9 +618,7 @@ export function inlineWithLineage(
     if (n.kind === "choice")
       for (const option of Object.values(n.options)) {
         if ("inline" in option && option.inline.includes(resultId))
-          option.inline = option.inline.flatMap((id) =>
-            id === resultId ? childNodes.map((childNode) => childNode.id) : [id],
-          );
+          option.inline = option.inline.flatMap((id) => (id === resultId ? privateIds : [id]));
       }
   const at = impl.nodes.findIndex((n) => n.id === useNodeId);
   const before = impl.nodes.slice(0, at).filter((n) => n.id !== useNodeId).length;

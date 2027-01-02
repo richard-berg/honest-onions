@@ -70,6 +70,53 @@ describe("hon lint", () => {
 });
 
 describe("double-use", () => {
+  it("allows a whole port in each method but flags two whole draws in one method", () => {
+    const filling = "macerate.filling";
+    const method = (extra: string[]) =>
+      impl([
+        op("macerate", [], { out: { filling: {} } }),
+        op("warm", [filling]),
+        op("steep", ["warm", ...extra]),
+        op("bag", [filling]),
+        {
+          id: "last",
+          kind: "choice",
+          default: "sous-vide",
+          options: {
+            stovetop: { inline: ["warm", "steep"], result: "steep" },
+            "sous-vide": { inline: ["bag"], result: "bag" },
+          },
+        },
+      ]);
+    expect(rules(method([]))).toEqual([]);
+    expect(lintImplementation(method([filling]), lib)).toMatchObject([
+      { rule: "double-use", at: "t/macerate.filling", message: "taken whole by more than one step: warm, steep" },
+    ]);
+  });
+
+  it("counts only coexisting draws in nested alternatives, including inactive methods", () => {
+    const choice = (id: string, a: string, b: string) => ({
+      id,
+      kind: "choice",
+      default: "first",
+      options: {
+        first: { inline: [a], result: a },
+        second: { inline: [b], result: b },
+      },
+    });
+    const method = (extra: string[]) =>
+      impl([
+        water,
+        op("cold", ["water"]),
+        op("boil", ["water"]),
+        op("simmer", ["water", ...extra]),
+        choice("hot", "boil", "simmer"),
+        choice("last", "cold", "hot"),
+      ]);
+    expect(rules(method([]))).toEqual([]);
+    expect(rules(method(["water"]))).toEqual(["double-use t/water"]);
+  });
+
   it("flags one input taken whole by two steps (the carbonara's pasta water)", () => {
     expect(rules(impl([water, op("heat", ["water"]), op("last", ["heat", "water"])]))).toContain("double-use t/water");
   });
