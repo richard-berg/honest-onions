@@ -131,6 +131,7 @@ export function fromCooklang(text: string, source: CooklangSource): Bundle {
   const products = new Map<string, string>([[slug, title]]);
   const taken = new Set<string>(steps.map((_, i) => `step-${i + 1}`));
   const nodes: Node[] = [];
+  const omissible = new Set<string>();
   const byName = new Map<string, string>();
   const equipmentIds = new Map<string, string>();
   for (const tool of source.equipmentTypes ?? defaultEquipmentTypes) {
@@ -218,16 +219,22 @@ export function fromCooklang(text: string, source: CooklangSource): Bundle {
           ...(qty === undefined && words !== "" ? [`amount: ${words}`] : []),
         ];
         const prep = parens?.slice(1, -1).trim();
-        nodes.push({
+        const common = {
           id: node,
-          kind: "input",
-          product: privateProductId(product),
-          ...(qty === undefined ? {} : { qty }),
-          ...(modifiers.includes("?") ? { optional: true } : {}),
           ...(prep ? { prep } : {}),
-          ...(remarks.length === 0 ? {} : { note: remarks.join("; ") }),
+          ...(remarks.length ? { note: remarks.join("; ") } : {}),
           provenance: { spans: [`${sourceId} step ${index + 1}`] },
-        });
+        };
+        const ingredient = { product: privateProductId(product), ...(qty === undefined ? {} : { qty }) };
+        if (modifiers.includes("?")) {
+          omissible.add(node);
+          nodes.push({
+            ...common,
+            kind: "choice",
+            default: "omit",
+            options: { omit: { inline: [], result: { absent: true } }, include: ingredient },
+          });
+        } else nodes.push({ ...common, kind: "input", ...ingredient });
         take(node);
         out += `{${node}}`;
       }
@@ -243,7 +250,9 @@ export function fromCooklang(text: string, source: CooklangSource): Bundle {
       kind: "op",
       technique: "t-fqp67cexthu", // step
       text: out,
-      ...(inputs.length === 0 ? {} : { in: inputs }),
+      ...(inputs.length === 0
+        ? {}
+        : { in: inputs.map((from) => (omissible.has(from) ? { from, accepts_absence: true as const } : from)) }),
       ...(after.length === 0 ? {} : { after }),
       ...(uses.length === 0 ? {} : { uses }),
       // Cooklang doesn't say who is busy, so a timed step claims the cook.

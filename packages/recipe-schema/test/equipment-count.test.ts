@@ -23,7 +23,7 @@ const NON_CANONICAL = [
 const MESSAGE = "equipment count must be a quantity or 'n per {unit}'";
 
 const bundle = (count: string) => ({
-  format: "recipe-graph/1.0",
+  format: "recipe-graph/2.0",
   implementations: [
     {
       id: "t",

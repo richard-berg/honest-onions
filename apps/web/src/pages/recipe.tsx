@@ -17,13 +17,6 @@ import { useWrite } from "../ui/useWrite.ts";
 type View = Schemas["RecipeView"];
 type Param = View["params"][number];
 
-/** Named alternatives use a selector even when the recipe allows omission. */
-function isSwitch(choice: View["choices"][number]): boolean {
-  return (
-    !!choice.optional && choice.options.length === 2 && choice.options[0] === "omit" && choice.options[1] === "include"
-  );
-}
-
 /** The words for a recipe that can't be shown; anything else keeps `Loaded`'s default. */
 function failureOf(status: number): string | undefined {
   if (status === 404) return "We couldn't find that recipe.";
@@ -170,7 +163,6 @@ export function RecipePage() {
     }
   };
 
-  /** Update a whole optional group in one navigation, keeping unrelated picks and scale. */
   const pick = (paths: string[], option: string) => {
     const next = new URLSearchParams(searchParams);
     // A new branch can reuse a child path with a different set of options.
@@ -273,60 +265,24 @@ export function RecipePage() {
                     <button type="submit">Update</button>
                   </form>
                 )}
-                {data.choices.map((choice) => {
-                  if (!isSwitch(choice) || choice.optional?.group !== choice.path) return null;
-                  const group = data.choices.filter((c) => c.optional?.group === choice.path);
-                  const included = group.filter((c) => c.option === "include").length;
-                  return (
-                    <label key={choice.path}>
-                      <input
-                        type="checkbox"
-                        checked={included === group.length}
-                        ref={(el) => {
-                          if (el) el.indeterminate = included > 0 && included < group.length;
-                        }}
-                        disabled={choice.by === "parent"}
-                        onChange={(event) => {
-                          pick(
-                            group.map((c) => c.path),
-                            event.target.checked ? "include" : "omit",
-                          );
-                        }}
-                      />
-                      {`Include ${choice.optional.label}`}
-                    </label>
-                  );
-                })}
-                {data.choices
-                  .filter((c) => !isSwitch(c))
-                  .map((choice) => (
-                    <label key={choice.path}>
-                      {choice.optional?.label ?? choice.path}
-                      <select
-                        disabled={choice.by === "parent"}
-                        value={choice.option}
-                        onChange={(event) => {
-                          pick([choice.path], event.target.value);
-                        }}
-                      >
-                        {choice.options.map((option) => (
-                          <option key={option} value={option}>
-                            {option}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  ))}
-                {data.choices.some((c) => c.optional && c.option === "omit") ? (
-                  <>
-                    <h3>Left out</h3>
-                    <ul>
-                      {data.choices.map((c) =>
-                        c.optional && c.option === "omit" ? <li key={c.path}>{c.optional.label}</li> : null,
-                      )}
-                    </ul>
-                  </>
-                ) : null}
+                {data.choices.map((choice) => (
+                  <label key={choice.path}>
+                    {choice.path}
+                    <select
+                      disabled={choice.by === "parent"}
+                      value={choice.option}
+                      onChange={(event) => {
+                        pick([choice.path], event.target.value);
+                      }}
+                    >
+                      {choice.options.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
                 <pre>{data.expanded}</pre>
               </section>
             )}
@@ -336,7 +292,7 @@ export function RecipePage() {
               <h2>As written</h2>
               <pre>{data.card}</pre>
             </section>
-            {data.shopping.length === 0 && !data.optionalShopping?.length ? null : (
+            {data.shopping.length === 0 ? null : (
               <section>
                 <h2>Shopping list</h2>
                 <ul>
@@ -344,16 +300,6 @@ export function RecipePage() {
                     <li key={line.product}>{`${line.name}: ${[...line.totals, ...line.unquantified].join(" + ")}`}</li>
                   ))}
                 </ul>
-                {data.optionalShopping?.length ? (
-                  <>
-                    <h3>Optional (not included)</h3>
-                    <ul>
-                      {data.optionalShopping.map((o) => (
-                        <li key={o.path}>{o.name}</li>
-                      ))}
-                    </ul>
-                  </>
-                ) : null}
               </section>
             )}
             {data.issues.length === 0 ? null : (

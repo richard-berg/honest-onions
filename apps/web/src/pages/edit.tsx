@@ -18,11 +18,13 @@ import {
   withNode,
   withProduct,
   withStep,
+  withTiming,
   withoutEdge,
   withoutNode,
 } from "../ui/draft.ts";
 import { editorAmounts } from "../ui/editor-amount.tsx";
 import { edgesOf } from "../ui/editor-edges.ts";
+import { EditorChoice } from "../ui/editor-choice.tsx";
 import { EditorNode } from "../ui/editor-node.tsx";
 import { EditorAdd, EditorExtract, EditorProblems } from "../ui/editor-panels.tsx";
 import { editorSteps } from "../ui/editor-step.tsx";
@@ -124,20 +126,17 @@ export function Editor(props: {
 
   const names = useMemo(() => ({ ...knownNames, ...checked?.productNames }), [knownNames, checked]);
 
-  /** Product names belong to their IDs. Keep them when a change invalidates the check's diagnostics. */
   const changeDraft = (next: Version) => {
     edited();
     if (checked?.productNames) setKnownNames((previous) => ({ ...previous, ...checked.productNames }));
     setDraft(next);
   };
 
-  /** Makes `next` the draft, keeping the one it replaces as an undo step. */
   const commit = (next: Version) => {
     setPast([...past, draft]);
     changeDraft(next);
   };
 
-  /** Puts back the draft before the last change, and every box with it. */
   const undo = () => {
     const previous = past.at(-1);
     if (previous === undefined) return;
@@ -147,7 +146,6 @@ export function Editor(props: {
     setSettled(settled + 1);
   };
 
-  /** Commits a step's words once its box is left; the same words again are no undo step. */
   const commitStep = (node: Node, text: string) => {
     if (node.kind !== "op" || text === node.text) return;
     commit(withStep(draft, node.id, text));
@@ -249,7 +247,6 @@ export function Editor(props: {
       REJECT_FAILED,
     );
 
-  /** Ticks or unticks one node to move into a new recipe. */
   const toggle = (id: string) => {
     const next = new Set(ticked);
     if (next.has(id)) next.delete(id);
@@ -257,7 +254,6 @@ export function Editor(props: {
     setTicked(next);
   };
 
-  /** Moves the ticked nodes, in the recipe's order, into a new recipe that this one then uses. */
   const extract = () =>
     writeAndReturn("refactor", async () => {
       const { response } = await api.POST("/api/v1/recipes/{ref}/extract", {
@@ -350,6 +346,16 @@ export function Editor(props: {
           }}
         />
       ) : null}
+      {!review && !steps.raw && (
+        <EditorChoice
+          draft={draft}
+          ticked={ticked}
+          commit={(next) => {
+            commit(next);
+            setTicked(new Set());
+          }}
+        />
+      )}
       <DraftGraph
         nodes={nodes.map((node) => ({ id: node.id, label: labelOf(node, names, steps.label) }))}
         edges={edgesOf(nodes, review !== undefined)}
@@ -371,6 +377,9 @@ export function Editor(props: {
           review={review}
           inlineDisabled={refactorDisabled}
           onToggle={toggle}
+          onTiming={(index) => {
+            commit(withTiming(draft, node.id, index));
+          }}
           onCommitStep={commitStep}
           onCommitAmount={commitAmount}
           onSearch={search}

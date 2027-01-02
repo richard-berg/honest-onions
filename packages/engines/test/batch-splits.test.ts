@@ -93,7 +93,7 @@ describe("all active draws against the same scaled supply (#132)", () => {
     const nodes = [pool, ...pack("a", half)];
     const extra = { ...serve, in: [{ from: "stock", qty: "501 mL" }] };
     check([...nodes, extra], []);
-    check([...nodes, { ...extra, optional: true }], ["pack-a"]);
+    check(nodes, ["pack-a"]);
     check([...nodes, { id: "rest", kind: "discard", in: extra.in }], []);
     check([...nodes, { id: "rest", kind: "discard", in: [{ from: "stock", qty: "remainder" }] }], ["pack-a"]);
   });
@@ -199,13 +199,6 @@ describe("all active draws against the same scaled supply (#132)", () => {
       check([pool, source, ...pack("a", { from, qty: "1 L" })], []);
     });
 
-    it("follows the first input through a skipped operation and ignores the skipped yield", () => {
-      const skipped = { ...op, id: "hold", optional: true, in: ["serve"], out: { result: { qty: "1/4 L" } } };
-      const passed = { from: "hold.result", qty: "1/2 L" };
-      check([pool, output, skipped, ...pack("a", passed), ...pack("b", named)], both);
-      check([pool, output, skipped, ...pack("a", passed), ...pack("b", { ...named, qty: "501 mL" })], []);
-    });
-
     it("uses the same supply through an open input and a direct sibling", () => {
       const open = { kind: "input", id: "stock", product: liquid, open: true, measured: "after" };
       const make = { ...recipe, id: "make", nodes: [open, ...pack("a", half)] };
@@ -222,23 +215,6 @@ describe("all active draws against the same scaled supply (#132)", () => {
       const shortage = { ...output, out: { liquid: { qty: "3/4 L" } } };
       check(paired, [], { make: { ...make, nodes: [pool, shortage] } });
     });
-  });
-
-  it("charges a skipped allocation only once, and checks the split inside it", () => {
-    const ready = { ...serve, optional: true, in: [half] };
-    const side = { ...op, id: "side", in: [half] };
-    const quarter = { from: "serve", qty: "1/4 L" };
-    check([pool, ready, side, ...pack("a", quarter), ...pack("b", quarter)], both);
-    check([pool, ready, side, ...pack("a", quarter), ...pack("b", { from: "serve", qty: "1/2 L" })], []);
-  });
-
-  it("counts distinct skipped allocations even when their final draws are small", () => {
-    const ready = { ...serve, optional: true, in: [{ from: "stock", qty: "3/4 L" }] };
-    const side = { ...ready, id: "side" };
-    check(
-      [pool, ready, side, ...pack("a", { from: "serve", qty: "1/4 L" }), ...pack("b", { from: "side", qty: "1/4 L" })],
-      [],
-    );
   });
 
   it("compares the sum of shared portions to the actual return and respects separate makes", () => {

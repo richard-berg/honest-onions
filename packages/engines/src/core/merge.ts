@@ -28,6 +28,8 @@ export interface Conflict {
  */
 export interface MergeOptions {
   readonly lineage?: { readonly ours?: readonly LineageRecord[]; readonly theirs?: readonly LineageRecord[] };
+  /** True only after comparing older to newer under their exact Locks. */
+  readonly compatibleUpgrade?: (older: string, newer: string) => boolean;
   readonly descends?: (newer: string, older: string) => boolean;
   /** An explicit choice for an edit-edit or lock conflict. Returning undefined leaves it unresolved. */
   readonly resolveField?: (conflict: Conflict) => "ours" | "theirs" | undefined;
@@ -307,8 +309,8 @@ export function merge(base: Recipe, ours: Recipe, theirs: Recipe, options: Merge
           const [oSel, tSel] = [record(ov[0]), record(tv[0])];
           const [oLock, tLock] = [oSel["lock"], tSel["lock"]];
           if (same(oSel["pin"], tSel["pin"]) && typeof oLock === "string" && typeof tLock === "string") {
-            if (options.descends?.(oLock, tLock)) chosen = ov;
-            else if (options.descends?.(tLock, oLock)) chosen = tv;
+            if (options.descends?.(oLock, tLock) && options.compatibleUpgrade?.(tLock, oLock)) chosen = ov;
+            else if (options.descends?.(tLock, oLock) && options.compatibleUpgrade?.(oLock, tLock)) chosen = tv;
           }
         }
         if (chosen === "conflict") {

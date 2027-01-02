@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/1.0",
+  "format": "recipe-graph/2.0",
   "fixture": {
     "id": "pie-dough",
     "status": "draft-1: R4b composition corpus, handoff H1 (pie dough and crusts); for operator review",
@@ -10,9 +10,9 @@
       "Three Implementations of pie dough (food processor, hand-laminated, gluten-free); only Easy is pinned by a parent, the others serve what-ifs",
       "Two inline crumb crusts extracted as Implementations of pie shell, fully baked; a third, blind-baked from the flaky dough, gives a three-level chain",
       "A byproduct port: blind-baking with sugar as pie weights yields toasted sugar",
-      "Two kinds of pin: a recipe (most uses) or a purchase (buttermilk fixture). Store-bought whipped cream with sugar the cook adds is plain optional nodes of the pie, not a pin",
+      "Two kinds of pin: a recipe (most uses) or a purchase (buttermilk fixture). The topping choice owns the store-bought cream, sugar and sweetening step",
       "Uses of whipped cream from new parents: stiff, folded in, pinned to the mixer",
-      "Optional use and optional ops (a drizzle topping) drop out unless --optional",
+      "A choice controls the drizzle topping",
       "Holds across a use: the dough's Product hold (fridge, 2 d) vs the parent's own timing; the shaped shell's overnight limit",
       "A choice with a multi-input option: the operator's gluten-free swap for the cocoa crust's flour (blend + xanthan)",
       "Op with several output ports: two bowls of bloomed gelatin; separating eggs; unloading sugar weights from a baked shell",
@@ -448,10 +448,7 @@
     {
       "id": "pie-shell-blind-baked",
       "name": "Blind-baked pie shell (sugar weights)",
-      "produces": [
-        { "port": "out", "product": "p-rfkmgc39782", "qty": "1 {shell}" },
-        { "port": "sugar", "product": "p-yz3f2fekbsp" }
-      ],
+      "produces": [{ "port": "out", "product": "p-rfkmgc39782", "qty": "1 {shell}" }, { "port": "sugar", "product": "p-yz3f2fekbsp" }],
       "params": { "shells": { "kind": "scale", "default": "1 {shell}" } },
       "provenance": {
         "status": "paraphrased",
@@ -481,7 +478,14 @@
           "select": { "implementation": "pie-dough-old-fashioned" },
           "provenance": { "spans": ["src-dough-flaky step 3"] }
         },
-        { "id": "bench_flour", "kind": "input", "product": "p-cmpqg2v3yud", "utility": true, "note": "as much as needed", "provenance": { "spans": ["src-dough-flaky step 3"] } },
+        {
+          "id": "bench_flour",
+          "kind": "input",
+          "product": "p-cmpqg2v3yud",
+          "utility": true,
+          "note": "as much as needed",
+          "provenance": { "spans": ["src-dough-flaky step 3"] }
+        },
         {
           "id": "weights",
           "kind": "input",
@@ -495,7 +499,7 @@
           "kind": "op",
           "technique": "t-m5hctj8xs9c",
           "in": [{ "from": "dough", "requires": { "temp": "65-70 [degF]" } }, "bench_flour"],
-          "uses": ["counter", "pin"],
+          "uses": ["counter","pin"],
           "text": "Roll {dough} into a 14-inch circle, using as much flour as needed.",
           "time": { "attention": "active", "duration": "3-5 min" },
           "provenance": { "spans": ["src-dough-flaky step 3"], "authored": ["time.duration"] }
@@ -505,7 +509,7 @@
           "kind": "op",
           "technique": "t-bhywj6gtr8q",
           "in": ["roll"],
-          "uses": ["plate", "brush"],
+          "uses": ["plate","brush"],
           "text": "Drape it over the 9-inch pie plate, then brush off the excess flour, using the brush to ease the dough into the corners.",
           "time": { "attention": "active", "duration": "1-2 min" },
           "provenance": { "spans": ["src-dough-flaky step 3"], "authored": ["time.duration"] }
@@ -538,7 +542,7 @@
           "technique": "t-g9ehepnny8g",
           "actor": "food",
           "in": ["crimp"],
-          "uses": ["plate", "wrap", "fridge"],
+          "uses": ["plate","wrap","fridge"],
           "text": "Wrap in plastic and refrigerate.",
           "time": { "attention": "passive", "duration": ">=2 h" },
           "storage": [{ "condition": "fridge, wrapped", "max": "1 d", "note": "the source says up to overnight" }],
@@ -560,8 +564,8 @@
           "id": "line",
           "kind": "op",
           "technique": "t-hx9k69xzfp4",
-          "in": ["chill", "weights"],
-          "uses": ["plate", "foil"],
+          "in": ["chill","weights"],
+          "uses": ["plate","foil"],
           "text": "Line the cold shell with foil pressed into its curves, and fill it to the brim with {weights}.",
           "time": { "attention": "active", "duration": "2-3 min" },
           "provenance": { "spans": ["src-dough-flaky step 5"], "authored": ["time.duration"] }
@@ -572,7 +576,7 @@
           "technique": "t-zj9nmb6x73s",
           "in": ["line"],
           "after": ["preheat"],
-          "uses": ["plate", "sheet", "oven"],
+          "uses": ["plate","sheet","oven"],
           "settings": { "oven": "350 [degF]" },
           "text": "Set the plate on the half sheet pan and bake until the crust is fully set and golden around the edges.",
           "time": { "attention": "passive", "duration": "60-75 min", "endpoint": { "sensory": "fully set; golden around the edges" } },
@@ -583,23 +587,28 @@
           "kind": "op",
           "technique": "t-bryvesenph5",
           "in": ["bake"],
-          "uses": ["foil", "bowl"],
+          "uses": ["foil","bowl"],
           "out": { "shell": { "vessel": "plate" }, "sugar": { "vessel": "bowl" } },
           "text": "Fold the long sides of the foil toward the middle, gather the short sides, and lift the sugar out with both hands into the heatproof bowl.",
           "time": { "attention": "active", "duration": "1 min" },
           "provenance": { "spans": ["src-dough-flaky step 5"], "authored": ["time.duration"] }
         },
         {
+          "id": "browning",
+          "kind": "choice",
+          "default": "omit",
+          "options": { "omit": { "inline": [], "result": "unload.shell" }, "include": { "inline": ["brown"], "result": "brown" } }
+        },
+        {
           "id": "brown",
           "kind": "op",
           "technique": "t-zj9nmb6x73s",
-          "optional": true,
           "in": ["unload.shell"],
-          "uses": ["plate", "oven"],
+          "uses": ["plate","oven"],
           "settings": { "oven": "350 [degF]" },
           "text": "If the bottom is pale, bake a few minutes more to brown it.",
           "time": { "attention": "intermittent", "duration": "3-10 min", "endpoint": { "sensory": "bottom browned" } },
-          "provenance": { "spans": ["src-dough-flaky step 5"], "authored": ["time.duration"], "note": "the source's 'if needed', modeled as an optional op" }
+          "provenance": { "spans": ["src-dough-flaky step 5"], "authored": ["time.duration"], "note": "the source's 'if needed', modeled as a browning choice" }
         },
         {
           "id": "cool_sugar",
@@ -613,10 +622,7 @@
           "provenance": { "spans": ["src-dough-flaky step 5"], "authored": ["time.duration"] }
         }
       ],
-      "outputs": {
-        "out": { "from": "brown", "vessel": "plate" },
-        "sugar": { "from": "cool_sugar", "vessel": "bowl" }
-      }
+      "outputs": { "out": { "from": "browning", "vessel": "plate" }, "sugar": { "from": "cool_sugar", "vessel": "bowl" } }
     },
     {
       "id": "pie-shell-graham-crumb",
@@ -1591,30 +1597,55 @@
         },
         { "id": "gelatin", "kind": "input", "product": "p-cnk5vsqgzqp", "qty": "1 [tsp_us]", "provenance": { "spans": ["src-lemon-chiffon ing filling 1"] } },
         { "id": "water", "kind": "input", "product": "p-y5x55juqsqw", "utility": true, "qty": "4 [tbs_us]", "provenance": { "spans": ["src-lemon-chiffon ing filling 2"] } },
-        { "id": "eggs", "kind": "input", "product": "p-833cxdk9ruw", "state": { "size": "large" }, "qty": "5", "note": "2 whole, 3 separated", "provenance": { "spans": ["src-lemon-chiffon ing filling 3"] } },
-        { "id": "sugar", "kind": "input", "product": "p-b56wznxngqd", "qty": "5/4 [cup_us]", "note": "8 3/4 oz", "provenance": { "spans": ["src-lemon-chiffon ing filling 4"] } },
+        {
+          "id": "eggs",
+          "kind": "input",
+          "product": "p-833cxdk9ruw",
+          "state": { "size": "large" },
+          "qty": "5",
+          "note": "2 whole, 3 separated",
+          "provenance": { "spans": ["src-lemon-chiffon ing filling 3"] }
+        },
+        {
+          "id": "sugar",
+          "kind": "input",
+          "product": "p-b56wznxngqd",
+          "qty": "5/4 [cup_us]",
+          "note": "8 3/4 oz",
+          "provenance": { "spans": ["src-lemon-chiffon ing filling 4"] }
+        },
         { "id": "cornstarch", "kind": "input", "product": "p-ru597qhvm9x", "qty": "1 [tbs_us]", "provenance": { "spans": ["src-lemon-chiffon ing filling 5"] } },
         { "id": "salt", "kind": "input", "product": "p-njrcquwuz7y", "qty": "1/8 [tsp_us]", "provenance": { "spans": ["src-lemon-chiffon ing filling 6"] } },
         { "id": "lemons", "kind": "input", "product": "p-82x86dwyrc2", "qty": "4", "measured": "before", "provenance": { "spans": ["src-lemon-chiffon ing filling 7"] } },
         { "id": "cream", "kind": "input", "product": "p-m2rjyvb2h7n", "qty": "1/4 [cup_us]", "provenance": { "spans": ["src-lemon-chiffon ing filling 8"] } },
         { "id": "cream_cheese", "kind": "input", "product": "p-247r39s6fdj", "qty": "4 [oz_av]", "provenance": { "spans": ["src-lemon-chiffon ing filling 9"] } },
         {
+          "id": "topping",
+          "kind": "choice",
+          "default": "omit",
+          "options": { "omit": { "inline": [], "result": { "absent": true } }, "include": { "inline": ["whipped", "whipped_sugar", "sweeten_cream"], "result": "sweeten_cream" } }
+        },
+        {
           "id": "whipped",
           "kind": "input",
-          "optional": true,
           "product": "p-9btxkeh88nw",
           "qty": "2 [cup_us]",
           "note": "store-bought",
           "provenance": { "spans": ["src-lemon-chiffon headnote"], "authored": ["qty"] }
         },
-        { "id": "whipped_sugar", "kind": "input", "optional": true, "product": "p-b56wznxngqd", "qty": "1 [tbs_us]", "provenance": { "spans": ["src-lemon-chiffon headnote"], "authored": ["qty"] } },
+        {
+          "id": "whipped_sugar",
+          "kind": "input",
+          "product": "p-b56wznxngqd",
+          "qty": "1 [tbs_us]",
+          "provenance": { "spans": ["src-lemon-chiffon headnote"], "authored": ["qty"] }
+        },
         {
           "id": "sweeten_cream",
           "kind": "op",
           "technique": "t-3d5p2cxq8ak",
-          "optional": true,
-          "in": ["whipped", "whipped_sugar"],
-          "uses": ["cream_bowl", "spatula"],
+          "in": ["whipped","whipped_sugar"],
+          "uses": ["cream_bowl","spatula"],
           "text": "Gently fold {whipped_sugar} into {whipped}.",
           "time": { "attention": "active", "duration": "30 s" },
           "provenance": {
@@ -1628,7 +1659,7 @@
           "kind": "op",
           "technique": "t-fvcjf35r8m3",
           "in": ["cream_cheese"],
-          "uses": ["board", "knife"],
+          "uses": ["board","knife"],
           "text": "Cut {cream_cheese} into 1/2-inch pieces.",
           "time": { "attention": "active", "duration": "1 min" },
           "provenance": { "spans": ["src-lemon-chiffon ing filling 9"], "authored": ["time.duration", "uses"] }
@@ -1648,7 +1679,7 @@
           "kind": "op",
           "technique": "t-p9644d4u7ft",
           "actor": "food",
-          "in": ["gelatin", "water"],
+          "in": ["gelatin","water"],
           "uses": ["gel_bowls"],
           "out": { "first": { "vessel": "gel_bowls" }, "second": { "vessel": "gel_bowls" } },
           "text": "Divide {water} between the two small bowls and sprinkle half of {gelatin} over each. Let sit until softened.",
@@ -1660,7 +1691,7 @@
           "kind": "op",
           "technique": "t-gm5n6fdwetz",
           "in": [{ "from": "eggs", "qty": "3" }],
-          "uses": ["saucepan", "mixer"],
+          "uses": ["saucepan","mixer"],
           "out": { "yolk": { "vessel": "saucepan" }, "white": { "vessel": "mixer" } },
           "text": "Separate {eggs}: the yolks into the saucepan, the whites into the mixer bowl.",
           "time": { "attention": "active", "duration": "1-2 min" },
@@ -1671,7 +1702,7 @@
           "kind": "op",
           "technique": "t-aupg9e2zv3v",
           "in": [{ "from": "eggs", "qty": "remainder" }, "separate.yolk"],
-          "uses": ["saucepan", "whisk"],
+          "uses": ["saucepan","whisk"],
           "text": "Whisk {eggs} into the yolks until thoroughly combined.",
           "time": { "attention": "active", "duration": "30-60 s", "endpoint": { "sensory": "no streaks of white" } },
           "provenance": { "spans": ["src-lemon-chiffon step 4", "src-lemon-chiffon headnote"], "authored": ["time.duration"] }
@@ -1681,7 +1712,7 @@
           "kind": "op",
           "technique": "t-aupg9e2zv3v",
           "in": ["base", { "from": "sugar", "qty": "1 [cup_us]" }, "cornstarch", "salt"],
-          "uses": ["saucepan", "whisk"],
+          "uses": ["saucepan","whisk"],
           "text": "Whisk in {sugar}, {cornstarch}, and {salt} until no clumps of cornstarch remain.",
           "time": { "attention": "active", "duration": "1 min", "endpoint": { "sensory": "no cornstarch clumps" } },
           "provenance": { "spans": ["src-lemon-chiffon step 4", "src-lemon-chiffon headnote"], "authored": ["time.duration"] }
@@ -1691,7 +1722,7 @@
           "kind": "op",
           "technique": "t-jfde724t5ve",
           "in": ["lemons"],
-          "uses": ["zester", "juicer"],
+          "uses": ["zester","juicer"],
           "text": "Grate the zest from {lemons}, then squeeze the fruit. Measure 1 tbsp of grated zest and 3/4 cup of juice per pie.",
           "time": { "attention": "active", "duration": "5-8 min" },
           "provenance": { "spans": ["src-lemon-chiffon ing filling 7"], "authored": ["time.duration"] }
@@ -1700,8 +1731,8 @@
           "id": "flavor",
           "kind": "op",
           "technique": "t-aupg9e2zv3v",
-          "in": ["sweeten", "zest_juice", "cream"],
-          "uses": ["saucepan", "whisk"],
+          "in": ["sweeten","zest_juice","cream"],
+          "uses": ["saucepan","whisk"],
           "text": "Whisk in the measured lemon zest and juice and {cream}.",
           "time": { "attention": "active", "duration": "30 s" },
           "provenance": { "spans": ["src-lemon-chiffon step 4"], "authored": ["time.duration"] }
@@ -1711,7 +1742,7 @@
           "kind": "op",
           "technique": "t-4sxv9kut8fe",
           "in": ["flavor"],
-          "uses": ["saucepan", "burner", "whisk", "thermometer"],
+          "uses": ["saucepan","burner","whisk","thermometer"],
           "settings": { "burner": "medium-low" },
           "text": "Cook, stirring constantly, until thickened and slightly translucent.",
           "time": { "attention": "active", "duration": "4-5 min", "endpoint": { "measurable": "170 [degF]", "sensory": "thickened and slightly translucent" } },
@@ -1721,7 +1752,7 @@
           "id": "curd",
           "kind": "op",
           "technique": "t-sbxvmg8wa9v",
-          "in": ["thicken", "bloom.first"],
+          "in": ["thicken","bloom.first"],
           "uses": ["saucepan"],
           "text": "Stir in one bowl of softened gelatin until dissolved, then take the pan off the heat and let stand.",
           "time": { "attention": "passive", "duration": "2 min" },
@@ -1732,7 +1763,7 @@
           "kind": "op",
           "technique": "t-eqzxy2wwayx",
           "in": [{ "from": "curd", "qty": "5/4 [cup_us]" }],
-          "uses": ["strainer", "strain_bowl"],
+          "uses": ["strainer","strain_bowl"],
           "text": "Pour {curd} through the fine-mesh strainer set over a bowl.",
           "time": { "attention": "active", "duration": "1-2 min" },
           "provenance": { "spans": ["src-lemon-chiffon step 5"], "authored": ["time.duration"] }
@@ -1741,7 +1772,7 @@
           "id": "layer",
           "kind": "op",
           "technique": "t-bryvesenph5",
-          "in": ["strain_layer", "shell"],
+          "in": ["strain_layer","shell"],
           "uses": ["strain_bowl"],
           "text": "Pour the strained curd into {shell}. Don't wash the strainer or the bowl.",
           "time": { "attention": "active", "duration": "1 min" },
@@ -1763,7 +1794,7 @@
           "kind": "op",
           "technique": "t-aupg9e2zv3v",
           "in": [{ "from": "curd", "qty": "remainder" }, "bloom.second", "soften_cheese"],
-          "uses": ["saucepan", "whisk", "burner"],
+          "uses": ["saucepan","whisk","burner"],
           "text": "Whisk the second bowl of gelatin and the softened cream cheese into {curd}. If the cream cheese doesn't melt, set the pan over low heat briefly.",
           "time": { "attention": "active", "duration": "1-2 min", "endpoint": { "sensory": "smooth; cream cheese melted" } },
           "provenance": { "spans": ["src-lemon-chiffon step 5"], "authored": ["time.duration"] }
@@ -1774,7 +1805,7 @@
           "technique": "t-eqzxy2wwayx",
           "in": ["enrich"],
           "after": ["layer"],
-          "uses": ["strainer", "strain_bowl"],
+          "uses": ["strainer","strain_bowl"],
           "text": "Pour it through the strainer into the now-empty bowl.",
           "time": { "attention": "active", "duration": "1-2 min" },
           "provenance": { "spans": ["src-lemon-chiffon step 5"], "authored": ["time.duration"] }
@@ -1805,8 +1836,8 @@
           "id": "chiffon",
           "kind": "op",
           "technique": "t-3d5p2cxq8ak",
-          "in": ["meringue", "strain_rest"],
-          "uses": ["mixer", "spatula"],
+          "in": ["meringue","strain_rest"],
+          "uses": ["mixer","spatula"],
           "settings": { "mixer": "medium" },
           "text": "Add the curd and cream cheese mixture and whip on medium until only a few streaks remain. Take the bowl off, scrape it down, and stir by hand until no streaks remain.",
           "time": { "attention": "active", "duration": "~1 min", "endpoint": { "sensory": "no streaks" } },
@@ -1816,7 +1847,7 @@
           "id": "assemble",
           "kind": "op",
           "technique": "t-bryvesenph5",
-          "in": ["freeze", "chiffon"],
+          "in": ["freeze","chiffon"],
           "uses": ["spatula"],
           "text": "Take the pie out of the freezer and gently pour the chiffon over the curd, letting it mound slightly in the center.",
           "time": { "attention": "active", "duration": "1-2 min" },
@@ -1838,7 +1869,7 @@
           "id": "serve",
           "kind": "op",
           "technique": "t-zu44s7j5uxg",
-          "in": ["set", "sweeten_cream"],
+          "in": ["set", { "from": "topping", "accepts_absence": true }],
           "text": "Slice and serve with the sweetened whipped cream.",
           "time": { "attention": "active", "duration": "2-3 min" },
           "provenance": { "spans": ["src-lemon-chiffon headnote"], "authored": ["time.duration"] }
@@ -1885,19 +1916,40 @@
           "note": "304 g",
           "provenance": { "spans": ["src-pb-pie ing 6", "src-pb-pie filling step"] }
         },
-        { "id": "pb", "kind": "input", "product": "p-a5xscdqe5b5", "qty": "3/2 [cup_us]", "note": "405 g; smooth and sweetened, like Jif or Skippy", "provenance": { "spans": ["src-pb-pie ing 7"] } },
-        { "id": "cream_cheese", "kind": "input", "product": "p-247r39s6fdj", "state": { "temp": "room" }, "qty": "8 [oz_av]", "note": "one full-fat block; 226 g", "provenance": { "spans": ["src-pb-pie ing 8"] } },
+        {
+          "id": "pb",
+          "kind": "input",
+          "product": "p-a5xscdqe5b5",
+          "qty": "3/2 [cup_us]",
+          "note": "405 g; smooth and sweetened, like Jif or Skippy",
+          "provenance": { "spans": ["src-pb-pie ing 7"] }
+        },
+        {
+          "id": "cream_cheese",
+          "kind": "input",
+          "product": "p-247r39s6fdj",
+          "state": { "temp": "room" },
+          "qty": "8 [oz_av]",
+          "note": "one full-fat block; 226 g",
+          "provenance": { "spans": ["src-pb-pie ing 8"] }
+        },
         { "id": "brown_sugar", "kind": "input", "product": "p-txq55b3esy6", "qty": "2/3 [cup_us]", "note": "133 g", "provenance": { "spans": ["src-pb-pie ing 9"] } },
         { "id": "vanilla", "kind": "input", "product": "p-csfamq9477x", "qty": "1 [tsp_us]", "provenance": { "spans": ["src-pb-pie ing 10"] } },
         { "id": "salt", "kind": "input", "product": "p-fqwgy98474x", "qty": "1/2 [tsp_us]", "provenance": { "spans": ["src-pb-pie ing 11"] } },
-        { "id": "chocolate", "kind": "input", "product": "p-jzcpcf29zwz", "optional": true, "qty": "2 [oz_av]", "note": "57 g", "provenance": { "spans": ["src-pb-pie ing 12"] } },
-        { "id": "topping_butter", "kind": "input", "product": "p-s5n6zst43dr", "optional": true, "qty": "1 [tbs_us]", "note": "14 g", "provenance": { "spans": ["src-pb-pie ing 13"] } },
+        {
+          "id": "topping",
+          "kind": "choice",
+          "default": "omit",
+          "options": { "omit": { "inline": [], "result": "set" }, "include": { "inline": ["chocolate", "topping_butter", "chop_chocolate", "melt", "drizzle"], "result": "drizzle" } }
+        },
+        { "id": "chocolate", "kind": "input", "product": "p-jzcpcf29zwz", "qty": "2 [oz_av]", "note": "57 g", "provenance": { "spans": ["src-pb-pie ing 12"] } },
+        { "id": "topping_butter", "kind": "input", "product": "p-s5n6zst43dr", "qty": "1 [tbs_us]", "note": "14 g", "provenance": { "spans": ["src-pb-pie ing 13"] } },
         {
           "id": "beat",
           "kind": "op",
           "technique": "t-2yb4mm2b62v",
-          "in": ["pb", "cream_cheese", "brown_sugar", "vanilla", "salt"],
-          "uses": ["bowl", "mixer"],
+          "in": ["pb","cream_cheese","brown_sugar","vanilla","salt"],
+          "uses": ["bowl","mixer"],
           "settings": { "mixer": "medium" },
           "text": "In a second large bowl, beat {pb}, {cream_cheese}, {brown_sugar}, {vanilla}, and {salt} on medium until fluffy.",
           "time": { "attention": "active", "duration": "~2 min", "endpoint": { "sensory": "fluffy" } },
@@ -1907,8 +1959,8 @@
           "id": "fold",
           "kind": "op",
           "technique": "t-3d5p2cxq8ak",
-          "in": ["beat", "cream"],
-          "uses": ["bowl", "spatula"],
+          "in": ["beat","cream"],
+          "uses": ["bowl","spatula"],
           "text": "Gently fold {cream} into the peanut butter mixture with the large spatula.",
           "time": { "attention": "active", "duration": "1-2 min", "endpoint": { "sensory": "no streaks" } },
           "provenance": { "spans": ["src-pb-pie filling step"], "authored": ["time.duration"] }
@@ -1917,7 +1969,7 @@
           "id": "fill",
           "kind": "op",
           "technique": "t-t8vnc6buung",
-          "in": ["fold", "shell"],
+          "in": ["fold","shell"],
           "uses": ["spatula"],
           "text": "Spread the filling in {shell} and smooth the top.",
           "time": { "attention": "active", "duration": "1-2 min" },
@@ -1938,9 +1990,8 @@
           "id": "chop_chocolate",
           "kind": "op",
           "technique": "t-ap27yutyenk",
-          "optional": true,
           "in": ["chocolate"],
-          "uses": ["board", "knife"],
+          "uses": ["board","knife"],
           "text": "Chop {chocolate} for the drizzle.",
           "time": { "attention": "active", "duration": "1 min" },
           "provenance": { "spans": ["src-pb-pie ing 12"], "authored": ["time.duration", "uses"] }
@@ -1949,9 +2000,8 @@
           "id": "melt",
           "kind": "op",
           "technique": "t-c3ppf2m48jb",
-          "optional": true,
-          "in": ["chop_chocolate", "topping_butter"],
-          "uses": ["melt_bowl", "microwave"],
+          "in": ["chop_chocolate","topping_butter"],
+          "uses": ["melt_bowl","microwave"],
           "text": "Melt the chopped chocolate and {topping_butter} together in the microwave in short bursts, stirring often.",
           "time": { "attention": "active", "duration": "1-2 min", "endpoint": { "sensory": "smooth" } },
           "provenance": { "spans": ["src-pb-pie topping step"], "authored": ["time.duration"] }
@@ -1960,15 +2010,14 @@
           "id": "drizzle",
           "kind": "op",
           "technique": "t-vrpdj7h7bu7",
-          "optional": true,
-          "in": ["set", "melt"],
+          "in": ["set","melt"],
           "uses": ["bag"],
           "text": "Scrape the chocolate into the bag, snip a 1/8-inch hole in one corner, and drizzle a pattern over the pie. Some may be left over.",
           "time": { "attention": "active", "duration": "2-3 min" },
           "provenance": { "spans": ["src-pb-pie topping step"], "authored": ["time.duration"] }
         }
       ],
-      "outputs": { "out": { "from": "drizzle", "storage": [{ "note": "with the topping, serve immediately" }] } }
+      "outputs": { "out": { "from": "topping", "storage": [{ "note": "with the topping, serve immediately" }] } }
     }
   ],
   "expect": {
@@ -1990,7 +2039,7 @@
       { "case": "apple-pie-pecan-bourbon-caramel: 1 {crust}", "then": "half a batch of Easy dough (author's correction of the source's '1 recipe')" },
       { "case": "lemon chiffon what-if with the blind-baked shell", "then": "half the flaky dough: 4 oz flour, 4 oz butter; the sugar weights are utility (not bought) and come back as toasted sugar" },
       { "case": "peanut-butter-pie", "then": "5/4 cup cream, stiff, within the mixer's minimum (1/2 cup)" },
-      { "case": "lemon-chiffon-pie --optional", "then": "2 cups store-bought whipped cream + 1 tbsp sugar on the list" }
+      { "case": "lemon-chiffon-pie --choose topping=include", "then": "2 cups store-bought whipped cream + 1 tbsp sugar on the list" }
     ],
     "schedule": [
       { "case": "apple pie, serve by T", "then": "the dough may be made up to 2 days before it is rolled (Product hold); 3 days ahead is an issue (freeze it instead)" },
@@ -2012,7 +2061,7 @@
     ],
     "open": [],
     "resolved": [
-      "Operator 2027-01-02 (#43, #961). Future authoring uses choice alone. Legacy graph retained. Test brown versus unchanged unload.shell, absent pinned whipped cream, sweetening only with cream, and the complete drizzle branch versus unchanged set pie.",
+      "Operator 2027-01-02 (#43, #961). Test brown versus unchanged unload.shell, absent pinned whipped cream, sweetening only with cream, and the complete drizzle branch versus unchanged set pie.",
       "Gooey apple pie (operator, 2026-12-25, #74, decision C). The operator approved inline subgraphs alongside plain ingredients and pinned uses in a choice. After macerate, filling-method would pass the apples and juices through either stovetop or sous-vide to a single shared thicken step. Inline options await implementation, so this fixture still models only stovetop.",
       "partly-consumed is a recipe lint rule now (#134): measured draws that take less than a use's or an input's stated amount, with nothing taking the rest. It would have caught Apple-Pecan's '1 recipe' rolling one crust, before the author's fix; no fixture triggers it today.",
       "Two single-crust pies from one batch of dough (operator, 2026-10-14; H3, menu.json): uses anywhere in one expansion that pin the same recipe, port, state, and choices are one shared batch at the summed demand (domain model › Shared batches), so two parents' crusts from pie-dough-easy are one batch of 2 crusts.",

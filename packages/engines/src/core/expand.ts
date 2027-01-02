@@ -26,7 +26,7 @@ import {
   sub,
 } from "@honestonions/recipe-schema";
 import { countRounding, isPointQuantity } from "./amounts.ts";
-import { BranchPicks, decisionPaths } from "./choice-branches.ts";
+import { branchOwners } from "./choice-branches.ts";
 import { type Library, conversionsOf, isA, pinLabel, portFor } from "./library.ts";
 import { nodeOfRef, rateTerm, refOf, topoOrder } from "./graph.ts";
 import { compareCodeUnits } from "./order.ts";
@@ -38,7 +38,7 @@ import { type Scaling, convertBatchQuantity, scaled } from "./scaling.ts";
  * @experimental
  */
 export interface Preferences {
-  /** "<implementation>/<node>" -> option key, or "include"/"omit" for an optional node. */
+  /** "<implementation>/<node>" -> option key. */
   readonly choices?: Readonly<Record<string, string>>;
   /** Product id -> pin label ("buy" or an Implementation id), matched against choice options that are uses. */
   readonly pins?: Readonly<Record<string, string>>;
@@ -50,10 +50,8 @@ export interface ExpandOptions {
   readonly params?: Readonly<Record<string, string>>;
   /** Product id -> Implementation id, or "buy": an author's what-if that replaces the pin everywhere. */
   readonly select?: Readonly<Record<string, string>>;
-  /** The cook's picks: node path -> option key, or "include"/"omit" for an optional node. */
+  /** The cook's picks: node path -> option key. */
   readonly choose?: Readonly<Record<string, string>>;
-  /** The cook includes every optional node not otherwise decided. */
-  readonly includeOptional?: boolean;
   readonly prefs?: Preferences;
   /**
    * Makes each sub-recipe only as large as the meal draws: a use's `step` is ignored, and a demand under
@@ -82,22 +80,11 @@ export interface Decision {
 }
 
 /**
- * One prompt per original use path. An optional choice takes one pick for inclusion and its named option.
+ * One prompt per original use path.
  * @experimental
  */
-export function choicePrompts(lib: Library, decisions: readonly Decision[]): Decision[] {
-  return decisionPaths(lib, decisions).map(({ first, selected, node, decision }) => {
-    if (node?.kind !== "choice" || !node.optional) return first;
-    // A parent can require inclusion while leaving the option open, or fix both.
-    if (first.by === "parent" && !selected) return { ...first, options: ["omit"] };
-    const options = Object.keys(node.options).filter((name) => name !== "omit");
-    // "omit" itself always skips the node. A default with that name is reached through "include".
-    if ((node.default === "omit" || selected?.option === "omit") && !Object.hasOwn(node.options, "include"))
-      options.push("include");
-    if (first.by !== "parent") options.unshift("omit");
-    const option = selected?.option === "omit" ? "include" : (selected?.option ?? first.option);
-    return { ...decision, options, option };
-  });
+export function choicePrompts(_lib: Library, decisions: readonly Decision[]): Decision[] {
+  return decisions.flatMap((d) => d.members ?? [d]);
 }
 
 /** @experimental */
@@ -107,6 +94,9 @@ export interface XEdge {
   /** The draw depends on a scale or rate that cannot establish a single amount. */
   readonly uncertainQty?: true;
   readonly asNeeded?: boolean;
+  readonly timing?: true;
+  /** A progressive continuation times only the fraction of the marked draw still in the bowl. */
+  readonly timingBasis?: { draw: XEdge; fraction: Rational };
   /** The state the food must be in when the consuming step starts; never scaled. */
   readonly requires?: Extract<InItem, { from: string }>["requires"];
   readonly interject?: Extract<InItem, { from: string }>["interject"];
@@ -131,7 +121,7 @@ interface Portion {
   readonly outputConversions?: readonly Conversion[];
 }
 
-/** Several consumers may reach the same allocation through a skipped step or use. */
+/** Several consumers may reach the same allocation through a shared use. */
 type InputDraw = { readonly at: string; readonly amount: Quantity | Portion } | "unknown" | "byproduct";
 
 /** @experimental */
@@ -180,9 +170,9 @@ export interface XNode {
   unresolved?: boolean;
   /** A `use` served from a shared batch: this node is its portion. */
   batch?: string;
-  /** For plating ops, authored input ref → surviving local ref after skipped steps pass food through. */
+  /** For plating ops, authored input ref → surviving local ref after resolving aliases. */
   placementSources?: ReadonlyMap<string, string>;
-  /** Resolved input index → the amounts supplied from source to consumer through skipped ops and uses. */
+  /** Resolved input index → the amounts supplied from source to consumer through uses. */
   inputDraws?: ReadonlyMap<number, readonly InputDraw[]>;
   inputs: XEdge[];
   after: string[];
@@ -233,7 +223,7 @@ export interface Dropped {
   readonly path: string;
   readonly impl: string;
   readonly node: Node;
-  readonly reason: "optional" | "unbound-open-input" | "state-guard" | "state-unused";
+  readonly reason: "unbound-open-input";
 }
 
 /** @experimental */
@@ -242,7 +232,7 @@ export interface Expansion {
   readonly factor: Rational;
   readonly nodes: readonly XNode[];
   readonly selections: readonly Selection[];
-  /** Every choice and optional node, with how it was resolved: the up-front prompts for a Cook. */
+  /** Every choice, with how it was resolved: the up-front prompts for a Cook. */
   readonly decisions: readonly Decision[];
   readonly batches: readonly Batch[];
   readonly dropped: readonly Dropped[];
@@ -290,18 +280,11 @@ interface Frame {
   readonly shownDemand?: { readonly name: string; readonly qty: Quantity };
   readonly state: Readonly<Record<string, string>>;
   readonly bindings: Readonly<Record<string, Binding>>;
-  /** A parent fixes one pick per relative path. Replaying a batch can fix inclusion and the option. */
-  readonly fixed: ReadonlyMap<string, readonly string[]>;
+  /** A parent fixes one pick per relative path. */
+  readonly fixed: ReadonlyMap<string, string>;
   readonly stack: readonly string[];
   /** The scale factor came through a Product conversion fact. */
   readonly approx: boolean;
-}
-
-/** Guard checks use the same state for an ordinary operation and a progressive share. */
-function activeAt(op: OpNode, state: Readonly<Record<string, string>>): boolean {
-  return Object.entries(op.when ?? {}).every(([key, allowed]) =>
-    ([] as string[]).concat(allowed).includes(state[key] ?? ""),
-  );
 }
 
 /** Keep a state label inside one path segment, separate from ports and other generated suffixes. */
@@ -347,8 +330,6 @@ class ExpansionBuilder {
   private readonly selections: Selection[] = [];
   private readonly decisions: Decision[] = [];
   private readonly aliases = new Map<string, XEdge>();
-  /** A lower state can still need a consumable when the final state skips its op. */
-  private readonly skippedBatchSteps = new Map<string, XNode>();
   private subs: Sub[] = [];
   private readonly batches = new Map<string, Batch>();
 
@@ -388,7 +369,7 @@ class ExpansionBuilder {
             amount: { demand: s.demand, ...this.outputMeasure(s.use, s.child, s.port, s.state) },
           };
     const byPath = new Map(nodes.map((n) => [n.path, n]));
-    const skipped = new Map(dropped.map((d) => [d.path, d.node]));
+
     const nodeOf = (ref: string) => (byPath.has(ref) ? ref : ref.slice(0, ref.lastIndexOf(".")));
     const resolveDraw = (ref: string, passed?: InputDraw[]) => {
       let cur = ref;
@@ -414,9 +395,8 @@ class ExpansionBuilder {
             cur = `${use.batch ?? use.path}/${out.from}`;
             continue;
           }
-          // Keep the graph edge, but don't let a purchase supply a made byproduct or
-          // let a skipped step erase a reference to a port it never declared.
-          const step = byPath.get(node)?.node ?? skipped.get(node);
+          // Keep the graph edge, but don't let a purchase supply a made byproduct or an undeclared port.
+          const step = byPath.get(node)?.node;
           if (step?.kind !== "op" || !step.out || !Object.hasOwn(step.out, port)) passed?.push("unknown");
         }
         const next = aliases.get(node);
@@ -431,15 +411,13 @@ class ExpansionBuilder {
     const resolve = (ref: string) => resolveDraw(ref)?.from;
     const local = (ref: string) => ref.slice(ref.lastIndexOf("/") + 1);
     const drawnPools = new Set<string>();
-    const activeDraws = new Set<string>();
+
     for (const n of nodes) {
       const sources = n.node.kind === "op" && n.node.placements ? new Map<string, string>() : undefined;
       if (sources) n.placementSources = sources;
       const inputs: XEdge[] = [];
       const draws = new Map<number, InputDraw[]>();
       for (const e of n.inputs) {
-        // Remember omitted optional inputs before resolution removes their edges.
-        if (n.node.kind === "op") activeDraws.add(e.from);
         const passed: InputDraw[] = [];
         const member = n.batch && uses.get(n.path);
         if (member) passed.push(portion(member));
@@ -447,7 +425,7 @@ class ExpansionBuilder {
         if (!draw) continue;
         const { from, subject } = draw;
         sources?.set(local(e.from), local(subject));
-        // Count resolved draws, so skipped steps don't turn a single use into a shared pool.
+        // Count resolved draws, so inactive alternatives do not share a pool.
         const src = byPath.get(nodeOf(from));
         if (!src?.perBatch && (src?.equivalent || src?.boundFrom !== undefined)) {
           if (drawnPools.has(src.path)) src.sharedPool = true;
@@ -494,7 +472,7 @@ class ExpansionBuilder {
       if (out) dfs((outputs[port] = nodeOf(out)));
     }
     for (const n of nodes) dfs(n.path);
-    this.dropUnusedInputs(seq, outputs, depsOf, activeDraws);
+
     const ordered = topoOrder(
       seq.map((n) => ({ ...n, id: n.path })),
       (n) => depsOf(n),
@@ -517,52 +495,6 @@ class ExpansionBuilder {
 
   private batchInputPaths(): Set<string> {
     return new Set(this.nodes.filter((n) => n.perBatch).map((n) => n.path));
-  }
-
-  /**
-   * Drops an input whose only consumers are ops a state guard skipped: nothing left draws it and no
-   * output comes from it, so it isn't bought. An optional input, left out or included, is reported
-   * as state-unused rather than optional. A consumable tied to an omitted op also drops out.
-   */
-  private dropUnusedInputs(
-    seq: XNode[],
-    outputs: Record<string, string>,
-    depsOf: (n: XNode) => readonly string[],
-    activeDraws: ReadonlySet<string>,
-  ): void {
-    const { dropped, nodes } = this;
-    const unused = new Map<string, "state-unused" | "optional">();
-    const batchInputs = this.batchInputPaths();
-    for (const d of dropped) {
-      if (d.node.kind !== "op" || !d.node.in) continue;
-      const prefix = d.path.slice(0, d.path.length - d.node.id.length);
-      for (const item of d.node.in) {
-        const path = prefix + refOf(item);
-        if (d.reason === "state-guard") unused.set(path, "state-unused");
-        else if (d.reason === "optional" && batchInputs.has(path)) unused.set(path, "optional");
-      }
-    }
-    if (!unused.size) return;
-    // A per-batch input needs a consuming step. An ordering constraint alone doesn't use it.
-    const required = new Set(nodes.flatMap(depsOf).filter((path) => !batchInputs.has(path)));
-    const produced = new Set(Object.values(outputs));
-    const gone = new Set<string>();
-    for (const [path, reason] of unused) {
-      if (activeDraws.has(path) || required.has(nodeOfRef(path)) || produced.has(path)) continue;
-      const at = nodes.findIndex((n) => n.path === path && n.node.kind === "input");
-      const node = at < 0 ? undefined : nodes.splice(at, 1)[0];
-      if (node) {
-        dropped.push({ path, impl: node.impl, node: node.node, reason });
-        gone.add(path);
-        continue;
-      }
-      const left = dropped.find((d) => d.path === path && d.reason === "optional" && d.node.kind === "input");
-      if (left) dropped[dropped.indexOf(left)] = { ...left, reason: "state-unused" };
-    }
-    if (gone.size) {
-      seq.splice(0, seq.length, ...seq.filter((n) => !gone.has(n.path)));
-      for (const n of seq) n.after = n.after.filter((path) => !gone.has(path));
-    }
   }
 
   /** The batch key of a use: same recipe, version, port, measure, state (but for one progressive state it can be split along), and resolved choices; null if it binds parent inputs. */
@@ -597,7 +529,6 @@ class ExpansionBuilder {
       ([name, param]) => param.kind === "state" && stateKey(name, param.of) === key,
     );
     const refersTo = (op: OpNode, name: string) =>
-      (op.when && name in op.when) ||
       (typeof op.time?.duration === "object" && op.time.duration["by"] === name) ||
       op.text.includes(`{${name}}`) ||
       JSON.stringify(op.time?.endpoint ?? {}).includes(`{${name}}`);
@@ -622,7 +553,7 @@ class ExpansionBuilder {
    * Splits a batch made to its highest state: each lower state's share comes out where the one
    * state-dependent op reaches it (a copy of that op at the lower state), and the rest carries on.
    */
-  private split(name: string, group: Sub[], key: string, top: string): void {
+  private split(name: string, group: Sub[], key: string, top: string, made: Quantity): void {
     const first = group[0]!;
     const { child, use } = first;
     const values = this.lib.products.get(use.product)!.state![key]!.values;
@@ -637,47 +568,43 @@ class ExpansionBuilder {
     if (!step) return;
     const { op, params } = step;
     const path = `${name}/${op.id}`;
-    const skipped = this.skippedBatchSteps.get(path);
-    const d = skipped ?? this.nodes.find((n) => n.path === path);
+    const d = this.nodes.find((n) => n.path === path);
     if (!d) return;
     const batchInputs = this.batchInputPaths();
     const consumables = d.inputs.filter((e) => batchInputs.has(e.from));
     let cur = d.inputs;
+    const draw = d.inputs.find((e) => e.timing);
+    let fraction = ONE;
     // The batch goes on only once the earlier shares are out.
     const taken: string[] = [];
     let reached: Record<string, string> | undefined;
     for (const v of levels) {
-      let from = cur[0]!.from;
       const level = Object.fromEntries(params.map((param) => [param, v]));
       const state = { ...d.state, ...level };
-      if (activeAt(op, state)) {
-        const at: XNode = {
-          ...d,
-          path: `${d.path}@${splitLabel(v)}`,
-          state,
-          inputs: cur,
-          after: [...d.after, ...taken],
-          ...(reached ? { reached } : {}),
-        };
-        this.nodes.push(at);
-        reached = level;
-        from = at.path;
-        // Each active step consumes a fresh amount for its own batches.
-        cur = [{ from: at.path, qty: "remainder" }, ...consumables];
-      } else {
-        // A share taken before this op hasn't used any of its per-batch consumables.
-        cur = cur.map((e) => (batchInputs.has(e.from) ? e : { ...e, qty: "remainder" }));
-      }
+
+      const at: XNode = {
+        ...d,
+        path: `${d.path}@${splitLabel(v)}`,
+        state,
+        inputs: cur,
+        after: [...d.after, ...taken],
+        ...(reached ? { reached } : {}),
+      };
+      this.nodes.push(at);
+      reached = level;
+
+      // Each active step consumes a fresh amount for its own batches.
+
       for (const s of group) {
         if (s.state[key] !== v) continue;
-        portion(s, from);
+        portion(s, at.path);
         taken.push(s.path);
+        if (draw) fraction = sub(fraction, quantityRatio(s.measure, made)!);
       }
-    }
-    if (skipped) {
-      // Pass the remainder of the last active step through the skipped final step.
-      if (cur[0]) this.aliases.set(path, cur[0]);
-      return;
+      cur = [
+        { from: at.path, qty: "remainder", ...(draw ? { timing: true, timingBasis: { draw, fraction } } : {}) },
+        ...consumables,
+      ];
     }
     d.inputs = cur;
     d.after = [...d.after, ...taken];
@@ -697,7 +624,6 @@ class ExpansionBuilder {
     this.issues = this.issues.filter((i) => this.choiceConflicts.has(i) || (!under(i) && !i.startsWith(`${prefix}: `)));
     this.subs = this.subs.filter((s) => !under(s.path));
     for (const k of [...this.aliases.keys()]) if (under(k)) this.aliases.delete(k);
-    for (const k of this.skippedBatchSteps.keys()) if (under(k)) this.skippedBatchSteps.delete(k);
   }
 
   /**
@@ -841,13 +767,7 @@ class ExpansionBuilder {
     };
     const at = this.selections.push(sel) - 1;
     for (const p of problems) this.issues.push(`${name}: ${child.id}: ${p.text}`);
-    const fixed = new Map<string, string[]>();
-    for (const d of first.inner ?? []) {
-      const path = d.path.slice(first.path.length + 1);
-      const picks = fixed.get(path) ?? [];
-      picks.push(d.option);
-      fixed.set(path, picks);
-    }
+    const fixed = new Map((first.inner ?? []).map((d) => [d.path.slice(first.path.length + 1), d.option]));
     const made =
       this.expandChild(
         child,
@@ -869,27 +789,20 @@ class ExpansionBuilder {
     }
     // Members agree on each option, but a parent may have fixed it for only one use.
     // Keep the original paths for prompts, even when a member is itself inside another batch.
-    // An optional choice records inclusion first and the option second at that same path.
-    const byPath = new Map<string, Decision[][]>();
-    for (const s of group) {
-      const occurrences = new Map<string, number>();
+    const byPath = new Map<string, Decision[]>();
+    for (const s of group)
       for (const original of s.inner ?? []) {
         const path = name + original.path.slice(s.path.length);
-        const index = occurrences.get(path) ?? 0;
-        occurrences.set(path, index + 1);
-        const decisions = byPath.get(path) ?? [];
-        const members = (decisions[index] ??= []);
+        const members = byPath.get(path) ?? [];
         members.push(...(original.members ?? [original]));
-        byPath.set(path, decisions);
+        byPath.set(path, members);
       }
-    }
     for (const [i, d] of this.decisions.entries()) {
-      const members = byPath.get(d.path)?.shift();
-      if (!members?.[0]) continue;
-      const orig = members[0];
-      this.decisions[i] = { ...d, by: orig.by, ...(orig.ambiguous ? { ambiguous: true } : {}), members };
+      const members = byPath.get(d.path);
+      const orig = members?.[0];
+      if (orig) this.decisions[i] = { ...d, by: orig.by, ...(orig.ambiguous ? { ambiguous: true } : {}), members };
     }
-    if (loose) this.split(name, group, loose, top!);
+    if (loose) this.split(name, group, loose, top!, made ?? measure);
     this.batches.set(name, {
       path: name,
       impl: child.id,
@@ -900,27 +813,16 @@ class ExpansionBuilder {
   }
 
   /** Parent's fix, then the cook's pick, then a saved preference, then the author's default. */
-  private decide(f: Frame, node: Node, path: string, kind: "inclusion" | "option"): string | undefined {
-    const choice = kind === "option" && node.kind === "choice" ? node : undefined;
-    const options = choice ? Object.keys(choice.options) : ["omit", "include"];
-    const fallback = choice?.default ?? "omit";
+  private decide(f: Frame, node: Extract<Node, { kind: "choice" }>, path: string): string | undefined {
+    const options = Object.keys(node.options);
+    const fallback = node.default;
     const record = (option: string, by: DecidedBy, ambiguous = false) => {
       this.decisions.push({ path, impl: f.impl.id, options, option, by, ...(ambiguous ? { ambiguous } : {}) });
       return option;
     };
-    // A named option includes the node. Replay a literal "include" option when offered.
-    // Otherwise the switch leaves the option to a preference or the authored default.
-    const pick = (value: string | undefined) => {
-      if (value === undefined || node.kind !== "choice" || !node.optional) return value;
-      const named = value !== "omit" && Object.hasOwn(node.options, value);
-      if (choice) return named ? value : undefined;
-      return named ? "include" : value;
-    };
-    const picks = f.fixed.get(node.id);
-    const fixed = (choice ? picks?.[1] : undefined) ?? pick(picks?.[0]);
-    const included = choice && this.opts instanceof BranchPicks ? this.opts.included.get(path) : undefined;
-    const cook = included ?? pick(this.opts.choose?.[path]);
-    const option = fixed ?? cook ?? (!choice && this.opts.includeOptional ? "include" : undefined);
+    const fixed = f.fixed.get(node.id);
+    const cook = this.opts.choose?.[path];
+    const option = fixed ?? cook;
     if (option !== undefined) {
       if (!options.includes(option)) {
         this.issues.push(`${path}: unknown option ${option}`);
@@ -933,13 +835,12 @@ class ExpansionBuilder {
       }
       return record(option, fixed !== undefined ? "parent" : "cook");
     }
-    // A preference is matched against each decision's own options. After inclusion, even "omit" can be a name.
     const pref = this.opts.prefs?.choices?.[`${f.impl.id}/${node.id}`];
     if (pref !== undefined && options.includes(pref)) return record(pref, "preference");
-    if (choice && this.opts.prefs?.pins) {
+    if (this.opts.prefs?.pins) {
       const pins = this.opts.prefs.pins;
       const matches = options.filter((k) => {
-        const o = choice.options[k]!;
+        const o = node.options[k]!;
         return "select" in o && pins[o.product] === pinLabel(o.select);
       });
       if (matches.length === 1) return record(matches[0]!, "preference");
@@ -948,18 +849,26 @@ class ExpansionBuilder {
     return record(fallback, "default");
   }
 
-  /** An optional node is a yes/no decision; true when it is left out. */
-  private omitted(f: Frame, node: Node, path: string): boolean {
-    if (!node.optional || (node.kind === "input" && node.open)) return false;
-    const d = this.decide(f, node, path, "inclusion");
-    if (d === "include") return false;
-    this.dropped.push({ path, impl: f.impl.id, node, reason: "optional" });
-    return true;
-  }
-
   private visit(f: Frame): void {
     const { impl, prefix } = f;
+    const owners = branchOwners(impl);
+    const picks = new Map<string, string | undefined>();
+    const select = (choice: Extract<Node, { kind: "choice" }>) => {
+      if (!picks.has(choice.id)) picks.set(choice.id, this.decide(f, choice, prefix + choice.id));
+      return picks.get(choice.id);
+    };
+    const active = (id: string): boolean => {
+      const chain = [];
+      let owner = owners.get(id);
+      while (owner) {
+        if (chain.length >= owners.size) return false;
+        chain.push(owner);
+        owner = owners.get(owner.choice.id);
+      }
+      return chain.reverse().every(({ choice, key }) => select(choice) === key);
+    };
     for (const node of impl.nodes) {
+      if (!active(node.id)) continue;
       const path = prefix + node.id;
       const base = {
         path,
@@ -981,7 +890,6 @@ class ExpansionBuilder {
       };
       switch (node.kind) {
         case "input": {
-          if (this.omitted(f, node, path)) continue;
           const binding = node.open ? f.bindings[node.id] : undefined;
           if (node.open && !binding) {
             this.dropped.push({ path, impl: impl.id, node, reason: "unbound-open-input" });
@@ -1009,10 +917,15 @@ class ExpansionBuilder {
           continue;
         }
         case "choice": {
-          if (this.omitted(f, node, path)) continue;
-          const key = this.decide(f, node, path, "option");
+          const key = select(node);
           if (key === undefined) continue;
           const option = node.options[key]!;
+          if ("inline" in option) {
+            const r = option.result;
+            if (typeof r === "string") this.aliases.set(path, { from: prefix + r });
+            else if ("after" in r) this.aliases.set(path, { from: prefix + r.after });
+            continue;
+          }
           if ("select" in option) {
             const use: UseNode = { id: node.id, kind: "use", ...option };
             this.expandUse(use, path, f, { ...base, node: use, option: key });
@@ -1052,28 +965,13 @@ class ExpansionBuilder {
             ...(f.uncertainScale && node.out ? { uncertainQty: true } : {}),
             ...(f.approx && node.out ? { approxScale: true } : {}),
           };
-          if (!activeAt(node, f.state)) {
-            // Preserve the scaled inputs, even if the liner itself was optional and omitted.
-            const draws = node.in?.map(refOf);
-            if (impl.nodes.some((n) => n.kind === "input" && n.per_batch && draws?.includes(n.id)))
-              this.skippedBatchSteps.set(path, step);
-            this.dropped.push({ path, impl: impl.id, node, reason: "state-guard" });
-            if (step.inputs[0]) this.aliases.set(path, step.inputs[0]);
-            continue;
-          }
-          if (this.omitted(f, node, path)) {
-            if (step.inputs[0]) this.aliases.set(path, step.inputs[0]);
-            continue;
-          }
           this.nodes.push(step);
           continue;
         }
         case "discard":
-          if (this.omitted(f, node, path)) continue;
           this.nodes.push(base);
           continue;
         case "use":
-          if (this.omitted(f, node, path)) continue;
           this.expandUse(node, path, f, base);
           continue;
       }
@@ -1177,8 +1075,7 @@ class ExpansionBuilder {
       };
     }
     // The outermost recipe's fix wins; keys under this use's id address the child.
-    const fixed = new Map<string, readonly string[]>();
-    for (const [path, pick] of Object.entries(use.choose ?? {})) fixed.set(path, [pick]);
+    const fixed = new Map(Object.entries(use.choose ?? {}));
     for (const [k, v] of f.fixed) if (k.startsWith(`${use.id}/`)) fixed.set(k.slice(use.id.length + 1), v);
     const made = this.expandChild(
       child,
@@ -1382,6 +1279,7 @@ class ExpansionBuilder {
     return {
       from: f.prefix + item.from,
       ...(item.qty ? (item.qty === "remainder" ? { qty: "remainder" } : this.qty(item.qty, f, "edge")) : {}),
+      ...(item.timing ? { timing: true as const } : {}),
       ...(item.as_needed ? { asNeeded: true } : {}),
       ...(item.requires ? { requires: item.requires } : {}),
       ...(item.interject ? { interject: item.interject } : {}),

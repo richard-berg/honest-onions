@@ -261,7 +261,7 @@ describe("import API", () => {
   test("a ref the household already made by hand is not taken over", async () => {
     const { imported, library, app, mine } = await setup();
     const mineVersion = {
-      format: "recipe-graph/1.0",
+      format: "recipe-graph/2.0",
       implementation: {
         id: "mine",
         name: "Mine",

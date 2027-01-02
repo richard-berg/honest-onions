@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { json, renderAt } from "./render.tsx";
 
 const version = Version.parse({
-  format: "recipe-graph/1.0",
+  format: "recipe-graph/2.0",
   implementation: {
     id: "toast",
     name: "Toast",

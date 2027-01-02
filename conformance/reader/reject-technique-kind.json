@@ -2,7 +2,7 @@
   "description": "An op requires a Technique ID, even when the Product ID has a valid checksum.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/1.0",
+    "format": "recipe-graph/2.0",
     "products": [
       {
         "id": "p-y5x55juqsqw",

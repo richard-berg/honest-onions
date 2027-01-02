@@ -9,7 +9,7 @@ const ref = "breakfast/toast";
 const path = "/recipes/breakfast%2Ftoast";
 const api = `/api/v1${path}`;
 const version = Version.parse({
-  format: "recipe-graph/1.0",
+  format: "recipe-graph/2.0",
   implementation: {
     id: "toast",
     name: "Toast",
@@ -399,7 +399,13 @@ test("checks a trial pin and Lock on the fork ref with both saved heads as paren
   const checked: Version[] = [];
   const { user, requests } = await previewFork(local, upstream, async (request) => {
     checked.push(Version.parse(await request.json()));
-    return json(clean);
+    return json({
+      ...clean,
+      comparison: {
+        compatibility: { compatibility: "breaking", reasons: [{ part: "allergens", at: "milk", reason: "Adds milk" }] },
+        uses: [{ path: "brunch/toast", product: "Toast", parentId: "parent" }],
+      },
+    });
   });
 
   expect(screen.queryByRole("button", { name: "Check combined recipe" })).toBeNull();
@@ -409,6 +415,11 @@ test("checks a trial pin and Lock on the fork ref with both saved heads as paren
   await user.click(checkButton());
   await screen.findByText(cleanCheck);
   expect(screen.queryByText(/still need validation/)).toBeNull();
+  expect(screen.getByText("milk — Adds milk")).toBeTruthy();
+  expect(screen.getByText("brunch/toast (Toast)")).toBeTruthy();
+  const acknowledge = screen.getByRole("checkbox", { name: /acknowledge these breaking changes/ });
+  await user.click(acknowledge);
+  expect(screen.queryByText(/incomplete until/)).toBeNull();
   expect(checked).toEqual([
     {
       format: local.format,
@@ -418,6 +429,7 @@ test("checks a trial pin and Lock on the fork ref with both saved heads as paren
     },
   ]);
   await user.selectOptions(choice, "Keep local");
+  expect(screen.queryByRole("checkbox", { name: /acknowledge/ })).toBeNull();
   expect(screen.queryByText(cleanCheck)).toBeNull();
   expect(screen.getByText(/still need validation/)).toBeTruthy();
   expect(requests.filter((request) => !request.startsWith("GET "))).toEqual([`POST ${api}/check`]);

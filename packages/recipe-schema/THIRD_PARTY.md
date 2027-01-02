@@ -2,7 +2,7 @@
 
 | What | Where | Source | License |
 |---|---|---|---|
-| Unit IRIs (identifiers only, matched by `qudt:ucumCode`, rechecked 2026-12-29) | `context/recipe-graph-1.jsonld` | [QUDT units vocabulary v3.5.5](https://github.com/qudt/qudt-public-repo/blob/d7fcec0b03d5ffa613ede46436afe8a64d9398d3/src/main/rdf/vocab/unit/VOCAB_QUDT-UNITS-ALL.ttl), QUDT.org | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Unit IRIs (identifiers only, matched by `qudt:ucumCode`, rechecked 2026-12-29) | `context/recipe-graph-2.jsonld` | [QUDT units vocabulary v3.5.5](https://github.com/qudt/qudt-public-repo/blob/d7fcec0b03d5ffa613ede46436afe8a64d9398d3/src/main/rdf/vocab/unit/VOCAB_QUDT-UNITS-ALL.ttl), QUDT.org | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 The context maps 27 unit codes to QUDT identifiers. The mapping uses the
 identifiers only. It does not redistribute the vocabulary or definitions.

@@ -6,7 +6,7 @@ A case runs against the documents in its `bundles` (an array of Bundles); withou
 
 | `op` | Inputs | `expect` |
 |---|---|---|
-| `expand` | `implementation`, and `options` (`params`, `select`, `choose`, `includeOptional`) | Any of: `issues`, `selections`, `decisions`, `outputs`, `batches`, `quantities`, `shopping`, `optional`, `allergens` |
+| `expand` | `implementation`, and `options` (`params`, `select`, `choose`) | Any of: `issues`, `selections`, `decisions`, `outputs`, `batches`, `quantities`, `shopping`, `allergens` |
 | `dependents` | `product` | Direct dependents (one hop): Implementation id → the Implementation it pins |
 | `history` | `history` (a file of `fixtures/history/`), and `base`, `ours`, `theirs` (names of its Versions) | `compatibility`, `reasons`, `changes`, `conflicts`, and optionally `merged` |
 

@@ -426,7 +426,7 @@ describe("household recipe forks", () => {
         local: canonicalVersion(local),
         upstream: canonicalVersion(incoming),
         compatibility: { compatibility: "breaking", reasons: [{ part: "allergens", at: "dairy" }] },
-        descendants: [{ newer: versionId(latest), older: versionId(changed) }],
+        descendants: [],
       },
     });
   });
@@ -467,7 +467,13 @@ describe("household recipe forks", () => {
     const changed = version("milk without an input parameter", "1 g", [versionId(child)]);
     changed.implementation.nodes = [{ id: "water", kind: "input", product: milk.id, qty: "1 g" }];
     const base = pinnedParent(versionId(child));
-    base.implementation.nodes[0]!.optional = true;
+    base.implementation.nodes.push({
+      id: "side",
+      kind: "choice",
+      default: "plain",
+      options: { plain: { product: milk.id, qty: "1 g" }, toast: { inline: ["toast"], result: "toast" } },
+    });
+    base.implementation.outputs["out"]!.from = "side";
     const id = versionId(base);
     const incoming = { ...base, parents: [id], lock: { toast: versionId(changed) } };
     expect((await save("toast", child)).status).toBe(201);

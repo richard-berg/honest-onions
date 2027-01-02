@@ -18,7 +18,6 @@ const REASONS: Readonly<Record<string, RegExp>> = {
   "dangling-reference": /unknown dependency/,
   "dangling-output": /from unknown node/,
   "unknown-slot": /unknown equipment slot/,
-  "when-non-state": /non-state param/,
   "unknown-param": /unknown param/,
   "bind-without-source": /needs 'from' or 'product'/,
   cycle: /cycle among/,

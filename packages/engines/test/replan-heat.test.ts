@@ -21,7 +21,7 @@ function equipment(count = 1, holds = 2) {
 function recipe(impl: Implementation) {
   const lib = buildLibrary([
     {
-      format: "recipe-graph/1.0",
+      format: "recipe-graph/2.0",
       products: [{ id: productId("water"), slug: "water", name: "Water" }],
       implementations: [impl],
     },

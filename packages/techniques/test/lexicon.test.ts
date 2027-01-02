@@ -118,7 +118,7 @@ describe("parseLexicon", () => {
   };
   const whip = { ...entry, id: localReferenceId("t", "whip"), slug: "whip" };
   const file = (...techniques: object[]) => ({
-    format: "recipe-graph/1.0",
+    format: "recipe-graph/2.0",
     provenance: { status: "original", note: "test" },
     techniques,
   });

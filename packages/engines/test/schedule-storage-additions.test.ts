@@ -45,7 +45,7 @@ function recipe(start: "draw" | "after" | "both" | "neither", storage: object[],
     outputs: { out: { from: "finish" } },
   });
   expect(graphIssues(impl)).toEqual([]);
-  const lib = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+  const lib = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
   const exp = expand(lib, impl.id);
   const timeline = schedule(exp, lib);
   return { exp, lib, timeline };

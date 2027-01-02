@@ -89,7 +89,6 @@ export function renderRecipes(session: ReaderSession, { path }: ReaderState, red
           <Text style={styles.label}>Recipe details</Text>
           {recipe.implementation.nodes.map((node) => (
             <Text key={node.id} style={styles.body}>
-              {node.optional && "Optional · "}
               {node.kind === "op" ? node.text : `${node.id} · ${node.kind}`}
             </Text>
           ))}

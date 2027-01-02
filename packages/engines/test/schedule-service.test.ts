@@ -70,7 +70,7 @@ const impl = Implementation.parse({
 });
 const lib = buildLibrary([
   Bundle.parse({
-    format: "recipe-graph/1.0",
+    format: "recipe-graph/2.0",
     products: [{ id: water, slug: "water", name: "Water" }],
     implementations: [impl],
   }),
@@ -147,13 +147,16 @@ describe("service assignments for one Cook", () => {
   it("checks only selected ops, including place-only steps performed by an appliance", () => {
     const variant = Implementation.parse({
       ...impl,
-      nodes: impl.nodes.map((n) =>
-        n.id === "grill"
-          ? { ...n, role: undefined, actor: "appliance" }
-          : n.id === "finish"
-            ? { ...n, optional: true }
-            : n,
-      ),
+      nodes: [
+        ...impl.nodes.map((n) => (n.id === "grill" ? { ...n, role: undefined, actor: "appliance" } : n)),
+        {
+          id: "service",
+          kind: "choice",
+          default: "omit",
+          options: { include: { inline: ["finish"], result: "finish" }, omit: { inline: [], result: "grill" } },
+        },
+      ],
+      outputs: { out: { from: "service" } },
     });
     const custom = { ...lib, implementations: new Map([[variant.id, variant]]) };
     const selected = expand(custom, variant.id);
@@ -161,7 +164,7 @@ describe("service assignments for one Cook", () => {
     expect(tl.issues).toEqual([]);
     expect(tl.tasks).toHaveLength(1);
     expect(tl.tasks[0]?.assignment).toEqual({ station: "patio" });
-    const all = expand(custom, variant.id, { includeOptional: true });
+    const all = expand(custom, variant.id, { choose: { service: "include" } });
     expect(schedule(all, custom, { stations, service: { places } }).issues).toEqual([
       "finish: no person assigned for role guest",
     ]);

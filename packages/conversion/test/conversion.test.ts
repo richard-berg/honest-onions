@@ -46,7 +46,7 @@ describe("validateDraft", () => {
     expect(result).toMatchObject({ ok: true });
     if (!result.ok) return;
     expect(result.bundle.products?.[0]?.id).toBe(privateProductId("bread"));
-    expect(result.bundle.format).toBe("recipe-graph/1.0");
+    expect(result.bundle.format).toBe("recipe-graph/2.0");
     expect(result.bundle.implementations[0]?.maturity).toBe("L2");
     expect(result.bundle.sources?.[0]).toMatchObject({ id: "src-garlic-toast" });
   });

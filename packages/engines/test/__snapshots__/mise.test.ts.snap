@@ -127,6 +127,11 @@ prep bowls: 1 small, 1 medium, 1 large, 1 unknown
   - ½ tsp kosher salt
   bowl free at 15:14
 
+15:44  medium bowl 1  → batch:whipped-cream-electric-mixer/medium/low
+  Beat 1⅞ cups heavy cream on low until fine bubbles appear.
+  - 1⅞ cups heavy cream
+  bowl free at 15:45
+
 15:52  unknown bowl 1  → soup/slice_onion
   Thinly slice about ⅝ yellow onion (about ⅞ cup after prep).
   - about ⅝ (about ⅞ cup after prep) yellow onion
@@ -200,37 +205,32 @@ prep bowls: 1 small, 1 medium, 1 large, 1 unknown
   - 1⅔ cups buttermilk
   bowl free at 16:33
 
-16:48  unknown bowl 1  → soup/zest_lemon
+16:49  unknown bowl 1  → soup/zest_lemon
   Grate only the zest of about ⅝ lemon.
   - about ⅝ lemon
-  bowl free at 16:49
-
-16:49  unknown bowl 1  → soup/dress
-  Scrape the seeds into the bowl and stir in the minced parsley, the lemon zest, and the rest of the extra-virgin olive oil.
-  - the rest extra-virgin olive oil
   bowl free at 16:50
 
-16:53  unknown bowl 1  → main/mince_shallots
+16:50  unknown bowl 1  → soup/dress
+  Scrape the seeds into the bowl and stir in the minced parsley, the lemon zest, and the rest of the extra-virgin olive oil.
+  - the rest extra-virgin olive oil
+  bowl free at 16:51
+
+16:54  unknown bowl 1  → main/mince_shallots
   Finely mince 3 shallot (about 3 tbsp after prep).
   - 3 (about 3 tbsp after prep) shallot
-  bowl free at 16:55
+  bowl free at 16:56
 
-16:55  medium bowl 1  → main/grate_parmesan
+16:56  medium bowl 1  → main/grate_parmesan
   Finely grate 4½ oz Parmesan.
   - 4½ oz Parmesan
-  bowl free at 16:57
+  bowl free at 16:58
 
-16:57  unknown bowl 1  → main/grate_garlic
+16:58  unknown bowl 1  → main/grate_garlic
   Grate 3 cloves garlic (about 3 tsp after prep) on a Microplane.
   - 3 cloves (about 3 tsp after prep) garlic
-  bowl free at 16:58
+  bowl free at 16:59
 
-16:58  medium bowl 1  → batch:whipped-cream-electric-mixer/low
-  Beat 1⅞ cups heavy cream (with any sweetener and flavoring) on low until fine bubbles appear.
-  - 1⅞ cups heavy cream
-  bowl free at 16:58
-
-16:58  unknown bowl 1  → main/grind_pepper
+16:59  unknown bowl 1  → main/grind_pepper
   Grind whole black peppercorns to taste.
   - whole black peppercorns
   bowl free at 16:59
@@ -268,6 +268,6 @@ issues:
   ! main/spice-grinder: the kitchen has no spice-grinder
   ! dessert/dough/processor: the kitchen has no food-processor
   ! dessert/weights: the kitchen has no pie-weights
-  ! soup/serve: ready 1 h 7 min before serving, but keeps 0 s
+  ! soup/serve: ready 1 h 6 min before serving, but keeps 0 s
   ! main/serve: ready 4 min before serving, but keeps 0 s"
 `;

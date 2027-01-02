@@ -56,7 +56,7 @@ type StateConversions = ReadonlyMap<string, readonly StateConversion[]>;
 
 /** @experimental */
 export interface Library {
-  /** State-specific reference data by Product id, separate from recipe-graph 1.0. */
+  /** State-specific reference data by Product id, separate from recipe-graph 2.0. */
   readonly stateConversions?: StateConversions;
   readonly products: ReadonlyMap<string, Product>;
   /** Exact ids, slugs and redirectable aliases in this library. Ambiguous names are excluded. */
@@ -300,8 +300,7 @@ export function buildLibrary(bundles: readonly Bundle[], reference?: StateConver
         const target = child?.nodes.find((c) => c.id === head);
         const ok = rest.length
           ? target?.kind === "use"
-          : (target?.kind === "choice" && Object.hasOwn(target.options, option)) ||
-            (target?.optional === true && (option === "include" || option === "omit"));
+          : target?.kind === "choice" && Object.hasOwn(target.options, option);
         if (child && !ok)
           issues.push(`${impl.id}/${n.id}: choose ${path}=${option} doesn't match a choice in ${child.id}`);
       }

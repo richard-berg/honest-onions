@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/1.0",
+  "format": "recipe-graph/2.0",
   "fixture": {
     "id": "buttermilk",
     "status": "draft-1: R4b composition corpus, first cluster; for operator review",
@@ -332,26 +332,42 @@
           "note": "stands in for buttermilk: the powder is already in the mix",
           "provenance": { "spans": ["src-pancakes-lf ing 9", "src-pancakes-lf step 2"] }
         },
-        { "id": "sour_cream", "kind": "input", "product": "p-yjfs2gesvzv", "qty": "1/2 [cup_us]", "note": "about 4 oz", "provenance": { "spans": ["src-pancakes-lf ing 10"] } },
+        {
+          "id": "sour_cream",
+          "kind": "input",
+          "product": "p-yjfs2gesvzv",
+          "qty": "1/2 [cup_us]",
+          "note": "about 4 oz",
+          "provenance": { "spans": ["src-pancakes-lf ing 10"] }
+        },
         { "id": "butter", "kind": "input", "product": "p-s5n6zst43dr", "qty": "2 [tbs_us]", "provenance": { "spans": ["src-pancakes-lf ing 11"] } },
         {
           "id": "griddle_fat",
           "kind": "choice",
           "default": "oil",
-          "options": {
-            "butter": { "product": "p-s5n6zst43dr", "qty_text": "a little, for the pan" },
-            "oil": { "product": "p-mv7rraqzhys", "qty_text": "a little, for the pan" }
-          },
+          "options": { "butter": { "product": "p-s5n6zst43dr", "qty_text": "a little, for the pan" }, "oil": { "product": "p-mv7rraqzhys", "qty_text": "a little, for the pan" } },
           "provenance": { "spans": ["src-pancakes-lf step 3"] }
         },
-        { "id": "butter_serve", "kind": "input", "product": "p-s5n6zst43dr", "optional": true, "provenance": { "spans": ["src-pancakes-lf ing 11", "src-pancakes-lf step 3"] } },
-        { "id": "syrup", "kind": "input", "product": "p-tdxu6xf5rjd", "optional": true, "state": { "temp": "warm" }, "provenance": { "spans": ["src-pancakes-lf ing 12"] } },
+        {
+          "id": "butter_serve",
+          "kind": "choice",
+          "provenance": { "spans": ["src-pancakes-lf ing 11", "src-pancakes-lf step 3"] },
+          "default": "omit",
+          "options": { "omit": { "inline": [], "result": { "absent": true } }, "include": { "product": "p-s5n6zst43dr" } }
+        },
+        {
+          "id": "syrup",
+          "kind": "choice",
+          "provenance": { "spans": ["src-pancakes-lf ing 12"] },
+          "default": "omit",
+          "options": { "omit": { "inline": [], "result": { "absent": true } }, "include": { "product": "p-tdxu6xf5rjd", "state": { "temp": "warm" } } }
+        },
         {
           "id": "separate",
           "kind": "op",
           "technique": "t-gm5n6fdwetz",
           "in": ["egg"],
-          "uses": ["whites_bowl", "wet_bowl"],
+          "uses": ["whites_bowl","wet_bowl"],
           "out": { "white": { "vessel": "whites_bowl" }, "yolk": { "vessel": "wet_bowl" } },
           "text": "Separate {egg}: the white into the clean medium bowl, the yolk into the large bowl.",
           "time": { "attention": "active", "duration": "30-60 s" },
@@ -372,7 +388,7 @@
           "kind": "op",
           "technique": "t-8vz4rvxqwjx",
           "in": ["separate.white"],
-          "uses": ["whites_bowl", "whisk"],
+          "uses": ["whites_bowl","whisk"],
           "text": "Whisk the egg white to stiff peaks.",
           "time": { "attention": "active", "duration": "2-4 min", "endpoint": { "sensory": "stiff peaks" } },
           "provenance": { "spans": ["src-pancakes-lf step 2"], "authored": ["time.duration"] }
@@ -381,8 +397,8 @@
           "id": "wet",
           "kind": "op",
           "technique": "t-aupg9e2zv3v",
-          "in": ["separate.yolk", "water", "sour_cream"],
-          "uses": ["wet_bowl", "whisk"],
+          "in": ["separate.yolk","water","sour_cream"],
+          "uses": ["wet_bowl","whisk"],
           "text": "Whisk the yolk with {water} and {sour_cream} until smooth.",
           "time": { "attention": "active", "duration": "30-60 s", "endpoint": { "sensory": "homogeneous" } },
           "provenance": { "spans": ["src-pancakes-lf step 2"], "authored": ["time.duration"] }
@@ -391,8 +407,8 @@
           "id": "emulsify",
           "kind": "op",
           "technique": "t-aupg9e2zv3v",
-          "in": ["wet", "melt"],
-          "uses": ["wet_bowl", "whisk"],
+          "in": ["wet","melt"],
+          "uses": ["wet_bowl","whisk"],
           "text": "Keep whisking while you drizzle in the melted butter.",
           "time": { "attention": "active", "duration": "30 s" },
           "provenance": { "spans": ["src-pancakes-lf step 2"], "authored": ["time.duration"] }
@@ -401,8 +417,8 @@
           "id": "lighten",
           "kind": "op",
           "technique": "t-3d5p2cxq8ak",
-          "in": ["emulsify", "whip_white"],
-          "uses": ["wet_bowl", "spatula"],
+          "in": ["emulsify","whip_white"],
+          "uses": ["wet_bowl","spatula"],
           "text": "Gently fold in the whipped white until just combined.",
           "time": { "attention": "active", "duration": "30-60 s" },
           "provenance": { "spans": ["src-pancakes-lf step 2"], "authored": ["time.duration"] }
@@ -411,8 +427,8 @@
           "id": "batter",
           "kind": "op",
           "technique": "t-3d5p2cxq8ak",
-          "in": ["mix", "lighten"],
-          "uses": ["wet_bowl", "spatula"],
+          "in": ["mix","lighten"],
+          "uses": ["wet_bowl","spatula"],
           "text": "Add {mix} and fold until just combined; plenty of lumps should remain.",
           "time": { "attention": "active", "duration": "30-60 s", "endpoint": { "sensory": "just combined, still lumpy", "overshoot": "smooth batter makes tough pancakes" } },
           "provenance": { "spans": ["src-pancakes-lf step 2"], "authored": ["time.duration", "time.endpoint.overshoot"] }
@@ -422,7 +438,7 @@
           "kind": "op",
           "technique": "t-3xdygnumczg",
           "actor": "appliance",
-          "uses": ["skillet", "burner"],
+          "uses": ["skillet","burner"],
           "settings": { "burner": "medium" },
           "effects": { "skillet": "hot" },
           "text": "Heat the skillet over medium.",
@@ -435,7 +451,7 @@
           "technique": "t-sxgqahwcp2m",
           "in": ["griddle_fat"],
           "after": ["preheat"],
-          "uses": ["skillet", "towel"],
+          "uses": ["skillet","towel"],
           "text": "Add a little {griddle_fat} and wipe it around with a paper towel until none is visible.",
           "time": { "attention": "active", "duration": "15-30 s" },
           "provenance": { "spans": ["src-pancakes-lf step 3"], "authored": ["time.duration"] }
@@ -444,30 +460,24 @@
           "id": "cook",
           "kind": "op",
           "technique": "t-cnzxtr8jaha",
-          "in": ["batter", "grease"],
-          "uses": ["skillet", "burner", "scoop"],
+          "in": ["batter","grease"],
+          "uses": ["skillet","burner","scoop"],
           "settings": { "burner": "medium" },
           "text": "Cook 1/4-cup scoops, four at a time, until bubbles appear on top and the bottoms are golden; flip and cook until golden and set.",
-          "time": {
-            "attention": "active",
-            "duration": "8 min",
-            "endpoint": { "sensory": "first side: bubbles on top, golden underneath; second side: golden and set" }
-          },
+          "time": { "attention": "active", "duration": "8 min", "endpoint": { "sensory": "first side: bubbles on top, golden underneath; second side: golden and set" } },
           "provenance": { "spans": ["src-pancakes-lf step 3"], "note": "about 2 min per side; two skillet loads of four" }
         },
         {
           "id": "serve",
           "kind": "op",
           "technique": "t-zu44s7j5uxg",
-          "in": ["cook", "butter_serve", "syrup"],
+          "in": ["cook", { "from": "butter_serve", "accepts_absence": true }, { "from": "syrup", "accepts_absence": true }],
           "text": "Serve with {syrup} and {butter_serve}.",
           "time": { "attention": "active", "duration": "1 min" },
           "provenance": { "spans": ["src-pancakes-lf step 3"], "authored": ["time.duration"] }
         }
       ],
-      "outputs": {
-        "out": { "from": "serve", "storage": [{ "condition": "warm oven, on a rack over a rimmed sheet", "note": "or serve at once" }] }
-      }
+      "outputs": { "out": { "from": "serve", "storage": [{ "condition": "warm oven, on a rack over a rimmed sheet", "note": "or serve at once" }] } }
     },
     {
       "id": "pancakes-dairy-free",
@@ -937,8 +947,20 @@
           "note": "about 1/2 cup; cultured. Pinned: the operator's annotation makes it from powder",
           "provenance": { "spans": ["src-cornbread ing 10"] }
         },
-        { "id": "butter_serve", "kind": "input", "product": "p-s5n6zst43dr", "optional": true, "provenance": { "spans": ["src-cornbread ing 1", "src-cornbread step 3"] } },
-        { "id": "honey", "kind": "input", "product": "p-dhwkq8a4xk9", "optional": true, "provenance": { "spans": ["src-cornbread ing 11"] } },
+        {
+          "id": "butter_serve",
+          "kind": "choice",
+          "provenance": { "spans": ["src-cornbread ing 1", "src-cornbread step 3"] },
+          "default": "omit",
+          "options": { "omit": { "inline": [], "result": { "absent": true } }, "include": { "product": "p-s5n6zst43dr" } }
+        },
+        {
+          "id": "honey",
+          "kind": "choice",
+          "provenance": { "spans": ["src-cornbread ing 11"] },
+          "default": "omit",
+          "options": { "omit": { "inline": [], "result": { "absent": true } }, "include": { "product": "p-dhwkq8a4xk9" } }
+        },
         {
           "id": "preheat",
           "kind": "op",
@@ -957,7 +979,7 @@
           "technique": "t-44s5kygyfdk",
           "actor": "appliance",
           "in": ["butter"],
-          "uses": ["skillet", "oven"],
+          "uses": ["skillet","oven"],
           "text": "Put {butter} in the skillet and set it in the oven until melted and well browned. Measure everything else meanwhile.",
           "time": { "attention": { "class": "intermittent", "polls": "2-3" }, "duration": "10-20 min", "endpoint": { "sensory": "melted and well browned" } },
           "provenance": { "spans": ["src-cornbread step 1"], "note": "the skillet can go in while the oven heats" }
@@ -967,7 +989,7 @@
           "kind": "op",
           "technique": "t-df3xcywgn67",
           "in": ["brown"],
-          "uses": ["skillet", "cup"],
+          "uses": ["skillet","cup"],
           "out": { "cup": { "vessel": "cup" }, "residue": { "vessel": "skillet", "qty": "~1 [tbs_us]" } },
           "text": "Pour the browned butter into the heatproof cup, leaving about 1 tablespoon in the skillet.",
           "time": { "attention": "active", "duration": "30 s" },
@@ -977,8 +999,8 @@
           "id": "dry",
           "kind": "op",
           "technique": "t-aupg9e2zv3v",
-          "in": ["cornmeal", "flour", "sugar", "salt", "baking_powder", "baking_soda"],
-          "uses": ["dry_bowl", "whisk"],
+          "in": ["cornmeal","flour","sugar","salt","baking_powder","baking_soda"],
+          "uses": ["dry_bowl","whisk"],
           "text": "Combine {cornmeal}, {flour}, {sugar}, {salt}, {baking_powder}, and {baking_soda} in the large bowl.",
           "time": { "attention": "active", "duration": "30-60 s" },
           "provenance": { "spans": ["src-cornbread step 2"], "authored": ["time.duration"] }
@@ -987,8 +1009,8 @@
           "id": "wet",
           "kind": "op",
           "technique": "t-aupg9e2zv3v",
-          "in": ["eggs", "sour_cream", "buttermilk"],
-          "uses": ["wet_bowl", "whisk"],
+          "in": ["eggs","sour_cream","buttermilk"],
+          "uses": ["wet_bowl","whisk"],
           "text": "Whisk {eggs}, {sour_cream}, and {buttermilk} until smooth.",
           "time": { "attention": "active", "duration": "30-60 s", "endpoint": { "sensory": "homogeneous" } },
           "provenance": { "spans": ["src-cornbread step 2"], "authored": ["time.duration"] }
@@ -997,8 +1019,8 @@
           "id": "emulsify",
           "kind": "op",
           "technique": "t-aupg9e2zv3v",
-          "in": ["wet", "pour_off.cup"],
-          "uses": ["wet_bowl", "whisk"],
+          "in": ["wet","pour_off.cup"],
+          "uses": ["wet_bowl","whisk"],
           "text": "Whisking constantly, drizzle in the browned butter from the cup.",
           "time": { "attention": "active", "duration": "30-60 s" },
           "provenance": { "spans": ["src-cornbread step 2"], "authored": ["time.duration"] }
@@ -1007,8 +1029,8 @@
           "id": "batter",
           "kind": "op",
           "technique": "t-aupg9e2zv3v",
-          "in": ["dry", "emulsify"],
-          "uses": ["dry_bowl", "whisk"],
+          "in": ["dry","emulsify"],
+          "uses": ["dry_bowl","whisk"],
           "text": "Whisk the wet ingredients into the dry until smooth.",
           "time": { "attention": "active", "duration": "30-60 s", "endpoint": { "sensory": "homogeneous" } },
           "provenance": { "spans": ["src-cornbread step 2"], "authored": ["time.duration"] }
@@ -1027,8 +1049,8 @@
           "id": "fill",
           "kind": "op",
           "technique": "t-bryvesenph5",
-          "in": ["batter", "coat"],
-          "uses": ["skillet", "spoon"],
+          "in": ["batter","coat"],
+          "uses": ["skillet","spoon"],
           "text": "Spoon the batter into the skillet and smooth the top lightly.",
           "time": { "attention": "active", "duration": "1 min" },
           "provenance": { "spans": ["src-cornbread step 3"], "authored": ["time.duration"] }
@@ -1039,7 +1061,7 @@
           "technique": "t-zj9nmb6x73s",
           "in": ["fill"],
           "after": ["preheat"],
-          "uses": ["skillet", "oven", "skewer"],
+          "uses": ["skillet","oven","skewer"],
           "settings": { "oven": "425 [degF]" },
           "text": "Bake until light golden on top and a wooden skewer comes out free of crumbs.",
           "time": { "attention": "passive", "duration": "20-25 min", "endpoint": { "sensory": "light golden brown; a skewer comes out with no crumbs" } },
@@ -1060,7 +1082,7 @@
           "id": "serve",
           "kind": "op",
           "technique": "t-zu44s7j5uxg",
-          "in": ["cool", "butter_serve", "honey"],
+          "in": ["cool", { "from": "butter_serve", "accepts_absence": true }, { "from": "honey", "accepts_absence": true }],
           "uses": ["skillet"],
           "text": "Serve with {butter_serve} and {honey} at the table.",
           "time": { "attention": "active", "duration": "1 min" },
@@ -1390,13 +1412,20 @@
           "select": { "buy": {} },
           "provenance": { "spans": ["src-tortillas ing 6"] }
         },
-        { "id": "bench_flour", "kind": "input", "product": "p-cmpqg2v3yud", "utility": true, "note": "for the counter", "provenance": { "spans": ["src-tortillas step 2-3"] } },
+        {
+          "id": "bench_flour",
+          "kind": "input",
+          "product": "p-cmpqg2v3yud",
+          "utility": true,
+          "note": "for the counter",
+          "provenance": { "spans": ["src-tortillas step 2-3"] }
+        },
         {
           "id": "melt",
           "kind": "op",
           "technique": "t-c3ppf2m48jb",
-          "in": ["grease", "butter"],
-          "uses": ["pot", "burner"],
+          "in": ["grease","butter"],
+          "uses": ["pot","burner"],
           "settings": { "burner": "medium-low" },
           "text": "Melt {grease} and {butter} together, then take off the heat.",
           "time": { "attention": "intermittent", "duration": "2-4 min", "endpoint": { "sensory": "melted" } },
@@ -1406,7 +1435,7 @@
           "id": "dry",
           "kind": "op",
           "technique": "t-sbxvmg8wa9v",
-          "in": ["flour", "baking_powder", "salt"],
+          "in": ["flour","baking_powder","salt"],
           "uses": ["bowl"],
           "text": "Stir {flour}, {baking_powder}, and {salt} together in the bowl.",
           "time": { "attention": "active", "duration": "30 s" },
@@ -1416,7 +1445,7 @@
           "id": "rub",
           "kind": "op",
           "technique": "t-sbxvmg8wa9v",
-          "in": ["dry", "melt"],
+          "in": ["dry","melt"],
           "uses": ["bowl"],
           "text": "Pour in the melted fat and stir until the flour is crumbly.",
           "time": { "attention": "active", "duration": "1 min", "endpoint": { "sensory": "crumbly" } },
@@ -1426,7 +1455,7 @@
           "id": "dough",
           "kind": "op",
           "technique": "t-sbxvmg8wa9v",
-          "in": ["rub", "buttermilk"],
+          "in": ["rub","buttermilk"],
           "uses": ["bowl"],
           "text": "Stir in {buttermilk} until a soft dough forms.",
           "time": { "attention": "active", "duration": "1 min", "endpoint": { "sensory": "soft dough" } },
@@ -1436,7 +1465,7 @@
           "id": "knead",
           "kind": "op",
           "technique": "t-eq2y778tz5q",
-          "in": ["dough", "bench_flour"],
+          "in": ["dough","bench_flour"],
           "uses": ["counter"],
           "text": "Knead on a floured surface until firm and smooth.",
           "time": { "attention": "active", "duration": "2 min", "endpoint": { "sensory": "firm and smooth" } },
@@ -1468,18 +1497,19 @@
           "id": "roll",
           "kind": "op",
           "technique": "t-m5hctj8xs9c",
-          "in": ["divide.balls", "bench_flour"],
-          "uses": ["counter", "pin", "cloth"],
+          "in": [{ "from": "divide.balls", "timing": true }, "bench_flour"],
+          "uses": ["counter","pin","cloth"],
           "text": "One at a time, pat a ball into a 4-inch round on a floured surface, then roll from the center out until thin and about 8 inches across. Keep the rolled tortillas covered, side by side.",
           "time": { "attention": "active", "duration": { "per": "1 {tortilla}", "batch": "2-3 min" } },
-          "provenance": { "spans": ["src-tortillas step 3"], "authored": ["time.duration"], "note": "2-3 min each" }
+          "provenance": { "spans": ["src-tortillas step 3"], "authored": ["time.duration"], "note": "2-3 min each" },
+          "out": { "rounds": { "qty": "8 {tortilla}" } }
         },
         {
           "id": "heat",
           "kind": "op",
           "technique": "t-hj5jtmsvqtk",
           "actor": "appliance",
-          "uses": ["skillet", "burner"],
+          "uses": ["skillet","burner"],
           "settings": { "burner": "medium-high" },
           "text": "Heat the dry skillet over medium-high.",
           "time": { "attention": "passive", "duration": "3-5 min" },
@@ -1489,9 +1519,9 @@
           "id": "cook",
           "kind": "op",
           "technique": "t-cnzxtr8jaha",
-          "in": ["roll"],
+          "in": [{ "from": "roll.rounds", "timing": true }],
           "after": ["heat"],
-          "uses": ["skillet", "burner", "warmer"],
+          "uses": ["skillet","burner","warmer"],
           "text": "Cook each tortilla 30 seconds, flip and cook 1 minute (it should start to puff), then flip and cook 30 seconds more. Keep the cooked ones under a cloth.",
           "time": {
             "attention": { "class": "intermittent", "poll_every": "1 min", "poll_cost": "15 s" },
@@ -1500,7 +1530,7 @@
           },
           "provenance": {
             "spans": ["src-tortillas step 4"],
-            "authored": ["time.attention.poll_every", "time.attention.poll_cost"],
+            "authored": ["time.attention.poll_every","time.attention.poll_cost"],
             "note": "2 min each, turned twice; the source rolls the next one while one cooks"
           }
         }
@@ -1545,7 +1575,7 @@
       { "rule": "unquantified-input", "at": "pancakes-dairy-free/pan_oil" }
     ],
     "resolved": [
-      "Operator 2027-01-02 (#43, #961). Future authoring uses choice alone. Legacy graph retained. Test butter_serve independently of syrup or honey, including neither and both. For tortilla timing, roll measures divide.balls and cook measures roll. Preserve pipelining.",
+      "Operator 2027-01-02 (#43, #961). Test butter_serve independently of syrup or honey, including neither and both. For tortilla timing, roll measures divide.balls and cook measures roll. Preserve pipelining.",
       "Powder ratio (operator, 2026-10-11): the card's 1/4 cup per cup of water and the cornbread note's 12 g per 236 g water are the same ratio.",
       "Substitution is one way (operator): a recipe that calls for buttermilk can use powder + water; a recipe that calls for buttermilk powder can't use buttermilk. So pancakes-light-fluffy depends on buttermilk powder, not on buttermilk.",
       "Choosing an Implementation is authoring or refactoring, not something a cook does, and every use must name one: a recipe with a dangling child link is invalid (operator). Use frequency and stars are hints for the author when refactoring, not an engine order.",

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { buildLibrary, expand } from "../src/core/index.ts";
 
 const bundle = Bundle.parse({
-  format: "recipe-graph/1.0",
+  format: "recipe-graph/2.0",
   products: [
     { id: productId("flour"), slug: "flour", name: "flour" },
     { id: productId("salt"), slug: "salt", name: "salt" },

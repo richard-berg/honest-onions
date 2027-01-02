@@ -128,7 +128,7 @@ describe("lineage on Versions made by extract and inline", () => {
     const { post, headOf } = await setup();
     expect((await post("extract", extractShape)).status).toBe(201);
     const parent = (await headOf("bread")).version;
-    expect(parent.format).toBe("recipe-graph/1.0");
+    expect(parent.format).toBe("recipe-graph/2.0");
     expect(parent.lineage).toEqual([
       { kind: "extract", from: ["dough", "salt", "shape"], to: ["shape"], child: "shaped-loaf" },
     ]);
@@ -148,7 +148,7 @@ describe("lineage on Versions made by extract and inline", () => {
     const extracted = (await headOf("bread")).id;
     expect((await post("inline", { expected: extracted, node: "shape" })).status).toBe(201);
     const parent = (await headOf("bread")).version;
-    expect(parent.format).toBe("recipe-graph/1.0");
+    expect(parent.format).toBe("recipe-graph/2.0");
     expect(parent.lineage).toEqual([
       { kind: "inline", from: ["shape"], to: ["dough", "salt", "shape"], child: "shaped-loaf" },
     ]);

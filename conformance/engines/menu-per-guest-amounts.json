@@ -87,6 +87,12 @@
         "product": "p-9btxkeh88nw",
         "impl": "whipped-cream-electric-mixer",
         "demand": "3⅛ cups"
+      },
+      {
+        "at": "batch:whipped-cream-electric-mixer/medium",
+        "product": "p-9btxkeh88nw",
+        "impl": "whipped-cream-pourable",
+        "demand": "3⅛ cups"
       }
     ]
   }

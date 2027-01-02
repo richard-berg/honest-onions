@@ -78,7 +78,7 @@ const USAGE = `usage: pnpm hon <command> [options]
   lint [impl]                  lint findings and maturity suggestions, grouped by recipe (never fails on them)
   metrics [impl]               critical path, branch, step, and ingredient counts, and Peterson's complexity score,
                                for every structured recipe (not L0) at its defaults, or one [opts]
-  schema                       write the JSON Schema to packages/recipe-schema/schema/recipe-graph-1.schema.json
+  schema                       write the JSON Schema to packages/recipe-schema/schema/recipe-graph-2.schema.json
                                ('pnpm schema' also formats it)
   trim <impl> [opts]           suggest sub-recipe batch sizes that waste the least (advisory)
   deps <product>               recipes that depend on a Product (directly or through pinned sub-recipes) [first pin]
@@ -95,10 +95,9 @@ options:
   --equipment <file.json>      schedule: the kitchen (default <reference>/kitchens/typical-us-apartment.json)
   --set k=v                    root param (state value or canonical quantity, e.g. servings="16 {serving}")
   --select product=impl        product by id, slug or alias. What-if: replace the pin (authoring); impl "buy" pins a purchase
-  --choose path=option         the cook's pick for a choice ("include"/"omit" for an optional node;
+  --choose path=option         the cook's pick for a choice (
                                "together"/"separate" for a shared batch, e.g. batch:<impl>=separate)
-  --prefs <file.json>          saved preferences: { "choices": { "impl/node": option }, "pins": { product: pin } }
-  --optional                   include optional items`;
+  --prefs <file.json>          saved preferences: { "choices": { "impl/node": option }, "pins": { product: pin } }`;
 
 /** A Version, or a bare recipe with an empty Lock, from `file` or `file#implementation`. */
 function readRecipe(arg: string): Recipe {
@@ -114,7 +113,7 @@ function readRecipe(arg: string): Recipe {
 }
 
 /** The published JSON Schema for format 1, checked in (#17). */
-const SCHEMA_FILE = "packages/recipe-schema/schema/recipe-graph-1.schema.json";
+const SCHEMA_FILE = "packages/recipe-schema/schema/recipe-graph-2.schema.json";
 
 function main(argv: string[]): number {
   const [cmd, ...rest] = argv;
@@ -130,7 +129,7 @@ function main(argv: string[]): number {
     choose: {} as Record<string, string>,
     prefs: undefined as Preferences | undefined,
     exportProblem: false,
-    optional: false,
+
     args: [] as string[],
   };
   for (let i = 0; i < rest.length; i++) {
@@ -156,7 +155,6 @@ function main(argv: string[]): number {
       opts.choose[k] = v;
     } else if (a === "--prefs") opts.prefs = parseStrictJson(readFileSync(rest[++i]!, "utf8")) as Preferences;
     else if (a === "--export-problem") opts.exportProblem = true;
-    else if (a === "--optional") opts.optional = true;
     else opts.args.push(a);
   }
   if (!cmd || cmd === "help" || cmd === "--help") return (console.log(USAGE), cmd ? 0 : 1);
@@ -254,7 +252,7 @@ function main(argv: string[]): number {
     params: opts.set,
     select: opts.select,
     choose: opts.choose,
-    includeOptional: opts.optional,
+
     ...(opts.prefs ? { prefs: opts.prefs } : {}),
   };
 

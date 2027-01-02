@@ -1,5 +1,5 @@
 # Fixture: spaghetti carbonara (bacon) — split edges, multi-output nodes, vessel reuse, zero-hold chain.
-# Status: DRAFT 1 for shape iteration (roadmap R4). Same conventions as whipped-cream.yaml.
+# Status: DRAFT 1 for shape iteration (roadmap R4).
 #
 # Exercises:
 #   - Multi-output op: strain -> (bacon-garlic solids, rendered fat). Each consumer edges from a port.
@@ -15,7 +15,7 @@
 #   - Ratio-sensitive scaling: eggs, yolks, and water are emulsion-critical; whole-egg rounding warns.
 #   - Equipment capacity: a 10-inch skillet bounds the bacon batch.
 #
-# Design questions this draft raises (in addition to Q1-Q11 in whipped-cream.yaml):
+# Design questions this draft raises:
 #   Q12 Discards: an explicit `discard` edge (this draft), or leave the output unconsumed and lint it?
 #   Q13 "As needed" quantities: `{ remainder, as_needed: true }` = 0..remainder (this draft). Should the
 #       scheduler and shopping list treat it as the max?
@@ -32,7 +32,7 @@
 # Status (2026-10-31, #8): Q15 and Q17 are settled by use in fixtures/recipes (see domain-model.md ›
 # Open questions). Q12, Q13, Q16 were settled 2026-10-11.
 
-format: recipe-graph/1.0
+format: recipe-graph/2.0
 fixture: carbonara
 
 sources:

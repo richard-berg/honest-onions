@@ -23,7 +23,7 @@ function singleTask(time, max, options, step = "boil", role) {
     ],
     outputs: { out: { from: step } },
   });
-  const lib = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+  const lib = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
   const exp = expand(lib, impl.id);
   const opts = { lexicon: loadLexicon(), ...options };
   const problem = scheduleProblem(exp, lib, opts);

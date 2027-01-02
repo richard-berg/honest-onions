@@ -80,31 +80,18 @@ describe("guava bowl placement", () => {
     expect(renderImplementation(impl, lib)).toContain(`flowers atop spoons atop powder at ${position} o'clock`);
   });
 
-  it("follows the first input through skipped ops until a source is drawn or omitted", () => {
-    const impl = placed([{ ...powder, subject: { from: "chill" } }, atop("portion")]);
-    impl.params["finish"] = { kind: "state", default: "plain" };
-    impl.nodes = impl.nodes.map((n) => {
-      if (n.id === "flowers") return { ...n, optional: true };
-      if (n.kind === "op" && n.id === spoon.id)
-        return { ...n, in: n.in?.map((i) => (typeof i === "object" && i.from === "flowers" ? "chill" : i)) };
-      return n;
-    });
-    impl.nodes.push(
-      { id: "trim", kind: "op", technique: spoon.technique, text: "Trim.", in: ["flowers"], optional: true },
-      { id: "chill", kind: "op", technique: spoon.technique, text: "Chill.", in: ["trim"], when: { finish: "cold" } },
-    );
-    expect(graphIssues(impl)).toEqual([]);
-    const custom = { ...lib, implementations: new Map(lib.implementations).set(impl.id, impl) };
-    const withFlowers = expand(custom, impl.id, { choose: { flowers: "include" } });
-    expect(withFlowers.issues).toEqual([]);
-    expect(renderExpansion(withFlowers, custom)).toContain("spoons atop flowers");
-    const without = expand(custom, impl.id);
-    expect(renderExpansion(without, custom)).not.toContain("spoons atop");
-  });
-
   it("omits a relationship when the target ingredient is omitted", () => {
     const impl = placed([{ ...powder, subject: { from: "flowers" } }, atop("portion")]);
-    impl.nodes = impl.nodes.map((n) => (n.id === "flowers" ? { ...n, optional: true } : n));
+    impl.nodes = impl.nodes.map((n) =>
+      n.id === "flowers" && n.kind === "input"
+        ? {
+            id: n.id,
+            kind: "choice",
+            default: "omit",
+            options: { omit: { inline: [], result: { absent: true } }, include: { product: n.product, qty: n.qty } },
+          }
+        : n,
+    );
     const custom = { ...lib, implementations: new Map(lib.implementations).set(impl.id, impl) };
     expect(renderImplementation(impl, custom)).toContain("spoons atop flowers");
     expect(renderExpansion(expand(custom, impl.id), custom)).not.toContain("spoons atop flowers");

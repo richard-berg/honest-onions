@@ -47,7 +47,9 @@ function prepProduct(node: Extract<Node, { kind: "input" | "choice" }>): string 
   if (node.kind === "input") return node.utility ? undefined : node.product;
   const options = Object.values(node.options);
   const product = options[0]?.product;
-  return options.every((o) => !("select" in o) && !o.inputs && o.product === product) ? product : undefined;
+  return options.every((o) => !("select" in o) && !("inline" in o) && !o.inputs && o.product === product)
+    ? product
+    : undefined;
 }
 
 type Ingredient = Extract<Node, { kind: "input" | "choice" }>;
@@ -108,8 +110,6 @@ function ingredientHint(
     !prep &&
     consumers.length === 1 &&
     step &&
-    !step.optional &&
-    !step.when &&
     step.in?.length === 1 &&
     draw &&
     wholeRef(draw) === n.id &&
@@ -186,7 +186,6 @@ function inlineSplit(
     n.choose ||
     n.hold ||
     n.step ||
-    n.optional ||
     n.state ||
     n.measured !== "after" ||
     child.produces.length !== 1 ||
@@ -202,10 +201,8 @@ function inlineSplit(
   if (
     !powder ||
     !water ||
-    inputs.some((x) => x.optional || x.open || x.prep || !x.qty) ||
+    inputs.some((x) => x.open || x.prep || !x.qty) ||
     !mix ||
-    mix.optional ||
-    mix.when ||
     draws?.length !== 2 ||
     !draws.includes(powder.id) ||
     !draws.includes(water.id) ||
@@ -398,17 +395,15 @@ export function refactorSuggestions(impl: Implementation, lib: Library, lexicon:
     const bloom = verbs.get("hydrated");
     if (
       !hint &&
-      !n.optional &&
       !n.prep &&
       bloom &&
       /\bgelatin$/.test(product.name) &&
       uses.some((op) => {
-        if (op.optional || op.when || lexicon.techniques.get(op.technique)?.slug !== "sprinkle" || op.in?.length !== 2)
-          return false;
+        if (lexicon.techniques.get(op.technique)?.slug !== "sprinkle" || op.in?.length !== 2) return false;
         const [first, second] = op.in.map(wholeRef);
         if (!first || second !== n.id) return false;
         const target = nodes.get(first);
-        if (target?.kind !== "choice" || target.optional) return false;
+        if (target?.kind !== "choice") return false;
         const options = Object.values(target.options);
         return (
           options.every((o) => "select" in o && /\bstock$/.test(productName(lib, o.product))) &&

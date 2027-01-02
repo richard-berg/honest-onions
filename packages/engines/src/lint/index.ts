@@ -227,6 +227,14 @@ const unconsumedPort: Rule = {
   severity: "warning",
   check(impl) {
     const ds = draws(impl);
+    for (const node of impl.nodes)
+      if (node.kind === "choice")
+        for (const [key, option] of Object.entries(node.options))
+          if ("inline" in option) {
+            const result = option.result;
+            if (typeof result === "string" || "after" in result)
+              ds.push({ by: node.id, option: key, ref: typeof result === "string" ? result : result.after });
+          }
     const ordered = new Set(
       impl.nodes.flatMap((n) =>
         n.kind === "op"
@@ -557,7 +565,7 @@ export function structureMetrics(exp: Expansion): StructureMetrics {
       if (x.bought || x.unresolved) ingredients++;
     } else if (x.node.kind === "choice" && x.option !== undefined) {
       const option = x.node.options[x.option];
-      if (option === undefined || "select" in option) continue;
+      if (option === undefined || "select" in option || "inline" in option) continue;
       if (option.inputs) ingredients += option.inputs.filter((i) => !i.utility).length;
       else if (option.product !== undefined) ingredients++;
     }

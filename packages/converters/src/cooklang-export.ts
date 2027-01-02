@@ -53,9 +53,16 @@ function amountText(impl: Implementation, qty: string | undefined): string {
   return first && rest.length === 0 ? termText(first) : plain(displayQuantity(parsed));
 }
 
+function selected(node: Extract<Node, { kind: "choice" }>) {
+  const option = node.options[node.default];
+  return option && "inline" in option && typeof option.result !== "string" && "absent" in option.result
+    ? Object.values(node.options).find((o) => o.product)
+    : option;
+}
+
 /** `(chopped)` after an ingredient: its prep and required state. */
 function preparation(node: Ingredient): string {
-  const state = node.kind === "choice" ? node.options[node.default]?.state : node.state;
+  const state = node.kind === "choice" ? selected(node)?.state : node.state;
   const parts = [
     ...(node.kind === "use" || node.prep === undefined ? [] : [node.prep]),
     ...Object.values(state ?? {}).flatMap((value) => value),
@@ -65,7 +72,11 @@ function preparation(node: Ingredient): string {
 
 /** An ingredient's first mention: `@?flour{3%cup}(sifted)`, or a recipe reference for a pinned recipe. */
 function markup(impl: Implementation, node: Ingredient, nameOfProduct: (id: string) => string): string {
-  const optional = node.optional ? "?" : "";
+  const optional =
+    node.kind === "choice" &&
+    Object.values(node.options).some((o) => "inline" in o && typeof o.result !== "string" && "absent" in o.result)
+      ? "?"
+      : "";
   const prep = preparation(node);
   if (node.kind === "use") {
     const target =
@@ -80,7 +91,7 @@ function markup(impl: Implementation, node: Ingredient, nameOfProduct: (id: stri
         : amountText(impl, node.qty);
     return `@${optional}${nameText(nameOfProduct(node.product))}{${amount}}${prep}`;
   }
-  const chosen = node.options[node.default];
+  const chosen = selected(node);
   const product = chosen?.product ?? node.id;
   return `@${optional}${nameText(nameOfProduct(product))}{${amountText(impl, chosen?.qty)}}${prep}`;
 }
@@ -134,7 +145,7 @@ export function toCooklang(
     }
     if (node.kind === "discard") return plain(words(node.id));
     if (introduced.has(node.id)) {
-      const product = node.kind === "choice" ? (node.options[node.default]?.product ?? node.id) : node.product;
+      const product = node.kind === "choice" ? (selected(node)?.product ?? node.id) : node.product;
       return plain(nameOfProduct(product));
     }
     introduced.add(node.id);

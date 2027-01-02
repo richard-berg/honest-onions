@@ -325,13 +325,46 @@ describe("merge: the Lock", () => {
     }
   });
 
-  it("takes the descendant when the caller says one descends from the other", () => {
+  it("checks upgrades to an inactive option under its own Lock", () => {
+    const implementation = Implementation.parse({
+      ...tart,
+      nodes: [
+        {
+          kind: "choice",
+          id: "shell",
+          default: "buy",
+          options: {
+            buy: { product: productId("shell"), qty: "1" },
+            make: { product: productId("shell"), qty: "1", measured: "after", select: { implementation: "shell" } },
+          },
+        },
+      ],
+    });
+    const option = (digit: string) => ({ implementation, lock: { "shell:make": hash(digit) } });
+    const descends = (newer: string, older: string) => newer === hash("c") && older === hash("b");
+    for (const [left, right] of [
+      [option("b"), option("c")],
+      [option("c"), option("b")],
+    ] as const) {
+      expect(classes(merge(option("a"), left, right, { descends }))).toEqual(["lock"]);
+      const result = merge(option("a"), left, right, {
+        descends,
+        compatibleUpgrade: (older, newer) => descends(newer, older),
+      });
+      expect(result.conflicts).toEqual([]);
+      expect(result.draft.lock).toEqual(option("c").lock);
+    }
+  });
+
+  it("takes only a proven compatible descendant", () => {
     const descends = (newer: string, older: string) => newer === hash("c") && older === hash("b");
     for (const [ours, theirs] of [
       [at("b"), at("c")],
       [at("c"), at("b")],
     ] as const) {
-      const r = merge(at("a"), ours, theirs, { descends });
+      expect(classes(merge(at("a"), ours, theirs, { descends }))).toEqual(["lock"]);
+      expect(classes(merge(at("a"), ours, theirs, { descends, compatibleUpgrade: () => false }))).toEqual(["lock"]);
+      const r = merge(at("a"), ours, theirs, { descends, compatibleUpgrade: (older, newer) => descends(newer, older) });
       expect(r.conflicts).toEqual([]);
       expect(r.draft.lock).toEqual({ shell: hash("c") });
     }

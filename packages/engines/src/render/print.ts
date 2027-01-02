@@ -112,7 +112,7 @@ function ingredients(exp: Expansion, lib: Library, text: PrintText): string[] {
   return lines;
 }
 
-/** Split membership comes from the requested states, even if a guard passes two shares through the same step.
+/** Split membership comes from the requested states, including those withdrawn early.
  * @experimental
  */
 export function batchShare(n: XNode, exp: Expansion) {
@@ -123,24 +123,8 @@ export function batchShare(n: XNode, exp: Expansion) {
   const top = exp.selections.find((s) => s.at === n.batch)?.state;
   const lower = top && Object.entries(member.state).find(([k, v]) => top[k] !== v)?.[1];
   const earlier = lower !== undefined;
-  // The next active step records the level it continues from. A skipped level can have
-  // the same source as a different share, or pass through an earlier preparation.
-  const confirmed = earlier
-    ? exp.nodes.some(
-        (step) =>
-          step.inputs[0]?.from === n.inputs[0]?.from && step.reached && Object.values(step.reached).includes(lower),
-      )
-    : !exp.dropped.some(
-        (d) => d.reason === "state-guard" && d.impl === batch.impl && d.path.startsWith(batch.path + "/"),
-      ) &&
-      // Omitting an optional state step can send different requests to the same preparation.
-      !batch.members.some(
-        (m) =>
-          Object.entries(m.state).some(([key, value]) => member.state[key] !== value) &&
-          exp.nodes.find((x) => x.path === m.path)?.inputs[0]?.from === n.inputs[0]?.from,
-      );
-  const atState = (state: string) => (confirmed ? ` at ${state}` : ` (requested ${state})`);
-  return { batch, member, earlier, atState };
+
+  return { batch, member, earlier };
 }
 
 /** The measured share of a batch for this use, including its destination and state.
@@ -149,7 +133,7 @@ export function batchShare(n: XNode, exp: Expansion) {
 export function portion(n: XNode, exp: Expansion, lib: Library, reserve = false): string | undefined {
   const share = batchShare(n, exp);
   if (!share || n.node.kind !== "use") return undefined;
-  const { batch, member, atState } = share;
+  const { batch, member } = share;
 
   const amount = displayAmount(lib, batch.product, member.demand);
   const impl = lib.implementations.get(n.impl);
@@ -168,7 +152,7 @@ export function portion(n: XNode, exp: Expansion, lib: Library, reserve = false)
     .map(([key, value]) => (key === "peak" ? value + " peaks" : value))
     .join(", ");
 
-  const when = state ? atState(state) : "";
+  const when = state ? " at " + state : "";
   const ratio = n.node.measured === "before" ? quantityRatio(member.demand, batch.made) : undefined;
   const product = productName(lib, batch.product);
   if (ratio) {
@@ -330,13 +314,6 @@ function instructions(exp: Expansion, lib: Library, options: PrintOptions, text:
     const step = vessel ? { ...n, state: { vessel, ...n.state } } : n;
 
     let prose = text.instruction(step);
-    const dropped = exp.dropped.filter((d) => d.reason === "optional" && component(d.path) === path);
-    if (
-      n.node.kind === "op" &&
-      n.node.in?.some((ref) => dropped.some((d) => nodeOfRef(typeof ref === "string" ? ref : ref.from) === d.node.id))
-    ) {
-      prose += " (Skip the optional addition unless prepared separately.)";
-    }
     for (const e of n.inputs) {
       const source = exp.nodes.find((src) => src.path === nodeOfRef(e.from));
       const allocation = source && withdrawals.get(source.path)?.get(n);
@@ -391,15 +368,6 @@ export function printRecipe(exp: Expansion, lib: Library, options: PrintOptions,
   for (const warning of exp.warnings) lines.push(`Note: ${warning}`);
 
   lines.push("", "Ingredients", ...ingredients(exp, lib, text));
-  const omitted = new Set(
-    exp.dropped.flatMap((d) =>
-      d.reason === "optional" && (d.node.kind === "input" || d.node.kind === "use")
-        ? [productName(lib, d.node.product)]
-        : [],
-    ),
-  );
-  if (omitted.size)
-    lines.push("", "Optional portions omitted (other uses still apply): " + [...omitted].join(", ") + ".");
   lines.push("", "Method", ...instructions(exp, lib, options, text));
 
   if (exp.issues.length) {

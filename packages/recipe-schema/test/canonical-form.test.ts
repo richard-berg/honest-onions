@@ -46,7 +46,7 @@ const full = () => ({
       in: ["x", "y"],
       after: ["a", "b"],
       uses: ["bowl", "spoon"],
-      when: { kind: ["a", "b"] },
+
       control: [
         { type: "start-when", from: "b" },
         { type: "finish-together", with: "a" },
@@ -149,14 +149,14 @@ describe("omit-if-default", () => {
   const input = { id: "a", kind: "input", product: localReferenceId("p", "flour") };
 
   it("drops false flags and linear scaling", () => {
-    const written = impl({ ...input, optional: false, utility: false, open: false, scaling: "linear" });
+    const written = impl({ ...input, utility: false, open: false, scaling: "linear" });
     expect(canonicalForm(parse(written))).toEqual(impl(input));
     expect(id(written)).toBe(id(impl(input)));
   });
 
   it("drops empty optional arrays, records, and provenance", () => {
     const written = impl(
-      { ...op, in: [], after: [], uses: [], control: [], settings: {}, effects: {}, when: {}, out: {}, provenance: {} },
+      { ...op, in: [], after: [], uses: [], control: [], settings: {}, effects: {}, out: {}, provenance: {} },
       { tags: [], notes: [], raw_ingredients: [], applies: {}, equipment: {}, provenance: { spans: [] } },
     );
     expect(canonicalForm(parse(written))).toEqual(impl(op));
@@ -221,10 +221,10 @@ describe("implementationId", () => {
   it("hashes the canonical form inside an envelope with the format", () => {
     const impl = parse(shuffle(full(), [2, 1]));
     expect(implementationId(FORMAT, impl)).toBe(
-      contentId({ format: "recipe-graph/1", implementation: canonicalForm(impl) }),
+      contentId({ format: "recipe-graph/2", implementation: canonicalForm(impl) }),
     );
-    expect(implementationId("recipe-graph/1.1", impl)).toBe(implementationId(FORMAT, impl));
-    expect(implementationId("recipe-graph/2.0", impl)).not.toBe(implementationId(FORMAT, impl));
+    expect(implementationId("recipe-graph/2.1", impl)).toBe(implementationId(FORMAT, impl));
+    expect(implementationId("recipe-graph/1.0", impl)).not.toBe(implementationId(FORMAT, impl));
   });
 });
 

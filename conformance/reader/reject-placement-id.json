@@ -2,7 +2,7 @@
   "description": "Placement ids repeat within an op.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/1.0",
+    "format": "recipe-graph/2.0",
     "products": [
       {
         "id": "p-hn6pgk7jxq7",

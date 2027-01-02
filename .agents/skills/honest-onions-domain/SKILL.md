@@ -38,7 +38,7 @@ Engines import `@honestonions/recipe-schema` by name and their own folders by re
 | A pin's label (`buy`, `buy:<sku>`, or an Implementation id) | `pinLabel()` | same |
 | Structural problems in one Implementation (cycles, refs, slots, polling) | `graphIssues()` | `engines/src/core/graph.ts` |
 | Order nodes so each comes after what it draws | `topoOrder()`; a node's sources: `dependencies()`, `refOf()`, `nodeOfRef()` | same |
-| Expand a recipe: pins, choices, scaling, `step` rounding, `applies`, shared batches, state guards | `expand(lib, implId, opts)` | `engines/src/core/expand.ts` |
+| Expand a recipe: pins, choices, scaling, `step` rounding, `applies`, shared batches, inline alternatives | `expand(lib, implId, opts)` | `engines/src/core/expand.ts` |
 | What feeds a port in an expansion | `upstream()` | same |
 | A recipe's allergens (from its expansion's leaves) | `allergens()` | `engines/src/core/allergens.ts` |
 | Sort ids and names the same on every host | `compareCodeUnits()`, never `localeCompare()` | `engines/src/core/order.ts` |
@@ -66,8 +66,7 @@ Within the scheduler, `limitOf()` in `engines/src/schedule/storage.ts` uses the 
 - **Buy is a pin, not an Implementation.** A bought use is a shopping-list leaf (`XNode.bought`).
 - **Choice.** A closed set of options inside one recipe, with the author's default. Resolution order: a parent's `choose`, the cook's pick, a saved preference, the default. `Decision.by` records which.
 - **Select** (`ExpandOptions.select`) is an *author's what-if* that replaces a pin everywhere. **Choose** is the *cook's* pick among offered options. Don't mix them up.
-- **Future authoring** ([#961](../../../docs/choice-coverage.md)) uses only `choice` for cook-selectable alternatives. Extract shared preparations instead of adding guards. Verify nested and progressive batching before retiring `when` in new authoring. Target one explicit input per quantity-dependent duration. Preserve historical reads and keep L2+ execution independent of input order.
-- **Legacy optional** nodes drop out unless included; an optional `op` passes its first input through. A **state guard** (`when`) skips an op for other states, and it passes its input through too. Dropped nodes are in `Expansion.dropped` with a `reason`.
+- **Choices** represent all cook decisions. Extract [shared preparations](../../../docs/choice-coverage.md) and verify nested and progressive batching. Mark one explicit input per quantity-dependent duration. Keep L2+ execution independent of input order.
 - **Version** is immutable and content-addressed (`contentId()`). "Editing a recipe" means a new Version; nothing mutates one.
 - **Cook** is one execution of a Version (a run), with its own bindings: deadline, choices, equipment, mode. It is not a person and not a verb.
 - **Quantities are exact rationals** in canonical strings: `1/2 [cup_us]`, never `0.5`. Units are UCUM codes (`[cup_us]`, `g`, `Cel`); named units are Product-scoped and written `{clove}`. Never use JS floats for amounts; use `Rational`.

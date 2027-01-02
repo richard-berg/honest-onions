@@ -41,7 +41,7 @@ Keep these IDs with the cache for this server. Send them on each fetch page and 
 ```json
 { "objects": [{ "id": "sha-256:…", "body": {} }], "refs": [{ "name": "soup", "expected": null, "target": "sha-256:…" }] }
 ```
-- **Objects first, all or none.** Each body must be a Version under its own id. Its [Lock](spec/recipe-graph-1.md#18-versions-locks-and-refs) must resolve every recipe pin, including unselected options, and contain no other entries. Each dependency must be in the same request or already held by the household. Otherwise the answer is `422` with a pointer to each refused object, and no ref moves.
+- **Objects first, all or none.** Each body must be a Version under its own id. Its [Lock](spec/recipe-graph-2.md#18-versions-locks-and-refs) must resolve every recipe pin, including unselected options, and contain no other entries. Each dependency must be in the same request or already held by the household. Otherwise the answer is `422` with a pointer to each refused object, and no ref moves.
 - Storing an object the household already has is not an error.
 - At most 100 objects and 100 ref moves a request, and the API's 1 MiB body limit applies. Send a long history oldest first, in several requests.
 - **Then each ref move, on its own, in order.** `expected` is the target the client last saw; `null` creates the ref. There's no fast-forward check: the compare-and-swap is what protects another writer.

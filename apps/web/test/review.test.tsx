@@ -9,7 +9,7 @@ const HEAD = `sha-256:${"a".repeat(64)}`;
 const DRAFT = `sha-256:${"b".repeat(64)}`;
 const spans = (...where: string[]) => ({ spans: where.map((at) => `src-toast ${at}`) });
 const version = Version.parse({
-  format: "recipe-graph/1.0",
+  format: "recipe-graph/2.0",
   implementation: {
     id: "toast",
     name: "Toast",

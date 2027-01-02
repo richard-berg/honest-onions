@@ -17,12 +17,11 @@ The [fork fixture](../../fixtures/history/fork-with-upstream.json) separates two
 
 | Question | Observed behavior | Operator decision |
 | --- | --- | --- |
-| Who chooses the first input of an optional step? | Start with `[flour, water]`. One side prepends `milk`, the other `eggs`. [Merge](../../packages/engines/src/core/merge.ts) orders them as `[eggs, milk, flour, water]` without a conflict. Omitting the step now passes eggs through. | At L2+ encode sequencing with edges and optional work with [choice results](../domain-model.md#choice-results). Require an order choice for competing first inputs while legacy optional or guarded operations still depend on position. Keep deterministic ordering for independent additions elsewhere. |
 | Should the later locked child always win? | For identical pins, if both sides change the Lock and one child Version descends from the other, merge takes the descendant. Ancestry alone says nothing about a change in yield or allergens. | Suggest the descendant and auto-select only a proven compatible upgrade. Require a choice for a breaking or unknown child comparison. Keep the pin and its exact Lock together, including for choice options. A purchase has no Lock. |
 | Which compatibility result should the reviewer see? | [The preview](../../apps/web/src/ui/upstream-preview.tsx) compares the two saved heads. Trial choices can produce a third recipe. | Keep the saved comparison and separately compare the receiving head with the final draft under their exact Locks. Show affected parent uses. Require explicit acknowledgement of breaking changes. Refuse an unresolved comparison. |
 | When does a fridge limit get shorter? | [Interface diff](../../packages/engines/src/core/interface-diff.ts) uses the imputed three days when a written maximum disappears. In reverse, it calls any newly written maximum breaking, even four days. | Compare effective limits in both directions. Disclose whether each limit was imputed. Replace the conservative prototype rule. Test three days imputed against two, three and four written days in both directions. |
 
-For new authoring, [extract shared preparations](../domain-model.md#partial-preparations) and [identify one timing input](../domain-model.md#duration-quantities). Review changes to pins, parent paths and quantities explicitly. Preserve positional behavior when replaying saved 1.0 Versions.
+For new authoring, [extract shared preparations](../domain-model.md#partial-preparations) and [identify one timing input](../domain-model.md#duration-quantities). Review changes to pins, parent paths and quantities explicitly.
 
 ## Implementation checks
 

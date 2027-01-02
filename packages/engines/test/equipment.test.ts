@@ -120,7 +120,7 @@ describe("equipment snapshots (#63)", () => {
 
   it("apply the household's overrides and report unknown types and consumables", () => {
     const snap = EquipmentSnapshot.parse({
-      format: "recipe-graph/1.0",
+      format: "recipe-graph/2.0",
       id: "ours",
       name: "Ours",
       items: [

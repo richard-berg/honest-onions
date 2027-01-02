@@ -18,16 +18,7 @@ const SOURCE: ConversionSource = {
 const span = (what: string) => ({ spans: [`src-porridge ${what}`] });
 const active = { attention: "active", duration: "1 min" };
 
-interface Marks {
-  readonly walnuts?: boolean;
-  readonly chop?: boolean;
-  readonly fold?: boolean;
-  readonly foldIn?: readonly string[];
-}
-
-/** A model's reply for the source, with the given nodes marked optional. */
-function reply({ walnuts = true, chop = true, fold = true, foldIn = ["boil", "chop"] }: Marks = {}): string {
-  const mark = (on: boolean) => (on ? { optional: true } : {});
+function reply(): string {
   return JSON.stringify({
     products: [
       { slug: "oats", name: "oats" },
@@ -47,7 +38,7 @@ function reply({ walnuts = true, chop = true, fold = true, foldIn = ["boil", "ch
             kind: "input",
             product: "walnuts",
             qty: "2 [tbs_us]",
-            ...mark(walnuts),
+
             provenance: span("ingredient 2"),
           },
           {
@@ -66,54 +57,54 @@ function reply({ walnuts = true, chop = true, fold = true, foldIn = ["boil", "ch
             in: ["walnuts"],
             text: "Chop {walnuts}.",
             time: active,
-            ...mark(chop),
+
             provenance: span("ingredient 2"),
           },
           {
             id: "fold",
             kind: "op",
             technique: "fold",
-            in: foldIn,
+            in: ["boil", "chop"],
             text: "Fold in the walnuts.",
             time: active,
-            ...mark(fold),
+
+            provenance: span("step 1"),
+          },
+          {
+            id: "topping",
+            kind: "choice",
+            default: "omit",
+            options: {
+              include: { inline: ["walnuts", "chop", "fold"], result: "fold" },
+              omit: { inline: [], result: "boil" },
+            },
             provenance: span("step 1"),
           },
         ],
-        outputs: { out: { from: "fold" } },
+        outputs: { out: { from: "topping" } },
       },
     ],
   });
 }
 
-function converted(marks?: Marks): Bundle {
-  const result = validateDraft(reply(marks), SOURCE);
+function converted(): Bundle {
+  const result = validateDraft(reply(), SOURCE);
   if (!result.ok) throw new Error(result.problems.join("\n"));
   return result.bundle;
 }
 
-function problems(marks: Marks): readonly string[] {
-  const result = validateDraft(reply(marks), SOURCE);
-  return result.ok ? [] : result.problems;
-}
-
-/** The converted recipe with one node's mark taken off, as a scorer may meet it. */
 function unmarked(id: string): Bundle {
   const bundle = converted();
-  const [impl] = bundle.implementations;
-  if (impl === undefined) throw new Error("no recipe");
-  const nodes = impl.nodes.map((n) => {
-    if (n.id !== id) return n;
-    const { optional: _optional, ...rest } = n;
-    return rest;
-  });
-  return { ...bundle, implementations: [{ ...impl, nodes }] };
+  const choice = bundle.implementations[0]!.nodes.find((n) => n.kind === "choice")!;
+  const option = choice.options["include"]!;
+  if ("inline" in option) option.inline = option.inline.filter((n) => n !== id);
+  return bundle;
 }
 
 describe("a converted optional ingredient", () => {
   const library = buildLibrary([converted()]);
-  const paths = (includeOptional: boolean): string[] => {
-    const exp = expand(library, "porridge", { includeOptional });
+  const paths = (included: boolean): string[] => {
+    const exp = expand(library, "porridge", { choose: { topping: included ? "include" : "omit" } });
     expect(exp.issues).toEqual([]);
     return exp.nodes.map((n) => n.path).sort();
   };
@@ -125,68 +116,7 @@ describe("a converted optional ingredient", () => {
 
   test("brings its steps back when included", () => {
     expect(paths(true)).toEqual(["boil", "chop", "fold", "oats", "walnuts"]);
-    expect(expand(library, "porridge", { includeOptional: true }).outputs).toEqual({ out: "fold" });
-  });
-});
-
-describe("the omission check", () => {
-  test("a step that only works on optional food must be optional", () => {
-    expect(problems({ chop: false })).toEqual([expect.stringContaining("porridge/chop: works only on optional food")]);
-  });
-
-  test("an ingredient that only optional steps take must be optional", () => {
-    expect(problems({ walnuts: false }).join("\n")).toContain("porridge/walnuts: lost");
-  });
-
-  test("an optional step must pass on the required food", () => {
-    expect(problems({ foldIn: ["chop", "boil"] }).join("\n")).toContain("porridge/boil: lost");
-  });
-});
-
-describe("what else an omission can break", () => {
-  type Reply = { implementations: { nodes: Record<string, unknown>[]; outputs: unknown }[] };
-  /** The usual reply with its nodes changed, checked. */
-  const check = (change: (nodes: Record<string, unknown>[]) => void) => {
-    const draft = JSON.parse(reply()) as Reply;
-    for (const impl of draft.implementations) change(impl.nodes);
-    return validateDraft(JSON.stringify(draft), SOURCE);
-  };
-  const problemsOf = (change: (nodes: Record<string, unknown>[]) => void) => {
-    const result = check(change);
-    return result.ok ? "" : result.problems.join("\n");
-  };
-  const preheat = (marks: object) => (nodes: Record<string, unknown>[]) => {
-    nodes.push({
-      id: "preheat",
-      kind: "op",
-      technique: "preheat",
-      text: "Heat the oven.",
-      time: active,
-      provenance: { inferred: true },
-      ...marks,
-    });
-    Object.assign(nodes.find((n) => n["id"] === "chop") ?? {}, { after: ["preheat"] });
-  };
-  /** The walnuts boiled with the oats, in the one required step. */
-  const together = (text: string) => (nodes: Record<string, unknown>[]) => {
-    nodes.splice(0, nodes.length, ...nodes.filter((n) => n["id"] !== "chop" && n["id"] !== "fold"));
-    Object.assign(nodes.find((n) => n["id"] === "boil") ?? {}, { id: "fold", in: ["oats", "walnuts"], text });
-  };
-
-  test("a preheat that only optional steps wait for must be optional", () => {
-    expect(problemsOf(preheat({}))).toContain("porridge/preheat: only optional steps wait for it");
-    expect(problemsOf(preheat({ optional: true }))).toBe("");
-  });
-
-  test("a required step may take optional food, but not name it", () => {
-    expect(problemsOf(together("Boil {oats}."))).toBe("");
-    expect(problemsOf(together("Boil {oats} with {walnuts}."))).toContain("porridge/fold: its text names {walnuts}");
-  });
-
-  test("an optional step the source doesn't say is not judged", () => {
-    const result = check(preheat({ optional: true }));
-    if (!result.ok) throw new Error(result.problems.join("\n"));
-    expect(score(bundleGraph(converted()), result.bundle).optionalPrecision).toEqual({ hit: 3, total: 3 });
+    expect(expand(library, "porridge", { choose: { topping: "include" } }).outputs).toEqual({ out: "fold" });
   });
 });
 
@@ -231,8 +161,10 @@ describe("scoring optional", () => {
   });
 });
 
-test("every stage says how to mark what is optional", () => {
-  for (const messages of [analyzePrompt(SOURCE, []), buildPrompt(SOURCE, ""), inferPrompt(SOURCE, "")]) {
-    expect(messages[1]?.content).toContain('"optional": true');
+test("analysis identifies optional work and both graph stages require a single choice", () => {
+  expect(analyzePrompt(SOURCE, [])[1]?.content).toContain('"optional": true');
+  for (const messages of [buildPrompt(SOURCE, ""), inferPrompt(SOURCE, "")]) {
+    expect(messages[1]?.content).toContain('"kind":"choice"');
+    expect(messages[1]?.content).not.toContain('"optional": true');
   }
 });

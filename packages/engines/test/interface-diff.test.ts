@@ -49,7 +49,7 @@ function resolved(edit: Partial<Parts> = {}): Resolved {
   });
   const lib = buildLibrary([
     Bundle.parse({
-      format: "recipe-graph/1.0",
+      format: "recipe-graph/2.0",
       products: [
         product("sauce", {
           state: { peak: { values: p.peakValues }, heat: { values: ["mild", "hot", "fiery"] } },
@@ -180,7 +180,7 @@ describe("interfaceDiff", () => {
     }),
   });
 
-  it("Choices and optional nodes", () => {
+  it("Choices", () => {
     const two = resolved(withFat(fat("oil", ["oil", "cream"])));
     breaks(withFat(fat("oil", ["oil"])), "choice", two);
     breaks(withFat(fat("cream", ["oil", "cream"])), "choice", two);
@@ -189,24 +189,18 @@ describe("interfaceDiff", () => {
     const one = resolved(withFat({ id: "fat", kind: "input", product: productId("oil"), qty: "1 [tbs_us]" }));
     keeps(withFat(fat("oil", ["oil", "cream"])), one);
     breaks(withFat(fat("cream", ["oil", "cream"])), "choice", one);
-    breaks(
-      withFat({ id: "fat", kind: "input", product: productId("oil"), qty: "1 [tbs_us]", optional: true }),
-      "choice",
-      one,
-    );
-    keeps(withFat({ id: "fat", kind: "input", product: productId("oil"), qty: "1 [tbs_us]", optional: true }));
   });
 
-  it("refuses a comparison if an optional pin fails to expand on either side", () => {
+  it("refuses a comparison if an alternative pin fails to expand on either side", () => {
     const optional = resolved(
       withFat({
         id: "fat",
-        kind: "use",
-        product: productId("oil"),
-        qty: "1 g",
-        optional: true,
-        measured: "after",
-        select: { implementation: "missing" },
+        kind: "choice",
+        default: "plain",
+        options: {
+          plain: { product: productId("oil"), qty: "1 g" },
+          missing: { product: productId("oil"), qty: "1 g", measured: "after", select: { implementation: "missing" } },
+        },
       }),
     );
     const options = { requireResolved: true } as const;
@@ -231,13 +225,17 @@ describe("interfaceDiff", () => {
     breaks({ nodes: stock({ product: productId("brown-stock") }) }, "open-input");
     keeps({ nodes: stock({}) }, resolved({ nodes: stock({ product: productId("brown-stock") }) }));
     breaks({ nodes: nodes({ id: "herbs", kind: "input", product: productId("oil"), open: true }) }, "open-input");
-    keeps({ nodes: nodes({ id: "herbs", kind: "input", product: productId("oil"), open: true, optional: true }) });
   });
 
   it("Storage of an output", () => {
     breaks({ storage: [{ condition: "freezer", max: "3 d" }] }, "storage");
     breaks({ storage: [{ condition: "fridge", max: "2 d" }] }, "storage");
-    breaks({}, "storage", resolved({ storage: [{ condition: "fridge" }] }));
+    const assumed = resolved({ storage: [{ condition: "fridge" }] });
+    keeps({}, assumed);
+    keeps({ storage: [{ condition: "fridge", max: "4 d" }] }, assumed);
+    const shorter = interfaceDiff(assumed, resolved({ storage: [{ condition: "fridge", max: "2 d" }] }));
+    expect(shorter.compatibility).toBe("breaking");
+    expect(shorter.reasons[0]?.reason).toContain("3 d (imputed)");
     keeps({ storage: [{ condition: "fridge", max: "4 d" }] });
     keeps({
       storage: [
@@ -288,10 +286,10 @@ describe("interfaceDiff", () => {
     keeps({ conversions: [...BASE.conversions, { qty: "1 {cube}", equals: "15 g" }] });
   });
 
-  it("Allergens of the default resolution and of every choice and optional node", () => {
+  it("Allergens of the default resolution and of every choice ", () => {
     const nut = { id: "nut", kind: "input", product: productId("pecan"), qty: "10 g" };
     breaks({ nodes: nodes(nut) }, "allergens");
-    breaks({ nodes: nodes({ ...nut, optional: true }) }, "allergens");
+
     const simmer = { id: "simmer", kind: "op", technique: techniqueId("simmer"), in: ["stock"], text: "Simmer." };
     keeps({ nodes: nodes(simmer).filter((n) => n["id"] !== "cream") });
   });

@@ -59,7 +59,7 @@ const op = (id: string, from: readonly unknown[], uses: readonly string[], extra
 /** A recipe from these nodes, with one output for each named node. */
 function recipe(nodes: readonly { readonly id: string }[], outputs: readonly string[]) {
   const bundle = Bundle.parse({
-    format: "recipe-graph/1.0",
+    format: "recipe-graph/2.0",
     implementations: [
       {
         id: "stations-walk",

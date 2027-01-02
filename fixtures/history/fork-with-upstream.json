@@ -1,6 +1,6 @@
 {
   "description": "A household forks a strawberry fool (less sugar, cream whipped by hand), then upstream publishes a compatible change and a breaking one.",
-  "format": "recipe-graph/1.0",
+  "format": "recipe-graph/2.0",
   "provenance": {
     "status": "original",
     "note": "Written for this fixture (#48); no source."
@@ -71,7 +71,7 @@
   ],
   "versions": {
     "whip-mixer": {
-      "format": "recipe-graph/1.0",
+      "format": "recipe-graph/2.0",
       "implementation": {
         "id": "whipped-cream-mixer",
         "name": "Whipped cream (mixer)",
@@ -148,7 +148,7 @@
       }
     },
     "whip-whisk": {
-      "format": "recipe-graph/1.0",
+      "format": "recipe-graph/2.0",
       "implementation": {
         "id": "whipped-cream-whisk",
         "name": "Whipped cream (by hand)",
@@ -225,7 +225,7 @@
       }
     },
     "base": {
-      "format": "recipe-graph/1.0",
+      "format": "recipe-graph/2.0",
       "implementation": {
         "id": "strawberry-fool",
         "name": "Strawberry fool",
@@ -322,14 +322,14 @@
       },
       "parents": [],
       "lock": {
-        "cream": "sha-256:d5d361f0755903007acb0e98060d6aedff8194605b70b0f8b78ad1e4c8e3d9d2"
+        "cream": "sha-256:de29167980d821a5e25862ddddbabf56942de16eedfd931b2d5aa3c41b4c77f6"
       },
       "meta": {
         "message": "Strawberry fool"
       }
     },
     "fork": {
-      "format": "recipe-graph/1.0",
+      "format": "recipe-graph/2.0",
       "implementation": {
         "id": "strawberry-fool",
         "name": "Strawberry fool",
@@ -425,17 +425,17 @@
         }
       },
       "parents": [
-        "sha-256:060583cb6cd0b980624bb49ff4423d8b2c3c3024820a6f0930404181dcf63e30"
+        "sha-256:da7c77d1ee8b9360350396407ce8a0002bfd18b55d8f8405bfabf823ba615861"
       ],
       "lock": {
-        "cream": "sha-256:f441410fe9f36ccfe43e3eaa03a1a5a525dee27a481e5c548133b2420245836e"
+        "cream": "sha-256:5c3cbc37800021816ceff032e2279cba480559173a76b6661821276a44bdd39d"
       },
       "meta": {
         "message": "Less sugar, and whip the cream by hand"
       }
     },
     "upstream-compatible": {
-      "format": "recipe-graph/1.0",
+      "format": "recipe-graph/2.0",
       "implementation": {
         "id": "strawberry-fool",
         "name": "Strawberry fool",
@@ -531,17 +531,17 @@
         }
       },
       "parents": [
-        "sha-256:060583cb6cd0b980624bb49ff4423d8b2c3c3024820a6f0930404181dcf63e30"
+        "sha-256:da7c77d1ee8b9360350396407ce8a0002bfd18b55d8f8405bfabf823ba615861"
       ],
       "lock": {
-        "cream": "sha-256:d5d361f0755903007acb0e98060d6aedff8194605b70b0f8b78ad1e4c8e3d9d2"
+        "cream": "sha-256:de29167980d821a5e25862ddddbabf56942de16eedfd931b2d5aa3c41b4c77f6"
       },
       "meta": {
         "message": "Leave streaks; it keeps a little longer"
       }
     },
     "upstream-breaking": {
-      "format": "recipe-graph/1.0",
+      "format": "recipe-graph/2.0",
       "implementation": {
         "id": "strawberry-fool",
         "name": "Strawberry fool",
@@ -637,17 +637,17 @@
         }
       },
       "parents": [
-        "sha-256:060583cb6cd0b980624bb49ff4423d8b2c3c3024820a6f0930404181dcf63e30"
+        "sha-256:da7c77d1ee8b9360350396407ce8a0002bfd18b55d8f8405bfabf823ba615861"
       ],
       "lock": {
-        "cream": "sha-256:d5d361f0755903007acb0e98060d6aedff8194605b70b0f8b78ad1e4c8e3d9d2"
+        "cream": "sha-256:de29167980d821a5e25862ddddbabf56942de16eedfd931b2d5aa3c41b4c77f6"
       },
       "meta": {
         "message": "Sweeter, and written for six"
       }
     },
     "merged": {
-      "format": "recipe-graph/1.0",
+      "format": "recipe-graph/2.0",
       "implementation": {
         "id": "strawberry-fool",
         "name": "Strawberry fool",
@@ -743,11 +743,11 @@
         }
       },
       "parents": [
-        "sha-256:d1bbfd01aa9a76bd5f80e6692a23a0e4e94ff51f1eb0c8a15bc276b8de84d22f",
-        "sha-256:dd9ba06340216890f430cb431e8fedd52fedf6d3fd2371d439f0d048798b3f2e"
+        "sha-256:1135b4d58991c64f69c5c9354757105d1401e47a2954b6575c525eb05118b0b4",
+        "sha-256:2f63427987d10c2c3a7a27b9cd997a7e707e9f7c2b1857dcb6b6e6567cf7dd77"
       ],
       "lock": {
-        "cream": "sha-256:f441410fe9f36ccfe43e3eaa03a1a5a525dee27a481e5c548133b2420245836e"
+        "cream": "sha-256:5c3cbc37800021816ceff032e2279cba480559173a76b6661821276a44bdd39d"
       },
       "meta": {
         "message": "Take the upstream streaks"

@@ -19,14 +19,24 @@ function setup({ amounts = ["2 {egg}"], purchaseUnits = [], conversions = [], op
     qty,
   }));
   const extra = optional
-    ? [{ id: "extra", kind: "input", product: productId("egg"), qty: "3 {egg}", optional: true }]
+    ? [
+        {
+          id: "extra",
+          kind: "choice",
+          default: "omit",
+          options: {
+            omit: { inline: [], result: { absent: true } },
+            include: { product: productId("egg"), qty: "3 {egg}" },
+          },
+        },
+      ]
     : [];
   const crush = {
     id: "crush",
     kind: "op",
     technique: techniqueId("crush"),
     text: "Crush.",
-    in: [...inputs, ...extra].map((n) => n.id),
+    in: [...inputs, ...extra].map((n) => (n.id === "extra" ? { from: n.id, accepts_absence: true } : n.id)),
   };
 
   const bundle = Bundle.parse({
@@ -334,10 +344,6 @@ describe("shopping with an explicitly supplied pantry (#646)", () => {
     const { lib, two } = setup({ optional: true });
     const result = shoppingListForCooks(two, lib, [stock("5 {egg}")]);
 
-    expect(result.list.optional).toEqual([
-      { path: "extra", product: productId("egg") },
-      { path: "extra", product: productId("egg") },
-    ]);
     expect(result.balances[0]?.contributions).toHaveLength(2);
     expect(result.balances[0]?.measures[0]?.demand).toEqual(term("4 {egg}"));
     expect(result.remaining).toEqual([stock("1 {egg}")]);
@@ -349,7 +355,7 @@ describe("shopping with an explicitly supplied pantry (#646)", () => {
     const pantry = [stock("3 {egg}"), stock("100 g")];
 
     expect(shoppingListForCooks([], lib, pantry)).toEqual({
-      list: { lines: [], optional: [] },
+      list: { lines: [] },
       balances: [],
       remaining: pantry,
     });

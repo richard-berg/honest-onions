@@ -80,9 +80,12 @@ it("distinguishes omission and a literal omit ingredient in the step text", () =
   const flavor = {
     id: "flavor",
     kind: "choice",
-    optional: true,
-    default: "omit",
-    options: { omit: { product: productId("syrup"), qty: "2 g" }, plain: { product: productId("sugar"), qty: "1 g" } },
+    default: "none",
+    options: {
+      none: { inline: [], result: { absent: true } },
+      omit: { product: productId("syrup"), qty: "2 g" },
+      plain: { product: productId("sugar"), qty: "1 g" },
+    },
   };
   const tea = {
     id: "mug",
@@ -96,7 +99,7 @@ it("distinguishes omission and a literal omit ingredient in the step text", () =
         kind: "op",
         technique: techniqueId("stir"),
         text: "Stir in {flavor} if using.",
-        in: ["base", "flavor"],
+        in: ["base", { from: "flavor", accepts_absence: true }],
       },
     ],
     outputs: { out: { from: "stir" } },
@@ -105,14 +108,14 @@ it("distinguishes omission and a literal omit ingredient in the step text", () =
     Bundle.parse({ format: FORMAT, products: [...lib.products.values()], implementations: [tea] }),
   ]);
   expect(flavors.issues).toEqual([]);
-  for (const includeOptional of [false, true]) {
-    const exp = expand(flavors, "mug", { includeOptional });
+  for (const included of [false, true]) {
+    const exp = expand(flavors, "mug", { choose: { flavor: included ? "omit" : "none" } });
     expect(exp.issues).toEqual([]);
-    expect(stepOption(exp, "flavor")).toBe(includeOptional ? "omit" : undefined);
+    expect(stepOption(exp, "flavor")).toBe(included ? "omit" : "none");
     const stir = exp.nodes.find((n) => n.path === "stir")!;
     expect(stepText(stir, exp, flavors)).toBe(
-      includeOptional ? "Stir in 2 g maple syrup if using." : "Stir in flavor if using.",
+      included ? "Stir in 2 g maple syrup if using." : "Stir in flavor if using.",
     );
   }
-  expect(renderImplementation(flavors.implementations.get("mug")!, flavors)).toContain("Stir in maple syrup if using.");
+  expect(renderImplementation(flavors.implementations.get("mug")!, flavors)).toContain("Stir in flavor if using.");
 });

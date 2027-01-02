@@ -7,7 +7,7 @@ import { json, renderAt, type FakeApi } from "./render.tsx";
 
 const HEAD = `sha-256:${"a".repeat(64)}`;
 const version = Version.parse({
-  format: "recipe-graph/1.0",
+  format: "recipe-graph/2.0",
   implementation: {
     id: "toast",
     name: "Toast",
@@ -172,4 +172,15 @@ test("unsaved edits must be saved or undone before extracting or inlining", asyn
   expect((await button("Inline butter")).disabled).toBe(true);
   await view.user.click(await button("Undo"));
   expect((await button("Inline butter")).disabled).toBe(false);
+});
+
+test("makes selected work optional only after choosing what continues", async () => {
+  const { user } = await open();
+  await user.click(await tick("Step 1 (toast)"));
+  const apply = await button("Make selection optional");
+  expect(apply.disabled).toBe(true);
+  await user.selectOptions(screen.getByLabelText("When included"), "brown");
+  await user.selectOptions(screen.getByLabelText("When omitted"), "=bread");
+  await user.click(apply);
+  expect(await tick("choice")).toBeTruthy();
 });

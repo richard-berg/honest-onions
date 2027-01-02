@@ -133,26 +133,29 @@ test("draw rates follow the recipe's default yield and unresolved rates are miss
   expect(score(bundleGraph(rate("{slice}")), split).dividedAmount).toEqual({ hit: 1, total: 1 });
 });
 
-test.each([true, false])("a skipped step cannot overwrite a direct draw's rate (direct first: %s)", (directFirst) => {
-  function guarded(qty: string) {
-    const direct = draw(qty);
-    const toasted = draw("2 g", "toast");
-    const bundle = bowl(
-      { ...nuts, qty: "12 g", equivalent: undefined },
-      { ...mix("toast", 1, draw("4 g")), when: { color: "toast" } },
-      mix("stir", 2, ...(directFirst ? [direct, toasted] : [toasted, direct])),
-      mix("finish", 3, "stir", draw("remainder"), draw("remainder", "toast")),
-    );
-    bundle.implementations[0]!.params["color"] = { kind: "state", default: "plain" };
-    return Bundle.parse(bundle);
-  }
+test.each([true, false])(
+  "an intermediate step cannot overwrite a direct draw's rate (direct first: %s)",
+  (directFirst) => {
+    function toastedBowl(qty: string) {
+      const direct = draw(qty);
+      const toasted = draw("2 g", "toast");
+      const bundle = bowl(
+        { ...nuts, qty: "12 g", equivalent: undefined },
+        mix("toast", 1, draw("4 g")),
+        mix("stir", 2, ...(directFirst ? [direct, toasted] : [toasted, direct])),
+        mix("finish", 3, "stir", draw("remainder"), draw("remainder", "toast")),
+      );
 
-  // Skipping toast rewrites both stir inputs to nuts, but only the direct one is 3 g per guest.
-  const rate = guarded("3 g per {guest}");
-  expect(score(bundleGraph(rate), rate).dividedAmount).toEqual({ hit: 3, total: 3 });
-  expect(score(bundleGraph(guarded("2 g")), rate).dividedAmount).toEqual({ hit: 2, total: 3 });
-  expect(score(bundleGraph(rate), guarded("6 g")).dividedAmount).toEqual({ hit: 3, total: 3 });
-});
+      return Bundle.parse(bundle);
+    }
+
+    // Only the direct one is 3 g per guest.
+    const rate = toastedBowl("3 g per {guest}");
+    expect(score(bundleGraph(rate), rate).dividedAmount).toEqual({ hit: 3, total: 3 });
+    expect(score(bundleGraph(toastedBowl("2 g")), rate).dividedAmount).toEqual({ hit: 2, total: 3 });
+    expect(score(bundleGraph(rate), toastedBowl("6 g")).dividedAmount).toEqual({ hit: 3, total: 3 });
+  },
+);
 
 test("a removed input leaves the surviving draws' positions uncertain", () => {
   const open: InputNode = { kind: "input", id: "open", product: nuts.product, open: true };

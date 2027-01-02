@@ -30,7 +30,7 @@ describe.each([
   { kind: "an object", input: { from: "separate.whites" } },
 ])("deleting a final step with $kind input reference", ({ input }) => {
   const version = Version.parse({
-    format: "recipe-graph/1.0",
+    format: "recipe-graph/2.0",
     implementation: {
       id: "eggs",
       params: {},

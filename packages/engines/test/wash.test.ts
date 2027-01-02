@@ -58,7 +58,7 @@ const op = (id: string, from: readonly string[], uses: readonly string[], extra:
 /** A one-output recipe from these nodes; the last one makes the output. */
 function recipe(nodes: readonly { readonly id: string }[]) {
   const bundle = Bundle.parse({
-    format: "recipe-graph/1.0",
+    format: "recipe-graph/2.0",
     products: [{ id: productId("test-thigh"), slug: "test-thigh", name: "Test thigh", is_a: [productId("poultry")] }],
     implementations: [
       {

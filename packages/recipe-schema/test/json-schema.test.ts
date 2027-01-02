@@ -17,7 +17,7 @@ import {
   parseStrictJson,
 } from "../src/index.ts";
 
-const file = join(import.meta.dirname, "../schema/recipe-graph-1.schema.json");
+const file = join(import.meta.dirname, "../schema/recipe-graph-2.schema.json");
 const fixtures = join(import.meta.dirname, "../../../fixtures/recipes");
 const raw = readdirSync(fixtures)
   .filter((f) => f.endsWith(".json"))
@@ -37,14 +37,14 @@ describe("the checked-in JSON Schema", () => {
     const schema = bundleJsonSchema();
     expect(schema["$schema"]).toBe("https://json-schema.org/draft/2020-12/schema");
     expect(schema["$id"]).toBe(JSON_SCHEMA_ID);
-    expect(JSON_SCHEMA_ID).toBe("https://honestonions.org/schema/recipe-graph-1.schema.json");
+    expect(JSON_SCHEMA_ID).toBe("https://honestonions.org/schema/recipe-graph-2.schema.json");
     for (const rule of UNEXPRESSED_RULES) expect(schema["$comment"]).toContain(rule);
     expect(UNEXPRESSED_RULES).toHaveLength(5);
   });
 
   it("checks the kind and alphabet of a reference and leaves the checksum to the Reader", () => {
     const bundle = (id: string) => ({
-      format: "recipe-graph/1.0",
+      format: "recipe-graph/2.0",
       products: [{ id, slug: "stock", name: "Stock" }],
       implementations: [],
     });

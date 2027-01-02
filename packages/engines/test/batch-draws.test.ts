@@ -27,7 +27,7 @@ const products = [
 const pool = { id: "pool", kind: "input", product: stock, qty: "3 L" };
 const lining = { id: "liner", kind: "input", product: liner, qty: "1 {liner}", scaling: "fixed", per_batch: "box" };
 const pack = { id: "pack", kind: "op", technique: techniqueId("pack"), uses: ["box"], text: "Pack." };
-const chill = { id: "chill", kind: "op", technique: techniqueId("chill"), text: "Chill.", optional: true };
+const chill = { id: "chill", kind: "op", technique: techniqueId("chill"), text: "Chill." };
 const discard = { id: "rest", kind: "discard", in: [{ from: "pool", qty: "remainder" }] };
 const recipe = {
   id: "meal",
@@ -194,7 +194,7 @@ describe("the scale of a batch draw (#132)", () => {
     ["1600 g", "~2 L"],
   ])("keeps the precision of a nested operation's yield for %s", (qty, demand) => {
     const meal = { ...parent, nodes: [{ ...use, qty }] };
-    const made = { ...chill, optional: false, in: ["pool"], out: { stock: { qty: "1 L" } } };
+    const made = { ...chill, in: ["pool"], out: { stock: { qty: "1 L" } } };
     const draw = { ...pack, in: ["chill.stock"] };
     const prep = { ...child, nodes: [one, made, draw] };
     const lib = buildLibrary([Bundle.parse({ format: FORMAT, products, implementations: [meal, prep] })]);
@@ -227,15 +227,15 @@ describe("the scale of a batch draw (#132)", () => {
     checkDraw([{ ...root, params }], "pack", "pool", { demand: "1 L" });
   });
 
-  it("keeps uncertain claims on fixed pools, skipped operations and operation yields unresolved", () => {
+  it("keeps uncertain claims on fixed pools, operations and operation yields unresolved", () => {
     const opts = { volume: "1-2 L" };
     const draw = { from: "pool", qty: "1 L" };
     const direct = { ...packed, in: [draw, "liner"] };
     const pass = { ...chill, in: [draw] };
-    const made = { ...pass, optional: false, in: ["pool"], out: { stock: { qty: "1 L" } } };
+    const made = { ...pass, in: ["pool"], out: { stock: { qty: "1 L" } } };
     const after = { ...packed, in: ["chill", "liner"] };
     checkDraw([{ ...root, nodes: [fixed, lining, direct] }], "pack", "pool", opts);
-    checkDraw([{ ...root, nodes: [fixed, pass, lining, after] }], "pack", "pool", opts);
+    checkDraw([{ ...root, nodes: [fixed, pass, lining, after] }], "pack", "chill", opts);
     checkDraw([{ ...root, nodes: [fixed, made, lining, after] }], "pack", "chill", opts);
   });
 
@@ -281,15 +281,15 @@ describe("Product rounding before batch planning (#132)", () => {
     checkDraw([meal("1/2-1 {bottle}")], "pack", "pool", { products: inherited(fill), fill });
   });
 
-  it("checks computed counts through rates, skipped steps and a selected choice", () => {
+  it("checks computed counts through rates, and a selected choice", () => {
     const opts = { products: inherited("1-2 {bottle}"), fill };
     const guests = { kind: "quantity", default: "1 {guest}" };
     const rate = { ...meal("1/2 {bottle} per {guest}"), params: { ...recipe.params, guests } };
     checkDraw([rate], "pack", "pool", opts);
-    const pass = { ...chill, in: ["pool"] };
+
     const named = { product: stock, qty: half };
     const choice = { id: "pool", kind: "choice", default: "buy", options: { buy: named, none: {} } };
-    const nodes = [choice, pass, lining, { ...packed, in: ["chill", "liner"] }];
+    const nodes = [choice, lining, packed];
     checkDraw([{ ...recipe, nodes }], "pack", "pool", opts);
   });
 
@@ -315,48 +315,6 @@ describe("Product rounding before batch planning (#132)", () => {
     checkDraw([parent, child], "pack", "pool/supply", { products: inherited("1-2 {bottle}"), fill });
     checkDraw([parent, child], "pack", "pool/supply", { products: inherited(fill), fill, demand: fill });
   });
-});
-
-describe("batch demand through skipped operations (#132)", () => {
-  it.each(["optional", "guarded"])("uses only the scaled portion passed by a skipped %s step", (kind) => {
-    const first = {
-      ...chill,
-      ...(kind === "guarded" ? { optional: false, when: { temperature: "cold" } } : {}),
-      in: [{ from: "pool", qty: "1/2 L" }],
-    };
-    const steps = [{ ...recipe, nodes: [pool, lining, first, discard, { ...pack, in: ["chill", "liner"] }] }];
-    checkDraw(steps, "pack", "pool", { demand: "1/2 L" });
-    checkDraw(steps, "pack", "pool", { count: 3 });
-    checkDraw(steps, "pack", "pool", { demand: "3/2 L", volume: "3 L", count: 2 });
-  });
-
-  it("preserves the nearest explicit draw through chained skipped steps", () => {
-    const first = { ...chill, in: [{ from: "pool", qty: "1 L" }] };
-    const second = { ...chill, id: "split", in: [{ from: "chill", qty: "1/2 L" }] };
-    const steps = [{ ...recipe, nodes: [pool, lining, first, second, discard, { ...pack, in: ["split", "liner"] }] }];
-    checkDraw(steps, "pack", "pool", { demand: "1/2 L" });
-  });
-
-  it("checks each skipped allocation even if the last draw alone would fit", () => {
-    const first = { ...chill, in: [{ from: "pool", qty: "1 L" }] };
-    const second = { ...chill, id: "split", in: [{ from: "chill", qty: "2 L" }] };
-    const last = { ...pack, in: [{ from: "split", qty: "500 mL" }, "liner"] };
-    checkDraw([{ ...recipe, nodes: [pool, lining, first, second, discard, last] }], "pack", "pool");
-  });
-
-  it.each([{ as_needed: true }, { qty: "remainder" }, { qty: "1/2-1 L" }, { qty: "50 %" }])(
-    "does not replace an uncertain or relative draw (%j) with the whole pool",
-    (amount) => {
-      const first = { ...chill, in: [{ from: "pool", ...amount }] };
-      const reserve = { ...discard, in: [{ from: "pool", qty: "5/2 L" }] };
-      checkDraw(
-        [{ ...recipe, nodes: [pool, lining, first, reserve, { ...pack, in: ["chill", "liner"] }] }],
-        "pack",
-        "pool",
-        { count: 3 },
-      );
-    },
-  );
 });
 
 describe("batch demand from a parent's binding (#132)", () => {
@@ -419,30 +377,15 @@ describe("batch demand from a parent's binding (#132)", () => {
     checkDraw([nested, relay, child("1/2 L")], "portion/" + path, "portion/" + from);
   });
 
-  it("follows a binding supplied by a skipped preparation", () => {
-    const meal = parent([pool, { ...chill, in: [half] }, discard], { from: "chill" });
-    checkDraw([meal, child()], path, from, { demand: "1/2 L" });
-  });
-
   it("checks the original source through two parent bindings", () => {
     const relay = { ...parent([open], { from: "stock" }), id: "relay" };
     const nested = "portion/portion/";
     const meal = parent([pool, discard], half, "relay");
     checkDraw([meal, relay, child()], nested + "pack", nested + "stock", { demand: "1/2 L" });
-    const skipped = parent([{ ...pool, optional: true }], half, "relay");
-    checkDraw([skipped, relay, child("1/4 L")], nested + "pack", nested + "stock");
   });
 
-  it("does not spend stock when the shared parent portion lost its source", () => {
-    const prep = { ...recipe, id: "prep", nodes: [{ ...pool, optional: true }], outputs: { out: { from: "pool" } } };
-    const selected = { ...pool, kind: "use", measured: "after", select: { implementation: "prep" } };
-    const meal = parent([selected, { ...selected, id: "extra" }], half);
-    checkDraw([meal, child("1/2 L"), prep], path, from);
-  });
-
-  it("never lets an explicit child draw hide an omitted, unresolved or unknown parent feed", () => {
+  it("never lets an explicit child draw hide an unresolved or unknown parent feed", () => {
     const fixed = child("1/2 L");
-    checkDraw([parent([{ ...pool, optional: true }], half), fixed], path, from);
     const missing = { ...pool, kind: "use", measured: "after", select: { implementation: "missing" } };
     checkDraw([parent([missing], half), fixed], path, from, { missingPin: true });
     checkDraw([parent([pool], { from: "pool", qty: "remainder" }), fixed], path, from);
@@ -571,7 +514,7 @@ describe("the selected amount and output for a batch draw (#132)", () => {
     });
 
     it("allows a selected output after an actual operation without inferring its yield from the inputs", () => {
-      const op = { ...chill, optional: false, id: "supply", in: ["pool"] };
+      const op = { ...chill, id: "supply", in: ["pool"] };
       const made = { ...relay(op), nodes: [{ ...raw, qty: "1 g" }, op] };
       checkDraw([meal([outer], "base"), made], "pack", from, { demand: "2 L", count: 2 });
     });
@@ -610,8 +553,6 @@ describe("the selected amount and output for a batch draw (#132)", () => {
     const from = "base/pool";
     checkDraw([meal([selected], ref, "1/2 L"), prep], "pack", from, { demand: "1/2 L" });
     checkDraw([meal([selected], ref, "2 L"), prep], "pack", from, { count: 2 });
-    const skipped = { ...chill, in: [{ from: ref, qty: "2 L" }] };
-    checkDraw([meal([selected, skipped], "chill"), prep], "pack", from, { count: 2 });
   });
 
   it("limits a draw to one share even when other portions could cover it", () => {
@@ -659,7 +600,7 @@ describe("the selected amount and output for a batch draw (#132)", () => {
     const small = { ...selected, step: "1 L" };
     const draw = (qty?: string) => meal([small], "base.extra", qty);
     checkDraw([draw("2 L"), prep], "pack", "base/extra", { count: 2 });
-    const active = { ...chill, optional: false, in: ["pool"], out: { strained: { qty: "1 L" } } };
+    const active = { ...chill, in: ["pool"], out: { strained: { qty: "1 L" } } };
     const sub = { ...prep, nodes: [raw, active], outputs: { ...prep.outputs, extra: { from: "chill.strained" } } };
     checkDraw([draw(), sub], "pack", "base/chill.strained");
     checkDraw([draw("1/2 L"), sub], "pack", "base/chill.strained", { demand: "1/2 L" });
@@ -702,18 +643,17 @@ describe("the selected amount and output for a batch draw (#132)", () => {
     checkDraw([meal([choice], ref, "1/2 L"), prep], "pack", "base/extra", { fill: "1 kg" });
   });
 
-  it("checks named ports on active and skipped steps and on qualified input refs", () => {
-    const active = { ...chill, optional: false, in: ["pool"], out: { actual: {} } };
+  it("checks named ports on active and and on qualified input refs", () => {
+    const active = { ...chill, in: ["pool"], out: { actual: {} } };
     const draw = (ref: string, step = active) => [meal([raw, step], ref, "3/4 L")];
     checkDraw(draw("chill.actual"), "pack", "chill.actual", { demand: "3/4 L" });
     checkDraw(draw("chill.missing"), "pack", "chill.missing");
     checkDraw(draw("chill.constructor"), "pack", "chill.constructor");
     checkDraw(draw("pool.missing"), "pack", "pool.missing");
-    checkDraw(draw("chill.missing", { ...active, optional: true }), "pack", "pool");
   });
 
   it("checks an explicit draw against a named operation output's scaled quantity", () => {
-    const active = { ...chill, optional: false, in: ["pool"], out: { actual: { qty: "1 L" } } };
+    const active = { ...chill, in: ["pool"], out: { actual: { qty: "1 L" } } };
     const from = "chill.actual";
     checkDraw([meal([pool, active], from, "2 L")], "pack", from, { count: 2 });
     checkDraw([meal([pool, active], from, "3/4 L")], "pack", from, { volume: "2 L", demand: "3/2 L", count: 2 });

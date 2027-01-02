@@ -2,6 +2,6 @@
   "description": "A recipe is hashed inside the envelope {format, implementation}, so the format id is part of the content id.",
   "kind": "implementation",
   "input": "{\"id\":\"t\",\"params\":{},\"produces\":[{\"port\":\"out\",\"product\":\"p-umdrnkvu3br\"}],\"nodes\":[{\"id\":\"a\",\"kind\":\"op\",\"technique\":\"t-k3jm76sry3y\",\"text\":\"a\"}],\"outputs\":{\"out\":{\"from\":\"a\"}}}",
-  "canonical": "{\"format\":\"recipe-graph/1\",\"implementation\":{\"id\":\"t\",\"nodes\":[{\"id\":\"a\",\"kind\":\"op\",\"technique\":\"t-k3jm76sry3y\",\"text\":\"a\"}],\"outputs\":{\"out\":{\"from\":\"a\"}},\"params\":{},\"produces\":[{\"port\":\"out\",\"product\":\"p-umdrnkvu3br\"}]}}",
-  "id": "sha-256:f44fe40ab71b60802e6d51cf9ee89bb8da1eb413f74f384040e4863f6c2d30bf"
+  "canonical": "{\"format\":\"recipe-graph/2\",\"implementation\":{\"id\":\"t\",\"nodes\":[{\"id\":\"a\",\"kind\":\"op\",\"technique\":\"t-k3jm76sry3y\",\"text\":\"a\"}],\"outputs\":{\"out\":{\"from\":\"a\"}},\"params\":{},\"produces\":[{\"port\":\"out\",\"product\":\"p-umdrnkvu3br\"}]}}",
+  "id": "sha-256:211e00893adfddcfa94c2f82cc162d560594b80b717681c4b67307d6db199910"
 }

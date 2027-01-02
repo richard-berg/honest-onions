@@ -23,7 +23,7 @@ describe("offline review of a saved conversion", () => {
   test("never repairs the saved format, source, maturity or id", () => {
     const { id, source, bundle, impl } = pair();
     expect(reviewGold(id, source, { ...bundle, format: "recipe-graph/0-draft" }).report).toContain(
-      "Rebuild garlic-toast.json in recipe-graph/1.0",
+      "Rebuild garlic-toast.json in recipe-graph/2.0",
     );
     expect(reviewGold(id, { ...source, id: "other" }, bundle).report).toContain("must have id");
     expect(reviewGold(id, source, { ...bundle, sources: [] }).report).toContain("must list");
@@ -46,12 +46,24 @@ describe("offline review of a saved conversion", () => {
   test("shows optional prep in the authored recipe graph but omits it from the default timeline", () => {
     const { id, source, bundle, impl } = pair();
     for (const node of impl.nodes) {
-      if (node.id === "garlic" || node.id === "mince") node.optional = true;
-      if (node.kind === "op" && node.id === "mix") node.text = "Mix until smooth.";
+      if (node.kind === "op" && node.id === "mix") {
+        node.text = "Mix until smooth.";
+        node.in = node.in?.map((e) => (e === "mince" ? { from: "garlic_prep", accepts_absence: true } : e));
+      }
     }
+    impl.nodes.push({
+      id: "garlic_prep",
+      kind: "choice",
+      provenance: { spans: ["src-garlic-toast ingredient 3"] },
+      default: "omit",
+      options: {
+        omit: { inline: [], result: { absent: true } },
+        include: { inline: ["garlic", "mince"], result: "mince" },
+      },
+    });
     const review = reviewGold(id, source, bundle);
-    expect(review.status).toBe("ready for review");
-    expect(review.report).toContain("mince (op, optional)");
+    expect(review.status, review.report).toBe("ready for review");
+    expect(review.report).toContain("mince (op)");
     const timeline = review.report.split("## Timeline")[1];
     expect(timeline).toContain("mix (mix)");
     expect(timeline).not.toContain("mince");

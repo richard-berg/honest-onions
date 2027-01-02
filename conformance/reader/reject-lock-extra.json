@@ -2,7 +2,7 @@
   "description": "The Lock has no entry for anything else.",
   "kind": "version",
   "version": {
-    "format": "recipe-graph/1.0",
+    "format": "recipe-graph/2.0",
     "implementation": {
       "id": "soup",
       "params": {},
@@ -39,13 +39,13 @@
     },
     "parents": [],
     "lock": {
-      "s": "sha-256:2fcb424d64b89e4c9571803ee998d507d6ded91aa52ecdce34e3921b206021b6",
-      "t": "sha-256:2fcb424d64b89e4c9571803ee998d507d6ded91aa52ecdce34e3921b206021b6"
+      "s": "sha-256:f389ccf83cacf1ec7150f1813f2876f273267e54822d21a1c4e50aa99257ab4a",
+      "t": "sha-256:f389ccf83cacf1ec7150f1813f2876f273267e54822d21a1c4e50aa99257ab4a"
     }
   },
   "versions": [
     {
-      "format": "recipe-graph/1.0",
+      "format": "recipe-graph/2.0",
       "implementation": {
         "id": "broth",
         "params": {
@@ -85,7 +85,7 @@
       "lock": {}
     },
     {
-      "format": "recipe-graph/1.0",
+      "format": "recipe-graph/2.0",
       "implementation": {
         "id": "consomme",
         "params": {

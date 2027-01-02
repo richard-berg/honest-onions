@@ -17,6 +17,7 @@ import {
   parseRate,
   termToBase,
 } from "@honestonions/recipe-schema";
+import { branchOwners } from "./choice-branches.ts";
 import { bindingsOf } from "./bindings.ts";
 
 type Time = NonNullable<OpNode["time"]>;
@@ -138,6 +139,13 @@ export function stepPlaceholderPattern(): RegExp {
 /** Input and ordering edges. Bindings get separate diagnostics naming the child input. */
 function directDependencies(node: Node): string[] {
   const deps: string[] = [];
+  if (node.kind === "choice")
+    for (const o of Object.values(node.options)) {
+      if (!("inline" in o)) continue;
+      deps.push(...o.inline);
+      if (typeof o.result === "string") deps.push(nodeOfRef(o.result));
+      else if ("after" in o.result) deps.push(o.result.after);
+    }
   if ("in" in node && node.in) deps.push(...node.in.map((i) => nodeOfRef(refOf(i))));
   if (node.kind === "op" && node.after) deps.push(...node.after);
   if (node.kind === "op")
@@ -152,11 +160,17 @@ export function dependencies(node: Node): string[] {
   return deps;
 }
 
-/** A per-batch amount belongs to one whole draw. A skipped op must pass the food through. */
+/** A per-batch amount belongs to one whole draw. */
 function batchInputIssue(impl: Implementation, id: string, slot: string): string | undefined {
   // Ordering an op after an input doesn't draw that input. Bindings and discard edges do.
   const consumers = impl.nodes.filter((n) =>
-    n.kind === "op" ? n.in?.some((item) => nodeOfRef(refOf(item)) === id) : dependencies(n).includes(id),
+    n.kind === "op"
+      ? n.in?.some((item) => nodeOfRef(refOf(item)) === id)
+      : n.kind === "choice"
+        ? Object.values(n.options).some(
+            (o) => "inline" in o && typeof o.result === "string" && nodeOfRef(o.result) === id,
+          ) || bindingsOf(n).some(([, b]) => b.from && nodeOfRef(b.from) === id)
+        : dependencies(n).includes(id),
   );
   const [op] = consumers;
   if (consumers.length !== 1 || op?.kind !== "op" || Object.values(impl.outputs).some((o) => nodeOfRef(o.from) === id))
@@ -165,8 +179,6 @@ function batchInputIssue(impl: Implementation, id: string, slot: string): string
   const [draw] = draws;
   if (draws.length !== 1 || !draw || refOf(draw) !== id || (typeof draw !== "string" && (draw.qty || draw.as_needed)))
     return "per_batch needs one whole draw";
-  if ((op.optional || Object.keys(op.when ?? {}).length) && op.in?.[0] === draw)
-    return "per_batch cannot be the pass-through input of a skippable op";
   if (!op.uses?.includes(slot) || !Object.hasOwn(impl.equipment ?? {}, slot))
     return `per_batch needs slot ${slot} on ${op.id}`;
   return undefined;
@@ -230,12 +242,107 @@ export function unusableRecipe(impl: Implementation): {
   return { ...problems, badNodes, issues: [...outputIssues, ...issues, ...paramAndCycleIssues] };
 }
 
+/** Validate every alternative, including branches no current Cook reaches. */
+function branchIssues(impl: Implementation) {
+  const nodes = new Map(impl.nodes.map((n) => [n.id, n]));
+  const owners = branchOwners(impl);
+  const issues: string[] = [];
+  if (
+    !owners.size &&
+    !impl.nodes.some((n) => n.kind === "choice" && Object.values(n.options).some((o) => "inline" in o))
+  )
+    return issues;
+  const at = (id: string, message: string) => issues.push(`${impl.id}/${id}: ${message}`);
+  const absent = new Set<string>();
+  const controls = new Set<string>();
+  for (const n of impl.nodes) {
+    if (n.kind !== "choice") continue;
+    const options = Object.values(n.options);
+    if (!options.some((o) => "inline" in o)) continue;
+
+    const food = options.filter((o) => !("inline" in o) || typeof o.result === "string");
+    if (food.length && options.some((o) => "inline" in o && typeof o.result !== "string" && "after" in o.result))
+      at(n.id, "control and food results cannot share a choice");
+    const products = new Set(food.filter((o) => "inline" in o).flatMap((o) => (o.product ? [o.product] : [])));
+    if (products.size > 1) at(n.id, "incompatible result Products");
+    for (const [key, o] of Object.entries(n.options)) {
+      if (!("inline" in o)) continue;
+      const scope = n.id + ":" + key;
+      const unique = new Set<string>();
+      for (const member of o.inline) {
+        if (!nodes.has(member)) at(scope, "unknown private node " + member);
+        if (owners.get(member)?.scope !== scope || unique.has(member)) at(scope, "duplicate private node " + member);
+        unique.add(member);
+      }
+      const r = o.result;
+      if (typeof r !== "string" && "absent" in r) {
+        absent.add(n.id);
+        continue;
+      }
+      const ref = typeof r === "string" ? r : r.after;
+      const id = nodeOfRef(ref);
+      const target = nodes.get(id);
+      if (!target) at(scope, "unknown result " + ref);
+      if (owners.has(id) && owners.get(id)?.scope !== scope && owners.get(id)?.scope !== owners.get(n.id)?.scope)
+        at(scope, "private result " + ref);
+      if (typeof r !== "string") {
+        controls.add(n.id);
+        if (target?.kind !== "op") at(scope, "control result must name an operation");
+      } else {
+        const source = target?.kind === "op" ? target.out?.[ref.split(".")[1] ?? ""] : target;
+        if (source && "product" in source && source.product && o.product && source.product !== o.product)
+          at(scope, "result Product does not match " + ref);
+        if (source && "state" in source && source.state && o.state) {
+          for (const [k, v] of Object.entries(o.state)) {
+            const actual = (source.state as Record<string, unknown>)[k];
+            if (typeof actual === "string" && ![v].flat().includes(actual))
+              at(scope, "result state does not match " + ref);
+          }
+        }
+        if (target?.kind === "discard") at(scope, "discard cannot supply a result");
+        const port = ref.split(".")[1];
+        if (port && target?.kind === "op" && !Object.hasOwn(target.out ?? {}, port))
+          at(scope, "unknown result port " + ref);
+        if (port && target && target.kind !== "op" && target.kind !== "use") at(scope, "invalid result port " + ref);
+      }
+    }
+  }
+  for (const n of impl.nodes) {
+    const local = owners.get(n.id)?.scope;
+    for (const [, binding] of bindingsOf(n))
+      if (binding.from && absent.has(nodeOfRef(binding.from))) at(n.id, "binding may be absent " + binding.from);
+    if (n.kind === "choice")
+      for (const option of Object.values(n.options))
+        if ("inline" in option && typeof option.result === "string") {
+          const source = nodeOfRef(option.result);
+          if (absent.has(source) || controls.has(source)) at(n.id, "result may be absent " + source);
+        }
+    for (const dep of dependencies(n)) {
+      const owner = owners.get(dep);
+      if (owner && owner.scope !== local && owner.choice.id !== n.id) at(n.id, "private dependency " + dep);
+    }
+    if ("in" in n)
+      for (const draw of n.in ?? []) {
+        const id = nodeOfRef(refOf(draw));
+        if (controls.has(id)) at(n.id, "control choice cannot supply food " + id);
+        if (absent.has(id) && (typeof draw === "string" || !draw.accepts_absence || draw.timing))
+          at(n.id, "required draw may be absent " + id);
+      }
+  }
+  for (const [port, out] of Object.entries(impl.outputs)) {
+    const id = nodeOfRef(out.from);
+    if (owners.has(id) || absent.has(id) || controls.has(id)) at(port, "output needs a shared food result");
+  }
+  return issues;
+}
+
 /** Keep the two groups separate so graphIssues can report node and reference issues between them. */
 function recipeChecks(impl: Implementation) {
   const { id: scope } = impl;
   const missingOutputs: string[] = [];
   for (const { port } of impl.produces) if (!Object.hasOwn(impl.outputs, port)) missingOutputs.push(port);
   const outputIssues = missingOutputs.map((port) => `${scope}: produces port ${port} has no output`);
+  outputIssues.push(...branchIssues(impl));
   const badDefaults: { name: string; value: string }[] = [];
   const paramUnits = new Set<string>();
   for (const [name, p] of Object.entries(impl.params)) {
@@ -267,6 +374,7 @@ function recipeChecks(impl: Implementation) {
 export function graphIssues(impl: Implementation): string[] {
   const { outputIssues, paramUnits, paramAndCycleIssues } = recipeChecks(impl);
   const { issues, ids } = nodeChecks(impl, paramUnits, "all");
+  issues.push(...timingIssues(impl));
   for (const [port, { from }] of Object.entries(impl.outputs)) {
     if (!ids.has(nodeOfRef(from))) issues.push(`${impl.id}: output ${port} from unknown node ${from}`);
   }
@@ -274,6 +382,22 @@ export function graphIssues(impl: Implementation): string[] {
     for (const m of storageAttentionIssues(out.storage)) issues.push(`${impl.id}: output ${port} ${m}`);
   }
   return [...outputIssues, ...issues, ...paramAndCycleIssues];
+}
+
+/** Validate the single measured draw of a quantity-dependent duration.
+ * @experimental
+ */
+export function timingIssues(impl: Implementation) {
+  const issues: string[] = [];
+  for (const node of impl.nodes) {
+    if (node.kind !== "op" && node.kind !== "discard") continue;
+    const duration = node.kind === "op" ? node.time?.duration : undefined;
+    const per = typeof duration === "object" && duration["per"] !== undefined;
+    const count = node.in?.filter((i) => typeof i !== "string" && i.timing).length ?? 0;
+    if (count && !per) issues.push(`${impl.id}/${node.id}: timing requires a duration with per`);
+    if (per && count !== 1) issues.push(`${impl.id}/${node.id}: mark exactly one timing input`);
+  }
+  return issues;
 }
 
 /** Keep node issues in graph order, checking only those that prevent expansion on the API's read and write paths. */
@@ -330,8 +454,6 @@ function nodeChecks(impl: Implementation, paramUnits: ReadonlySet<string>, mode:
       const by = typeof duration === "string" ? undefined : duration?.["by"];
       if (by !== undefined && params[by]?.kind !== "state") at(n, `duration by non-state param ${by}`);
       for (const s of n.uses ?? []) if (!slots.has(s)) at(n, `unknown equipment slot ${JSON.stringify(s)}`);
-      for (const k of Object.keys(n.when ?? {}))
-        if (params[k]?.kind !== "state") at(n, `'when' on non-state param ${k}`);
       for (const edge of n.control ?? []) {
         const ref = edge.type === "start-when" ? edge.from : edge.with;
         const target = ids.get(ref);

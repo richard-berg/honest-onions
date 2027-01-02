@@ -38,16 +38,13 @@ use the same pot, pan, or skillet and no food passes from one to the other, list
 source uses two pans of one kind, give each its own equipment slot. Liquid to keep from a drain (pasta water) is
 the drain's "liquid" port, or is taken before it, with the drain "after" that.`;
 
-const OPTIONAL = `What the source marks optional ("walnuts (optional)", "if desired", "for serving, if you like") is
-marked "optional": true, on the ingredient and on every op that only works on it: toasting, chopping, and
-folding in optional walnuts are all optional ops, and so is a preheat that only they need. Don't mark what the
-source doesn't offer to leave out; "to taste" is not optional. The cook includes or leaves out each marked node,
-and a left-out op passes the first entry of its "in" on unchanged. When optional food goes into a step the cook does anyway (optional cayenne in a spice mix), that op stays
-required and lists the optional food in "in" with the rest. When adding it is work of its own, that op is
-optional and lists what carries on first: {"technique": "fold", "in": ["batter", "chop_walnuts"],
-"optional": true}. A step the source makes conditional ("if the sauce is thin, whisk it over simmering water") is
-an optional op too. A required op's "text" never names an optional node as {node_id}, since it may be left out.
-With everything optional left out, the recipe must still work.`;
+const OPTIONAL = `Represent each optional contribution with one choice, never independent flags on the graph nodes.
+For optional walnuts, include the walnuts and every private step together. Keep all node IDs unique.
+{"id":"nuts","kind":"choice","default":"omit","options":{"include":{"inline":["walnuts","chop","fold"],"result":"fold"},"omit":{"inline":[],"result":"boil"}},"provenance":{"inferred":true}}
+Here boil is the shared porridge. Use nuts as the result downstream. To omit a garnish use {"inline":[],"result":{"absent":true}}
+and draw it as {"from":"nuts","accepts_absence":true}. Never omit a required output. For equipment work use
+{"inline":["chill"],"result":{"after":"chill"}} against an absent option and put the choice in "after".
+Only the selected alternative runs. Never put an optional flag or a when guard on a node. "To taste" is required.`;
 
 const FORMAT = `The reply is {"products": [...], "implementations": [exactly one]}.
 
@@ -68,7 +65,7 @@ The produced "qty" is the recipe's yield. Recipe scaling is set from it, so writ
 
 Nodes. Node ids are unique within the recipe.
 - input (an ingredient): {"id", "kind": "input", "product", "qty"?, "measured"?: "before" | "after",
-  "equivalent"?: {"qty", "measured"}, "prep"?, "optional"?: true, "provenance"}
+  "equivalent"?: {"qty", "measured"}, "prep"?, "provenance"}
   "qty" measures the food before the work on it ("1 onion, chopped"). When the line
   gives both ("1 onion, chopped (about 1 cup)"), "qty" is the first and "equivalent" the other, with
   "measured": "after". When the line measures only the result ("2 teaspoons minced lemon zest"), the shopping
@@ -79,12 +76,13 @@ Nodes. Node ids are unique within the recipe.
   "settings"?: {"<slot>": "..."}, "effects"?: {"<slot>": "..."}, "text",
   "time": {"attention": "active" | "passive" | "intermittent",
   "duration": "<quantity>", "endpoint"?: {"sensory": "..."}}, "out"?: {"<port>": {"product", "vessel"?}},
-  "storage"?: [{"condition"?: "fridge" | "freezer" | "counter", "max": "<quantity>"}], "optional"?: true, "provenance"}
+  "storage"?: [{"condition"?: "fridge" | "freezer" | "counter", "max": "<quantity>"}], "provenance"}
 - discard (food thrown away): {"id", "kind": "discard", "in": [...], "provenance"}
 - "in" lists what goes into the op: a node id, "node.port" for one of its "out" ports, or
   {"from": "<node>", "qty": "<amount>" | "remainder"} for part of it. Each node's output is taken in full by
   exactly one later node, unless it is split with "qty". "after" is for ordering that moves no food (a preheat).
 - "text" refers to what goes in as {node_id}.
+- For a duration with "per", mark exactly one draw as {"from":"source","timing":true}. Use a measured output port or an explicit quantity for prepared food.
 - Every op has "time", with a "duration": estimate it where the source gives none, including quick steps
   (add, stir, place) and preheats.
 - Every op that applies heat has "settings": the slot's temperature or level, such as {"oven": "400 [degF]"}
@@ -129,7 +127,7 @@ export function analyzePrompt(source: ConversionSource, knownProducts: readonly 
 Split the steps into one piece of work each, and replace words like "it" or "the mixture" with what they refer to.
 ${PREP}
 ${STEPS}
-${OPTIONAL}
+Mark optional ingredients and their private steps with "optional": true for this analysis only.
 
 Name Products generically. Reuse these slugs where they fit: ${knownProducts.join(", ") || "(none)"}.
 

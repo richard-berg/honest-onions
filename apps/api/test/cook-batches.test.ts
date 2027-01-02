@@ -252,9 +252,10 @@ test("progressive steps report their own gaps even though both consume the same 
           ...child,
           produces: [{ port: "out", product: stock, state: { thickness: "$thickness" } }],
           params: { ...child.params, thickness: { kind: "state", of: stock + ".thickness", default: "thick" } },
-          nodes: child.nodes.map((n) =>
-            n.kind === "op" ? { ...n, optional: false, text: "Pack until {thickness}." } : n,
-          ),
+          outputs: { out: { from: "pack" } },
+          nodes: child.nodes
+            .filter((n) => n.id !== "packing")
+            .map((n) => (n.kind === "op" ? { ...n, text: "Pack until {thickness}." } : n)),
         },
         {
           id: "pair",

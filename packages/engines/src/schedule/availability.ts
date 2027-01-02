@@ -169,8 +169,7 @@ export function outputVessel(producer: Op, consumer: Op, index: number, issues?:
     issues?.add(`${ref}: the output must name a vessel used by the step`);
     return;
   }
-  // Passing through a skipped step can leave the producer's bare
-  // name on an edge whose original output could not be resolved.
+  // A draw through a use may lack a resolved output port.
   if ((producer.itemUnits || consumer.itemUnits) && consumer.x.inputDraws?.get(index)?.includes("unknown")) {
     issues?.add(`${consumer.x.path}: cannot confirm a vessel for the unresolved draw from ${ref}`);
     return;

@@ -2,7 +2,7 @@
   "description": "A version the Reader doesn't know is refused.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/1.1",
+    "format": "recipe-graph/2.1",
     "products": [
       {
         "id": "p-y5x55juqsqw",

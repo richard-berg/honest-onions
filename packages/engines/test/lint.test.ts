@@ -242,7 +242,7 @@ describe("hidden-sub-recipe suggestions", () => {
       state: { cut: { values: ["chopped", "sliced"] }, texture: { values: ["melted"] } },
     };
     const library = buildLibrary([
-      Bundle.parse({ format: "recipe-graph/1.0", products: [product], implementations: [] }),
+      Bundle.parse({ format: "recipe-graph/2.0", products: [product], implementations: [] }),
     ]);
     const input = { id: "a", kind: "input", product: productId("root") };
     const i = impl([{ ...input, state: { cut: "chopped" } }]);
@@ -291,7 +291,6 @@ describe("opt-in refactor suggestions", () => {
     const toast = op("toast", ["nuts"], { technique: techniqueId("toast"), text: "Toast {nuts}." });
     expect(hints(impl([nuts, toast]))).toMatchObject([{ at: "t/nuts", postcondition: "toasted" }]);
     for (const nodes of [
-      [nuts, { ...toast, optional: true }],
       [nuts, { ...toast, in: [{ from: "nuts", qty: "1/2 [cup_us]" }] }],
       [nuts, toast, op("more", ["nuts"])],
       [nuts, { ...toast, out: { solids: {}, liquid: {} } }],
@@ -403,7 +402,6 @@ describe("opt-in refactor suggestions", () => {
     expect(bloom({ from: "stock" }, { from: "gelatin" })).toEqual(bloom("stock", "gelatin"));
     expect(bloom("stock", { from: "gelatin", qty: "1 g" })).toEqual([]);
     expect(bloom({ from: "stock", as_needed: true }, "gelatin")).toEqual([]);
-    expect(bloom("stock", "gelatin", { optional: true })).toEqual([]);
   });
 
   it("needs a chilled, strained output with a source of fat and no existing skim", () => {
@@ -436,7 +434,7 @@ describe("opt-in refactor suggestions", () => {
     const source = recipe("buttermilk-from-powder");
     const child = Implementation.parse({ ...source, params: { amount: { kind: "scale", default: "1 [cup_us]" } } });
     const library = buildLibrary([
-      Bundle.parse({ format: "recipe-graph/1.0", products: [...lib.products.values()], implementations: [child] }),
+      Bundle.parse({ format: "recipe-graph/2.0", products: [...lib.products.values()], implementations: [child] }),
     ]);
     const use = {
       id: "mix",
@@ -481,7 +479,7 @@ describe("opt-in refactor suggestions", () => {
         nodes: child.nodes.map((n) => (n.kind === "op" ? { ...n, in: edges } : n)),
       });
       const library = buildLibrary([
-        Bundle.parse({ format: "recipe-graph/1.0", products: [...lib.products.values()], implementations: [mixture] }),
+        Bundle.parse({ format: "recipe-graph/2.0", products: [...lib.products.values()], implementations: [mixture] }),
       ]);
       return refactorSuggestions(parent, library, lexicon).filter((s) => s.rule === "refactor-inline-split");
     };
@@ -499,7 +497,7 @@ describe("opt-in refactor suggestions", () => {
     const child = impl([{ id: "stock", kind: "input", product: productId("stock-chicken") }, op("last", ["stock"])]);
     const library = buildLibrary([
       Bundle.parse({
-        format: "recipe-graph/1.0",
+        format: "recipe-graph/2.0",
         products: [...lib.products.values(), { id: productId("p"), name: "meal", slug: "meal" }],
         implementations: [child],
       }),

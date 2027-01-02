@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/1.0",
+  "format": "recipe-graph/2.0",
   "fixture": {
     "id": "baking",
     "status": "draft-2: R4c F3; checked against the source and operator-reviewed (#5)",
@@ -49,7 +49,7 @@
       "provenance": {
         "status": "paraphrased",
         "hadPrimarySource": [{ "ref": "src-devils-food" }],
-        "authored": ["equipment.cake_pans.shape", "equipment.cake_pans.two_rounds", "products.devils-food-cake.conversions", "fixture.panAreaExample"]
+        "authored": ["equipment.cake_pans.shape","equipment.cake_pans.two_rounds","products.devils-food-cake.conversions","fixture.panAreaExample"]
       },
       "equipment": {
         "processor": { "type": "e-yq7fg54eukh" },
@@ -79,16 +79,30 @@
         { "id": "brown_sugar", "kind": "input", "product": "p-txq55b3esy6", "qty": "455 g", "provenance": { "spans": ["src-devils-food ing 5"] } },
         { "id": "vanilla", "kind": "input", "product": "p-csfamq9477x", "qty": "15 g", "provenance": { "spans": ["src-devils-food ing 6"] } },
         { "id": "salt", "kind": "input", "product": "p-fqwgy98474x", "qty": "4 g", "provenance": { "spans": ["src-devils-food ing 7"] } },
-        { "id": "eggs", "kind": "input", "product": "p-833cxdk9ruw", "state": { "size": "large", "temp": "cold" }, "qty": "295 g", "provenance": { "spans": ["src-devils-food ing 8"] } },
-        { "id": "yolks", "kind": "input", "product": "p-rqmywf6vjsd", "state": { "size": "large", "temp": "cold" }, "qty": "45 g", "provenance": { "spans": ["src-devils-food ing 9"] } },
+        {
+          "id": "eggs",
+          "kind": "input",
+          "product": "p-833cxdk9ruw",
+          "state": { "size": "large", "temp": "cold" },
+          "qty": "295 g",
+          "provenance": { "spans": ["src-devils-food ing 8"] }
+        },
+        {
+          "id": "yolks",
+          "kind": "input",
+          "product": "p-rqmywf6vjsd",
+          "state": { "size": "large", "temp": "cold" },
+          "qty": "45 g",
+          "provenance": { "spans": ["src-devils-food ing 9"] }
+        },
         { "id": "flour", "kind": "input", "product": "p-cmpqg2v3yud", "qty": "255 g", "provenance": { "spans": ["src-devils-food ing 10"] } },
         { "id": "baking_soda", "kind": "input", "product": "p-eqfbgtek8jk", "qty": "13 g", "provenance": { "spans": ["src-devils-food ing 11"] } },
         {
           "id": "melt",
           "kind": "op",
           "technique": "t-c3ppf2m48jb",
-          "in": ["butter", "coffee"],
-          "uses": ["pot", "burner"],
+          "in": ["butter","coffee"],
+          "uses": ["pot","burner"],
           "settings": { "burner": "low" },
           "text": "Warm the butter and brewed coffee together in the pot until the butter melts, then take it off the heat.",
           "time": { "attention": "intermittent", "endpoint": { "sensory": "butter melted" } },
@@ -98,7 +112,7 @@
           "id": "mix",
           "kind": "op",
           "technique": "t-k3jm76sry3y",
-          "in": ["melt", "cocoa", "chocolate", "brown_sugar", "vanilla", "salt", "eggs", "yolks", "flour", "baking_soda"],
+          "in": ["melt","cocoa","chocolate","brown_sugar","vanilla","salt","eggs","yolks","flour","baking_soda"],
           "uses": ["pot"],
           "text": "Whisk in the cocoa and chocolate, then the sugar, vanilla, salt, eggs, yolks, flour, and baking soda until smooth.",
           "provenance": { "spans": ["src-devils-food step 2"] }
@@ -118,7 +132,7 @@
           "kind": "op",
           "technique": "t-zj9nmb6x73s",
           "in": ["portion"],
-          "uses": ["cake_pans", "oven"],
+          "uses": ["cake_pans","oven"],
           "settings": { "oven": "350 [degF]", "rack": "lower-middle" },
           "text": "Put one portion in each prepared pan for this round. Bake until the layers are firm but a fingertip still leaves an impression in the puffy crust; a toothpick should come out with a few crumbs.",
           "time": { "attention": "passive", "duration": "~30 min", "endpoint": { "sensory": "firm, but a fingertip leaves an impression; a few crumbs on a toothpick" } },
@@ -130,7 +144,7 @@
           "technique": "t-gwx9redp23e",
           "actor": "food",
           "in": ["bake"],
-          "uses": ["cake_pans", "rack"],
+          "uses": ["cake_pans","rack"],
           "text": "Cool the layers in their pans, then loosen the edges, turn them out onto the rack, peel off the parchment, and set them right side up.",
           "time": { "attention": "passive", "duration": "1 h" },
           "provenance": { "spans": ["src-devils-food step 4"] }
@@ -146,19 +160,18 @@
           "provenance": { "spans": ["src-devils-food ing 12"] }
         },
         {
-          "id": "crumbs",
-          "kind": "input",
-          "product": "p-2snuhmf9ek2",
-          "optional": true,
-          "qty": "140 g",
-          "provenance": { "spans": ["src-devils-food ing 13"] }
+          "id": "coating",
+          "kind": "choice",
+          "default": "omit",
+          "options": { "omit": { "inline": [], "result": "chill" }, "include": { "inline": ["crumbs", "grind_crumbs", "coat_crumbs"], "result": "coat_crumbs" } }
         },
+        { "id": "crumbs", "kind": "input", "product": "p-2snuhmf9ek2", "qty": "140 g", "provenance": { "spans": ["src-devils-food ing 13"] } },
         {
           "id": "frost",
           "kind": "op",
           "technique": "t-uzv9u9v9cwt",
-          "in": ["cool", "frosting"],
-          "uses": ["cake_turntable", "spatula"],
+          "in": ["cool","frosting"],
+          "uses": ["cake_turntable","spatula"],
           "text": "Level the layers. Stack them on the turntable with exactly 1 cup of frosting spread edge to edge on each, then coat the sides with another cup, as smoothly as you can.",
           "time": { "attention": "active" },
           "provenance": { "spans": ["src-devils-food step 5"] }
@@ -178,7 +191,6 @@
           "id": "grind_crumbs",
           "kind": "op",
           "technique": "t-v6pdtye6x4s",
-          "optional": true,
           "in": ["crumbs"],
           "uses": ["processor"],
           "text": "Pulse {crumbs} in the food processor until finely ground.",
@@ -189,8 +201,7 @@
           "id": "coat_crumbs",
           "kind": "op",
           "technique": "t-su8psjxayfr",
-          "optional": true,
-          "in": ["chill", "grind_crumbs"],
+          "in": ["chill","grind_crumbs"],
           "text": "Press the cookie crumbs over the outside of the chilled cake.",
           "time": { "attention": "active" },
           "provenance": { "spans": ["src-devils-food step 6"] }
@@ -200,7 +211,7 @@
           "kind": "op",
           "technique": "t-xu32nutpadz",
           "actor": "food",
-          "in": ["coat_crumbs"],
+          "in": ["coating"],
           "text": "Let the cake come back to cool room temperature before serving.",
           "time": { "attention": "passive", "endpoint": { "sensory": "cool room temperature" } },
           "provenance": { "spans": ["src-devils-food step 7"] }
@@ -231,7 +242,7 @@
     ],
     "open": [],
     "resolved": [
-      "Operator 2027-01-02 (#43, #961). Future authoring uses choice alone. Legacy graph retained. One choice includes crumbs, grind_crumbs and coat_crumbs together or returns chill to temper unchanged.",
+      "Operator 2027-01-02 (#43, #961). One choice includes crumbs, grind_crumbs and coat_crumbs together or returns chill to temper unchanged.",
       "Operator (#22): allow two pans in two rounds if timing permits and report a shortage for one pan. The 30 min bake and 60 min in-pan cool use the full 90 min batter hold, with no slack for a late release or turnaround.",
       "Source re-checked against the Internet Archive capture (2026-10-31): the frosting is the source's 6-7 cups (not '1' recipe), assembly is frost → chill ~30 min → optional crumb coat → back to cool room temperature (no invented 30-minute step), and the low heat, rack position, batter hold, and storage come from the source. The 16-serving yield isn't in the capture and is marked authored.",
       "Operator (2026-10-31, #5; G8 v1): pan-area scaling is advisory. The helper warns when the batter scale doesn't fit the pans and suggests the area-matched scale; the cook confirms. It never swaps pans, guarantees a fit, or changes bake time.",

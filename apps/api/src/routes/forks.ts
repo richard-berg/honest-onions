@@ -6,7 +6,7 @@ import { previewFork } from "../fork-preview.ts";
 import { createFork, getForkLineage } from "../forks.ts";
 import { problem, problemResponses, toValidationErrors } from "../problems.ts";
 import { bodyOf, householdOf, requireHousehold, type RouteResult } from "../request.ts";
-import { RecipeVersionSchema } from "./library.ts";
+import { RecipeVersionSchema, ComparisonSchema } from "./library.ts";
 
 // Pending conversions are temporary refs. Recording either end of a fork would prevent draft deletion.
 const forkName = Ref.shape.name.refine((name) => !name.startsWith("draft/"));
@@ -87,19 +87,7 @@ export const ForkPreviewSchema = z
         upstream: RecipeVersionSchema,
         lineage: z.object({ ours: z.array(LineageRecord), theirs: z.array(LineageRecord) }),
         descendants: z.array(z.object({ newer: Ref.shape.target, older: Ref.shape.target })),
-        compatibility: z.object({
-          compatibility: z.enum(["compatible", "breaking"]),
-          reasons: z.array(z.object({ part: z.string(), at: z.string(), reason: z.string() })).readonly(),
-        }),
-        uses: z.array(
-          z.object({
-            path: z.string(),
-            parentId: Ref.shape.target,
-            product: z.string(),
-            oldPort: z.string().optional(),
-            newPort: z.string().optional(),
-          }),
-        ),
+        ...ComparisonSchema.shape,
       })
       .nullable(),
   })

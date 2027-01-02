@@ -1,6 +1,6 @@
 # Conformance data
 
-What another implementation of [recipe-graph](../docs/spec/recipe-graph-1.md) runs to check itself. MIT.
+What another implementation of [recipe-graph](../docs/spec/recipe-graph-2.md) runs to check itself. MIT.
 
 | Directory | Holds |
 |---|---|

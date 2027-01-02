@@ -2,9 +2,9 @@
   "@context": {
     "@version": 1.1,
     "@protected": true,
-    "@vocab": "https://honestonions.org/ns/recipe-graph/1#",
+    "@vocab": "https://honestonions.org/ns/recipe-graph/2#",
 
-    "hon": "https://honestonions.org/ns/recipe-graph/1#",
+    "hon": "https://honestonions.org/ns/recipe-graph/2#",
     "schema": "https://schema.org/",
     "prov": "http://www.w3.org/ns/prov#",
     "qudt": "http://qudt.org/schema/qudt/",
@@ -43,7 +43,7 @@
     "requires": { "@id": "hon:requires", "@type": "@json" },
     "settings": { "@id": "hon:settings", "@type": "@json" },
     "state": { "@id": "hon:state", "@type": "@json" },
-    "when": { "@id": "hon:when", "@type": "@json" },
+
     "yield": { "@id": "hon:yield", "@type": "@json" },
     "lock": { "@id": "hon:lock", "@type": "@json" },
 

@@ -42,7 +42,7 @@ const build = (entry: object, prep = false) => {
     ],
     outputs: { out: { from: "finish" } },
   });
-  const lib = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+  const lib = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
   return { exp: expand(lib, "stored"), lib };
 };
 /** An early window of `early` seconds that ends 20 hours ahead, then a last one of `late` seconds. */
@@ -161,7 +161,7 @@ describe("storage for only the portion that waits (#141)", () => {
     ],
     outputs: { out: { from: "finish" }, portion: { from: "take" } },
   });
-  const lib = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+  const lib = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
   const exp = expand(lib, "split");
 
   it.each([40, 10])("leaves the early draw in place with a %i minute final window", (late) => {
@@ -359,7 +359,7 @@ describe("the first draw that needs storage (#141)", () => {
         ],
         outputs: { out: { from: "finish" }, early: { from: "make" } },
       });
-      const lib = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+      const lib = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
       const exp = expand(lib, "additions");
       const opts = { serveBy: { early: -3 * H } };
       const tl = schedule(exp, lib, opts);
@@ -408,7 +408,7 @@ describe("the first draw that needs storage (#141)", () => {
       ],
       outputs: { out: { from: "finish" }, early: { from: "make" }, middle: { from: "take" } },
     });
-    const lib = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+    const lib = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
     const exp = expand(lib, "several");
     const opts = { serveBy: { early: -4 * H, middle: -50 * 60 } };
     return { exp, lib, opts };

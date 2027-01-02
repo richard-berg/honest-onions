@@ -19,7 +19,7 @@ const op = (id: string, technique: string, from: readonly string[], attention: s
 
 function recipe(nodes: readonly unknown[]) {
   const bundle = Bundle.parse({
-    format: "recipe-graph/1.0",
+    format: "recipe-graph/2.0",
     implementations: [
       {
         id: "slots",

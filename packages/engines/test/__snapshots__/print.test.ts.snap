@@ -21,8 +21,6 @@ Graham cracker crust (shell)
 - ⅛ tsp table salt
 - 3 tbsp granulated sugar
 
-Optional portions omitted (other uses still apply): whipped cream, granulated sugar.
-
 Method
 1. Set a rack in the lower-middle position and heat the oven to 325 °F. [15 min; passive]
 2. Process 9 graham crackers in the food processor until finely ground. [about 30 sec; active]
@@ -64,7 +62,7 @@ Method
    until no streaks
 27. Take the pie out of the freezer and gently pour the chiffon over the curd, letting it mound slightly in the center. [1–2 min; active]
 28. Refrigerate until set. [at least 4 hr; passive]
-29. Slice and serve with the sweetened whipped cream. [2–3 min; active] (Skip the optional addition unless prepared separately.)"
+29. Slice and serve with the sweetened whipped cream. [2–3 min; active]"
 `;
 
 exports[`printable fixture recipes > prints the complete menu-fall-dinner recipe 1`] = `
@@ -107,7 +105,7 @@ Perfect risotto (main)
 - 3 shallots
 - 1½ cups dry white wine
 
-whipped cream (shared batch)
+Pourable cream (electric mixer) (medium)
 - 1⅞ cups heavy cream
 
 Flaky buttermilk biscuits (biscuits)
@@ -145,8 +143,6 @@ Easy pie dough (food processor) (dough)
 - 1¼ cups all-purpose flour
 - ½ tsp kosher salt
 - 1 tbsp granulated sugar
-
-Optional portions omitted (other uses still apply): unsalted butter, fresh herbs.
 
 Method
 1. Heat a film of neutral oil in the pressure cooker. [2–3 min; intermittent]
@@ -278,22 +274,22 @@ Scaling note for Perfect risotto (×1½): the ingredient amounts are scaled. Adj
    until liquid mostly absorbed; tender with a faint bite
 95. Uncover, add the last cup of liquid, and cook over high heat, stirring and shaking constantly, until thick and creamy. [2–4 min; active]
    until thick and creamy
-96. Beat 1⅞ cups heavy cream (with any sweetener and flavoring) on low until fine bubbles appear. [30–45 sec; active]
+96. Beat 1⅞ cups heavy cream on low until fine bubbles appear. [30–45 sec; active]
    until fine bubbles throughout
 97. Switch to medium and beat until the whisk leaves tracks. [30–45 sec; active]
    until whisk leaves a visible trail
-98. Switch to high and beat to soft peaks, nearly doubled in volume. [30–45 sec; active]
+98. Add any flavoring and sweetener, then beat on high to soft peaks. [30–45 sec; active]
    until soft peaks
    too far: grainy, separating toward butter
 99. Take out 40% of the original batch of whipped cream at soft peaks for apple pie with whipped cream (the share made from 12 tbsp before preparation).
-100. Continue with the rest. Switch to high and beat to stiff peaks, nearly doubled in volume. [15–45 sec; active]
+100. Continue with the rest. Add any flavoring and sweetener, then beat on high to stiff peaks. [15–45 sec; active]
    until stiff peaks
    too far: grainy, separating toward butter
 101. Use all the remaining whipped cream at stiff peaks for Perfect risotto.
 102. Finely grate 4½ oz Parmesan. [about 2 min; active]
 103. Grind whole black peppercorns to taste. [about 30 sec; active]
 104. Off the heat, fold in whipped cream and the finely grated Parmesan. [about 1 min; active]
-105. Season with kosher salt and the freshly ground pepper. Stir in chopped herbs or another garnish and more butter if you like. [about 1 min; active] (Skip the optional addition unless prepared separately.)
+105. Season with kosher salt and the freshly ground pepper. Stir in chopped herbs or another garnish and more butter if you like. [about 1 min; active]
 106. Serve at once on hot plates. [1–2 min; active]
 107. Slice 6 servings of the apple pie and top each slice with a spoonful of whipped cream. [3–5 min; active]"
 `;

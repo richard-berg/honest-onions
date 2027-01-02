@@ -7,7 +7,7 @@ import { type ScheduleOptions, renderTimeline, schedule } from "../src/schedule/
 const H = 3600;
 
 function render(impl: Implementation, options: ScheduleOptions) {
-  const lib = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+  const lib = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
   const exp = expand(lib, impl.id);
   const tl = schedule(exp, lib, options);
   expect(tl.issues).toEqual([]);
@@ -70,7 +70,7 @@ describe("inferred steps in the text timeline", () => {
     ]);
     const kitchen = resolveEquipment(
       EquipmentSnapshot.parse({
-        format: "recipe-graph/1.0",
+        format: "recipe-graph/2.0",
         id: "kitchen",
         name: "Kitchen",
         items: [{ type: equipmentId("oven") }],

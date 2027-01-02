@@ -93,7 +93,12 @@ Serve @./sauces/jam{} to taste, @salt{a pinch}.
 
   it("reads ingredients with amounts, optional marks, and preparations", () => {
     expect(node("bread")).toMatchObject({ kind: "input", product: privateProductId("bread"), qty: "2 {slice}" });
-    expect(node("salted-butter")).toMatchObject({ qty: "3/2 [tbs_us]", optional: true, prep: "softened" });
+    expect(node("salted-butter")).toMatchObject({
+      kind: "choice",
+      default: "omit",
+      options: { include: { qty: "3/2 [tbs_us]" }, omit: { inline: [], result: { absent: true } } },
+      prep: "softened",
+    });
     expect(node("jam")).toMatchObject({ note: "recipe reference: ./sauces/jam" });
     expect(node("salt")).toMatchObject({ note: "amount: a pinch" });
     expect(bundle.products?.map((p) => p.slug)).toEqual(["toast", "bread", "salted-butter", "jam", "salt"]);
@@ -108,7 +113,7 @@ Serve @./sauces/jam{} to taste, @salt{a pinch}.
     });
     expect(node("step-2")).toMatchObject({
       text: "Spread {salted-butter} on {step-1} and {bread}.",
-      in: ["salted-butter", "step-1", "bread"],
+      in: [{ from: "salted-butter", accepts_absence: true }, "step-1", "bread"],
     });
     expect(node("step-3")).toMatchObject({ in: ["jam", "salt"], after: ["step-2"] });
   });

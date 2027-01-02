@@ -5,7 +5,7 @@ import { buildLibrary, expand } from "../src/core/index.ts";
 
 function dough(params: Record<string, string>, step?: string) {
   const bundle = Bundle.parse({
-    format: "recipe-graph/1.0",
+    format: "recipe-graph/2.0",
     products: [
       { id: productId("flour"), slug: "flour", name: "flour" },
       { id: productId("water"), slug: "water", name: "water" },

@@ -346,7 +346,12 @@ describe("batch assignment gaps", () => {
     const exp = pair("1 L", needsTwo);
     const tl = schedule(exp, needsTwo, opts);
     expect(tl.issues).toContain("a/pack: vessel needs 2 distinct items, only 1 assigned");
-    const batched = library({ op: { time: { duration: { per: "500 mL", batch: "1 min" }, attention: "passive" } } });
+    const batched = library({
+      op: {
+        in: [{ from: "stock", timing: true }, "liner"],
+        time: { duration: { per: "500 mL", batch: "1 min" }, attention: "passive" },
+      },
+    });
     const both = pair("1 L", batched);
     expect(schedule(both, batched, opts).tasks.map((t) => t.end - t.start)).toEqual([120, 120]);
   });
@@ -720,12 +725,6 @@ describe("replaying physical items across slots and Cooks", () => {
     { ref: "pack", out: { residue } },
     { ref: "pack.residue", out: { residue } },
     { ref: "pack.residue", out: { residue, extra: {} } },
-    { ref: "skip.result", out: { residue } },
-    {
-      ref: "skip.missing",
-      out: { residue },
-      error: "lunch/repack: cannot confirm a vessel for the unresolved draw from lunch/pack",
-    },
     { ref: "pack", out: { residue, extra: {} }, error: "lunch/pack: specify which output supplies this draw" },
     { ref: "pack.missing", out: { residue }, error: "lunch/pack.missing: no such output port" },
     {
@@ -749,7 +748,6 @@ describe("replaying physical items across slots and Cooks", () => {
         { ...recipe.nodes[2], uses: [slot, "vessel"], out },
         // Skipping this step forwards its input. An unknown port can
         // reach the same producer without identifying a valid draw.
-        { ...recipe.nodes[2], id: "skip", optional: true, in: ["pack"], uses: [], out: { result: {} } },
         { ...recipe.nodes[0], id: "more" },
         { ...recipe.nodes[2], id: "repack", uses: ["next", "other"], in: ["more", ref] },
       ],

@@ -31,7 +31,7 @@ function render(interject: Interjection, heat: "active" | "passive" = "passive")
   });
   const lib = buildLibrary([
     {
-      format: "recipe-graph/1.0",
+      format: "recipe-graph/2.0",
       products: [
         { id: productId("salt"), slug: "salt", name: "Salt" },
         { id: productId("soup"), slug: "soup", name: "Soup" },

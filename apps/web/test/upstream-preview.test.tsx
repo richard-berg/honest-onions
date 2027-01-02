@@ -179,14 +179,14 @@ function forkPreview(base: Version, local: Version, upstream: Version, saved = f
 const proposed = () => screen.queryByRole("region", { name: "Proposed edits to this fork" });
 
 describe("trying resolutions in a household fork", () => {
-  function withInputs(inputs: string[], { optional = false, ...options }: RecipeOptions & { optional?: boolean } = {}) {
+  function withInputs(inputs: string[], options: RecipeOptions = {}) {
     const version = recipe(options);
     const salt = { id: "salt", kind: "input", product: localReferenceId("p", "salt"), qty: "1 g" };
     version.implementation = Implementation.parse({
       ...version.implementation,
       nodes: [
         ...(inputs.includes("salt") ? [salt] : []),
-        ...version.implementation.nodes.map((node) => (node.id === "stir" ? { ...node, in: inputs, optional } : node)),
+        ...version.implementation.nodes.map((node) => (node.id === "stir" ? { ...node, in: inputs } : node)),
       ],
     });
     return version;
@@ -203,10 +203,10 @@ describe("trying resolutions in a household fork", () => {
     { from: ["milk"], to: ["salt", "milk"], order: "milk → salt, milk" },
     { from: ["milk"], to: ["milk", "salt"], order: "milk → milk, salt" },
     { from: ["salt", "milk"], to: ["milk"], order: "salt, milk → milk" },
-  ])("shows the input order of an optional step after a trial choice ($order)", async ({ from, to, order }) => {
-    const base = withInputs(from, { optional: true });
-    const local = withInputs(from, { optional: true, stir: "Stir slowly." });
-    const upstream = withInputs(to, { optional: true, stir: "Stir briskly." });
+  ])("shows the input order of a step after a trial choice ($order)", async ({ from, to, order }) => {
+    const base = withInputs(from);
+    const local = withInputs(from, { stir: "Stir slowly." });
+    const upstream = withInputs(to, { stir: "Stir briskly." });
     const saved = canonicalJson([base, local, upstream]);
     const user = userEvent.setup();
     render(forkPreview(base, local, upstream));

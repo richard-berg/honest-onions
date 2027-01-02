@@ -19,9 +19,18 @@ const juice = Implementation.parse({
       out: { juice: {}, seeds: {}, pulp: {} },
     },
     { id: "remove-seeds", kind: "discard", in: ["press.seeds"] },
-    { id: "remove-pulp", kind: "discard", in: ["press.pulp"], optional: true },
+    { id: "discard-pulp", kind: "discard", in: ["press.pulp"] },
+    {
+      id: "remove-pulp",
+      kind: "choice",
+      default: "omit",
+      options: {
+        omit: { inline: [], result: "press.juice" },
+        include: { inline: ["discard-pulp"], result: "press.juice" },
+      },
+    },
   ],
-  outputs: { out: { from: "press.juice" } },
+  outputs: { out: { from: "remove-pulp" } },
 });
 
 const drink = Implementation.parse({
@@ -42,14 +51,14 @@ const drink = Implementation.parse({
   outputs: { out: { from: "base" } },
 });
 
-const lib = buildLibrary([{ format: "recipe-graph/1.0", implementations: [juice, drink] }]);
+const lib = buildLibrary([{ format: "recipe-graph/2.0", implementations: [juice, drink] }]);
 
 describe("optional discards", () => {
   it.each([
     { when: "by default", opts: {}, by: "default" },
     {
-      when: "when the cook opts out of includeOptional",
-      opts: { includeOptional: true, choose: { "remove-pulp": "omit" } },
+      when: "by explicit choice",
+      opts: { choose: { "remove-pulp": "omit" } },
       by: "cook",
     },
   ])("omits the pulp discard $when", ({ opts, by }) => {
@@ -60,7 +69,7 @@ describe("optional discards", () => {
     expect(exp.decisions).toEqual([
       { path: "remove-pulp", impl: "juice", options: ["omit", "include"], option: "omit", by },
     ]);
-    expect(exp.dropped).toMatchObject([{ path: "remove-pulp", node: { kind: "discard" }, reason: "optional" }]);
+    expect(exp.dropped).toEqual([]);
     const text = renderExpansion(exp, lib);
     expect(text).toContain("discard press.seeds");
     expect(text).not.toContain("discard press.pulp");
@@ -68,14 +77,13 @@ describe("optional discards", () => {
 
   it.each([
     { when: "by explicit choice", opts: { choose: { "remove-pulp": "include" } }, by: "cook" },
-    { when: "with includeOptional", opts: { includeOptional: true }, by: "cook" },
     { when: "by saved preference", opts: { prefs: { choices: { "juice/remove-pulp": "include" } } }, by: "preference" },
   ])("includes the pulp discard $when", ({ opts, by }) => {
     const exp = expand(lib, "juice", opts);
     expect(exp.issues).toEqual([]);
     expect(exp.decisions).toMatchObject([{ path: "remove-pulp", option: "include", by }]);
     expect(exp.dropped).toEqual([]);
-    expect(exp.nodes.map((n) => n.path)).toEqual(["fruit", "press", "remove-seeds", "remove-pulp"]);
+    expect(exp.nodes.map((n) => n.path)).toEqual(["fruit", "press", "remove-seeds", "discard-pulp"]);
     expect(exp.outputs).toEqual({ out: "press" });
     const text = renderExpansion(exp, lib);
     expect(text).toContain("discard press.seeds");
@@ -87,7 +95,7 @@ describe("optional discards", () => {
     const exp = expand(lib, "drink", { choose: { "base/remove-pulp": "include" } });
     expect(exp.issues).toEqual(["base/remove-pulp: the parent recipe fixed omit; the cook's include is ignored"]);
     expect(exp.decisions).toMatchObject([{ path: "base/remove-pulp", option: "omit", by: "parent" }]);
-    expect(exp.dropped).toMatchObject([{ path: "base/remove-pulp", reason: "optional" }]);
+    expect(exp.nodes.some((n) => n.path === "base/discard-pulp")).toBe(false);
     expect(exp.nodes.map((n) => n.path)).toEqual(["base/fruit", "base/press", "base/remove-seeds"]);
     expect(exp.outputs).toEqual({ out: "base/press" });
     const text = renderExpansion(exp, lib);

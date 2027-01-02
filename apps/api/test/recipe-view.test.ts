@@ -181,7 +181,7 @@ describe("the recipe view", () => {
     expect(two.card).toBe(one.card);
   });
 
-  test("the pots de crème garnish offers both toppings, including from a saved include link", async () => {
+  test("the pots de crème garnish offers both toppings, with independent names", async () => {
     const { view, store, database, mine } = await setup();
     const cream = Bundle.parse(
       JSON.parse(readFileSync(new URL("../../../fixtures/recipes/whipped-cream.json", import.meta.url), "utf8")),
@@ -197,11 +197,12 @@ describe("the recipe view", () => {
         .values([...lib.products.values()].map((product) => ({ namespaceId: mine.id, id: product.id, body: product })));
     });
     const ref = "chocolate-pots-de-creme";
+    await store("pourable", versions.get("whipped-cream-pourable")!.version);
     await store("cream", versions.get("whipped-cream-electric-mixer")!.version);
     await store(ref, versions.get(ref)!.version);
     for (const [pick, option, product] of [
       ["", "omit", undefined],
-      ["include", "cocoa", "cocoa powder"],
+      ["cocoa", "cocoa", "cocoa powder"],
       ["shavings", "shavings", "chocolate shavings"],
     ] as const) {
       const result = await viewOf(await view(pick ? "?choose=garnish%3D" + pick : "", ref));
@@ -212,7 +213,6 @@ describe("the recipe view", () => {
           options: ["omit", "cocoa", "shavings"],
           option,
           by: pick ? "cook" : "default",
-          optional: { group: "garnish", label: "garnish" },
         },
       ]);
       const toppings = result.shopping
@@ -248,15 +248,18 @@ describe("the recipe view", () => {
               {
                 id: "flavor",
                 kind: "choice",
-                optional: true,
                 default: defaultFlavor,
-                options: { [flavor]: { product: sugar, qty: "1 g" }, chocolate: { product: sugar, qty: "5 g" } },
+                options: {
+                  omit: { inline: [], result: { absent: true } },
+                  [flavor]: { product: sugar, qty: "1 g" },
+                  chocolate: { product: sugar, qty: "5 g" },
+                },
               },
               {
                 id: "mix",
                 kind: "op",
                 technique: mix,
-                in: ["base", { from: "flavor", interject: { at: "30 s" } }],
+                in: ["base", { from: "flavor", accepts_absence: true, interject: { at: "30 s" } }],
                 text: "Add {flavor}.",
                 time: { attention: "passive", duration: "2 min" },
               },
@@ -284,7 +287,7 @@ describe("the recipe view", () => {
             params: {},
             produces: [{ port: "out", product: localReferenceId("p", "apple-pie") }],
             nodes: [
-              { ...use, id: "bottom", choose: { flavor: "include" } },
+              { ...use, id: "bottom", choose: { flavor } },
               { ...use, id: "top" },
               { id: "assemble", kind: "op", technique: mix, in: ["bottom", "top"], text: "Assemble." },
             ],
@@ -292,29 +295,27 @@ describe("the recipe view", () => {
           },
         }),
       );
-      for (const top of ["include", "omit", "include"]) {
+      for (const top of [flavor, "omit", flavor]) {
         const query = new URLSearchParams({ choose: "top/flavor=" + top });
         const result = await viewOf(await view("?" + query.toString(), ref));
         expect(result.issues).toEqual([]);
         expect(result.choices.filter((c) => c.path.endsWith("/flavor"))).toMatchObject([
           {
             path: "bottom/flavor",
-            options: [flavor, "chocolate"],
+            options: ["omit", flavor, "chocolate"],
             option: flavor,
-            by: flavor === "include" ? "parent" : "default",
-            optional: { group: "bottom/flavor" },
+            by: "parent",
           },
           {
             path: "top/flavor",
             options: ["omit", flavor, "chocolate"],
             option: top === "omit" ? "omit" : flavor,
             by: "cook",
-            optional: { group: "top/flavor" },
           },
         ]);
-        expect(result.choices.some((c) => c.path === "batch:crust")).toBe(top === "include");
+        expect(result.choices.some((c) => c.path === "batch:crust")).toBe(top === flavor);
         expect(result.shopping.find((line) => line.product === sugar)?.totals).toEqual([
-          top === "include" ? "2 g" : "1 g",
+          top === flavor ? "2 g" : "1 g",
         ]);
       }
       const distinct = await viewOf(await view("?choose=top%2Fflavor%3Dchocolate", ref));
@@ -329,7 +330,7 @@ describe("the recipe view", () => {
         app.request("/api/v1/" + path, { method: "POST", headers, body: JSON.stringify(body) });
       const started = await post("cooks", {
         ref,
-        choose: { "top/flavor": "include" },
+        choose: { "top/flavor": flavor },
         serveBy: "2030-01-01T18:00:00Z",
       });
       expect(started.status).toBe(201);
@@ -337,7 +338,7 @@ describe("the recipe view", () => {
       const opened = await app.request("/api/v1/cooks/" + cook, { headers });
       expect(opened.status).toBe(200);
       expect(await opened.json()).toMatchObject({
-        choose: { "top/flavor": "include" },
+        choose: { "top/flavor": flavor },
         steps: expect.arrayContaining([
           expect.objectContaining({
             node: "batch:crust/mix",

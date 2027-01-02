@@ -54,7 +54,8 @@ For maintainers tracing the reasons behind the [project phases](roadmap.md).
   - the format is versioned by semantic versioning, starting at 1.0, and content ids hash only the major version;
   - 1.0 replaced the `0.x` drafts, breaking earlier recipe and Version ids;
   - amended 2026-12-29 ([#59](https://github.com/honest-onions/honest-onions/issues/59)). Compatibility begins at the first public format release. Until then, approved breaking changes amend 1.0 directly. Require [checked reference IDs](spec/reference-ids.md) and slugs now, migrate the fixtures and history in place and reject legacy IDs. The hash algorithm stays unchanged.
-  - the deployed app's stored data (all raw L0 imports) is wiped, not migrated.
+  - The reset to 1.0 discarded the previous raw L0 imports.
+  - **Amended 2027-01-02.** The operator approved a breaking reset for [#963](https://github.com/honest-onions/honest-onions/pull/963). [Format 2.0](spec/recipe-graph-2.md) requires explicit choices, composed preparations and measured timing draws. Rebuild fixture histories and Locks with the new major. Older Versions and recorded Cooks are outside the reader contract.
 
 - **D13 [settled 2026-12-26] Continuous development** ([#177](https://github.com/richard-berg/honest-onions/issues/177)):
   - We retired the four-week family trial and the formal alpha sign-off requirement. File each problem as it arises during family use, with the affected workflow and steps to reproduce it.
@@ -121,7 +122,7 @@ A written limit still takes precedence.
 **Settled 2026-12-25.** The operator chose option C for service in [issue 132](https://github.com/honest-onions/honest-onions/issues/132).
 The guava recipe specifies where to pour the soda and leaves the performer to the household.
 Keeping assignments in the [Cook](domain-model.md#cook-an-execution-instance) lets the household change servers without editing the recipe.
-Under the [version policy](spec/recipe-graph-1.md#20-version-policy) in D9, the proposed service fields extend prerelease 1.0 in place.
+Under the [version policy](spec/recipe-graph-2.md#20-version-policy) in D9, the proposed service fields extend prerelease 1.0 in place.
 
 **Open** — [Issue 117](https://github.com/honest-onions/honest-onions/issues/117) covers scheduling and focus mode for multiple people in one Cook.
 The first experiment used one cook's attention limit for all pending work.
@@ -180,9 +181,9 @@ The proposal includes `beef` and `pork` because the fixtures already use them.
 
 ## One choice mechanism and merge review
 
-**Settled by the operator 2027-01-02** in [#43](https://github.com/honest-onions/honest-onions/issues/43), extending [#74](https://github.com/honest-onions/honest-onions/issues/74). Optionality belongs in authoring. Use [choice results](domain-model.md#choice-results) for every cook-selectable alternative, including returning a shared input unchanged and contributing nothing where allowed. At L2+ express sequence with dependencies. Preserve legacy Versions. [#961](https://github.com/honest-onions/honest-onions/issues/961) tracks implementation.
+**Settled by the operator 2027-01-02** in [#43](https://github.com/honest-onions/honest-onions/issues/43), extending [#74](https://github.com/honest-onions/honest-onions/issues/74). Optionality belongs in authoring. Use [choice results](domain-model.md#choice-results) for every cook-selectable alternative, including returning a shared input unchanged and contributing nothing where allowed. At L2+ express sequence with dependencies. [#961](https://github.com/honest-onions/honest-onions/issues/961) tracks implementation.
 
-Prefer composition of existing primitives when it preserves the required behavior. For [partial preparations](domain-model.md#partial-preparations), extract and pin the shared work. Retire per-op `when` from new authoring after proving equivalent shopping, batch splitting and timing. Keep state parameters and progressive states. No new branching or intermediate-output grammar is needed for these cases.
+Prefer composition of existing primitives when it preserves the required behavior. For [partial preparations](domain-model.md#partial-preparations), extract and pin the shared work. Verify shopping, batch splitting and timing for each consumer. Keep state parameters and progressive states. No new branching or intermediate-output grammar is needed for these cases.
 
 Require [one explicit input](domain-model.md#duration-quantities) for each quantity-dependent duration. A combined quantity can come from a measured output. The editor can group work in the same vessel.
 

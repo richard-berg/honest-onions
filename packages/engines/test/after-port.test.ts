@@ -54,12 +54,12 @@ describe("order edges and named output ports", () => {
     expect(task("mix")?.start).toBeGreaterThanOrEqual(task("u/melt")?.end ?? Number.NaN);
   });
 
-  it("names a node path for after, start-when, and finish-together through a dropped step", () => {
+  it("names a node path for after, start-when, and finish-together through a choice returning a named port", () => {
     const parent = recipe(
       "parent",
       [
         op("boil", { out: { main: {} }, ...timed("10 min") }),
-        op("skim", { optional: true, in: ["boil.main"] }),
+        { id: "skim", kind: "choice", default: "keep", options: { keep: { inline: [], result: "boil.main" } } },
         op("toast", { after: ["skim"], control: [{ type: "finish-together", with: "skim" }], ...timed("5 min") }),
         op("chill", { control: [{ type: "start-when", from: "skim" }], ...timed("5 min") }),
       ],

@@ -27,7 +27,7 @@ const perItem = (id: string, from: readonly (string | object)[], time: string, e
   kind: "op",
   technique: techniqueId("mix"),
   text: id,
-  in: from,
+  in: from.map((edge, i) => (i ? edge : { ...(typeof edge === "string" ? { from: edge } : edge), timing: true })),
   time: { attention: "active", duration: { per: PER, batch: time } },
   out: { done: { qty: "6 {tortilla}" } },
   ...extra,
@@ -44,7 +44,7 @@ const build = (nodes: readonly object[], last: string, slots: object = {}) => {
     nodes,
     outputs: { out: { from: last } },
   });
-  const lib = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+  const lib = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
   return { exp: expand(lib, "tortillas"), lib };
 };
 /** Roll each tortilla (1 min of hands) while the one before it cooks (2 min, left alone). */
@@ -239,7 +239,7 @@ describe("schedule: steps that don't pipeline run one after the other", () => {
   it("keeps serial timing when overlapping depends on moving a vessel already taken by the consumer", () => {
     const kitchen = resolveEquipment(
       EquipmentSnapshot.parse({
-        format: "recipe-graph/1.0",
+        format: "recipe-graph/2.0",
         id: "pans",
         name: "Pans",
         items: ["dutch-oven", "stockpot", "saucepan", "skillet"].map((type) => ({ type: equipmentId(type) })),

@@ -99,7 +99,7 @@ describe("inferred cleaning steps (#348)", () => {
       ],
       outputs: { out: { from: "finish" } },
     });
-    const lib = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+    const lib = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
     const exp = expand(lib, impl.id);
     const opts = {
       equipment,
@@ -222,7 +222,7 @@ describe("inferred cleaning steps (#348)", () => {
       ],
       outputs: { a: { from: "a" }, b: { from: "b" } },
     });
-    const library = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+    const library = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
     const exp = expand(library, impl.id);
     // Only a fits in the last window. Making it early with base orders the two whisk uses.
     const opts = {

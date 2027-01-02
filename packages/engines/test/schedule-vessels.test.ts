@@ -8,6 +8,7 @@ import {
   EquipmentSnapshot,
   EquipmentTypes,
   Implementation,
+  parseQuantity,
   parseStrictJson,
 } from "@honestonions/recipe-schema";
 import { buildEquipmentRegistry, buildLibrary, canServe, expand, resolveEquipment } from "../src/core/index.ts";
@@ -53,11 +54,15 @@ const twoPots = Implementation.parse({
   nodes: [boil("first", "a", []), boil("second", "b", ["first"]), boil("finish", "a", ["first", "second"])],
   outputs: { out: { from: "finish" } },
 });
-const boilLib = buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [twoPots] }]);
+const boilLib = buildLibrary([...bundles, { format: "recipe-graph/2.0", implementations: [twoPots] }]);
 const boiling = expand(boilLib, "two-pots");
 
 // The granola heats three oils, each in a pot until it is fried in, in two recipe slots.
 const granola = expand(lib, "savory-granola-alinea");
+// Supply one measured batch of each dredged vegetable so both frying tasks occupy the pot.
+for (const op of granola.nodes)
+  if (["fry_onion", "fry_celery"].includes(op.path))
+    op.inputs = op.inputs.map((edge) => (edge.timing ? { ...edge, qty: parseQuantity("50 g") } : edge));
 const waits = (issues: readonly string[]) => issues.filter((i) => i.includes("its output waits"));
 
 describe("vessel occupancy (#27)", () => {
@@ -72,7 +77,7 @@ describe("vessel occupancy (#27)", () => {
     const registry = buildEquipmentRegistry(types);
     const kitchen = resolveEquipment(
       EquipmentSnapshot.parse({
-        format: "recipe-graph/1.0",
+        format: "recipe-graph/2.0",
         id: "vessels",
         name: "Vessels",
         items: [
@@ -96,7 +101,7 @@ describe("vessel occupancy (#27)", () => {
         boil("finish", "a", ["first", "second"]),
       ],
     });
-    const source = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+    const source = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
     const exp = expand(source, impl.id);
     const opts = { equipment: { kitchen, registry } };
     const tl = schedule(exp, source, opts);

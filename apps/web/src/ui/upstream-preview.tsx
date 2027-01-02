@@ -130,7 +130,7 @@ function groupChanges(sides: { local?: Diff; upstream?: Diff; proposed?: Diff },
     }
 
     for (const order of result.order) {
-      // An insertion or removal can change which input passes through an omitted optional step.
+      // Show all input occurrences, including insertions and removals.
       if (order.list.list !== "in" && !order.reordered) continue;
       const sequence = (entities: readonly Entity[]) =>
         entities

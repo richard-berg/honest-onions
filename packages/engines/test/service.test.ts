@@ -116,7 +116,7 @@ describe("service requirements", () => {
     });
     const library = buildLibrary([
       Bundle.parse({
-        format: "recipe-graph/1.0",
+        format: "recipe-graph/2.0",
         products: [{ id: oil, slug: "oil", name: "oil" }],
         implementations: [recipe],
       }),

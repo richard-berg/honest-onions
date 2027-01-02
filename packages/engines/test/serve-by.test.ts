@@ -122,7 +122,7 @@ const twoOutputs = () => {
     nodes: [op("stew", { storage: [{ max: "30 min" }] }), op("salad")],
     outputs: { stew: { from: "stew" }, salad: { from: "salad" } },
   });
-  const own = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+  const own = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
   return { lib: own, exp: expand(own, "two") };
 };
 
@@ -176,7 +176,7 @@ describe("schedule (#32): serve-by rules", () => {
       ],
       outputs: { first: { from: "both" }, second: { from: "both" } },
     });
-    const own = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+    const own = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
     const exp = expand(own, "shared");
     for (const serveBy of [
       { first: -H, second: -30 * M },

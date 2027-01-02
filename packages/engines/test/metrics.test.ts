@@ -23,7 +23,7 @@ function expandInline(nodes: unknown[]) {
     nodes,
     outputs: { out: { from: "last" } },
   });
-  return expand(buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [impl] }]), "t");
+  return expand(buildLibrary([...bundles, { format: "recipe-graph/2.0", implementations: [impl] }]), "t");
 }
 const op = (id: string, inputs: unknown[], minutes?: number) => ({
   id,
@@ -46,8 +46,22 @@ describe("structure metrics (Peterson 2025)", () => {
 
   it("counts leaf ingredients, but not utility inputs or optional ones left out", () => {
     const water = { id: "water", kind: "input", product: productId("water"), utility: true };
-    const garnish = { id: "garnish", kind: "input", product: productId("chives"), optional: true };
-    const exp = expandInline([salt, egg, water, garnish, op("last", ["salt", "egg", "water", "garnish"])]);
+    const garnish = {
+      id: "garnish",
+      kind: "choice",
+      default: "omit",
+      options: {
+        omit: { inline: [], result: { absent: true } },
+        include: { product: productId("chives"), qty: "1 g" },
+      },
+    };
+    const exp = expandInline([
+      salt,
+      egg,
+      water,
+      garnish,
+      op("last", ["salt", "egg", "water", { from: "garnish", accepts_absence: true }]),
+    ]);
     expect(structureMetrics(exp)).toMatchObject({ actions: 1, branches: 1, ingredients: 2 });
   });
 

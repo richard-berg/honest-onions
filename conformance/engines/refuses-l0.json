@@ -4,7 +4,7 @@
   "implementation": "broth",
   "bundles": [
     {
-      "format": "recipe-graph/1.0",
+      "format": "recipe-graph/2.0",
       "products": [
         {
           "id": "p-y5x55juqsqw",

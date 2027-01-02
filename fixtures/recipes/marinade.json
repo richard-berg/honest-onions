@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/1.0",
+  "format": "recipe-graph/2.0",
   "fixture": {
     "id": "marinade",
     "status": "draft-3: R4c F2; operator-reviewed (#4)",
@@ -378,16 +378,9 @@
     {
       "id": "chili-con-carne-batched",
       "name": "Chili con carne with batch-seared beef",
-      "produces": [
-        { "port": "out", "product": "p-vpv455e8b2u", "qty": "6 {serving}" },
-        { "port": "fat", "product": "p-9twfefnstw7" }
-      ],
+      "produces": [{ "port": "out", "product": "p-vpv455e8b2u", "qty": "6 {serving}" }, { "port": "fat", "product": "p-9twfefnstw7" }],
       "params": { "servings": { "kind": "scale", "default": "6 {serving}" } },
-      "provenance": {
-        "status": "paraphrased",
-        "hadPrimarySource": [{ "ref": "src-chili-con-carne" }],
-        "authored": ["nodes.sear_beef.time.duration.per"]
-      },
+      "provenance": { "status": "paraphrased", "hadPrimarySource": [{ "ref": "src-chili-con-carne" }], "authored": ["nodes.sear_beef.time.duration.per"] },
       "equipment": {
         "board": { "type": "e-8r2p5jx8vvc" },
         "knife": { "type": "e-tp23uaymb8j" },
@@ -426,7 +419,14 @@
           "provenance": { "spans": ["src-chili-con-carne ing 2", "src-chili-con-carne chiles 1-2"] }
         },
         { "id": "cumin", "kind": "input", "product": "p-nmt2a5t6mhd", "qty": "2 [tbs_us]", "provenance": { "spans": ["src-chili-con-carne ing 3"] } },
-        { "id": "oregano", "kind": "input", "product": "p-xnxd7nq76te", "qty": "2 [tsp_us]", "note": "Mexican oregano preferred", "provenance": { "spans": ["src-chili-con-carne ing 4"] } },
+        {
+          "id": "oregano",
+          "kind": "input",
+          "product": "p-xnxd7nq76te",
+          "qty": "2 [tsp_us]",
+          "note": "Mexican oregano preferred",
+          "provenance": { "spans": ["src-chili-con-carne ing 4"] }
+        },
         {
           "id": "water",
           "kind": "input",
@@ -436,8 +436,22 @@
           "note": "divided: 1/2 cup for the paste, 7 cups for the simmer",
           "provenance": { "spans": ["src-chili-con-carne ing 5", "src-chili-con-carne step 1", "src-chili-con-carne step 2"] }
         },
-        { "id": "beef", "kind": "input", "product": "p-ebq3ywhzk8v", "qty": "4 [lb_av]", "note": "one roast", "provenance": { "spans": ["src-chili-con-carne ing 6", "src-chili-con-carne headnote"] } },
-        { "id": "salt", "kind": "input", "product": "p-njrcquwuz7y", "qty": "2 [tsp_us]", "note": "plus more to season at the end", "provenance": { "spans": ["src-chili-con-carne ing 7"] } },
+        {
+          "id": "beef",
+          "kind": "input",
+          "product": "p-ebq3ywhzk8v",
+          "qty": "4 [lb_av]",
+          "note": "one roast",
+          "provenance": { "spans": ["src-chili-con-carne ing 6", "src-chili-con-carne headnote"] }
+        },
+        {
+          "id": "salt",
+          "kind": "input",
+          "product": "p-njrcquwuz7y",
+          "qty": "2 [tsp_us]",
+          "note": "plus more to season at the end",
+          "provenance": { "spans": ["src-chili-con-carne ing 7"] }
+        },
         { "id": "bacon", "kind": "input", "product": "p-g9ujczxd49s", "qty": "8 [oz_av]", "note": "7 or 8 slices", "provenance": { "spans": ["src-chili-con-carne ing 8"] } },
         {
           "id": "onion",
@@ -453,29 +467,43 @@
           "kind": "op",
           "technique": "t-2pftme2jpht",
           "in": ["onion"],
-          "uses": ["board", "knife"],
+          "uses": ["board","knife"],
           "text": "Mince {onion}.",
           "time": { "attention": "active", "duration": "~3 min" },
           "provenance": { "spans": ["src-chili-con-carne ing 9"], "authored": ["time.duration"] }
         },
-        { "id": "garlic", "kind": "input", "product": "p-vttw52qu4hg", "state": { "size": "medium" }, "qty": "5 {clove}", "provenance": { "spans": ["src-chili-con-carne ing 10"] } },
+        {
+          "id": "garlic",
+          "kind": "input",
+          "product": "p-vttw52qu4hg",
+          "state": { "size": "medium" },
+          "qty": "5 {clove}",
+          "provenance": { "spans": ["src-chili-con-carne ing 10"] }
+        },
         {
           "id": "mince_garlic",
           "kind": "op",
           "technique": "t-2pftme2jpht",
           "in": ["garlic"],
-          "uses": ["board", "knife"],
+          "uses": ["board","knife"],
           "text": "Mince {garlic}.",
           "time": { "attention": "active", "duration": "~2 min" },
           "provenance": { "spans": ["src-chili-con-carne ing 10"], "authored": ["time.duration"] }
         },
-        { "id": "jalapenos", "kind": "input", "product": "p-grwv9byrkrr", "state": { "size": "small" }, "qty": "4-5", "provenance": { "spans": ["src-chili-con-carne ing 11"] } },
+        {
+          "id": "jalapenos",
+          "kind": "input",
+          "product": "p-grwv9byrkrr",
+          "state": { "size": "small" },
+          "qty": "4-5",
+          "provenance": { "spans": ["src-chili-con-carne ing 11"] }
+        },
         {
           "id": "mince_jalapenos",
           "kind": "op",
           "technique": "t-2pftme2jpht",
           "in": ["jalapenos"],
-          "uses": ["board", "knife"],
+          "uses": ["board","knife"],
           "text": "Core, seed and mince {jalapenos}.",
           "time": { "attention": "active", "duration": "~4 min" },
           "provenance": { "spans": ["src-chili-con-carne ing 11"], "authored": ["time.duration"] }
@@ -484,40 +512,41 @@
           "id": "tomatoes",
           "kind": "choice",
           "default": "crushed",
-          "options": {
-            "crushed": { "product": "p-wkcqdnc37vp", "qty": "1 [cup_us]" },
-            "sauce": { "product": "p-wdqmudw3ed2", "qty": "1 [cup_us]" }
-          },
+          "options": { "crushed": { "product": "p-wkcqdnc37vp", "qty": "1 [cup_us]" }, "sauce": { "product": "p-wdqmudw3ed2", "qty": "1 [cup_us]" } },
           "provenance": { "spans": ["src-chili-con-carne ing 12"] }
         },
-        { "id": "lime_juice", "kind": "input", "product": "p-qwemeexe8ur", "qty": "2 [tbs_us]", "note": "from 1 medium lime", "provenance": { "spans": ["src-chili-con-carne ing 13"] } },
+        {
+          "id": "lime_juice",
+          "kind": "input",
+          "product": "p-qwemeexe8ur",
+          "qty": "2 [tbs_us]",
+          "note": "from 1 medium lime",
+          "provenance": { "spans": ["src-chili-con-carne ing 13"] }
+        },
         {
           "id": "thickener",
           "kind": "choice",
           "default": "masa",
           "options": {
-            "masa": {
-              "inputs": [
-                { "product": "p-rrvh2psphjc", "qty": "5 [tbs_us]" },
-                { "product": "p-y5x55juqsqw", "qty": "2/3 [cup_us]", "utility": true }
-              ]
-            },
-            "cornstarch": {
-              "inputs": [
-                { "product": "p-ru597qhvm9x", "qty": "3 [tbs_us]" },
-                { "product": "p-y5x55juqsqw", "qty": "3 [tbs_us]", "utility": true }
-              ]
-            }
+            "masa": { "inputs": [{ "product": "p-rrvh2psphjc", "qty": "5 [tbs_us]" }, { "product": "p-y5x55juqsqw", "qty": "2/3 [cup_us]", "utility": true }] },
+            "cornstarch": { "inputs": [{ "product": "p-ru597qhvm9x", "qty": "3 [tbs_us]" }, { "product": "p-y5x55juqsqw", "qty": "3 [tbs_us]", "utility": true }] }
           },
           "provenance": { "spans": ["src-chili-con-carne ing 14", "src-chili-con-carne step 3"] }
         },
-        { "id": "pepper", "kind": "input", "product": "p-ng65k9wr9z7", "state": { "cut": "ground" }, "note": "to taste", "provenance": { "spans": ["src-chili-con-carne ing 15"] } },
+        {
+          "id": "pepper",
+          "kind": "input",
+          "product": "p-ng65k9wr9z7",
+          "state": { "cut": "ground" },
+          "note": "to taste",
+          "provenance": { "spans": ["src-chili-con-carne ing 15"] }
+        },
         {
           "id": "toast_cumin",
           "kind": "op",
           "technique": "t-pvmdvrg4aeu",
           "in": ["cumin"],
-          "uses": ["skillet", "burner_b"],
+          "uses": ["skillet","burner_b"],
           "settings": { "burner_b": "medium" },
           "text": "Toast {cumin} in the dry skillet until fragrant.",
           "time": { "attention": "intermittent", "duration": "~4 min", "endpoint": { "sensory": "fragrant" } },
@@ -549,36 +578,29 @@
           "kind": "op",
           "technique": "t-z2cnv4bdqja",
           "in": ["beef"],
-          "uses": ["board", "knife"],
+          "uses": ["board","knife"],
           "text": "Trim the excess fat from {beef} and cut the meat into 1-inch cubes.",
           "time": { "attention": "active" },
-          "out": {
-            "cubes": { "product": "p-ebq3ywhzk8v", "state": { "cut": "diced" }, "qty": "3-7/2 [lb_av]" },
-            "trim": { "product": "p-q2h36ag324k", "qty": "1/2-1 [lb_av]" }
-          },
+          "out": { "cubes": { "product": "p-ebq3ywhzk8v", "state": { "cut": "diced" }, "qty": "3-7/2 [lb_av]" }, "trim": { "product": "p-q2h36ag324k", "qty": "1/2-1 [lb_av]" } },
           "provenance": { "spans": ["src-chili-con-carne ing 6", "src-chili-con-carne headnote"] }
         },
-        {
-          "id": "discard_trim",
-          "kind": "discard",
-          "in": ["trim_beef.trim"],
-          "provenance": { "spans": ["src-chili-con-carne headnote"] }
-        },
+        { "id": "discard_trim", "kind": "discard", "in": ["trim_beef.trim"], "provenance": { "spans": ["src-chili-con-carne headnote"] } },
         {
           "id": "salt_beef",
           "kind": "op",
           "technique": "t-3dxbjtftaw4",
-          "in": ["trim_beef.cubes", "salt"],
+          "in": ["trim_beef.cubes","salt"],
           "text": "Toss the cubes with {salt} and set aside.",
           "time": { "attention": "active" },
-          "provenance": { "spans": ["src-chili-con-carne step 1"] }
+          "provenance": { "spans": ["src-chili-con-carne step 1"] },
+          "out": { "salted": { "qty": "3-7/2 [lb_av]" } }
         },
         {
           "id": "cut_bacon",
           "kind": "op",
           "technique": "t-fvcjf35r8m3",
           "in": ["bacon"],
-          "uses": ["board", "knife"],
+          "uses": ["board","knife"],
           "text": "Cut {bacon} into 1/4-inch pieces.",
           "time": { "attention": "active" },
           "provenance": { "spans": ["src-chili-con-carne ing 8"] }
@@ -588,35 +610,24 @@
           "kind": "op",
           "technique": "t-7ynady4wkgq",
           "in": ["cut_bacon"],
-          "uses": ["pot", "burner", "spoon", "plate", "fat_bowl"],
+          "uses": ["pot","burner","spoon","plate","fat_bowl"],
           "settings": { "burner": "medium-low" },
           "text": "Cook the bacon in the pot until the fat renders and the bacon is crisp. Lift the bacon onto the lined plate, then pour the fat into a small bowl, leaving a little in the pot.",
           "time": { "attention": "intermittent", "duration": "~10 min", "endpoint": { "sensory": "fat rendered; bacon crisp" } },
-          "out": {
-            "bacon": { "product": "p-g9ujczxd49s", "state": { "doneness": "crisp" }, "vessel": "plate" },
-            "fat": { "product": "p-9twfefnstw7", "vessel": "fat_bowl" }
-          },
+          "out": { "bacon": { "product": "p-g9ujczxd49s", "state": { "doneness": "crisp" }, "vessel": "plate" }, "fat": { "product": "p-9twfefnstw7", "vessel": "fat_bowl" } },
           "provenance": { "spans": ["src-chili-con-carne step 2"] }
         },
         {
           "id": "sear_beef",
           "kind": "op",
           "technique": "t-fcxk5u8cu4b",
-          "in": [
-            "salt_beef",
-            { "from": "fry_bacon.fat", "qty": "2 [tsp_us]" },
-            { "from": "fry_bacon.fat", "qty": "2 [tsp_us]", "as_needed": true }
-          ],
-          "uses": ["pot", "burner"],
+          "in": [{ "from": "salt_beef.salted", "timing": true }, { "from": "fry_bacon.fat", "qty": "2 [tsp_us]" }, { "from": "fry_bacon.fat", "qty": "2 [tsp_us]", "as_needed": true }],
+          "uses": ["pot","burner"],
           "settings": { "burner": "medium-high" },
           "text": "Brown the beef well on all sides in uncrowded batches, adding a little more bacon fat to the pot as needed. Set the browned beef aside.",
-          "time": {
-            "attention": "intermittent",
-            "duration": { "per": "3/4-7/8 [lb_av]", "batch": "~5 min" },
-            "endpoint": { "sensory": "well browned on all sides" }
-          },
+          "time": { "attention": "intermittent", "duration": { "per": "3/4-7/8 [lb_av]", "batch": "~5 min" }, "endpoint": { "sensory": "well browned on all sides" } },
           "provenance": {
-            "spans": ["src-chili-con-carne step 2", "src-chili-con-carne headnote"],
+            "spans": ["src-chili-con-carne step 2","src-chili-con-carne headnote"],
             "inferred": true,
             "note": "The source gives four batches of the 3 to 3 1/2 lb of trimmed cubes, about 5 min each; the per-batch weight is that divided by four. The extra fat is 2 tsp per batch as needed."
           }
@@ -627,7 +638,7 @@
           "technique": "t-ddwt7gfbb3v",
           "in": [{ "from": "fry_bacon.fat", "qty": "3 [tbs_us]" }, "mince_onion"],
           "after": ["sear_beef"],
-          "uses": ["pot", "burner"],
+          "uses": ["pot","burner"],
           "settings": { "burner": "medium" },
           "text": "Put more of the bacon fat in the empty pot and cook the minced onion until softened.",
           "time": { "attention": "intermittent", "duration": "5-6 min", "endpoint": { "sensory": "softened" } },
@@ -637,8 +648,8 @@
           "id": "saute_aromatics",
           "kind": "op",
           "technique": "t-ddwt7gfbb3v",
-          "in": ["saute_onion", "mince_garlic", "mince_jalapenos"],
-          "uses": ["pot", "burner"],
+          "in": ["saute_onion","mince_garlic","mince_jalapenos"],
+          "uses": ["pot","burner"],
           "text": "Add the minced garlic and the minced jalapeños and cook until fragrant.",
           "time": { "attention": "active", "duration": "~1 min", "endpoint": { "sensory": "fragrant" } },
           "provenance": { "spans": ["src-chili-con-carne step 2"] }
@@ -647,8 +658,8 @@
           "id": "bloom_paste",
           "kind": "op",
           "technique": "t-ddwt7gfbb3v",
-          "in": ["saute_aromatics", "make_paste"],
-          "uses": ["pot", "burner"],
+          "in": ["saute_aromatics","make_paste"],
+          "uses": ["pot","burner"],
           "text": "Add the chile paste and cook until fragrant.",
           "time": { "attention": "active", "duration": "2-3 min", "endpoint": { "sensory": "fragrant" } },
           "provenance": { "spans": ["src-chili-con-carne step 2"] }
@@ -658,13 +669,9 @@
           "kind": "op",
           "technique": "t-xaabh42arpj",
           "in": ["bloom_paste", "fry_bacon.bacon", "sear_beef", "tomatoes", "lime_juice", { "from": "water", "qty": "7 [cup_us]" }],
-          "uses": ["pot", "burner"],
+          "uses": ["pot","burner"],
           "text": "Return the bacon and beef to the pot with {tomatoes}, {lime_juice}, and {water}. Bring it up to a simmer and hold it there until the beef is tender and the liquid has darkened and begun to thicken.",
-          "time": {
-            "attention": "passive",
-            "duration": "~2 h",
-            "endpoint": { "sensory": "beef tender; liquid darkened and just thickening" }
-          },
+          "time": { "attention": "passive", "duration": "~2 h", "endpoint": { "sensory": "beef tender; liquid darkened and just thickening" } },
           "provenance": { "spans": ["src-chili-con-carne step 2"] }
         },
         {
@@ -681,8 +688,8 @@
           "id": "thicken",
           "kind": "op",
           "technique": "t-xaabh42arpj",
-          "in": ["simmer", "make_slurry"],
-          "uses": ["pot", "burner"],
+          "in": ["simmer","make_slurry"],
+          "uses": ["pot","burner"],
           "settings": { "burner": "medium" },
           "text": "Raise the heat, stir in the paste, and simmer until thickened.",
           "time": { "attention": "intermittent", "duration": "5-10 min", "endpoint": { "sensory": "thickened" } },
@@ -692,7 +699,7 @@
           "id": "season",
           "kind": "op",
           "technique": "t-89dkz26ydug",
-          "in": ["thicken", "pepper"],
+          "in": ["thicken","pepper"],
           "uses": ["pot"],
           "text": "Season generously with more salt and with {pepper}.",
           "time": { "attention": "active" },
@@ -718,11 +725,12 @@
         "fat": {
           "from": "fry_bacon.fat",
           "vessel": "fat_bowl",
-          "storage": [
-            { "note": "on the counter for a short wait" },
-            { "condition": "fridge", "note": "cover and refrigerate the fat you keep" }
-          ],
-          "provenance": { "spans": ["src-chili-con-carne step 2"], "authored": ["storage"], "note": "A byproduct: the bacon fat the recipe doesn't use (operator, 2026-10-31; as in the carbonara, #2)." }
+          "storage": [{ "note": "on the counter for a short wait" }, { "condition": "fridge", "note": "cover and refrigerate the fat you keep" }],
+          "provenance": {
+            "spans": ["src-chili-con-carne step 2"],
+            "authored": ["storage"],
+            "note": "A byproduct: the bacon fat the recipe doesn't use (operator, 2026-10-31; as in the carbonara, #2)."
+          }
         }
       }
     }
@@ -747,7 +755,7 @@
     ],
     "open": [],
     "resolved": [
-      "Operator 2027-01-02 (#961). For new authoring, explicitly measure the salted beef for sear_beef using the trimmed yield. Preserve four batches and both fat draws. Keep the legacy graph for replay.",
+      "Operator 2027-01-02 (#961). For new authoring, explicitly measure the salted beef for sear_beef using the trimmed yield. Preserve four batches and both fat draws.",
       "Sources confirmed against the operator's Paprika export (2026-10-11): Serious Eats' Thai-Style Marinated Flank Steak and Herb Salad; Cook's Illustrated's Chili Con Carne. Every quantity, time, and temperature is now the source's.",
       "USDA FDC 170000 (Onions, raw; SR Legacy) portions, verified against the FDC API 2026-10-23: 1 cup chopped = 160 g (portion 85855); 1 medium (2 1/2 in) = 110 g (portion 85860). The derived count-to-volume fact in staples.json is approximate because these are reference portion weights.",
       "Operator (2026-10-31, #4): the source has no boiled dressing; the reserved half plus marinate → steak and spent marinade are enough of a multi-output example.",

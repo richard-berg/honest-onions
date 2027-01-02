@@ -1,6 +1,6 @@
-# recipe-graph 1.0
+# recipe-graph 2.0
 
-**Status: 1.0 prerelease.** Compatibility begins at the first public format release ([Version policy](#20-version-policy)).
+**Status: 2.0 prerelease.** Compatibility begins at the first public format release ([Version policy](#20-version-policy)).
 
 This text is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The reference schema and library (`@honestonions/recipe-schema`) and the [conformance data](../../conformance/) are MIT.
 
@@ -36,7 +36,7 @@ There are three kinds of conforming software. A claim of conformance names which
 
 A Bundle is `{ format, products?, implementations, sources?, fixture?, expect? }`. `implementations` is REQUIRED. `sources`, `fixture`, and `expect` are free-form and carry no meaning in this format.
 
-`format` MUST match `recipe-graph/<major>.<minor>`. A Reader MUST reject a version it doesn't know. This text defines `recipe-graph/1.0`. A writer SHOULD declare the lowest version that defines everything the document uses, so that older Readers can read it.
+`format` MUST match `recipe-graph/<major>.<minor>`. A Reader MUST reject a version it doesn't know. This text defines `recipe-graph/2.0`. A writer SHOULD declare the lowest version that defines everything the document uses, so that older Readers can read it.
 
 Unless a section says an object is **open**, a Reader MUST reject a member that this document doesn't define for it. The open objects are provenance, `endpoint`, `yield`, `loss`, the values of an op's `out`, and an equipment slot.
 
@@ -139,7 +139,7 @@ Every `produces` port MUST have an entry in `outputs`. A second product (a bypro
 
 ### 6.2 Nodes
 
-Every node has `id`, `kind`, and optionally `optional` (boolean), `note`, and `provenance`. Node ids MUST be unique within a recipe.
+Every node has `id`, `kind`, and may have `note` and `provenance`. Node ids MUST be unique within a recipe.
 
 **`input`**: something to take from the pantry or buy, or a slot a parent fills.
 
@@ -171,7 +171,6 @@ Every node has `id`, `kind`, and optionally `optional` (boolean), `note`, and `p
 | `uses` | Equipment slot names |
 | `placements` | Positions of components on a serving vessel or relative to one another (6.6) |
 | `settings`, `effects` | Slot → the setting it needs, or the setting it leaves |
-| `when` | State param → allowed value or values: otherwise the op is skipped |
 | `time` | Section 11 |
 | `storage` | Section 12 |
 | `out` | Output port → open object (e.g. its `vessel`) |
@@ -218,7 +217,7 @@ A Reader MUST reject a recipe in which:
 1. a node id repeats;
 2. a data edge, `after`, control edge, `bind`, or output names a node that doesn't exist;
 3. `uses` names a slot that `equipment` doesn't declare;
-4. `when` names something other than a state param;
+4. a duration with `per` lacks exactly one marked input or a draw is marked without `per`;
 5. a param ref names no param;
 6. a `bind` entry has neither `from` nor `product`;
 7. there is a cycle through data edges (a `bind`'s `from` included), `after`, and start-when edges.
@@ -286,24 +285,25 @@ Every use and every choice option that is a use MUST resolve: there is no "any r
 ### 8.3 `bind`, `choose`, `hold`, `step`
 
 - `bind` maps a child's open input id to `{ from?, product?, qty? }`: `from` feeds it one of the parent's ports; `product` has it shopped for as that Product. An open input nothing binds is left out.
-- `choose` fixes choices inside the child: a path relative to it (`stock`, or `crust/fat`) → an option key, or `include`/`omit` for an optional node.
+- `choose` fixes choices inside the child: a path relative to it (`stock`, or `crust/fat`) → an option key.
 - `hold` is `{ condition?, min?, max?, note? }`: how long the made Product may wait in this parent. It MUST only tighten the child's storage.
 - `step` makes the child in whole batches of this much, in the use's own units (the source's "1 recipe"): the child is made at ceil(demand ÷ step) steps, the parent draws its demand, and the rest is left over.
 
-## 9. Choices and optional nodes
+## 9. Choices
 
-> This section describes 1.0. The [future authoring model](../domain-model.md#choice-results) represents optional work through choices. Inline alternatives and the transition from guards to [composition](../domain-model.md#partial-preparations) are future authoring work.
+Use [choices](../domain-model.md#choice-results) for optional work and [composition](../domain-model.md#partial-preparations) for partial recipes.
 
 A choice option is one of:
 
+- **inline** (experimental) with `inline` listing the private node IDs and `result` naming a food reference, `{"after":"step"}` for control work or `{"absent":true}` for no contribution. Optional `product` and `state` describe the result.
 - a **use**: `{ product, qty, measured, select, state?, bind? }`;
 - **plain**: `{ product?, qty?, qty_text?, state?, inputs? }`, where `inputs` lists `{ product, qty, state?, utility? }`.
 
-`default` MUST be a key of `options`. An optional node is a choice between `include` and `omit`, default `omit`.
+`default` MUST be a key of `options`. All alternatives are checked for dependencies, private references and cycles before selection. Private nodes belong to exactly one alternative and use unique IDs within the Implementation. Their pins use the ordinary Lock keys, including on inactive branches. An inactive branch contributes no work or decisions.
+
+For example, `{"include":{"inline":["crumbs","grind","coat"],"result":"coat"},"omit":{"inline":[],"result":"chill"}}` returns the chilled cake unchanged on omission. Downstream steps draw the choice ID. A draw that permits no contribution uses `{"from":"garnish","accepts_absence":true}`. A required output cannot be absent. A step waiting on a control choice through `after` waits only for selected work.
 
 Each choice is resolved by the first of: a parent's `choose`; the cook's explicit pick; a saved preference; the author's default. A preference picks only among offered options. An Engine MUST NOT invent a substitute or choose an option not offered, and it SHOULD report every decision and who made it.
-
-A skipped `optional` or `when`-guarded op passes its first input through to its consumers.
 
 ## 10. Shared batches
 
@@ -313,7 +313,7 @@ States differ → different batches, except for a state declared `progressive` o
 
 ## 11. Time
 
-> The [single input reference for quantity-dependent durations](../domain-model.md#duration-quantities) is a future requirement. The 1.0 grammar below is unchanged.
+For a duration with `per`, mark exactly one occurrence in `in`, for example `{"from":"divide.balls","timing":true}`. Measure its scaled quantity, the ingredient quantity or a declared output port quantity. Missing or incompatible measures produce an issue. Do not trace back through a previous operation’s first input. Input order remains part of canonical content.
 
 An op's `time` is `{ attention, duration?, endpoint? }`.
 
@@ -378,17 +378,17 @@ A content id is `sha-256:` and the hex SHA-256 of the UTF-8 bytes of the canonic
 
 Before serializing, a Hasher MUST bring a recipe, Product, or Version into **canonical form**:
 
-**Sets** are sorted by their elements' canonical JSON, compared as UTF-16 code units, and omitted when empty. A duplicate element MUST be rejected. The sets are: `tags`; `after`, `uses`, `control`; `storage`; output and Product `conversions`; an option's `inputs`; `provenance.spans` and `.authored`; a Product's `is_a`, `aliases`, `allergens`, `purchase_units`; and each list of accepted values in a `state` or `when`.
+**Sets** are sorted by their elements' canonical JSON, compared as UTF-16 code units, and omitted when empty. A duplicate element MUST be rejected. The sets are: `tags`; `after`, `uses`, `control`; `storage`; output and Product `conversions`; an option's `inputs`; `provenance.spans` and `.authored`; a Product's `is_a`, `aliases`, `allergens`, `purchase_units`; and each list of accepted values in a `state`.
 
 All other arrays keep their order, including `nodes`, `in`, `produces`, and `parents`.
 
 **Defaults are omitted:**
 
-- `false` for `optional`, `utility`, `open`, `as_needed`, and a state's `progressive`;
+- `false` for `utility`, `open`, `as_needed`, and a state's `progressive`;
 - `scaling: "linear"`;
 - an `attention` object with only `class` becomes the string;
 - an edge item with only `from` becomes the string, where that string is a port ref;
-- empty `in` (except a discard's), `requires`, `bind`, `choose`, `settings`, `effects`, `when`, `out`, `state` (on a node or option), `provenance`, `notes`, `raw_ingredients`, `applies`, `equipment`, a Product's `state`, a Version's `meta` and `lineage`, and a lineage record's `renamed`.
+- empty `in` (except a discard's), `requires`, `bind`, `choose`, `settings`, `effects`, `out`, `state` (on a node or option), `provenance`, `notes`, `raw_ingredients`, `applies`, `equipment`, a Product's `state`, a Version's `meta` and `lineage`, and a lineage record's `renamed`.
 
 Open objects other than provenance are kept as written.
 
@@ -440,15 +440,15 @@ An expansion's result MUST depend only on the documents and the options given: n
 ## 20. Version policy
 
 - The format is versioned on its own, not with any app or package, by semantic versioning.
-- `1.0` replaced the `0.x` versions. Their documents are not `1.0` documents, and their ids don't carry over.
-- Until the first public format release, approved breaking changes amend 1.0 in place. Migrate all affected fixtures and conformance cases together. Readers accept only the current contract. The following compatibility rules apply from the first public release.
+- Format `2.0` replaces `1.0`. The reader rejects earlier formats. Rebuild Version identities, parents and Locks together. Saved decisions and Cooks from the previous format cannot be replayed.
+- Until the first public format release, approved breaking changes amend 2.0 in place. Migrate all affected fixtures and conformance cases together. Readers accept only the current contract. The following compatibility rules apply from the first public release.
 - A change is **breaking**, and needs a new major version, if it changes the id of an existing valid document, makes a valid document invalid, changes what an existing document means, or breaks lineage.
 - Adding an optional member or a new node member that older Readers reject is a new minor version.
 - `endpoint`, `yield`, `loss`, and equipment slots are open objects, kept and hashed as written. A later minor version may give a member of one a meaning, but MUST NOT reject a document for what an earlier one accepts there.
 
 ## 21. Linked data (non-normative)
 
-[`recipe-graph-1.jsonld`](../../packages/recipe-schema/context/recipe-graph-1.jsonld) is a `@protected` JSON-LD 1.1 context that reads a recipe-graph document as RDF. It is a projection for consumers, not part of the format: documents don't carry `@context` (a Reader rejects it), and content ids come from section 17, never from RDF. A consumer supplies the context beside the document, with a base IRI.
+[`recipe-graph-2.jsonld`](../../packages/recipe-schema/context/recipe-graph-2.jsonld) is a `@protected` JSON-LD 1.1 context that reads a recipe-graph document as RDF. It is a projection for consumers, not part of the format: documents don't carry `@context` (a Reader rejects it), and content ids come from section 17, never from RDF. A consumer supplies the context beside the document, with a base IRI.
 
 | In the document | In RDF |
 |---|---|
@@ -459,7 +459,7 @@ An expansion's result MUST depend only on the documents and the options given: n
 | `name`, `aliases`, `tags`, `text`, `id` | schema.org `name`, `alternateName`, `keywords`, `text`, `identifier` |
 | `kind` | `rdf:type` |
 | a unit code, as the value of `unit` | a [QUDT](https://qudt.org/) unit IRI (CC BY 4.0, QUDT.org) |
-| anything else | `https://honestonions.org/ns/recipe-graph/1#<member>` |
+| anything else | `https://honestonions.org/ns/recipe-graph/2#<member>` |
 
 - **Order:** `nodes`, `in`, `produces`, `notes`, `raw_ingredients`, and `conversions` are RDF lists. `parents` is not, so that each is a direct `prov:wasRevisionOf`; which parent a merge went into is not in the RDF.
 - **Ids** are literals, not node IRIs: a context can't build `<version>#<node>` IRIs. A consumer that needs them adds `@id` itself.

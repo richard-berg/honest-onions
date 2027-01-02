@@ -1,4 +1,15 @@
-import { type Interjection, type Quantity, parseQuantity, termToBase, toNumber } from "@honestonions/recipe-schema";
+import {
+  type Interjection,
+  type Quantity,
+  add,
+  div,
+  mul,
+  rat,
+  ONE,
+  parseQuantity,
+  termToBase,
+  toNumber,
+} from "@honestonions/recipe-schema";
 import type { XNode } from "./expand.ts";
 import { nodeOfRef } from "./graph.ts";
 import { additionalDuration, durationSpan } from "./amounts.ts";
@@ -50,8 +61,8 @@ function durationOf(
   if (!base || per === undefined) return base;
   const amount = amountIn(x, parseQuantity(per), byPath);
   if (amount === undefined) {
-    issues?.push(`${x.path}: no input to measure against ${per}; using one unit's time`);
-    return base;
+    issues?.push(`${x.path}: timing input has no usable measure against ${per}`);
+    return undefined;
   }
   // Batched ("per" capacity with a "batch" time): whole batches, each with any "overhead" (unloading, reheating
   // the pan). Linear ("per" amount): proportional. Pipelining is applied after the ops are built.
@@ -65,50 +76,40 @@ function durationOf(
   };
 }
 
-/** The middle of a single-term quantity, in its measure's base unit. */
-function mid(q: Quantity | "remainder" | undefined): { readonly key: string; readonly v: number } | undefined {
-  const [term, ...rest] = q === undefined || q === "remainder" ? [] : q.terms;
-  const b = term && !rest.length ? termToBase(term) : undefined;
-  return b && { key: b.key, v: (toNumber(b.lo) + toNumber(b.hi ?? b.lo)) / 2 };
-}
-
-/**
- * How much an input draws, measured in `key`: its own amount, else its source's; else the declared yield
- * of the port it draws, or of the port that an earlier step's first input draws ("sear the salted cubes"
- * measures the trimmed cubes). Raw amounts further back don't count: they may be the pan's oil.
- */
-function drawnAmount(e: XNode["inputs"][number], key: string, byPath: ReadonlyMap<string, XNode>): number | undefined {
-  const source = byPath.get(nodeOfRef(e.from));
-  const own = mid(e.qty !== undefined && e.qty !== "remainder" ? e.qty : source?.qty);
-  if (own?.key === key) return own.v;
-  // An edge's own amount in another measure is a share nobody can convert here.
-  return e.qty === undefined || e.qty === "remainder" ? yieldOf(e.from, key, byPath) : undefined;
-}
-
-/** The declared yield behind a reference to a step, in `key`, scaled as the step is. */
-function yieldOf(ref: string, key: string, byPath: ReadonlyMap<string, XNode>): number | undefined {
-  const step = byPath.get(nodeOfRef(ref));
-  if (step?.node.kind !== "op") return undefined;
-  const port = ref.slice(step.path.length + 1);
-  if (port) {
-    const m = mid(declaredPortQuantity(step.node, port));
-    return m?.key === key ? m.v * toNumber(step.factor) : undefined;
-  }
-  const [main] = step.inputs;
-  return main && (main.qty === undefined || main.qty === "remainder") ? yieldOf(main.from, key, byPath) : undefined;
-}
-
-/** How many `per` the op's first comparable input amounts to (middles of ranges).
+/** How many units of the duration's capacity the marked draw supplies.
  * @experimental
  */
 export function amountIn(x: XNode, per: Quantity, byPath: ReadonlyMap<string, XNode>): number | undefined {
-  const unit = mid(per);
-  if (!unit || unit.v === 0) return undefined;
-  for (const e of x.inputs) {
-    const v = drawnAmount(e, unit.key, byPath);
-    if (v !== undefined) return v / unit.v;
+  const unit = per.terms[0] && termToBase(per.terms[0]);
+  if (!unit) return undefined;
+  const marked = x.inputs.filter((i) => i.timing);
+  const basis = marked[0]?.timingBasis;
+  const e = basis?.draw ?? marked[0];
+  if (!e || marked.length !== 1 || e.uncertainQty || e.qty === "remainder") return undefined;
+  const source = byPath.get(nodeOfRef(e.from));
+  if (!source) return undefined;
+  let q = e.qty;
+  let factor = ONE;
+  if (!q) {
+    if (source.uncertainQty) return undefined;
+    if (source.node.kind === "op") {
+      const port = e.from.slice(source.path.length + 1);
+      if (!port) return undefined;
+      q = declaredPortQuantity(source.node, port);
+      factor = source.factor;
+    } else q = source.qty;
   }
-  return undefined;
+  const midpoint = (value: Quantity | undefined) => {
+    const term = value?.terms[0];
+    if (!term || value.terms.length !== 1 || term.bound) return undefined;
+    const b = termToBase(term);
+    return b?.key === unit.key ? div(add(b.lo, b.hi ?? b.lo), rat(2)) : undefined;
+  };
+  const amount = midpoint(q);
+  const capacity = midpoint(per);
+  return amount && capacity && capacity.n > 0n
+    ? toNumber(div(mul(mul(amount, factor), basis?.fraction ?? ONE), capacity))
+    : undefined;
 }
 
 /** Seconds after an op's start at which the input enters, when the op takes `actual` seconds (`typical` as planned).

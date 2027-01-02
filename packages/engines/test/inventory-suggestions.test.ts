@@ -20,7 +20,7 @@ const registry = buildEquipmentRegistry(
 
 function kitchen(items: EquipmentSnapshot["items"] = []) {
   return resolveEquipment(
-    EquipmentSnapshot.parse({ format: "recipe-graph/1.0", id: "home", name: "Home", items }),
+    EquipmentSnapshot.parse({ format: "recipe-graph/2.0", id: "home", name: "Home", items }),
     registry,
   );
 }

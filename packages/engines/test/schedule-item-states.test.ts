@@ -135,7 +135,7 @@ describe("the guava siphon from charging through service", () => {
     );
     const kitchen = resolveEquipment(
       EquipmentSnapshot.parse({
-        format: "recipe-graph/1.0",
+        format: "recipe-graph/2.0",
         id: "k",
         name: "K",
         items: [{ type: "e-442kf796n5q", count: 1 }],

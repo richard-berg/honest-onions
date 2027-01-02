@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/1.0",
+  "format": "recipe-graph/2.0",
   "fixture": {
     "id": "stock",
     "status": "draft-2: R4b composition corpus, handoff H2 (stock); operator review applied 2026-10-13",
@@ -725,21 +725,33 @@
           },
           "note": "The source allows a quarter batch of Beef Stock or 1.3 L of bought stock.",
           "provenance": {
-            "spans": ["src-demi ing 1", "src-demi step 2"],
+            "spans": ["src-demi ing 1","src-demi step 2"],
             "authored": ["options.homemade.qty"],
             "note": "Corrected: a quarter batch is 750 g, but 1.3 L (about 1319 g at 240 g per cup) reduced by 85 percent, plus the wine and seasoning, is what lands near the 225 g yield. The homemade amount follows the bought one."
           }
         },
         { "id": "wine", "kind": "input", "product": "p-mk32w6cmb84", "qty": "60 g", "provenance": { "spans": ["src-demi ing 2"] } },
-        { "id": "glucose", "kind": "input", "product": "p-cwb4xkybcef", "optional": true, "qty": "10 g", "provenance": { "spans": ["src-demi ing 3"] } },
+        {
+          "id": "glucose",
+          "kind": "choice",
+          "provenance": { "spans": ["src-demi ing 3"] },
+          "default": "omit",
+          "options": { "omit": { "inline": [], "result": { "absent": true } }, "include": { "product": "p-cwb4xkybcef", "qty": "10 g" } }
+        },
         { "id": "salt", "kind": "input", "product": "p-fqwgy98474x", "qty": "4 g", "provenance": { "spans": ["src-demi ing 4"] } },
-        { "id": "msg", "kind": "input", "product": "p-vr3rje7b34m", "optional": true, "qty": "1 g", "provenance": { "spans": ["src-demi ing 5"] } },
+        {
+          "id": "msg",
+          "kind": "choice",
+          "provenance": { "spans": ["src-demi ing 5"] },
+          "default": "omit",
+          "options": { "omit": { "inline": [], "result": { "absent": true } }, "include": { "product": "p-vr3rje7b34m", "qty": "1 g" } }
+        },
         {
           "id": "reduce_wine",
           "kind": "op",
           "technique": "t-ms2wjk7gscy",
           "in": ["wine"],
-          "uses": ["pot", "burner"],
+          "uses": ["pot","burner"],
           "text": "Reduce {wine} in a medium pot until syrupy.",
           "time": { "attention": "intermittent", "duration": "3-5 min", "endpoint": { "sensory": "syrupy" } },
           "provenance": { "spans": ["src-demi step 3"], "authored": ["time.duration"] }
@@ -748,18 +760,22 @@
           "id": "reduce",
           "kind": "op",
           "technique": "t-ms2wjk7gscy",
-          "in": ["reduce_wine", "stock"],
-          "uses": ["pot", "burner", "skimmer"],
+          "in": ["reduce_wine","stock"],
+          "uses": ["pot","burner","skimmer"],
           "settings": { "burner": "medium-high" },
           "text": "Add {stock} and reduce over medium-high heat by 85 percent, skimming off the foam now and then.",
-          "time": { "attention": { "class": "intermittent", "poll_every": "10 min" }, "duration": "1-2 h", "endpoint": { "sensory": "reduced to about 15 percent of its volume; glossy, coats a spoon" } },
+          "time": {
+            "attention": { "class": "intermittent", "poll_every": "10 min" },
+            "duration": "1-2 h",
+            "endpoint": { "sensory": "reduced to about 15 percent of its volume; glossy, coats a spoon" }
+          },
           "provenance": { "spans": ["src-demi step 4"], "authored": ["time.duration", "time.attention.poll_every", "time.endpoint.sensory"] }
         },
         {
           "id": "season",
           "kind": "op",
           "technique": "t-sbxvmg8wa9v",
-          "in": ["reduce", "salt", "glucose", "msg"],
+          "in": ["reduce", "salt", { "from": "glucose", "accepts_absence": true }, { "from": "msg", "accepts_absence": true }],
           "uses": ["pot"],
           "text": "Off the heat, stir in {salt}, and {glucose} and {msg} if using.",
           "time": { "attention": "active", "duration": "30 s" },
@@ -822,17 +838,30 @@
           "id": "wine",
           "kind": "choice",
           "default": "wine",
-          "options": {
-            "wine": { "product": "p-u2aqhwjv2sm", "qty": "1 [cup_us]" },
-            "broth": { "product": "p-3tqwumb5qed", "qty": "1 [cup_us]", "measured": "after", "select": { "buy": {} } }
-          },
+          "options": { "wine": { "product": "p-u2aqhwjv2sm", "qty": "1 [cup_us]" }, "broth": { "product": "p-3tqwumb5qed", "qty": "1 [cup_us]", "measured": "after", "select": { "buy": {} } } },
           "note": "the source: the wine is optional and can be replaced with extra broth",
           "provenance": { "spans": ["src-risotto ing 3"] }
         },
         { "id": "butter", "kind": "input", "product": "p-s5n6zst43dr", "qty": "2 [tbs_us]", "provenance": { "spans": ["src-risotto ing 4"] } },
-        { "id": "finish_butter", "kind": "input", "product": "p-s5n6zst43dr", "optional": true, "note": "more for finishing, if you like", "provenance": { "spans": ["src-risotto ing 4"] } },
+        {
+          "id": "finish_butter",
+          "kind": "choice",
+          "note": "more for finishing, if you like",
+          "provenance": { "spans": ["src-risotto ing 4"] },
+          "default": "omit",
+          "options": { "omit": { "inline": [], "result": { "absent": true } }, "include": { "product": "p-s5n6zst43dr" } }
+        },
         { "id": "oil", "kind": "input", "product": "p-jz4enwd2cth", "qty": "2 [tbs_us]", "provenance": { "spans": ["src-risotto ing 5"] } },
-        { "id": "garlic", "kind": "input", "product": "p-vttw52qu4hg", "state": { "size": "medium" }, "qty": "2 {clove}", "provenance": { "spans": ["src-risotto ing 6"] }, "measured": "before", "equivalent": { "qty": "~2 [tsp_us]", "measured": "after" } },
+        {
+          "id": "garlic",
+          "kind": "input",
+          "product": "p-vttw52qu4hg",
+          "state": { "size": "medium" },
+          "qty": "2 {clove}",
+          "provenance": { "spans": ["src-risotto ing 6"] },
+          "measured": "before",
+          "equivalent": { "qty": "~2 [tsp_us]", "measured": "after" }
+        },
         {
           "id": "grate_garlic",
           "kind": "op",
@@ -843,13 +872,22 @@
           "time": { "attention": "active", "duration": "~1 min" },
           "provenance": { "spans": ["src-risotto ing 6"], "authored": ["time.duration"] }
         },
-        { "id": "shallots", "kind": "input", "product": "p-wp3jjkwdj8u", "state": { "size": "small" }, "qty": "2", "provenance": { "spans": ["src-risotto ing 7"] }, "measured": "before", "equivalent": { "qty": "~2 [tbs_us]", "measured": "after" } },
+        {
+          "id": "shallots",
+          "kind": "input",
+          "product": "p-wp3jjkwdj8u",
+          "state": { "size": "small" },
+          "qty": "2",
+          "provenance": { "spans": ["src-risotto ing 7"] },
+          "measured": "before",
+          "equivalent": { "qty": "~2 [tbs_us]", "measured": "after" }
+        },
         {
           "id": "mince_shallots",
           "kind": "op",
           "technique": "t-2pftme2jpht",
           "in": ["shallots"],
-          "uses": ["board", "knife"],
+          "uses": ["board","knife"],
           "text": "Finely mince {shallots}.",
           "time": { "attention": "active", "duration": "~2 min" },
           "provenance": { "spans": ["src-risotto ing 7"], "authored": ["time.duration"] }
@@ -887,14 +925,19 @@
           "time": { "attention": "active", "duration": "~30 s" },
           "provenance": { "spans": ["src-risotto ing 10"], "authored": ["time.duration"] }
         },
-        { "id": "herbs", "kind": "input", "product": "p-bn2gt7cmsc7", "optional": true, "note": "or other garnishes, as you like", "provenance": { "spans": ["src-risotto ing 11"] } },
+        {
+          "id": "herb_finish",
+          "kind": "choice",
+          "default": "omit",
+          "options": { "omit": { "inline": [], "result": { "absent": true } }, "include": { "inline": ["herbs", "chop_herbs"], "result": "chop_herbs" } }
+        },
+        { "id": "herbs", "kind": "input", "product": "p-bn2gt7cmsc7", "note": "or other garnishes, as you like", "provenance": { "spans": ["src-risotto ing 11"] } },
         {
           "id": "chop_herbs",
           "kind": "op",
           "technique": "t-ap27yutyenk",
-          "optional": true,
           "in": ["herbs"],
-          "uses": ["board", "knife"],
+          "uses": ["board","knife"],
           "text": "Chop {herbs} if using fresh herbs for the garnish.",
           "time": { "attention": "active", "duration": "~1 min" },
           "provenance": { "spans": ["src-risotto ing 11"], "authored": ["time.duration", "uses"] }
@@ -903,8 +946,8 @@
           "id": "agitate",
           "kind": "op",
           "technique": "t-vnjaq7q9se6",
-          "in": ["rice", "stock", "wine"],
-          "uses": ["bowl", "whisk"],
+          "in": ["rice","stock","wine"],
+          "uses": ["bowl","whisk"],
           "text": "Combine {rice}, {stock}, and {wine} in a large bowl; agitate the rice with your fingers or a whisk to release its starch.",
           "time": { "attention": "active", "duration": "1 min" },
           "provenance": { "spans": ["src-risotto step 1"], "authored": ["time.duration"] }
@@ -914,7 +957,7 @@
           "kind": "op",
           "technique": "t-pjzzhpfdy9r",
           "in": ["agitate"],
-          "uses": ["strainer", "measure"],
+          "uses": ["strainer","measure"],
           "out": { "rice": { "vessel": "strainer" }, "liquid": { "vessel": "measure" } },
           "text": "Strain through the fine-mesh strainer set over the measuring cup and let drain, stirring the rice now and then.",
           "time": { "attention": "intermittent", "duration": "5 min" },
@@ -924,8 +967,8 @@
           "id": "heat_fat",
           "kind": "op",
           "technique": "t-3xdygnumczg",
-          "in": ["butter", "oil"],
-          "uses": ["skillet", "burner"],
+          "in": ["butter","oil"],
+          "uses": ["skillet","burner"],
           "settings": { "burner": "medium-high" },
           "text": "Heat {butter} and {oil} in the skillet over medium-high until the foaming subsides.",
           "time": { "attention": "intermittent", "duration": "1-2 min", "endpoint": { "sensory": "foaming subsides" } },
@@ -935,8 +978,8 @@
           "id": "toast",
           "kind": "op",
           "technique": "t-pvmdvrg4aeu",
-          "in": ["heat_fat", "drain.rice"],
-          "uses": ["skillet", "burner", "spatula"],
+          "in": ["heat_fat","drain.rice"],
+          "uses": ["skillet","burner","spatula"],
           "text": "Add the drained rice and cook, stirring and tossing often, until the liquid is gone, the fat bubbles, and the rice turns golden blond and smells nutty.",
           "time": { "attention": "active", "duration": "~5 min", "endpoint": { "sensory": "golden blond; nutty aroma" } },
           "provenance": { "spans": ["src-risotto step 2"] }
@@ -945,8 +988,8 @@
           "id": "aromatics",
           "kind": "op",
           "technique": "t-ddwt7gfbb3v",
-          "in": ["toast", "grate_garlic", "mince_shallots"],
-          "uses": ["skillet", "burner", "spatula"],
+          "in": ["toast","grate_garlic","mince_shallots"],
+          "uses": ["skillet","burner","spatula"],
           "text": "Add the grated garlic and the minced shallots and cook, stirring often, until aromatic.",
           "time": { "attention": "active", "duration": "~1 min", "endpoint": { "sensory": "aromatic" } },
           "provenance": { "spans": ["src-risotto step 2"] }
@@ -956,7 +999,7 @@
           "kind": "op",
           "technique": "t-xaabh42arpj",
           "in": ["aromatics", { "from": "drain.liquid", "qty": "remainder" }],
-          "uses": ["skillet", "burner"],
+          "uses": ["skillet","burner"],
           "settings": { "burner": "high" },
           "text": "Stir the reserved liquid well and pour all but 1 cup of it over the rice. Bring to a simmer over high heat, stir once, cover, and turn the heat to its lowest setting.",
           "time": { "attention": "active", "duration": "2-4 min", "endpoint": { "sensory": "simmering" } },
@@ -968,7 +1011,7 @@
           "technique": "t-xaabh42arpj",
           "actor": "food",
           "in": ["simmer"],
-          "uses": ["skillet", "burner"],
+          "uses": ["skillet","burner"],
           "settings": { "burner": "lowest" },
           "text": "Cook undisturbed 10 minutes. Stir once, shake the pan to spread the rice out, cover again, and cook until the liquid is mostly absorbed and the rice is tender with a faint bite.",
           "time": { "attention": { "class": "intermittent", "polls": "1" }, "duration": "~20 min", "endpoint": { "sensory": "liquid mostly absorbed; tender with a faint bite" } },
@@ -979,7 +1022,7 @@
           "kind": "op",
           "technique": "t-sbxvmg8wa9v",
           "in": ["cook", { "from": "drain.liquid", "qty": "1 [cup_us]" }],
-          "uses": ["skillet", "burner", "spatula"],
+          "uses": ["skillet","burner","spatula"],
           "settings": { "burner": "high" },
           "text": "Uncover, add the last cup of liquid, and cook over high heat, stirring and shaking constantly, until thick and creamy.",
           "time": { "attention": "active", "duration": "2-4 min", "endpoint": { "sensory": "thick and creamy" } },
@@ -989,8 +1032,8 @@
           "id": "fold",
           "kind": "op",
           "technique": "t-3d5p2cxq8ak",
-          "in": ["finish", "cream", "grate_parmesan"],
-          "uses": ["skillet", "spatula"],
+          "in": ["finish","cream","grate_parmesan"],
+          "uses": ["skillet","spatula"],
           "text": "Off the heat, fold in {cream} and the finely grated Parmesan.",
           "time": { "attention": "active", "duration": "~1 min" },
           "provenance": { "spans": ["src-risotto step 4"], "authored": ["time.duration"] }
@@ -999,8 +1042,8 @@
           "id": "season",
           "kind": "op",
           "technique": "t-89dkz26ydug",
-          "in": ["fold", "salt", "grind_pepper", "chop_herbs", "finish_butter"],
-          "uses": ["skillet", "spatula"],
+          "in": ["fold", "salt", "grind_pepper", { "from": "herb_finish", "accepts_absence": true }, { "from": "finish_butter", "accepts_absence": true }],
+          "uses": ["skillet","spatula"],
           "text": "Season with {salt} and the freshly ground pepper. Stir in chopped herbs or another garnish and more butter if you like.",
           "time": { "attention": "active", "duration": "~1 min" },
           "provenance": { "spans": ["src-risotto step 4"], "authored": ["time.duration"] }
@@ -1038,7 +1081,14 @@
         "rasp": { "type": "e-v6c4wc7q9pe" }
       },
       "nodes": [
-        { "id": "rice", "kind": "input", "product": "p-hg24k735rya", "qty": "2 [cup_us]", "note": "14 oz; 400 g. Arborio, bomba, or carnaroli", "provenance": { "spans": ["src-risotto-corn ing 1"] } },
+        {
+          "id": "rice",
+          "kind": "input",
+          "product": "p-hg24k735rya",
+          "qty": "2 [cup_us]",
+          "note": "14 oz; 400 g. Arborio, bomba, or carnaroli",
+          "provenance": { "spans": ["src-risotto-corn ing 1"] }
+        },
         {
           "id": "stock",
           "kind": "choice",
@@ -1062,14 +1112,30 @@
           "time": { "attention": "active", "duration": "~3 min" },
           "provenance": { "spans": ["src-risotto-corn ing 3"], "authored": ["time.duration"] }
         },
-        { "id": "butter", "kind": "input", "product": "p-s5n6zst43dr", "qty": "6 [tbs_us]", "equivalent": { "qty": "45 g" }, "note": "3 oz; the source's 45 g is a typo for 85 g", "provenance": { "spans": ["src-risotto-corn ing 4"] } },
-        { "id": "shallots", "kind": "input", "product": "p-wp3jjkwdj8u", "state": { "size": "small" }, "qty": "2", "note": "about 2 oz; 60 g", "provenance": { "spans": ["src-risotto-corn ing 5"] } },
+        {
+          "id": "butter",
+          "kind": "input",
+          "product": "p-s5n6zst43dr",
+          "qty": "6 [tbs_us]",
+          "equivalent": { "qty": "45 g" },
+          "note": "3 oz; the source's 45 g is a typo for 85 g",
+          "provenance": { "spans": ["src-risotto-corn ing 4"] }
+        },
+        {
+          "id": "shallots",
+          "kind": "input",
+          "product": "p-wp3jjkwdj8u",
+          "state": { "size": "small" },
+          "qty": "2",
+          "note": "about 2 oz; 60 g",
+          "provenance": { "spans": ["src-risotto-corn ing 5"] }
+        },
         {
           "id": "mince_shallots",
           "kind": "op",
           "technique": "t-2pftme2jpht",
           "in": ["shallots"],
-          "uses": ["board", "prep_knife"],
+          "uses": ["board","prep_knife"],
           "text": "Mince {shallots}.",
           "time": { "attention": "active", "duration": "~2 min" },
           "provenance": { "spans": ["src-risotto-corn ing 5"], "authored": ["time.duration"] }
@@ -1080,7 +1146,7 @@
           "kind": "op",
           "technique": "t-2pftme2jpht",
           "in": ["garlic"],
-          "uses": ["board", "prep_knife"],
+          "uses": ["board","prep_knife"],
           "text": "Mince {garlic}.",
           "time": { "attention": "active", "duration": "~1 min" },
           "provenance": { "spans": ["src-risotto-corn ing 6"], "authored": ["time.duration"] }
@@ -1111,8 +1177,23 @@
           "provenance": { "spans": ["src-risotto-corn ing 10"], "authored": ["time.duration"] }
         },
         { "id": "cream", "kind": "input", "product": "p-m2rjyvb2h7n", "qty": "1/4 [cup_us]", "note": "2 oz; 60 g", "provenance": { "spans": ["src-risotto-corn ing 11"] } },
-        { "id": "turmeric", "kind": "input", "product": "p-j3sh6u4n8gy", "optional": true, "qty": "1 [tsp_us]", "provenance": { "spans": ["src-risotto-corn ing 12"] } },
-        { "id": "pecorino", "kind": "input", "product": "p-gc5rzhyrrrf", "qty": "2 [oz_av]", "note": "60 g", "provenance": { "spans": ["src-risotto-corn ing 13"] }, "measured": "before", "equivalent": { "qty": "1/2 [cup_us]", "measured": "after" } },
+        {
+          "id": "turmeric",
+          "kind": "choice",
+          "provenance": { "spans": ["src-risotto-corn ing 12"] },
+          "default": "omit",
+          "options": { "omit": { "inline": [], "result": { "absent": true } }, "include": { "product": "p-j3sh6u4n8gy", "qty": "1 [tsp_us]" } }
+        },
+        {
+          "id": "pecorino",
+          "kind": "input",
+          "product": "p-gc5rzhyrrrf",
+          "qty": "2 [oz_av]",
+          "note": "60 g",
+          "provenance": { "spans": ["src-risotto-corn ing 13"] },
+          "measured": "before",
+          "equivalent": { "qty": "1/2 [cup_us]", "measured": "after" }
+        },
         {
           "id": "grate_pecorino",
           "kind": "op",
@@ -1123,13 +1204,20 @@
           "time": { "attention": "active", "duration": "~2 min" },
           "provenance": { "spans": ["src-risotto-corn ing 13"], "authored": ["time.duration"] }
         },
-        { "id": "more_cheese", "kind": "input", "product": "p-gc5rzhyrrrf", "optional": true, "note": "for serving, if you like", "provenance": { "spans": ["src-risotto-corn step 8"] } },
+        {
+          "id": "more_cheese",
+          "kind": "choice",
+          "note": "for serving, if you like",
+          "provenance": { "spans": ["src-risotto-corn step 8"] },
+          "default": "omit",
+          "options": { "omit": { "inline": [], "result": { "absent": true } }, "include": { "product": "p-gc5rzhyrrrf" } }
+        },
         {
           "id": "rinse",
           "kind": "op",
           "technique": "t-vnjaq7q9se6",
-          "in": ["rice", "stock"],
-          "uses": ["bowl", "spatula"],
+          "in": ["rice","stock"],
+          "uses": ["bowl","spatula"],
           "text": "Rinse {rice} in {stock} in a small bowl, stirring gently.",
           "time": { "attention": "active", "duration": "1 min" },
           "provenance": { "spans": ["src-risotto-corn step 1"], "authored": ["time.duration"] }
@@ -1139,7 +1227,7 @@
           "kind": "op",
           "technique": "t-pjzzhpfdy9r",
           "in": ["rinse"],
-          "uses": ["sieve", "bowl"],
+          "uses": ["sieve","bowl"],
           "out": { "rice": { "vessel": "sieve" }, "stock": { "vessel": "bowl" } },
           "text": "Drain through a fine-mesh sieve, keeping both the rice and the stock.",
           "time": { "attention": "active", "duration": "1 min" },
@@ -1150,19 +1238,24 @@
           "kind": "op",
           "technique": "t-fvcjf35r8m3",
           "in": ["shuck_corn"],
-          "uses": ["corn_bowls", "knife"],
+          "uses": ["corn_bowls","knife"],
           "out": { "kernels": { "vessel": "corn_bowls" }, "cobs": {} },
           "text": "Stand each ear on the upturned small bowl and cut off the kernels, then scrape the cobs' starchy liquid out with the back of the knife.",
           "time": { "attention": "active", "duration": "8-10 min" },
           "provenance": { "spans": ["src-risotto-corn step 2"], "authored": ["time.duration"] }
         },
-        { "id": "spare_cobs", "kind": "discard", "in": [{ "from": "cut_corn.cobs", "qty": "remainder" }], "provenance": { "spans": ["src-risotto-corn step 2"], "inferred": true } },
+        {
+          "id": "spare_cobs",
+          "kind": "discard",
+          "in": [{ "from": "cut_corn.cobs", "qty": "remainder" }],
+          "provenance": { "spans": ["src-risotto-corn step 2"], "inferred": true }
+        },
         {
           "id": "saute_corn",
           "kind": "op",
           "technique": "t-ddwt7gfbb3v",
           "in": ["cut_corn.kernels", { "from": "butter", "qty": "2 [tbs_us]" }],
-          "uses": ["cooker", "corn_bowls"],
+          "uses": ["cooker","corn_bowls"],
           "settings": { "cooker": "saute or medium-high" },
           "text": "Melt {butter} in the cooker until foamy; add the corn and saute until tender and sweet, then return it to the bowl.",
           "time": { "attention": "active", "duration": "~3 min", "endpoint": { "sensory": "tender and sweet" } },
@@ -1183,7 +1276,7 @@
           "id": "toast",
           "kind": "op",
           "technique": "t-pvmdvrg4aeu",
-          "in": ["aromatics", "drain.rice"],
+          "in": ["aromatics","drain.rice"],
           "uses": ["cooker"],
           "text": "Add the rinsed rice and toast it gently in the butter.",
           "time": { "attention": "active", "duration": "~2 min" },
@@ -1193,7 +1286,7 @@
           "id": "deglaze",
           "kind": "op",
           "technique": "t-ms2wjk7gscy",
-          "in": ["toast", "wine"],
+          "in": ["toast","wine"],
           "uses": ["cooker"],
           "text": "Add {wine} and cook it down until it no longer tastes of raw alcohol.",
           "time": { "attention": "active", "duration": "~2 min", "endpoint": { "sensory": "no raw alcohol smell" } },
@@ -1235,7 +1328,7 @@
           "id": "puree",
           "kind": "op",
           "technique": "t-rdrnekdms3w",
-          "in": [{ "from": "saute_corn", "qty": "3 {ear}" }, "cream", "turmeric"],
+          "in": [{ "from": "saute_corn", "qty": "3 {ear}" }, "cream", { "from": "turmeric", "accepts_absence": true }],
           "uses": ["blender"],
           "text": "While the risotto cooks, blend half the corn with {cream} (and {turmeric}, if using) until smooth.",
           "time": { "attention": "active", "duration": "1-2 min", "endpoint": { "sensory": "smooth" } },
@@ -1258,7 +1351,7 @@
           "kind": "op",
           "technique": "t-sbxvmg8wa9v",
           "in": ["remove.risotto", "puree", { "from": "saute_corn", "qty": "remainder" }, "grate_pecorino", "salt", "grind_more_pepper"],
-          "uses": ["cooker", "spatula"],
+          "uses": ["cooker","spatula"],
           "text": "Add the corn puree, the rest of the sauteed corn, and the grated pecorino; stir vigorously until thick and creamy. Season with more {salt} and the freshly ground pepper.",
           "time": { "attention": "active", "duration": "1-2 min", "endpoint": { "sensory": "thick and creamy" } },
           "provenance": { "spans": ["src-risotto-corn step 8"], "authored": ["time.duration"] }
@@ -1267,7 +1360,7 @@
           "id": "serve",
           "kind": "op",
           "technique": "t-zu44s7j5uxg",
-          "in": ["finish", "more_cheese"],
+          "in": ["finish", { "from": "more_cheese", "accepts_absence": true }],
           "text": "Serve at once, with more cheese if you like.",
           "time": { "attention": "active", "duration": "1-2 min" },
           "provenance": { "spans": ["src-risotto-corn step 8"], "authored": ["time.duration"] }
@@ -2178,7 +2271,7 @@
     ],
     "open": [],
     "resolved": [
-      "Operator 2027-01-02 (#43, #961). Future authoring uses choice alone. Legacy graph retained. Exercise independent additions and omit herbs with chop_herbs together.",
+      "Operator 2027-01-02 (#43, #961). Exercise independent additions and omit herbs with chop_herbs together.",
       "Low-sodium stock is a subtype Product, like crunchy vs creamy peanut butter (operator, 2026-10-13). Whether a subtype or a homemade stock will do is the parent author's question.",
       "Brown and white chicken stock are two Products (operator). Don't over-condense the library and then complicate single recipes with variants; writing and refactoring tools may suggest wiring in a similar recipe, but that is the author's call.",
       "Choices (operator): the engine that turns a recipe into a Cook stays rote. Choices may be baked in by the author or deferred to Cook time and resolved by the cook or saved preferences, but they are made by people, never by a rules engine, and they are recorded explicitly. A choice of pinned uses (homemade or bought) is one way to offer them; forks are for real divergence, not combinatorics.",

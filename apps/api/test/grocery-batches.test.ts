@@ -140,7 +140,7 @@ test("omitted steps add no liners and unresolved sources of the same Version sta
   expect(await liners()).toEqual([]);
   const cook = await start();
   const path = "/cooks/" + cook + "/batches";
-  await addRecipe("portion", { params: { volume: "21/10 L" }, choose: { pack: "include" } });
+  await addRecipe("portion", { params: { volume: "21/10 L" }, choose: { packing: "include" } });
   const missing = await checked(
     await send("PUT", path, changes(null, [{ batch: 1, row: first.row, unit: first.unit }])),
   );
@@ -208,7 +208,7 @@ test("a selected zero draw creates no grocery item for the per-batch requirement
     node.kind === "op" ? { ...node, in: [{ from: "stock", qty: "0 L" }, "liner"] } : node,
   );
   await store("empty", Version.parse({ ...recipe, implementation: { ...recipe.implementation, nodes } }));
-  const created = await send("POST", "/cooks", { ref: "empty", serveBy, choose: { pack: "include" } });
+  const created = await send("POST", "/cooks", { ref: "empty", serveBy, choose: { packing: "include" } });
   expect(created.status).toBe(201);
   const { id } = (await created.json()) as { id: string };
   const saved = await checked(await send("PUT", "/cooks/" + id + "/batches", changes(null, [])));

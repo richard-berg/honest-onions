@@ -1,8 +1,8 @@
 {
-  "description": "`when` names a param that isn't a state param.",
+  "description": "Per-operation state guards are not part of format 2.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/1.0",
+    "format": "recipe-graph/2.0",
     "products": [
       {
         "id": "p-y5x55juqsqw",
@@ -56,5 +56,5 @@
       }
     ]
   },
-  "reject": "when-non-state"
+  "reject": "unknown-member"
 }

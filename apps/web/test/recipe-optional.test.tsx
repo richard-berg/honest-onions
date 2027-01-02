@@ -9,13 +9,12 @@ test("one ingredient switch changes the view, grocery list and Cook together", a
   const { user } = renderAt("/recipes/pie?choose=syrup%3Dmaple&param=pies%3D2", {
     "GET /api/v1/recipes/pie/view": (request) => {
       const picks = new URL(request.url).searchParams.getAll("choose");
-      const option = (path: string, label: string) => ({
-        path,
-        option: picks.includes(path + "=include") ? "include" : "omit",
+      const option = {
+        path: "nuts",
+        option: picks.includes("nuts=include") ? "include" : "omit",
         options: ["omit", "include"],
         by: "cook",
-        optional: { label, group: "nuts" },
-      });
+      };
       const included = picks.includes("nuts=include");
       return json({
         ref: "pie",
@@ -25,18 +24,12 @@ test("one ingredient switch changes the view, grocery list and Cook together", a
         params: [],
         card: "Pie",
         expanded: included ? "With nuts" : "Plain",
-        choices: [
-          option("nuts", "Walnuts"),
-          option("chop", "Chop the walnuts"),
-          option("fold", "Fold in the nuts"),
-          { path: "syrup", options: ["maple", "sorghum"], option: "maple", by: "cook" },
-        ],
+        choices: [option, { path: "syrup", options: ["maple", "sorghum"], option: "maple", by: "cook" }],
         graph: null,
         issues: [],
         shopping: included
           ? [{ product: localReferenceId("p", "nuts"), name: "Walnuts", totals: ["10 g"], unquantified: [] }]
           : [],
-        optionalShopping: included ? [] : [{ path: "nuts", name: "Walnuts" }],
       });
     },
     "POST /api/v1/grocery/from-recipe": async (request) => {
@@ -48,17 +41,11 @@ test("one ingredient switch changes the view, grocery list and Cook together", a
       return json({ status: 500 }, 500);
     },
   });
-  const toggle = () => screen.findByRole<HTMLInputElement>("checkbox", { name: "Include Walnuts" });
-  expect((await toggle()).checked).toBe(false);
-  expect(screen.getAllByRole("checkbox")).toHaveLength(1);
-  expect(screen.getByRole("heading", { name: "Left out" })).toBeTruthy();
-  expect(screen.getByText("Chop the walnuts")).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "Optional (not included)" })).toBeTruthy();
-  await user.click(await toggle());
+  const toggle = () => screen.findByRole<HTMLSelectElement>("combobox", { name: "nuts" });
+  expect((await toggle()).value).toBe("omit");
+  await user.selectOptions(await toggle(), "include");
   await screen.findByText("Walnuts: 10 g");
-  expect((await toggle()).checked).toBe(true);
-  expect(screen.queryByText("Left out")).toBeNull();
-  expect(screen.queryByText("Optional (not included)")).toBeNull();
+  expect((await toggle()).value).toBe("include");
   await user.click(screen.getByRole("button", { name: "Add to grocery list" }));
   await screen.findByText("Added to your grocery list.");
   fireEvent.change(screen.getByLabelText("Serve at"), { target: { value: "2027-01-01T18:15" } });
@@ -66,69 +53,25 @@ test("one ingredient switch changes the view, grocery list and Cook together", a
   const selection = {
     ref: "pie",
     params: { pies: "2" },
-    choose: { syrup: "maple", nuts: "include", chop: "include", fold: "include" },
+    choose: { syrup: "maple", nuts: "include" },
   };
   await waitFor(() => {
     expect(posted).toHaveLength(2);
   });
   expect(posted[0]).toEqual(selection);
   expect(posted[1]).toMatchObject(selection);
-  await user.click(await toggle());
+  await user.selectOptions(await toggle(), "omit");
   await screen.findByText("Plain");
-  expect((await toggle()).checked).toBe(false);
-  expect(screen.getByText("Fold in the nuts")).toBeTruthy();
+  expect((await toggle()).value).toBe("omit");
 });
 
-test("separate sub-recipes retain their own selections, including old partial URLs", async () => {
-  const { user, router } = renderAt("/recipes/pie?choose=base%2Fnuts%3Dinclude", {
-    "GET /api/v1/recipes/pie/view": (request) => {
-      const picks = new URL(request.url).searchParams.getAll("choose");
-      const choices = ["base", "filling"].flatMap((part) =>
-        ["nuts", "mix"].map((id) => {
-          const path = part + "/" + id;
-          return {
-            path,
-            option: picks.includes(path + "=include") ? "include" : "omit",
-            options: ["omit", "include"],
-            by: "cook",
-            optional: { label: (id === "nuts" ? "Walnuts" : "Mix") + " (" + part + ")", group: part + "/nuts" },
-          };
-        }),
-      );
-      return json({
-        ref: "pie",
-        title: "Pie",
-        target: "sha-256:pie",
-        maturity: "L3",
-        params: [],
-        choices,
-        graph: null,
-        card: "Pie",
-        expanded: "Optional additions",
-        issues: [],
-        shopping: [],
-      });
-    },
-  });
-  const base = await screen.findByRole<HTMLInputElement>("checkbox", { name: "Include Walnuts (base)" });
-  expect(base.indeterminate).toBe(true);
-  await user.click(screen.getByRole("checkbox", { name: "Include Walnuts (filling)" }));
-  await waitFor(() => {
-    expect(new URLSearchParams(router.state.location.search).getAll("choose")).toEqual([
-      "base/nuts=include",
-      "filling/nuts=include",
-      "filling/mix=include",
-    ]);
-  });
-});
-
-test("one garnish selector supports omission, old include links and named options for groceries and a Cook", async () => {
+test("one garnish selector supports omission, named links and named options for groceries and a Cook", async () => {
   const posted: unknown[] = [];
   const ref = "chocolate-pots-de-creme";
-  const { user, router } = renderAt("/recipes/" + ref + "?choose=garnish%3Dinclude", {
+  const { user, router } = renderAt("/recipes/" + ref + "?choose=garnish%3Dcocoa", {
     ["GET /api/v1/recipes/" + ref + "/view"]: (request) => {
       const picked = new URL(request.url).searchParams.get("choose")?.split("=")[1] ?? "omit";
-      const option = picked === "include" ? "cocoa" : picked;
+      const option = picked;
       return json({
         ref,
         target: "sha-256:pots",
@@ -143,7 +86,6 @@ test("one garnish selector supports omission, old include links and named option
             options: ["omit", "cocoa", "shavings"],
             option,
             by: "cook",
-            optional: { label: "garnish", group: "garnish" },
           },
         ],
         graph: null,
@@ -166,7 +108,6 @@ test("one garnish selector supports omission, old include links and named option
   expect(screen.queryByRole("checkbox")).toBeNull();
   await user.selectOptions(garnish(), "omit");
   await screen.findByText("Plain");
-  expect(screen.getByText("Left out")).toBeTruthy();
   await user.selectOptions(garnish(), "shavings");
   await screen.findByText("With shavings");
   expect(screen.queryByText("Left out")).toBeNull();
@@ -209,7 +150,6 @@ test("switching toppings resets only the previous branch's picks in both directi
             options: ["omit", "homemade", "other"],
             option: topping,
             by: "cook",
-            optional: { label: "topping", group: "topping" },
           },
           ...(valid ? [{ path: "topping/flavor", options, option: flavor, by: "cook" }] : []),
         ],

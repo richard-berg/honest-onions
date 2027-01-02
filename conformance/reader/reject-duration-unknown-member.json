@@ -3,7 +3,7 @@
   "kind": "bundle",
   "reject": "duration-member",
   "bundle": {
-    "format": "recipe-graph/1.0",
+    "format": "recipe-graph/2.0",
     "products": [
       {
         "id": "p-e8f6fm2kyqt",
@@ -42,7 +42,7 @@
             "id": "beat",
             "kind": "op",
             "technique": "t-8vz4rvxqwjx",
-            "in": ["c"],
+            "in": [{ "from": "c", "timing": true }],
             "text": "Whip.",
             "time": {
               "attention": "active",

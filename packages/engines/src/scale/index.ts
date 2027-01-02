@@ -77,7 +77,6 @@ export interface ShoppingLine {
 /** @experimental */
 export interface ShoppingList {
   readonly lines: readonly ShoppingLine[];
-  readonly optional: readonly { path: string; product?: string; text?: string }[];
 }
 
 /** @experimental */
@@ -356,7 +355,6 @@ export function shoppingListForCooks(
 ): PantryShoppingList {
   const issues: string[] = [];
   const groups = new Map<string, ShoppingGroup>();
-  const optional: ShoppingList["optional"][number][] = [];
   const stock: StockEntry[] = pantry.map(({ product, qty }) => ({
     product,
     usable: usablePantryQuantity(qty),
@@ -399,7 +397,6 @@ export function shoppingListForCooks(
         addBatchNote(product, input, `${displayQuantity(qty)} per ${slot} batch (total unknown — ${gaps.join(", ")})`);
       }
     }
-    optional.push(...optionalInputs(exp));
   }
 
   const lines: ShoppingLine[] = [];
@@ -437,26 +434,7 @@ export function shoppingListForCooks(
     if (terms.length > 0) remaining.push({ product: entry.product, qty: { terms } });
   }
 
-  return { list: { lines, optional }, balances, remaining, ...(issues.length ? { issues } : {}) };
-}
-
-/** Optional inputs retain their expansion order and never consume stock. */
-function optionalInputs(exp: Expansion): ShoppingList["optional"] {
-  const optional: ShoppingList["optional"][number][] = [];
-  for (const d of exp.dropped) {
-    if (d.reason !== "optional") continue;
-    if (d.node.kind === "choice") {
-      const opt = d.node.options[d.node.default];
-      optional.push({
-        path: d.path,
-        ...(opt?.product ? { product: opt.product } : {}),
-        ...(opt && "qty_text" in opt && opt.qty_text ? { text: opt.qty_text } : {}),
-      });
-    } else if (d.node.kind === "input" || d.node.kind === "use") {
-      optional.push({ path: d.path, product: d.node.product });
-    }
-  }
-  return optional;
+  return { list: { lines }, balances, remaining, ...(issues.length ? { issues } : {}) };
 }
 
 /** A stock balance can only be spent when every term represents an exact amount.
@@ -664,7 +642,7 @@ function visitNode(n: XNode, add1: AddIngredient): void {
     add1(node.product, n.path, n.qty, undefined, n.measuredState);
   } else if (node.kind === "choice" && n.option !== undefined) {
     const opt = node.options[n.option]!;
-    if ("select" in opt) return;
+    if ("select" in opt || "inline" in opt) return;
     const path = `${n.path}:${n.option}`;
     if (n.blend) {
       for (const input of n.blend) add1(input.product, path, input.qty, undefined, input.measuredState);

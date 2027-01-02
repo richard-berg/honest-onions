@@ -90,6 +90,16 @@ const checkedOf = async (res: Response): Promise<Checked> => {
 };
 
 describe("checking a draft", () => {
+  test("compares a trial merge against its receiving head only", async () => {
+    const { check, draft, headId } = await setup();
+    const trial = draft();
+    trial.parents = [headId, "sha-256:" + "a".repeat(64)];
+    expect(await checkedOf(await check(trial))).toMatchObject({
+      comparison: { compatibility: { compatibility: "compatible" }, uses: [] },
+    });
+    trial.parents.reverse();
+    expect(await checkedOf(await check(trial))).not.toHaveProperty("comparison");
+  });
   test("an unchanged draft has no issues", async () => {
     const { check, draft } = await setup();
     expect((await checkedOf(await check(draft()))).issues).toEqual([]);

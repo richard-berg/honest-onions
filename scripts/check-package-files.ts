@@ -27,7 +27,7 @@ import { emitModules, pack, packConsumer } from "./pack-consumer.ts";
 export const assets = {
   converters: ["README.md"],
   engines: [],
-  "recipe-schema": ["context/recipe-graph-1.jsonld", "schema/recipe-graph-1.schema.json"],
+  "recipe-schema": ["context/recipe-graph-2.jsonld", "schema/recipe-graph-2.schema.json"],
   "reference-data": [
     "equipment-types.json",
     "kitchens/typical-us-apartment.json",

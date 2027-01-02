@@ -24,7 +24,7 @@ Read `.agents/skills/honest-onions-domain/SKILL.md` first. Then:
 
 | What | File |
 |---|---|
-| Expansion: pins, choices, scale factors, `step`, `applies`, batches, state guards, optional nodes | `packages/engines/src/core/expand.ts` (`expand()`) |
+| Expansion: pins, choices, scale factors, `step`, `applies`, batches, inline alternatives | `packages/engines/src/core/expand.ts` (`expand()`) |
 | Library build and its checks; subtypes; inherited facts and storage | `packages/engines/src/core/library.ts` |
 | Graph structure checks, topological order | `packages/engines/src/core/graph.ts` |
 | Shopping list, purchase units, pan-area scale | `packages/engines/src/scale/index.ts` |

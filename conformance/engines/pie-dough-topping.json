@@ -1,0 +1,6 @@
+{
+  "description": "An absent topping leaves only the filling sugar",
+  "op": "expand",
+  "implementation": "lemon-chiffon-pie",
+  "expect": { "shopping": { "p-9btxkeh88nw": null, "p-b56wznxngqd": "2 cups (need about 1½)" } }
+}

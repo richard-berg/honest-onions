@@ -47,12 +47,12 @@ function nodes(impl: Implementation, library: Library, lines: ReadonlyMap<string
     return value;
   };
   return topoOrder(impl.nodes)
-    .map(({ id, kind, optional, provenance, ...fields }) => {
+    .map(({ id, kind, provenance, ...fields }) => {
       const citations = (provenance?.spans ?? []).map((span) => `${span} — ${lines.get(span) ?? ""}`);
       if (provenance?.inferred) citations.push("inferred");
       const details = Object.entries(fields).map(([key, value]) => `  ${key}: ${display(key, value)}`);
       if (provenance?.authored?.length) details.push(`  authored: ${provenance.authored.join(", ")}`);
-      return [`${id} (${kind}${optional ? ", optional" : ""})  ${citations.join("\n  ")}`, ...details].join("\n");
+      return [`${id} (${kind})  ${citations.join("\n  ")}`, ...details].join("\n");
     })
     .join("\n\n");
 }

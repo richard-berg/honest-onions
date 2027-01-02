@@ -35,8 +35,8 @@ const EdgeQty = z.union([Amount, z.literal("remainder")]);
 const Loose = z.record(z.string(), z.unknown());
 /** State name -> a value, or the values accepted (at least one). */
 const State = z.record(z.string(), z.union([z.string(), z.array(z.string()).min(1)]));
-/** The format ids this Reader knows: only 1.0 (spec §2). */
-const Format = z.string().regex(/^recipe-graph\/1\.0$/, "unknown format version");
+/** The format ids this Reader knows: only 2.0 (spec §2). */
+const Format = z.string().regex(/^recipe-graph\/2\.0$/, "unknown format version");
 const Measured = z.enum(["before", "after"]);
 
 const Provenance = z.looseObject({
@@ -118,6 +118,9 @@ export const InItem = z.union([
     from: z.string(),
     qty: EdgeQty.optional(),
     as_needed: z.boolean().optional(),
+    /** This occurrence supplies the quantity for the consuming op's per duration. */
+    timing: z.literal(true).optional(),
+    accepts_absence: z.literal(true).optional(),
     /** The state the food must be in when this step starts ("dough at 65-70 °F when rolled"); the scheduler picks how to get it there (#29). */
     requires: State.optional(),
     interject: Interjection.optional(),
@@ -147,7 +150,7 @@ export const ControlEdge = z.discriminatedUnion("type", [
 
 const common = {
   id: Id,
-  optional: z.boolean().optional(),
+
   provenance: Provenance.optional(),
   note: z.string().optional(),
 };
@@ -234,7 +237,15 @@ const UseOption = z.strictObject({
   select: Pin,
   bind: z.record(z.string(), Bind).optional(),
 });
-const ChoiceOption = z.union([UseOption, PlainOption]);
+// Branch members use the Implementation's existing node and Lock namespace.
+const InlineOption = z.strictObject({
+  inline: z.array(Id),
+  result: z.union([PortRef, z.strictObject({ absent: z.literal(true) }), z.strictObject({ after: Id })]),
+  product: ProductId.optional(),
+  state: State.optional(),
+  qty: Amount.optional(),
+});
+const ChoiceOption = z.union([UseOption, PlainOption, InlineOption]);
 
 const ChoiceNode = z.strictObject({
   ...common,
@@ -259,7 +270,7 @@ const OpNode = z
     uses: z.array(z.string()).optional(),
     settings: z.record(z.string(), z.string()).optional(),
     effects: z.record(z.string(), z.string()).optional(),
-    when: State.optional(),
+
     text: z.string(),
     time: Time.optional(),
     storage: Storage.optional(),
@@ -290,7 +301,7 @@ const UseNode = z.strictObject({
   measured: Measured,
   select: Pin,
   bind: z.record(z.string(), Bind).optional(),
-  /** Fixes choices inside the pinned recipe: path relative to it -> option ("include"/"omit" for optional nodes). */
+  /** Fixes choices inside the pinned recipe: path relative to it -> option. */
   choose: z.record(z.string(), z.string()).optional(),
   hold: Hold.optional(),
   /** Make the child in whole batches of this much (the source's "1 recipe; you'll use 100 g"): ceil(demand / step); what the parent doesn't draw is left over. */

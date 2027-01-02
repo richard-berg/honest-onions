@@ -201,6 +201,20 @@ function outputsMoved(outputs: Implementation["outputs"], from: string, to: stri
   );
 }
 
+/** Mark exactly one draw, even when a port is drawn twice. */
+export function withTiming(version: Version, id: string, index: number) {
+  return editNode(version, id, (n) => {
+    if (n.kind !== "op" || !n.in || !n.in[index]) return n;
+    return {
+      ...n,
+      in: n.in.map((draw, i) => {
+        const { timing: _, ...edge } = typeof draw === "string" ? { from: draw } : draw;
+        return i === index ? { ...edge, timing: true as const } : edge;
+      }),
+    };
+  });
+}
+
 /** The same Version with one node changed by `change`, in the same place. */
 function editNode(version: Version, id: string, change: (node: Node) => Node): Version {
   return {

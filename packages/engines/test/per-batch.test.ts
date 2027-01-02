@@ -5,7 +5,6 @@ import {
   Bundle,
   FORMAT,
   Implementation,
-  implementationId,
   type OpNode,
   parseQuantity,
   parseStrictJson,
@@ -14,7 +13,6 @@ import {
 import {
   type CookBatchBinding,
   type CookBatchBindings,
-  allergens,
   buildEquipmentRegistry,
   buildLibrary,
   expand,
@@ -33,7 +31,7 @@ import {
   renderPrint,
   renderShopping,
 } from "../src/render/index.ts";
-import { nutrition, recipeIngredients, shoppingList, shoppingListForCooks } from "../src/scale/index.ts";
+import { recipeIngredients, shoppingList, shoppingListForCooks } from "../src/scale/index.ts";
 import { replan, schedule, startPrerequisites, validateTimeline } from "../src/schedule/index.ts";
 import { equipmentId, productId, techniqueId } from "./references.ts";
 
@@ -95,7 +93,6 @@ const pack = {
   id: "pack",
   kind: "op",
   technique: techniqueId("pack"),
-  optional: true,
   in: ["stock", "liner"],
   uses: ["box"],
   text: "Pack {stock} using {liner}.",
@@ -118,8 +115,17 @@ function portion(extra = {}, op = {}, more: unknown[] = []) {
   });
 }
 
-function packing(volume: string, includeOptional = true, extra = {}, linerProduct = {}) {
+function packing(volume: string, packed = true, extra = {}, linerProduct = {}) {
   const recipe = portion(extra);
+  if (!packed) {
+    recipe.nodes.push({
+      id: "packing",
+      kind: "choice",
+      default: "omit",
+      options: { include: { inline: ["liner", "pack"], result: "pack" }, omit: { inline: [], result: "stock" } },
+    });
+    recipe.outputs["out"]!.from = "packing";
+  }
   expect(graphIssues(recipe)).toEqual([]);
   const lib = buildLibrary([
     Bundle.parse({
@@ -131,7 +137,7 @@ function packing(volume: string, includeOptional = true, extra = {}, linerProduc
       ],
     }),
   ]);
-  const exp = expand(lib, recipe.id, { params: { volume }, includeOptional });
+  const exp = expand(lib, recipe.id, { params: { volume } });
   expect(exp.issues).toEqual([]);
   const demand = exp.nodes.find((n) => n.path === "stock")!.qty!;
   const req = {
@@ -214,7 +220,7 @@ describe("explicit batch assignments for a Cook (#132)", () => {
     const lunch = { cook: "lunch", exp, library: lib, batchBindings: bind([assignment(1), assignment(2)]) };
     const dinner = {
       cook: "dinner",
-      exp: expand(library, later.id, { includeOptional: true }),
+      exp: expand(library, later.id),
       library,
       batchBindings: bind([assignment(1)], { slot: "tray" }),
     };
@@ -276,7 +282,7 @@ describe("explicit batch assignments for a Cook (#132)", () => {
     const recipe = portion({}, { uses: ["box", "tray"], in: [{ from: "stock", qty: "1/2 L" }, "liner"] });
     recipe.equipment!.tray = { type: box };
     const lib = buildLibrary([{ format: FORMAT, implementations: [recipe] }]);
-    const exp = expand(lib, recipe.id, { includeOptional: true, params: { volume: "4 L" } });
+    const exp = expand(lib, recipe.id, { params: { volume: "4 L" } });
     expect(exp.issues).toEqual([]);
     const assignments = [assignment(1), assignment(2)];
     expect(planCookBatches(exp, lib, bind(assignments)).plans).toMatchObject([
@@ -302,7 +308,7 @@ describe("explicit batch assignments for a Cook (#132)", () => {
     for (const measured of ["before", "after"] as const) {
       stock.measured = measured;
       const lib = buildLibrary([Bundle.parse({ format: FORMAT, products, implementations: [recipe] })], facts);
-      const exp = expand(lib, recipe.id, { includeOptional: true });
+      const exp = expand(lib, recipe.id);
       expect(exp.issues).toEqual([]);
       const result = planCookBatches(exp, lib, bind(assignments));
       if (measured === "before") expect(result.issues).toEqual([expect.stringMatching(/not comparable/)]);
@@ -370,7 +376,7 @@ describe("explicit batch assignments for a Cook (#132)", () => {
     ];
     const facts = new Map([[liquid, [{ state: { texture: "thick" }, qty: "1 L", equals: "1200 g" }]]]);
     const lib = buildLibrary([Bundle.parse({ format: FORMAT, products, implementations: [prep, recipe] })], facts);
-    const exp = expand(lib, recipe.id, { includeOptional: true });
+    const exp = expand(lib, recipe.id);
     expect(lib.issues).toEqual([]);
     expect(exp.issues).toEqual([]);
     expect(exp.batches).toHaveLength(options.shared ? 1 : 0);
@@ -427,7 +433,7 @@ describe("explicit batch assignments for a Cook (#132)", () => {
       { id: "chill", kind: "op", technique: techniqueId("chill"), in: ["stock"], text: "Chill.", out: { out: {} } },
     ]);
     const lib = buildLibrary([{ format: FORMAT, implementations: [recipe] }]);
-    const exp = expand(lib, recipe.id, { includeOptional: true });
+    const exp = expand(lib, recipe.id);
     expect(exp.issues).toEqual([]);
     expect(planCookBatches(exp, lib, bind([assignment(1)], { from })).plans).toMatchObject([
       { demand: parseQuantity("3/4 L"), batches: rat(1) },
@@ -514,7 +520,7 @@ describe("explicit batch assignments for a Cook (#132)", () => {
   it("does not need equipment or consumables for a zero draw", () => {
     const recipe = portion({}, { in: [{ from: "stock", qty: "0 L" }, "liner"] });
     const lib = buildLibrary([{ format: FORMAT, implementations: [recipe] }]);
-    const exp = expand(lib, recipe.id, { includeOptional: true });
+    const exp = expand(lib, recipe.id);
     expect(exp.issues).toEqual([]);
     expect(planCookBatches(exp, lib, bind([]))).toEqual({ plans: [], issues: [] });
   });
@@ -657,7 +663,7 @@ describe("recipe consumables per batch", () => {
       { id: "b", kind: "input", product: tape },
     ]);
     const lib = buildLibrary([{ format: FORMAT, implementations: [recipe] }]);
-    const exp = expand(lib, recipe.id, { includeOptional: true });
+    const exp = expand(lib, recipe.id);
     for (const text of [renderPrint(exp, lib).split("\nMethod")[0]!, renderShopping(shoppingList(exp, lib), lib)]) {
       expect(text.match(/1 liner per box batch \(total unknown/g)).toHaveLength(2);
       expect(text.match(/to taste/g)).toHaveLength(1);
@@ -671,7 +677,7 @@ describe("recipe consumables per batch", () => {
     recipe.equipment!.tray = { type: equipmentId("tray") };
     expect(graphIssues(recipe)).toEqual([]);
     const lib = buildLibrary([{ format: FORMAT, implementations: [recipe] }]);
-    const exp = expand(lib, recipe.id, { includeOptional: true });
+    const exp = expand(lib, recipe.id);
     const { req } = packing("2 L");
     const plan = (amount: string) =>
       planCapacityBatches(exp, lib, new Map([["pack", { ...req, demand: parseQuantity(amount), perBatch: [] }]]));
@@ -683,19 +689,15 @@ describe("recipe consumables per batch", () => {
   });
 
   function progressive(
-    guard?: string | string[],
     extra = {},
     options: {
       other?: "first" | "last";
       half?: boolean;
-      includeOptional?: boolean;
       levels?: string[];
       configure?: (child: Implementation, step: OpNode) => void;
     } = {},
   ) {
     const child = portion(extra, {
-      optional: false,
-      ...(guard ? { when: { thickness: guard } } : {}),
       text: "Pack {stock} with {liner} until {thickness}.",
     });
     child.produces[0]!.state = { thickness: "$thickness" };
@@ -747,14 +749,13 @@ describe("recipe consumables per batch", () => {
         ],
       }),
     ]);
-    const exp = expand(lib, parent.id, { includeOptional: options.includeOptional ?? false });
+    const exp = expand(lib, parent.id);
     expect(exp.issues).toEqual([]);
     return { exp, lib, child };
   }
 
   it.each([true, false])("keeps equipment-only setup separate (other Product also referenced %s)", (other) => {
     const { exp } = progressive(
-      undefined,
       {},
       {
         other: "last",
@@ -779,7 +780,6 @@ describe("recipe consumables per batch", () => {
 
   it("does not take a share of the stock from a step that draws only utility water", () => {
     const { exp } = progressive(
-      undefined,
       {},
       {
         configure(child, step) {
@@ -804,7 +804,6 @@ describe("recipe consumables per batch", () => {
 
   it("keeps ordinary inputs when separate ops depend on the same dimension of two Products", () => {
     const { exp, lib } = progressive(
-      "thin",
       { per_batch: undefined },
       {
         other: "first",
@@ -821,8 +820,8 @@ describe("recipe consumables per batch", () => {
       },
     );
     expect(exp.batches).toEqual([]);
-    expect(exp.nodes.filter((n) => n.node.id === "pack").map((n) => n.path)).toEqual(["thin/pack"]);
-    expect(shoppingList(exp, lib).lines.find((l) => l.product === liner)?.totals).toEqual(["1 liner"]);
+    expect(exp.nodes.filter((n) => n.node.id === "pack").map((n) => n.path)).toEqual(["thin/pack", "thick/pack"]);
+    expect(shoppingList(exp, lib).lines.find((l) => l.product === liner)?.totals).toEqual(["2 liners"]);
   });
 
   it.each([
@@ -832,10 +831,12 @@ describe("recipe consumables per batch", () => {
     ["⅔ crème", "⅔ crème"],
     ["thin#2", "thin%232"],
   ])("keeps the %s share connected and prints the original state in the batch section", (lower, suffix) => {
-    const { exp, lib } = progressive(lower, {}, { levels: [lower, "thick"] });
+    const { exp, lib } = progressive({}, { levels: [lower, "thick"] });
     const path = `batch:portion/pack@${suffix}`;
     for (const id of ["share0", "share1"]) {
-      expect(exp.nodes.find((n) => n.path === id)?.inputs).toEqual([{ from: path, qty: parseQuantity("1 L") }]);
+      expect(exp.nodes.find((n) => n.path === id)?.inputs).toEqual([
+        { from: id === "share0" ? path : "batch:portion/pack", qty: parseQuantity("1 L") },
+      ]);
     }
     const printed = renderPrint(exp, lib, { sections: new Set(["batch:portion"]) });
     const method = printed.split("\nMethod")[1]!;
@@ -847,19 +848,18 @@ describe("recipe consumables per batch", () => {
 
   it("distinguishes delimiters in state names from literal escape sequences in the same batch", () => {
     const lower = ["thin.1", "thin%2E1", "3/4", "3%2F4"];
-    const { exp, lib } = progressive(lower, {}, { levels: [...lower, "thick"] });
+    const { exp, lib } = progressive({}, { levels: [...lower, "thick"] });
     const ops = exp.nodes.filter((n) => n.node.id === "pack");
-    expect(ops.map((n) => n.state.thickness)).toEqual(lower);
-    expect(new Set(ops.map((n) => n.path)).size).toBe(lower.length);
+    expect(ops.map((n) => n.state.thickness)).toEqual([...lower, "thick"]);
+    expect(new Set(ops.map((n) => n.path)).size).toBe(lower.length + 1);
     for (const [i, op] of ops.entries()) {
       expect(exp.nodes.find((n) => n.path === `share${i}`)?.inputs[0]?.from).toBe(op.path);
     }
-    expect(shoppingList(exp, lib).lines.find((l) => l.product === liner)?.unquantified).toHaveLength(lower.length);
+    expect(shoppingList(exp, lib).lines.find((l) => l.product === liner)?.unquantified).toHaveLength(lower.length + 1);
   });
 
   it("keeps the thin+1 step separate from the first addition to thin", () => {
     const { exp, lib, child } = progressive(
-      undefined,
       {},
       {
         levels: ["thin", "thin+1", "thick"],
@@ -908,16 +908,6 @@ describe("recipe consumables per batch", () => {
     expect(replan(exp, lib, incomplete, { now: 0, done: [], running: [] }).issues).toContain(next + ": missing task");
   });
 
-  it("keeps a full per-batch draw when an earlier share skips the progressive operation", () => {
-    const { exp, lib } = progressive("thick");
-    const op = exp.nodes.find((n) => n.path === "batch:portion/pack")!;
-    expect(op.inputs).toEqual([{ from: "batch:portion/stock", qty: "remainder" }, { from: "batch:portion/liner" }]);
-    const timeline = { tasks: [{ kind: "step" as const, node: op.path, start: 0, end: 30, load: 100, resources: [] }] };
-    for (const text of [renderExpansion(exp, lib), focusSteps(timeline, exp, lib)[0]?.text]) {
-      expect(text).toContain("with 1 liner per box batch until thick.");
-    }
-  });
-
   it("counts each active progressive operation, including the one on the remaining share", () => {
     const { exp, lib } = progressive();
     const { req } = packing("2 L");
@@ -938,7 +928,7 @@ describe("recipe consumables per batch", () => {
   });
 
   it("shows per-batch equivalents on both progressive steps", () => {
-    const { exp, lib } = progressive(undefined, { equivalent: { qty: "2 g" } });
+    const { exp, lib } = progressive({ equivalent: { qty: "2 g" } });
     const source = exp.nodes.find((n) => n.path === "batch:portion/liner")!;
     expect(source.sharedPool).toBeUndefined();
     const tasks = ["batch:portion/pack@thin", "batch:portion/pack"].map((node, i): FocusTask => ({
@@ -952,172 +942,6 @@ describe("recipe consumables per batch", () => {
     const steps = focusSteps({ tasks }, exp, lib);
     expect(steps).toHaveLength(2);
     for (const step of steps) expect(step.text).toContain("1 liner (2 g) per box batch");
-  });
-
-  it("keeps a lower state's active operation when the highest state skips it", () => {
-    const { exp, lib } = progressive("thin");
-    const { req } = packing("1 L");
-    const active = exp.nodes.filter((n) => n.node.id === "pack");
-    expect(active.map((n) => n.state.thickness)).toEqual(["thin"]);
-    const capacity = new Map([[active[0]!.path, req]]);
-    const result = shoppingListForCooks([{ cook: "lunch", exp, capacity }], lib);
-    expect(result.issues).toBeUndefined();
-    expect(result.list.lines.find((l) => l.product === liner)?.totals).toEqual(["1 liner"]);
-  });
-
-  it("keeps both withdrawals on the surviving step when the higher state is skipped", () => {
-    const { exp, lib } = progressive(
-      "thin",
-      {},
-      {
-        configure(_child, step) {
-          step.storage = [{ condition: "fridge", max: "2 h" }];
-        },
-      },
-    );
-    const path = "batch:portion/pack@thin";
-    expect(exp.nodes.filter((n) => n.batch).map((n) => n.inputs[0]?.from)).toEqual([path, path]);
-    // Serve the first share directly and add the other five minutes later.
-    const nodes = exp.nodes.map((n) =>
-      n.path === "serve" ? { ...n, inputs: [{ from: "thin" }, { from: "thick", interject: { at: "5 min" } }] } : n,
-    );
-    const tasks: FocusTask[] = [
-      { kind: "step", node: path, start: -420, end: -360, load: 100, resources: [], stored: "fridge" },
-      {
-        kind: "step",
-        node: "serve",
-        start: -360,
-        end: 0,
-        load: 100,
-        resources: [],
-        additions: [{ from: "thick", at: -60, cost: 15 }],
-      },
-    ];
-    const [pack] = focusSteps({ tasks }, { ...exp, nodes }, lib);
-    expect(pack?.text.match(/Refrigerate/g)).toHaveLength(1);
-    expect(pack?.text.endsWith("Refrigerate this portion for up to 2 hr.")).toBe(true);
-    for (const text of [pack?.text, renderPrint(exp, lib)]) {
-      expect(text?.match(/Take out 1 l of the stock/g)).toHaveLength(2);
-      expect(text).toContain("until thin.");
-      expect(text).toContain("requested thick");
-      expect(text).not.toContain("at thick");
-    }
-  });
-
-  it("labels the requested lower state when its guard passes through an earlier preparation", () => {
-    const { exp, lib } = progressive(
-      "thick",
-      {},
-      {
-        configure(child, step) {
-          child.nodes.unshift({
-            id: "mix",
-            kind: "op",
-            technique: techniqueId("combine"),
-            in: ["stock"],
-            text: "Mix {stock}.",
-          });
-          step.in = ["mix", "liner"];
-          step.text = "Pack with {liner} until {thickness}.";
-        },
-      },
-    );
-    const path = "batch:portion/mix";
-    expect(exp.nodes.find((n) => n.path === "thin")?.inputs[0]?.from).toBe(path);
-    const [mix] = focusSteps(
-      { tasks: [{ kind: "step", node: path, start: -60, end: 0, load: 100, resources: [] }] },
-      exp,
-      lib,
-    );
-    for (const text of [mix?.text, renderPrint(exp, lib), renderExpansion(exp, lib)]) {
-      expect(text).toContain("requested thin");
-      expect(text).not.toContain("at thin");
-    }
-  });
-
-  it.each(["thin", "thick"])("uses the produced Product's %s guard regardless of parameter order", (guard) => {
-    const first = progressive(guard, {}, { other: "first" });
-    const last = progressive(guard, {}, { other: "last" });
-    expect(implementationId(FORMAT, first.child)).toBe(implementationId(FORMAT, last.child));
-    for (const { exp, lib } of [first, last]) {
-      const active = exp.nodes.filter((n) => n.node.id === "pack");
-      expect(active.map((n) => n.state)).toEqual([{ thickness: guard, another: "thin" }]);
-      expect(shoppingList(exp, lib).lines.find((l) => l.product === liner)?.unquantified).toHaveLength(1);
-    }
-  });
-
-  it.each([false, true])(
-    "shares whole preparation batches even when only the lower state packs (include liner %s)",
-    (includeOptional) => {
-      const { exp, lib } = progressive("thin", { optional: true }, { half: true, includeOptional });
-      const { req } = packing("1 L");
-      const path = "batch:portion/pack@thin";
-      const capacity = new Map([[path, { ...req, perBatch: [] }]]);
-      const result = shoppingListForCooks([{ cook: "lunch", exp, capacity }], lib);
-      expect(result.list.lines.find((l) => l.product === liquid)?.totals).toEqual(["1 l"]);
-      expect(exp.batches).toMatchObject([{ path: "batch:portion", made: parseQuantity("1 L") }]);
-      expect(exp.nodes.filter((n) => n.node.id === "pack").map((n) => n.path)).toEqual([path]);
-      expect(exp.nodes.find((n) => n.path === "thin")?.inputs).toEqual([{ from: path, qty: parseQuantity("1/2 L") }]);
-      expect(exp.nodes.find((n) => n.path === "thick")?.inputs).toEqual([{ from: path, qty: parseQuantity("1/2 L") }]);
-      expect(result.issues).toBeUndefined();
-      expect(result.list.lines.find((l) => l.product === liner)?.totals).toEqual(
-        includeOptional ? ["1 liner"] : undefined,
-      );
-    },
-  );
-
-  it("keeps an omitted liner optional when an earlier share still packs", () => {
-    const { exp, lib } = progressive("thin", { optional: true }, { half: true, includeOptional: false });
-    const path = "batch:portion/liner";
-    expect(shoppingList(exp, lib).optional).toEqual([{ path, product: liner }]);
-    expect(exp.dropped.find((d) => d.path === path)?.reason).toBe("optional");
-    const printed = renderPrint(exp, lib);
-    expect(printed).toContain("Optional portions omitted (other uses still apply): liner.");
-    expect(printed).toContain("until thin. (Skip the optional addition unless prepared separately.)");
-  });
-
-  it.each(["optional", "state-guard"])("an ordering edge can't keep a skipped %s liner in the recipe", (skip) => {
-    const rest = {
-      id: "rest",
-      kind: "op",
-      technique: techniqueId("rest"),
-      after: ["liner", "stock"],
-      in: ["pack"],
-      text: "Rest.",
-    };
-    const recipe = portion({}, { when: { wrapping: "packed" } }, [rest]);
-    recipe.params.wrapping = { kind: "state", default: "packed" };
-    recipe.outputs.out = { from: "rest" };
-    expect(graphIssues(recipe)).toEqual([]);
-    const lib = buildLibrary([
-      Bundle.parse({
-        format: FORMAT,
-        implementations: [recipe],
-        products: [
-          { id: liquid, name: "Stock", slug: "stock", conversions: [{ qty: "1 L", equals: "1000 g" }] },
-          { id: liner, name: "Liner", slug: "liner", allergens: ["egg"] },
-        ],
-      }),
-    ]);
-    const facts = new Map([[liquid, new Map([["protein_g", rat(1)]])]]);
-    const active = expand(lib, recipe.id, { includeOptional: true });
-    expect(active.nodes.find((n) => n.path === "rest")?.after).toEqual(["liner", "stock"]);
-    expect(allergens(active, lib).get("egg")).toEqual([liner]);
-    expect(nutrition(active, lib, facts).gaps.map((g) => g.path)).toEqual(["liner"]);
-
-    const exp = expand(lib, recipe.id, {
-      includeOptional: skip === "state-guard",
-      params: { wrapping: skip === "state-guard" ? "loose" : "packed" },
-    });
-    expect(exp.issues).toEqual([]);
-    expect(shoppingList(exp, lib).lines.map((l) => l.product)).toEqual([liquid]);
-    expect(allergens(exp, lib).has("egg")).toBe(false);
-    expect(nutrition(exp, lib, facts).gaps).toEqual([]);
-    expect(exp.nodes.some((n) => n.path === "liner")).toBe(false);
-    expect(exp.nodes.find((n) => n.path === "rest")?.after).toEqual(["stock"]);
-    expect(exp.dropped.find((d) => d.path === "liner")?.reason).toBe(
-      skip === "state-guard" ? "state-unused" : "optional",
-    );
   });
 
   it("allows a separate op to wait for the liner without consuming it again", () => {
@@ -1136,7 +960,7 @@ describe("recipe consumables per batch", () => {
       portion({ per_batch: "tray" }),
       portion({}, { in: ["stock"] }),
       portion({}, { in: ["stock", { from: "liner", qty: "1 {liner}" }] }),
-      portion({}, { in: ["liner", "stock"] }),
+
       portion({}, {}, [{ ...pack, id: "again" }]),
     ])
       expect(graphIssues(recipe)).toEqual([expect.stringMatching(/^portion\/liner: per_batch/)]);

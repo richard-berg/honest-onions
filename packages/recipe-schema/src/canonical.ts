@@ -46,9 +46,9 @@ export function contentId(value: unknown): string {
  * The format id a writer stamps on a new document. A writer declares the lowest version that defines what
  * it writes (spec §2).
  */
-export const FORMAT = "recipe-graph/1.0";
+export const FORMAT = "recipe-graph/2.0";
 
-/** The part of a format id that content ids hash: its major version ("recipe-graph/1" for "recipe-graph/1.0"). */
+/** The part of a format id that content ids hash: its major version ("recipe-graph/2" for "recipe-graph/2.0"). */
 export const formatMajor = (format: string): string => format.replace(/\.\d+$/, "");
 
 // Canonical form (technical-design ADR-002). Each rule maps a field's value; undefined omits the field.
@@ -128,7 +128,6 @@ const optionInput = tidy({ state: requirement, utility: flag });
 const option = tidy({ state: requirement, inputs: set(optionInput), bind: unlessEmpty() });
 
 const nodeRules: Rules = {
-  optional: flag,
   provenance,
   state: requirement,
   utility: flag,
@@ -143,7 +142,7 @@ const nodeRules: Rules = {
   control: set(),
   settings: unlessEmpty(),
   effects: unlessEmpty(),
-  when: requirement,
+
   time,
   storage,
   out: unlessEmpty(),

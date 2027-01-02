@@ -45,11 +45,12 @@ import type { AppDeps, AppEnv } from "../context.ts";
 import { prepareNutrition, RecipeNutrition } from "../nutrition.ts";
 import { type CommitResult, commitVersions } from "../commit.ts";
 import { containsInvalidJsonbText } from "../jsonb.ts";
+import { compareCandidate } from "../fork-preview.ts";
 import { getRef, getVersion, listRefs } from "../objects.ts";
 import { problem, problemResponses, toValidationErrors } from "../problems.ts";
 import { type LoadedRecipe, loadDraft, loadProducts, loadRecipe } from "../recipes.ts";
 import { labels } from "../references.ts";
-import { optionalChoices } from "../optional-choices.ts";
+
 import { firstQueryValue, householdOf, invalidField, jsonOf, requireHousehold, type RouteResult } from "../request.ts";
 
 /**
@@ -93,8 +94,24 @@ const RecipeHistorySchema = z
   .object({ versions: z.array(z.object({ id: z.string(), version: RecipeVersionSchema })) })
   .openapi("RecipeHistory", { description: "A recipe's Version chain from the head along `parents[0]`." });
 
+export const ComparisonSchema = z.object({
+  compatibility: z.object({
+    compatibility: z.enum(["compatible", "breaking"]),
+    reasons: z.array(z.object({ part: z.string(), at: z.string(), reason: z.string() })).readonly(),
+  }),
+  uses: z.array(
+    z.object({
+      path: z.string(),
+      parentId: Ref.shape.target,
+      product: z.string(),
+      oldPort: z.string().optional(),
+      newPort: z.string().optional(),
+    }),
+  ),
+});
 const CheckedDraftSchema = z
   .object({
+    comparison: ComparisonSchema.optional(),
     issues: z.array(z.string()),
     productNames: z
       .record(ProductId, z.string())
@@ -140,7 +157,6 @@ export const RecipeViewSchema = z
         options: z.array(z.string()),
         option: z.string(),
         by: z.enum(["parent", "cook", "preference", "default"]),
-        optional: z.object({ label: z.string(), group: z.string() }).optional(),
       }),
     ),
     card: z.string().openapi({ description: "The recipe as written, at any scale." }),
@@ -152,7 +168,7 @@ export const RecipeViewSchema = z
       description: "Distinct equipment requirements of the expanded steps. Each group lists alternatives for one slot.",
     }),
     nutrition: RecipeNutrition.optional(),
-    optionalShopping: z.array(z.object({ path: z.string(), name: z.string() })).optional(),
+
     shopping: z.array(
       z.object({
         product: ProductId,
@@ -783,17 +799,7 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase, nu
 
     const expansion = expand(loaded.library, loaded.root, { params, choose });
     const decisions = choicePrompts(loaded.library, expansion.decisions);
-    const members = new Map(expansion.decisions.map((d) => [d.path, d.members]));
-    const optional = optionalChoices(decisions, loaded.library);
     const list = shoppingList(expansion, loaded.library);
-    const optionalShopping = list.optional.flatMap((o) =>
-      (members.get(o.path) ?? [o]).map(({ path }) => ({
-        path,
-        name:
-          (optional.get(path)?.label ?? (o.product ? productName(loaded.library, o.product) : path)) +
-          (o.text ? " (" + o.text + ")" : ""),
-      })),
-    );
     const shopping = list.lines.map((line) => ({
       product: line.product,
       name: productName(loaded.library, line.product),
@@ -810,9 +816,8 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase, nu
           options: [...d.options],
           option: d.option,
           by: d.by,
-          ...(optional.has(d.path) ? { optional: optional.get(d.path) } : {}),
         })),
-        ...(optionalShopping.length ? { optionalShopping } : {}),
+
         expanded: renderExpansion(expansion, loaded.library),
         equipment: equipmentOf(expansion, loaded.library),
         ...(estimate ? { nutrition: estimate } : {}),
@@ -848,7 +853,8 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase, nu
     const { householdId, ref, version } = input;
 
     // A draft belongs to a recipe the household holds; checking it stores nothing and moves no ref.
-    if ((await getRef(db, householdId, ref)) === undefined) return problem(c, "not-found");
+    const receiving = await getRef(db, householdId, ref);
+    if (!receiving) return problem(c, "not-found");
 
     if (containsInvalidJsonbText(version)) return invalidField(c);
     let loaded: LoadedRecipe;
@@ -862,7 +868,13 @@ export function registerLibrary(app: OpenAPIHono<AppEnv>, db: NodePgDatabase, nu
     const issues = [...loaded.issues, ...graphIssues(impl), ...lockedRecipeIssues(loaded)];
     // An L0 draft has no graph to expand: its card's raw lines are all there is to check.
     if (issues.length === 0 && impl.maturity !== "L0") issues.push(...expand(loaded.library, loaded.root).issues);
+    const head =
+      version.parents.length === 2 && version.parents[0] === receiving.target && !issues.length
+        ? await loadRecipe(db, householdId, receiving.target)
+        : undefined;
+    const comparison = head && (await compareCandidate(db, householdId, head, loaded));
     const checked = {
+      ...(comparison ? { comparison } : {}),
       issues,
       productNames: Object.fromEntries(
         impl.nodes.flatMap((node) => {

@@ -2,7 +2,7 @@
   "description": "An equipment slot cannot use a Product ID.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/1.0",
+    "format": "recipe-graph/2.0",
     "products": [
       {
         "id": "p-y5x55juqsqw",

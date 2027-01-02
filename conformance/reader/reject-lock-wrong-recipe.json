@@ -2,7 +2,7 @@
   "description": "The locked Version is of the pinned Implementation.",
   "kind": "version",
   "version": {
-    "format": "recipe-graph/1.0",
+    "format": "recipe-graph/2.0",
     "implementation": {
       "id": "soup",
       "params": {},
@@ -39,12 +39,12 @@
     },
     "parents": [],
     "lock": {
-      "s": "sha-256:85f9376b56a3e0898032c83fd78348b4fd7f15a5751f4b59af7a1773637f440a"
+      "s": "sha-256:5f4fd16265cc656738c9eda242077866198330d2b96836e2cdb6929c0398c8ea"
     }
   },
   "versions": [
     {
-      "format": "recipe-graph/1.0",
+      "format": "recipe-graph/2.0",
       "implementation": {
         "id": "broth",
         "params": {
@@ -84,7 +84,7 @@
       "lock": {}
     },
     {
-      "format": "recipe-graph/1.0",
+      "format": "recipe-graph/2.0",
       "implementation": {
         "id": "consomme",
         "params": {

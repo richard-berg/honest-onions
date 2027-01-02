@@ -1216,10 +1216,6 @@ export interface components {
                 option: string;
                 /** @enum {string} */
                 by: "parent" | "cook" | "preference" | "default";
-                optional?: {
-                    label: string;
-                    group: string;
-                };
             }[];
             /** @description The recipe as written, at any scale. */
             card: string;
@@ -1228,10 +1224,6 @@ export interface components {
             /** @description Distinct equipment requirements of the expanded steps. Each group lists alternatives for one slot. */
             equipment?: string[][];
             nutrition?: components["schemas"]["RecipeNutrition"];
-            optionalShopping?: {
-                path: string;
-                name: string;
-            }[];
             shopping: {
                 product: string;
                 name: string;
@@ -1300,6 +1292,24 @@ export interface components {
         };
         /** @description A draft Version's library, lock, and expansion issues, and its recipe lint findings. */
         CheckedDraft: {
+            comparison?: {
+                compatibility: {
+                    /** @enum {string} */
+                    compatibility: "compatible" | "breaking";
+                    reasons: {
+                        part: string;
+                        at: string;
+                        reason: string;
+                    }[];
+                };
+                uses: {
+                    path: string;
+                    parentId: string;
+                    product: string;
+                    oldPort?: string;
+                    newPort?: string;
+                }[];
+            };
             issues: string[];
             /** @description Names for the draft’s inputs, uses and default choice options, keyed by Product ID. */
             productNames: {

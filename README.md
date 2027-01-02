@@ -69,7 +69,7 @@ The [root license](LICENSE) covers the Honest Onions app and root project code (
 | [docs/spec](docs/spec/) | [CC-BY-4.0](docs/spec/LICENSE) | Format specification text |
 | [conformance](conformance/) | [MIT](conformance/LICENSE) | Conformance cases and expected outputs |
 
-For example, use [converters](packages/converters/) for MIT format adapters. The [conversion pipeline](packages/conversion/) uses AGPL-3.0-only. For the recipe graph format, distinguish the [written specification](docs/spec/recipe-graph-1.md) from the MIT schema and conformance cases.
+For example, use [converters](packages/converters/) for MIT format adapters. The [conversion pipeline](packages/conversion/) uses AGPL-3.0-only. For the recipe graph format, distinguish the [written specification](docs/spec/recipe-graph-2.md) from the MIT schema and conformance cases.
 
 Third-party material retains its own terms. See the notices above, including [QUDT identifiers in the schema context](packages/recipe-schema/THIRD_PARTY.md). Preserve attribution when redistributing those files.
 

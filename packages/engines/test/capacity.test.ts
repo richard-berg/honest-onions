@@ -31,17 +31,22 @@ const bundle = Bundle.parse({
           technique: techniqueId("pack"),
           text: "Pack the stock in lined containers.",
           in: ["liquid"],
-          optional: true,
+        },
+        {
+          id: "packing",
+          kind: "choice",
+          default: "omit",
+          options: { include: { inline: ["pack"], result: "pack" }, omit: { inline: [], result: "liquid" } },
         },
       ],
-      outputs: { out: { from: "pack" } },
+      outputs: { out: { from: "packing" } },
     },
   ],
 });
 const lib = buildLibrary([bundle], new Map([[stock, [{ state: { texture: "thick" }, qty: "1 L", equals: "1200 g" }]]]));
 
-function portion(volume: string, includeOptional = true) {
-  const exp = expand(lib, "portion", { params: { volume }, includeOptional });
+function portion(volume: string, packed = true) {
+  const exp = expand(lib, "portion", { params: { volume }, choose: { packing: packed ? "include" : "omit" } });
   expect(lib.issues).toEqual([]);
   expect(exp.issues).toEqual([]);
   return exp;
@@ -108,7 +113,7 @@ describe("consumables for capacity-limited operations (#132)", () => {
 
   it("counts no consumables for an omitted op, even when its input survives", () => {
     const exp = portion("2 L", false);
-    expect(exp.dropped).toMatchObject([{ path: "pack", reason: "optional" }]);
+    expect(exp.nodes.some((n) => n.path === "pack")).toBe(false);
     expect(
       planCapacityBatches(exp, lib, new Map([["pack", { ...requirement, demand: parseQuantity("2 L") }]])),
     ).toEqual({ plans: [], issues: [] });
@@ -248,8 +253,8 @@ describe("consumables for capacity-limited operations (#132)", () => {
 });
 
 describe("shopping for capacity-limited operations (#132)", () => {
-  function packing(cook: string, volume: string, includeOptional = true) {
-    const exp = portion(volume, includeOptional);
+  function packing(cook: string, volume: string, packed = true) {
+    const exp = portion(volume, packed);
     const demand = exp.nodes.find((n) => n.path === "liquid")!.qty!;
     return { cook, exp, capacity: new Map([["pack", { ...requirement, demand }]]) };
   }

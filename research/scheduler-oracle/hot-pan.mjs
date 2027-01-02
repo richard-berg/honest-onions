@@ -34,7 +34,7 @@ function forcedWait(max) {
     ],
     outputs: { out: { from: "finish" } },
   });
-  const lib = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+  const lib = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
   const exp = expand(lib, impl.id);
   const opts = {
     mode: "jit",

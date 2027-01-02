@@ -74,7 +74,7 @@ function leaves(exp: Expansion, product: string) {
     if (node.kind === "use") return (x.bought || x.unresolved) && node.product === product && x.qty ? [x.qty] : [];
     if (node.kind !== "choice" || !x.option) return [];
     const opt = node.options[x.option];
-    if (!opt || "select" in opt) return [];
+    if (!opt || "select" in opt || "inline" in opt) return [];
     if (opt.inputs)
       return opt.inputs
         .filter((i) => !i.utility && i.product === product)

@@ -15,7 +15,7 @@ const registry = buildEquipmentRegistry(
 const kitchen = (override: Readonly<Record<string, boolean>> = {}) =>
   resolveEquipment(
     EquipmentSnapshot.parse({
-      format: "recipe-graph/1.0",
+      format: "recipe-graph/2.0",
       id: "k",
       name: "K",
       items: ["oven", "pressure-cooker", "bowl"].map((type) => ({
@@ -50,7 +50,7 @@ const build = (nodes: ReturnType<typeof op>[]) => {
     nodes,
     outputs: { out: { from: nodes.at(-1)!.id } },
   });
-  const lib = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+  const lib = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
   return { lib, exp: expand(lib, "windows") };
 };
 const plan = (nodes: ReturnType<typeof op>[], opts: ScheduleOptions): Timeline => {

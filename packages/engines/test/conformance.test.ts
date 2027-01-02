@@ -48,13 +48,12 @@ describe("engine conformance cases (conformance/engines)", () => {
         }
         return;
       }
-      const { params, select, choose, includeOptional } = c.options ?? {};
+      const { params, select, choose } = c.options ?? {};
       const library = c.bundles ? buildLibrary(c.bundles) : lib;
       const exp = expand(library, c.implementation, {
         ...(params && { params }),
         ...(select && { select }),
         ...(choose && { choose }),
-        ...(includeOptional !== undefined && { includeOptional }),
       });
       const want = c.expect;
       if (want.issues) expect(exp.issues.map(String)).toEqual(want.issues);
@@ -97,7 +96,7 @@ describe("engine conformance cases (conformance/engines)", () => {
       for (const [product, totals] of Object.entries(want.shopping ?? {})) {
         expect(shop.lines.find((l) => l.product === product)?.totals.join(" + ") ?? null, product).toBe(totals);
       }
-      if (want.optional) expect(shop.optional.map((o) => o.product)).toEqual(want.optional);
+
       if (want.allergens) expect(Object.fromEntries(allergens(exp, library))).toEqual(want.allergens);
     });
   }

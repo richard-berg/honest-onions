@@ -87,6 +87,9 @@ function checkDetailStates(child: Implementation, states: ReadonlySet<string>, a
 /** The raw references one node makes to other nodes, port suffix and all. */
 function rawRefs(node: Node): string[] {
   const refs: string[] = [];
+  if (node.kind === "choice")
+    for (const option of Object.values(node.options))
+      if ("inline" in option && typeof option.result === "string") refs.push(option.result);
   if ("in" in node && node.in) refs.push(...node.in.map(refOf));
   for (const [, binding] of bindingsOf(node)) if (binding.from) refs.push(binding.from);
   return refs;
@@ -167,7 +170,20 @@ function renameNode(
         options: Object.fromEntries(
           Object.entries(node.options).map(([name, option]) => [
             name,
-            "bind" in option && option.bind !== undefined ? { ...option, bind: renameBind(option.bind, id) } : option,
+            "inline" in option
+              ? {
+                  ...option,
+                  inline: option.inline.map(id),
+                  result:
+                    typeof option.result === "string"
+                      ? renameText(option.result, id)
+                      : "after" in option.result
+                        ? { after: id(option.result.after) }
+                        : option.result,
+                }
+              : "bind" in option && option.bind !== undefined
+                ? { ...option, bind: renameBind(option.bind, id) }
+                : option,
           ]),
         ),
       };
@@ -355,7 +371,7 @@ export function inlineWithLineage(
   if (found === undefined) throw new Error(`inline: unknown node ${JSON.stringify(useNodeId)}`);
   if (found.kind !== "use") throw new Error(`inline: ${useNodeId} is not a use`);
   const use: UseNode = found;
-  if (use.optional) throw new Error(`inline: ${useNodeId} is optional`);
+
   if (use.state) throw new Error(`inline: ${useNodeId} asks for a state`);
   if (use.bind) throw new Error(`inline: ${useNodeId} binds the child's inputs`);
   if (use.choose) throw new Error(`inline: ${useNodeId} fixes choices`);
@@ -456,6 +472,7 @@ export function inlineWithLineage(
   const childNodes = carried
     .map((n) => scaleNode(n, factor, scale[0], qty, approx))
     .map((n) => renameNode(n, renameId, (slot) => slotRenames.get(slot) ?? slot));
+  // Inlining a private use places every carried step in that same alternative.
   const kept = impl.nodes
     .filter((n) => n.id !== useNodeId)
     .map((n) =>
@@ -466,6 +483,14 @@ export function inlineWithLineage(
         states,
       ),
     );
+  for (const n of kept)
+    if (n.kind === "choice")
+      for (const option of Object.values(n.options)) {
+        if ("inline" in option && option.inline.includes(resultId))
+          option.inline = option.inline.flatMap((id) =>
+            id === resultId ? childNodes.map((childNode) => childNode.id) : [id],
+          );
+      }
   const at = impl.nodes.findIndex((n) => n.id === useNodeId);
   const before = impl.nodes.slice(0, at).filter((n) => n.id !== useNodeId).length;
   const back: Implementation = {

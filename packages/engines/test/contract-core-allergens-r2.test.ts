@@ -39,7 +39,7 @@ const bundle = Bundle.parse({
       params: { mugs: { kind: "scale", default: "1 {mug}" } },
       nodes: [
         { id: "base", kind: "input", product: productId("black-tea"), qty: "200 mL" },
-        { id: "milk", kind: "input", product: productId("milk"), open: true, optional: true },
+        { id: "milk", kind: "input", product: productId("milk"), open: true },
         { id: "mix", kind: "op", technique: techniqueId("mix"), in: ["base", "milk"], text: "Stir." },
       ],
       outputs: { out: { from: "mix" } },

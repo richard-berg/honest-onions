@@ -1,4 +1,4 @@
-import { dependencies } from "@honestonions/engines/core";
+import { dependencies, refOf } from "@honestonions/engines/core";
 import type { Node } from "@honestonions/recipe-schema";
 import type { Schemas } from "../api/client.ts";
 import type { Review } from "../pages/edit.tsx";
@@ -22,6 +22,7 @@ export function EditorNode(props: {
   readonly findings: readonly Finding[];
   readonly review: Review | undefined;
   readonly inlineDisabled: boolean;
+  readonly onTiming: (index: number) => void;
   readonly onToggle: (id: string) => void;
   readonly onCommitStep: (node: Node, text: string) => void;
   readonly onCommitAmount: (node: Node, qty: string | undefined) => void;
@@ -76,6 +77,26 @@ export function EditorNode(props: {
       {node.kind === "op" ? (
         <EditorStep key={settled} node={node} name={name} steps={props.steps} onCommit={props.onCommitStep} />
       ) : null}
+      {node.kind === "op" && typeof node.time?.duration === "object" && node.time.duration["per"] && (
+        <label>
+          Measure time using
+          <select
+            value={node.in?.findIndex((i) => typeof i !== "string" && i.timing) ?? -1}
+            onChange={(e) => {
+              props.onTiming(Number(e.target.value));
+            }}
+          >
+            <option disabled value={-1}>
+              Choose a draw
+            </option>
+            {node.in?.map((i, index) => (
+              <option key={index} value={index}>
+                {index + 1}. {refOf(i)} {typeof i === "string" ? "" : i.qty}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {product === undefined ? null : (
         <>
           <p className="editor-product">{labelOf(node, props.names, props.steps.label)}</p>

@@ -95,7 +95,7 @@ describe("scheduling problem export", () => {
     ({ pots, stockpots, fits }) => {
       const kitchen = resolveEquipment(
         EquipmentSnapshot.parse({
-          format: "recipe-graph/1.0",
+          format: "recipe-graph/2.0",
           id: "pots",
           name: "Pots",
           items: ["dutch-oven", "stockpot", "saucepan"].map((type) => ({
@@ -133,7 +133,7 @@ describe("scheduling problem export", () => {
         ],
         outputs: { out: { from: "serve" } },
       });
-      const lib = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+      const lib = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
       const exp = expand(lib, impl.id);
       // Both narrower slots need the Dutch oven and saucepan between them.
       // The first slot can move entirely onto stockpots only if there are enough.
@@ -167,7 +167,7 @@ describe("scheduling problem export", () => {
     const types = ["dutch-oven", "stockpot", "skillet", "saucepan"];
     const kitchen = resolveEquipment(
       EquipmentSnapshot.parse({
-        format: "recipe-graph/1.0",
+        format: "recipe-graph/2.0",
         id: "vessels",
         name: "Vessels",
         items: types.map((type) => ({ type: equipmentId(type) })),
@@ -198,7 +198,7 @@ describe("scheduling problem export", () => {
       ],
       outputs: { out: { from: "prep" } },
     });
-    const lib = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+    const lib = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
     const exp = expand(lib, impl.id);
     const opts = { equipment: { kitchen, registry } };
     const timeline = schedule(exp, lib, opts);
@@ -247,7 +247,7 @@ describe("schedule v0 (#25): golden cases from whipped-cream.json", () => {
     expect(chill.range).toEqual({ min: 4 * H });
     const whip = task(tl, "cream/high");
     expect(whip.end).toBeGreaterThanOrEqual(-15 * M);
-    expect(task(tl, "cream/low").start).toBeLessThan(task(tl, "temper").end);
+    expect(task(tl, "cream/medium/low").start).toBeLessThan(task(tl, "temper").end);
     expect(task(tl, "serve").end).toBe(0);
   });
 
@@ -324,7 +324,7 @@ describe("pie timings (pie-dough.json, #22)", () => {
   });
 
   it("sweetens the optional whipped cream just before serving the lemon chiffon pie", () => {
-    const tl = schedule(expand(lib, "lemon-chiffon-pie", { includeOptional: true }), lib, { equipment });
+    const tl = schedule(expand(lib, "lemon-chiffon-pie", { choose: { topping: "include" } }), lib, { equipment });
     expect(task(tl, "sweeten_cream").end).toBe(task(tl, "serve").start);
     expect(task(tl, "serve").end).toBe(0);
   });
@@ -336,7 +336,7 @@ it("keeps the guava soda demand unresolved before charging (#132, plated.json)",
     registry,
     kitchen: resolveEquipment(
       EquipmentSnapshot.parse({
-        format: "recipe-graph/1.0",
+        format: "recipe-graph/2.0",
         id: "home",
         name: "Home",
         items: [{ type: equipmentId("siphon"), attributes: { volume: "1 L" } }],
@@ -692,7 +692,7 @@ describe("schedule v0 (#25): constraints", () => {
       ],
       outputs: { out: { from: "serve" } },
     });
-    const l = buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [impl] }]);
+    const l = buildLibrary([...bundles, { format: "recipe-graph/2.0", implementations: [impl] }]);
     const tl = schedule(expand(l, "three-trays"), l, { equipment });
     const bakes = ["a", "b", "c"].map((id) => task(tl, id));
     const overlapping = bakes.filter((x) => bakes.some((y) => y !== x && x.start < y.end && y.start < x.end));
@@ -748,7 +748,7 @@ describe("schedule v0 (#25): modes and goals", () => {
       ],
       outputs: { out: { from: "stir" } },
     });
-    const lib = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+    const lib = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
     const tl = schedule(expand(lib, impl.id), lib, { mode: "relaxed", lexicon, serveBy: { out: -6 } });
     expect(tl.issues).toEqual([]);
     expect(task(tl, "stir")).toMatchObject({ start: -1281, end: -6, load: 86 });
@@ -829,12 +829,12 @@ describe("schedule (#26): oven temperature, preheats, and racks", () => {
       ],
       outputs: { out: { from: "serve" } },
     });
-    const l = buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [impl] }]);
+    const l = buildLibrary([...bundles, { format: "recipe-graph/2.0", implementations: [impl] }]);
     return { l, exp: expand(l, "two-bakes") };
   };
   const twoOvens = resolveEquipment(
     EquipmentSnapshot.parse({
-      format: "recipe-graph/1.0",
+      format: "recipe-graph/2.0",
       id: "two-ovens",
       name: "Two ovens",
       items: [
@@ -1222,7 +1222,7 @@ describe("schedule: sous vide baths in the ChefSteps fixtures (#10)", () => {
       ],
       outputs: { beef: { from: "beef" }, duck: { from: "duck" } },
     };
-    const l = buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [pair] }]);
+    const l = buildLibrary([...bundles, { format: "recipe-graph/2.0", implementations: [pair] }]);
     const tl = schedule(expand(l, "beef-and-duck"), l, { equipment });
     expect(hard(tl.issues)).toEqual([]);
     const [beef, duck] = [task(tl, "beef/cook"), task(tl, "duck/cook")];

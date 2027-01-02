@@ -68,7 +68,6 @@ function meal(
                   kind: "op",
                   technique: techniqueId("mince"),
                   in: ["raw"],
-                  when: { finish: "minced" },
                   text: "Cut the onion until {finish}.",
                 },
               ]
@@ -140,14 +139,14 @@ describe("Product state conversions", () => {
     const diced = meal(undefined, options);
     expect(diced.nodes[0]?.qty).toEqual(parseQuantity("~150 g"));
     expect(diced.nodes[0]?.state.finish).toBe("diced");
-    expect(diced.outputs.out).toBe("onions/raw");
+    expect(diced.outputs.out).toBe("onions/mince");
     const requested = meal("minced", options);
     expect(requested.nodes[0]?.qty).toEqual(parseQuantity("~180 g"));
     expect(requested.nodes[0]?.state.finish).toBe("minced");
     expect(meal("chopped", options).issues).toEqual(["onions: prep: cannot make state cut=chopped"]);
   });
 
-  it("keeps the cut used for conversion when rebuilding a shared batch with a guarded step", () => {
+  it("keeps the cut used for conversion when rebuilding a shared batch with a state-dependent step", () => {
     const exp = meal(undefined, { outputCuts: ["minced"], shared: true });
     expect(exp.issues).toEqual([]);
     expect(exp.batches).toHaveLength(1);

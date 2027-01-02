@@ -59,7 +59,7 @@ function recipe(ops: readonly { readonly id: string }[]) {
     nodes: [water, ...ops],
     outputs: { out: { from: ops[ops.length - 1]?.id } },
   });
-  const l = buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [impl] }]);
+  const l = buildLibrary([...bundles, { format: "recipe-graph/2.0", implementations: [impl] }]);
   return { l, exp: expand(l, "walk") };
 }
 

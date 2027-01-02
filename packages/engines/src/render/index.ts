@@ -45,6 +45,7 @@ import {
   pinLabel,
   productName,
   stepPlaceholderPattern,
+  branchOwners,
   topoOrder,
   unusableRecipe,
   upstream,
@@ -160,8 +161,8 @@ export function fillText(
       return named(productLabel(bound ?? n.product));
     }
     if (n.kind === "choice") {
-      const option = optionOf?.(id) ?? (optionOf && n.optional ? undefined : n.default);
-      const p = option === undefined ? undefined : n.options[option]?.product;
+      const option = optionOf?.(id) ?? n.default;
+      const p = n.options[option]?.product;
       return named(p ? productLabel(p) : id);
     }
     return amount ? `${amount} ${id.replace(/_/g, " ")}` : `the ${id.replace(/_/g, " ")}`;
@@ -374,17 +375,16 @@ export function renderImplementation(
   } else {
     L.push("   ingredients:");
     for (const n of impl.nodes) {
-      const opt = n.optional ? " (optional)" : "";
       if (n.kind === "input") {
         const primary = n.open ? "(open)" : amountText(lib, n.product, n.qty);
         const { amount, suffix } = ingredientAmount(primary, amountText(lib, n.product, n.equivalent?.qty), n);
         const name = productName(lib, n.product);
         const label = n.equivalent || n.per_batch ? amountWithName(amount, name) : `${amount} ${name}`;
-        L.push(`     - ${label}${suffix}${!n.open && n.utility ? " (utility)" : ""}${opt}`);
+        L.push(`     - ${label}${suffix}${!n.open && n.utility ? " (utility)" : ""}`);
       } else if (n.kind === "use") {
         const st = n.state ? ` [${Object.values(n.state).join(", ")}]` : "";
         L.push(
-          `     - ${qtyText(n.qty)} ${productName(lib, n.product)}${st}${n.step ? ` (in whole batches of ${qtyText(n.step)})` : ""} → ${pinLabel(n.select)} (${n.measured} transform)${opt}`,
+          `     - ${qtyText(n.qty)} ${productName(lib, n.product)}${st}${n.step ? ` (in whole batches of ${qtyText(n.step)})` : ""} → ${pinLabel(n.select)} (${n.measured} transform)`,
         );
       } else if (n.kind === "choice") {
         const opts = Object.entries(n.options)
@@ -393,20 +393,18 @@ export function renderImplementation(
               `${k}${o.qty ? " " + qtyText(o.qty) : "qty_text" in o && o.qty_text ? " " + o.qty_text : ""}${"select" in o ? ` → ${pinLabel(o.select)}` : ""}`,
           )
           .join(" | ");
-        L.push(`     - choose ${n.id}${opt}: ${opts} (default ${n.default})`);
+        L.push(`     - choose ${n.id}: ${opts} (default ${n.default})`);
       }
     }
   }
+  const owners = branchOwners(impl);
   L.push("   steps:");
   let i = 0;
   for (const n of topoOrder(impl.nodes)) {
     if (n.kind !== "op") continue;
+    const branch = owners.get(n.id);
     const extra = [
-      n.when
-        ? `only if ${Object.entries(n.when)
-            .map(([k, v]) => `${k} ∈ ${[v].flat().join("/")}`)
-            .join(", ")}`
-        : "",
+      branch ? `only for ${branch.choice.id} = ${branch.key}` : "",
       ...controlText(n.control),
       serviceText(n),
       placementText(n),
@@ -414,9 +412,7 @@ export function renderImplementation(
       ...endpointWarnings(n),
       storageText(n.storage, conditions, labels),
     ].filter(Boolean);
-    L.push(
-      `     ${String(++i).padStart(2)}. ${fillText(n.text, impl, lib)}${timeText(n)}${n.optional ? " (optional)" : ""}`,
-    );
+    L.push(`     ${String(++i).padStart(2)}. ${fillText(n.text, impl, lib)}${timeText(n)}`);
     for (const e of extra) L.push(`         ${e}`);
   }
   for (const [port, out] of Object.entries(impl.outputs)) {
@@ -571,8 +567,6 @@ export function renderExpansion(exp: Expansion, lib: Library): string {
     if (ins) L.push(`      ← ${ins}`);
     for (const c of controlText(n.control)) L.push(`      ${c}`);
   }
-  const skipped = exp.dropped.filter((d) => d.reason === "state-guard");
-  if (skipped.length) L.push("", "skipped by state: " + skipped.map((d) => d.path).join(", "));
   if (exp.issues.length) L.push("", "issues:", ...exp.issues.map((s) => `  ! ${s}`));
   return L.join("\n");
 }
@@ -711,11 +705,10 @@ function showSourceAmount(src: XNode, edge: XEdge | undefined): boolean {
 const MEASURE_BEFORE_NAME = new RegExp(`${WRITTEN_MEASURE.source}\\s+of\\s+$`, "i");
 
 /**
- * The option that supplies a step's ingredient, recorded after any inclusion decision at the same path.
+ * The option that supplies a step's ingredient.
  * @experimental
  */
 export function stepOption(exp: Expansion, path: string): string | undefined {
-  if (exp.dropped.some((d) => d.path === path && d.reason === "optional")) return undefined;
   return exp.decisions.findLast((d) => d.path === path)?.option;
 }
 
@@ -779,21 +772,8 @@ function stepWords(n: XNode, exp: Expansion, lib: Library, text: string, start =
   const prefix = n.path.slice(0, n.path.lastIndexOf("/") + 1);
   const op = n.node;
   if (op.kind !== "op") return { continuation: "", text };
-  // A guard can skip this operation for the earlier portion, so there is no time
-  // already spent at this step. The withdrawal still precedes the same batch's remainder.
   const first = n.inputs[0];
-  const continues =
-    n.reached !== undefined ||
-    (first?.qty === "remainder" &&
-      n.after.some((path) => {
-        const share = exp.nodes.find((x) => x.path === path);
-        return (
-          share?.batch &&
-          prefix === share.batch + "/" &&
-          share.inputs[0]?.from === first.from &&
-          batchShare(share, exp)?.earlier
-        );
-      }));
+  const continues = n.reached !== undefined;
   // State templates may already describe the remainder through a direct ingredient slot.
   let continuation = continues ? "Continue with the rest." : "";
   const amountOf = (id: string, offset: number) => {
@@ -833,7 +813,7 @@ function stepWords(n: XNode, exp: Expansion, lib: Library, text: string, start =
 function splitShare(n: XNode, exp: Expansion): string | undefined {
   const share = batchShare(n, exp);
   if (!share?.earlier || n.node.kind !== "use" || !n.qty) return undefined;
-  const when = share.atState(Object.values(share.member.state).join(", "));
+  const when = " at " + Object.values(share.member.state).join(", ");
   return `Take out the share for ${n.path} (${displayQuantity(n.qty)}, measured ${n.node.measured} the transform)${when}.`;
 }
 
@@ -857,11 +837,6 @@ export function renderShopping(list: ShoppingList, lib: Library): string {
     if (line.parts.length + line.unquantified.length > 1) {
       for (const p of line.parts) L.push(`      ${p.qty}  ← ${p.path}`);
     }
-  }
-  if (list.optional.length) {
-    L.push("optional (not included):");
-    for (const o of list.optional)
-      L.push(`  - ${o.product ? productName(lib, o.product) : o.path}${o.text ? ` (${o.text})` : ""}  ← ${o.path}`);
   }
   return L.join("\n");
 }

@@ -24,13 +24,19 @@ export const recipe = Version.parse({
         kind: "op",
         id: "pack",
         technique: localReferenceId("t", "pack"),
-        optional: true,
+
         in: ["stock", "liner"],
         uses: ["vessel"],
         text: "Pack {stock} using {liner}.",
       },
+      {
+        id: "packing",
+        kind: "choice",
+        default: "omit",
+        options: { include: { inline: ["liner", "pack"], result: "pack" }, omit: { inline: [], result: "stock" } },
+      },
     ],
-    outputs: { out: { from: "pack" } },
+    outputs: { out: { from: "packing" } },
   },
 });
 export const snapshot = {
@@ -63,7 +69,12 @@ export async function batchHouseholds(database: TestDatabase) {
   });
   await store("portion", recipe);
   const start = async (pack = "include", volume = "21/10 L") => {
-    const res = await send("POST", "/cooks", { ref: "portion", serveBy, params: { volume }, choose: { pack } });
+    const res = await send("POST", "/cooks", {
+      ref: "portion",
+      serveBy,
+      params: { volume },
+      choose: { packing: pack },
+    });
     expect(res.status).toBe(201);
     return ((await res.json()) as { id: string }).id;
   };

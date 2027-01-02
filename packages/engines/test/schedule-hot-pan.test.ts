@@ -91,7 +91,7 @@ function example(options: Example = {}) {
     outputs: { out: { from: "finish" } },
   });
 
-  const lib = buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [impl] }]);
+  const lib = buildLibrary([...bundles, { format: "recipe-graph/2.0", implementations: [impl] }]);
   return { lib, exp: expand(lib, impl.id) };
 }
 

@@ -1,5 +1,6 @@
 export * from "./library.ts";
 export * from "./graph.ts";
+export { branchOwners } from "./choice-branches.ts";
 export * from "./refactor.ts";
 export * from "./expand.ts";
 export { roundInstructions } from "./rounds.ts";

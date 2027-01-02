@@ -40,7 +40,7 @@ describe("endpoint warnings on a recipe card", () => {
     ]);
   });
 
-  it("adds nothing to a step without either warning", () => {
-    expect(under("whipped-cream-by-hand", 1)).toEqual([]);
+  it("shows the branch condition alone on a step without either warning", () => {
+    expect(under("whipped-cream-by-hand", 1)).toEqual(["only for cold_tools = include"]);
   });
 });

@@ -71,17 +71,19 @@ const bundle = Bundle.parse({
         },
         {
           id: "extra",
-          kind: "input",
-          product: productId("bean"),
-          qty: "100 g",
-          optional: true,
+          kind: "choice",
+          default: "omit",
+          options: {
+            omit: { inline: [], result: { absent: true } },
+            include: { product: productId("bean"), qty: "100 g" },
+          },
         },
         {
           id: "mix",
           kind: "op",
           technique: techniqueId("mix"),
           text: "Mix.",
-          in: ["base", "first", "second", "extra"],
+          in: ["base", "first", "second", { from: "extra", accepts_absence: true }],
         },
       ],
       outputs: { out: { from: "mix" } },
@@ -146,9 +148,9 @@ describe("nutrition from selected ingredients", () => {
 
   it("counts an optional ingredient only when included", () => {
     const omitted = expand(lib, "make-meal");
-    const included = expand(lib, "make-meal", { includeOptional: true });
+    const included = expand(lib, "make-meal", { choose: { extra: "include" } });
 
-    expect(omitted.dropped).toMatchObject([{ path: "extra", reason: "optional" }]);
+    expect(omitted.nodes.some((n) => n.path === "extra")).toBe(false);
     expect(included.issues).toEqual([]);
     expect(nutrition(omitted, lib, facts).totals.get("protein_g")).toEqual(exact(rat(10)));
     expect(nutrition(included, lib, facts).totals.get("protein_g")).toEqual(exact(rat(30)));

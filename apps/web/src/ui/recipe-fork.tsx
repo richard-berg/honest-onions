@@ -91,6 +91,8 @@ function ForkSuggestion({ origin }: { origin: Schemas["ForkLineage"] }) {
           uses: review.uses,
           options: {
             lineage: review.lineage,
+            compatibleUpgrade: (older: string, newer: string) =>
+              review.descendants.some((pair) => pair.newer === newer && pair.older === older),
             descends: (newer: string, older: string) =>
               review.descendants.some((pair) => pair.newer === newer && pair.older === older),
           },

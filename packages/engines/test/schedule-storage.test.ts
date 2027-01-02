@@ -20,7 +20,7 @@ const build = (storage: readonly object[] | undefined, gap: number, finish: obje
     nodes: [active("make", storage ? { storage } : {}), active("finish", { in: ["make"], ...finish })],
     outputs: { out: { from: "finish" } },
   });
-  const lib = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+  const lib = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
   // The first window holds only `make`, so it waits from that window's end to `finish`.
   const available: Window[] = [
     [-600 - gap - 600, -600 - gap],
@@ -112,7 +112,7 @@ describe("schedule: the condition a waiting step's output is stored in (#317)", 
       ],
       outputs: { out: { from: "finish" } },
     });
-    const lib = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+    const lib = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
     const exp = expand(lib, "order");
     const tl = schedule(exp, lib);
     expect(make(tl)).not.toHaveProperty("stored");
@@ -154,7 +154,7 @@ describe("schedule: the condition a waiting step's output is stored in (#317)", 
       nodes: [active("make", { storage: [{ condition: "fridge", max: "3 d" }] })],
       outputs: { out: { from: "make" } },
     });
-    const lib = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+    const lib = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
     const tl = schedule(expand(lib, "ahead"), lib, { available: [[-gap - H, -gap]] });
     expect(make(tl).end).toBe(-gap);
     expect(make(tl).stored).toBe("fridge");
@@ -351,7 +351,7 @@ describe("schedule: a consumer's required state is bridged by an exit step (#373
       ],
       outputs: { out: { from: "finish" } },
     });
-    const lib = buildLibrary([{ format: "recipe-graph/1.0", implementations: [impl] }]);
+    const lib = buildLibrary([{ format: "recipe-graph/2.0", implementations: [impl] }]);
     const available: Window[] = [
       [-600 - gap - 600, -600 - gap],
       [-600, 0],

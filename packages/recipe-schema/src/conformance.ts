@@ -11,7 +11,6 @@ export const ConformanceOptions = z
     params: z.record(Str, Str).optional(),
     select: z.record(ProductId, Str).optional(),
     choose: z.record(Str, Str).optional(),
-    includeOptional: z.boolean().optional(),
   })
   .strict();
 
@@ -55,8 +54,6 @@ export const ConformanceExpansionExpect = z
     quantities: z.record(Str, Str).optional(),
     /** Product id -> the shopping line's totals joined with " + "; `null` means no such line. */
     shopping: z.record(ProductId, Str.nullable()).optional(),
-    /** Product ids of the optional shopping lines, in order. */
-    optional: z.array(ProductId).optional(),
     /** Allergen id -> the bought Products that carry it, in order. */
     allergens: z.record(Str, z.array(ProductId)).optional(),
   })

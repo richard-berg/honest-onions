@@ -73,7 +73,13 @@ function prefixed(exp: Expansion, name: string): Expansion {
   const node = (x: XNode): XNode => ({
     ...x,
     path: at(x.path),
-    inputs: x.inputs.map((e) => ({ ...e, from: at(e.from) })),
+    inputs: x.inputs.map((e) => ({
+      ...e,
+      from: at(e.from),
+      ...(e.timingBasis
+        ? { timingBasis: { ...e.timingBasis, draw: { ...e.timingBasis.draw, from: at(e.timingBasis.draw.from) } } }
+        : {}),
+    })),
     after: x.after.map(at),
     ...(x.inputDraws && {
       inputDraws: new Map(

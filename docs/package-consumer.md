@@ -48,7 +48,7 @@ the unpublished recipe-schema and reference-data archives to their dependents.
 The runtime import check can read only the consumer directory.
 
 The consumer imports the generated JSON Schema from
-`@honestonions/recipe-schema/schema/recipe-graph-1.schema.json` and compares it
+`@honestonions/recipe-schema/schema/recipe-graph-2.schema.json` and compares it
 with `bundleJsonSchema()`. It also validates
 `@honestonions/reference-data/storage-conditions.json` with `StorageConditions`.
 Both imports use Node's `with { type: 'json' }` attribute.

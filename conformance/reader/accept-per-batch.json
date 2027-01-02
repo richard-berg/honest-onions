@@ -2,7 +2,7 @@
   "description": "The box needs a fresh liner for each batch.",
   "kind": "bundle",
   "bundle": {
-    "format": "recipe-graph/1.0",
+    "format": "recipe-graph/2.0",
     "products": [
       { "id": "p-hn6pgk7jxq7", "slug": "stock", "name": "stock" },
       { "id": "p-qdeju5tvr4b", "slug": "liner", "name": "liner" }

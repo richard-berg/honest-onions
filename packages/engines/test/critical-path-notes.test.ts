@@ -25,11 +25,11 @@ describe("critical path notes", () => {
     expect(notes("jollof-chicken-thighs")).toEqual([]);
   });
 
-  it("say when a duration falls back to one unit's time", () => {
+  it("report an unusable timing measure", () => {
     // Nothing says how much the sliced onion and celery weigh, so neither fry can count its batches.
     expect(notes("savory-granola-alinea")).toEqual([
-      "fry_celery: no input to measure against ~50 g; using one unit's time",
-      "fry_onion: no input to measure against ~50 g; using one unit's time",
+      "fry_celery: timing input has no usable measure against ~50 g",
+      "fry_onion: timing input has no usable measure against ~50 g",
     ]);
   });
 

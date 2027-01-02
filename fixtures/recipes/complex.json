@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/1.0",
+  "format": "recipe-graph/2.0",
   "fixture": {
     "id": "complex",
     "status": "draft-2: #10 (former R4b H4), ChefSteps depth and fan-in; operator review applied 2026-11-01",
@@ -315,13 +315,10 @@
       }
     },
     {
-      "id": "baby-root-vegetables-chefsteps",
-      "name": "Baby root vegetables",
-      "produces": [{ "port": "out", "product": "p-48fchgvg9bj", "qty": "4 {serving}", "state": { "stage": "$stage" } }],
-      "params": {
-        "servings": { "kind": "scale", "default": "4 {serving}" },
-        "stage": { "kind": "state", "of": "p-48fchgvg9bj.stage", "default": "steamed" }
-      },
+      "id": "baby-roots-parcooked",
+      "name": "Parcooked baby roots",
+      "produces": [{ "port": "out", "product": "p-48fchgvg9bj", "qty": "4 {serving}", "state": { "stage": "parcooked" } }],
+      "params": { "servings": { "kind": "scale", "default": "4 {serving}" }, "stage": { "kind": "state", "of": "p-48fchgvg9bj.stage", "default": "parcooked" } },
       "provenance": {
         "status": "paraphrased",
         "hadPrimarySource": [{ "ref": "src-baby-roots" }],
@@ -331,8 +328,7 @@
         "pot": { "type": "e-bxkwj7y9g3n" },
         "burner": { "type": "e-f3fs3b725qd" },
         "ice_bowl": { "type": "e-xag44r7ghjv", "size": "large", "note": "ice bath" },
-        "towels": { "type": "e-gt754tdrje8" },
-        "pan": { "type": "e-jck88jxe2bc", "note": "a sauté pan" }
+        "towels": { "type": "e-gt754tdrje8" }
       },
       "nodes": [
         {
@@ -343,21 +339,8 @@
           "note": "whatever is in season: baby carrots, turnips, purple onions",
           "provenance": { "spans": ["src-baby-roots ing 1"] }
         },
-        {
-          "id": "mushrooms",
-          "kind": "input",
-          "optional": true,
-          "product": "p-uh2778jk3v9",
-          "qty": "60",
-          "provenance": { "spans": ["src-baby-roots ing 2"] }
-        },
         { "id": "ice", "kind": "input", "product": "p-hz7xmzqgzga", "utility": true, "provenance": { "spans": ["src-baby-roots ing 3"] } },
         { "id": "blanch_water", "kind": "input", "product": "p-y5x55juqsqw", "utility": true, "provenance": { "spans": ["src-baby-roots step 2"] } },
-        { "id": "steam_water", "kind": "input", "product": "p-y5x55juqsqw", "utility": true, "provenance": { "spans": ["src-baby-roots step 3"] } },
-        { "id": "lemon", "kind": "input", "optional": true, "product": "p-k55wn9bwtpk", "provenance": { "spans": ["src-baby-roots ing 4"] } },
-        { "id": "oil", "kind": "input", "optional": true, "product": "p-jz4enwd2cth", "provenance": { "spans": ["src-baby-roots ing 5"] } },
-        { "id": "salt", "kind": "input", "product": "p-fqwgy98474x", "note": "the source: Salt", "provenance": { "spans": ["src-baby-roots ing 6"] } },
-        { "id": "pepper", "kind": "input", "product": "p-ng65k9wr9z7", "provenance": { "spans": ["src-baby-roots ing 7"] } },
         {
           "id": "clean",
           "kind": "op",
@@ -372,7 +355,7 @@
           "kind": "op",
           "technique": "t-4kgnm4g358z",
           "in": ["blanch_water"],
-          "uses": ["pot", "burner"],
+          "uses": ["pot","burner"],
           "text": "Bring a pot of {blanch_water} to a boil, and set up an ice bath.",
           "time": { "attention": "intermittent", "duration": "~10 min", "endpoint": { "sensory": "rolling boil" } },
           "provenance": { "spans": ["src-baby-roots step 2"], "authored": ["time.duration", "time.endpoint.sensory"] }
@@ -381,8 +364,8 @@
           "id": "blanch",
           "kind": "op",
           "technique": "t-jdhjhf4jgwe",
-          "in": ["clean", "boil"],
-          "uses": ["pot", "burner"],
+          "in": ["clean","boil"],
+          "uses": ["pot","burner"],
           "text": "Working 6 to 8 at a time, dip only the roots into the boiling water, keeping the tops out. Test a couple first: most need 1 to 2 minutes.",
           "time": { "attention": "active", "duration": "15-20 min", "endpoint": { "sensory": "roots just tender" } },
           "provenance": { "spans": ["src-baby-roots step 2"], "authored": ["time.duration"], "note": "about 9 batches of 1-2 min each" }
@@ -391,20 +374,67 @@
           "id": "shock",
           "kind": "op",
           "technique": "t-g9ehepnny8g",
-          "in": ["blanch", "ice"],
-          "uses": ["ice_bowl", "towels"],
+          "in": ["blanch","ice"],
+          "uses": ["ice_bowl","towels"],
           "text": "Plunge each batch into the {ice} bath to stop the cooking; once cold, lift out and pat dry.",
           "time": { "attention": "active", "duration": "~5 min" },
           "storage": [{ "condition": "fridge", "note": "between paper towels until serving" }],
           "provenance": { "spans": ["src-baby-roots step 2"], "authored": ["time.duration"] }
+        }
+      ],
+      "outputs": { "out": { "from": "shock" } }
+    },
+    {
+      "id": "baby-root-vegetables-chefsteps",
+      "name": "Baby root vegetables",
+      "produces": [{ "port": "out", "product": "p-48fchgvg9bj", "qty": "4 {serving}", "state": { "stage": "steamed" } }],
+      "params": { "servings": { "kind": "scale", "default": "4 {serving}" } },
+      "provenance": {
+        "status": "paraphrased",
+        "hadPrimarySource": [{ "ref": "src-baby-roots" }],
+        "note": "Step 3's text was lost from the clip; the operator transcribed steps 2 and 3 (#125)."
+      },
+      "equipment": { "burner": { "type": "e-f3fs3b725qd" }, "pan": { "type": "e-jck88jxe2bc", "note": "a sauté pan" } },
+      "nodes": [
+        {
+          "id": "shock",
+          "kind": "use",
+          "product": "p-48fchgvg9bj",
+          "state": { "stage": "parcooked" },
+          "qty": "4 {serving}",
+          "measured": "after",
+          "select": { "implementation": "baby-roots-parcooked" }
         },
+        {
+          "id": "mushrooms",
+          "kind": "choice",
+          "provenance": { "spans": ["src-baby-roots ing 2"] },
+          "default": "omit",
+          "options": { "omit": { "inline": [], "result": { "absent": true } }, "include": { "product": "p-uh2778jk3v9", "qty": "60" } }
+        },
+        { "id": "steam_water", "kind": "input", "product": "p-y5x55juqsqw", "utility": true, "provenance": { "spans": ["src-baby-roots step 3"] } },
+        {
+          "id": "lemon",
+          "kind": "choice",
+          "provenance": { "spans": ["src-baby-roots ing 4"] },
+          "default": "omit",
+          "options": { "omit": { "inline": [], "result": { "absent": true } }, "include": { "product": "p-k55wn9bwtpk" } }
+        },
+        {
+          "id": "oil",
+          "kind": "choice",
+          "provenance": { "spans": ["src-baby-roots ing 5"] },
+          "default": "omit",
+          "options": { "omit": { "inline": [], "result": { "absent": true } }, "include": { "product": "p-jz4enwd2cth" } }
+        },
+        { "id": "salt", "kind": "input", "product": "p-fqwgy98474x", "note": "the source: Salt", "provenance": { "spans": ["src-baby-roots ing 6"] } },
+        { "id": "pepper", "kind": "input", "product": "p-ng65k9wr9z7", "provenance": { "spans": ["src-baby-roots ing 7"] } },
         {
           "id": "steam",
           "kind": "op",
           "technique": "t-mypnfqvpfa2",
-          "when": { "stage": "steamed" },
-          "in": ["shock", "mushrooms", "steam_water"],
-          "uses": ["pan", "burner"],
+          "in": ["shock", { "from": "mushrooms", "accepts_absence": true }, "steam_water"],
+          "uses": ["pan","burner"],
           "settings": { "burner": "medium-low" },
           "text": "Just before serving, warm a sauté pan over medium-low heat, add the vegetables (and {mushrooms}) with a splash of {steam_water}, and steam them lightly, stirring gently, until warm and a little tender.",
           "time": { "attention": "active", "duration": "~2 min", "endpoint": { "sensory": "warmed through, a little tender" } },
@@ -414,8 +444,7 @@
           "id": "season",
           "kind": "op",
           "technique": "t-89dkz26ydug",
-          "when": { "stage": "steamed" },
-          "in": ["steam", "lemon", "oil", "salt", "pepper"],
+          "in": ["steam", { "from": "lemon", "accepts_absence": true }, { "from": "oil", "accepts_absence": true }, "salt", "pepper"],
           "text": "Season to taste with a squeeze of {lemon}, a drizzle of {oil}, {salt}, and {pepper}.",
           "time": { "attention": "active", "duration": "~30 s" },
           "provenance": { "spans": ["src-baby-roots step 3"], "authored": ["time.duration"] }
@@ -472,7 +501,7 @@
           "state": { "stage": "parcooked" },
           "qty": "4 {serving}",
           "measured": "after",
-          "select": { "implementation": "baby-root-vegetables-chefsteps" },
+          "select": { "implementation": "baby-roots-parcooked" },
           "note": "the source: 1 recipe, followed through its step 2; this recipe steams them itself",
           "provenance": { "spans": ["src-bourguignon ing 4", "src-bourguignon step 7"] }
         },
@@ -480,17 +509,17 @@
         { "id": "flake_salt", "kind": "input", "product": "p-57cr6xfybwc", "provenance": { "spans": ["src-bourguignon ing 5", "src-bourguignon step 20"] } },
         {
           "id": "greens",
-          "kind": "input",
-          "optional": true,
-          "product": "p-uz7nqvqgb79",
-          "provenance": { "spans": ["src-bourguignon step 19"], "note": "not in the ingredient list; optional per the operator 2026-11-01" }
+          "kind": "choice",
+          "provenance": { "spans": ["src-bourguignon step 19"], "note": "not in the ingredient list; optional per the operator 2026-11-01" },
+          "default": "omit",
+          "options": { "omit": { "inline": [], "result": { "absent": true } }, "include": { "product": "p-uz7nqvqgb79" } }
         },
         {
           "id": "trim",
           "kind": "op",
           "technique": "t-z2cnv4bdqja",
           "in": ["beef"],
-          "uses": ["board", "knife"],
+          "uses": ["board","knife"],
           "text": "Trim {beef} of stringy connective tissue and big pieces of fat; don't fuss, since the long cook melts the rest.",
           "time": { "attention": "active", "duration": "~10 min" },
           "provenance": { "spans": ["src-bourguignon step 1"], "authored": ["time.duration"] }
@@ -500,7 +529,7 @@
           "kind": "op",
           "technique": "t-fvcjf35r8m3",
           "in": ["trim"],
-          "uses": ["board", "knife"],
+          "uses": ["board","knife"],
           "text": "Cut the meat into three even pieces, each about the size of a filet mignon, so they slice neatly and take the ash evenly.",
           "time": { "attention": "active", "duration": "~5 min" },
           "provenance": { "spans": ["src-bourguignon step 2"], "authored": ["time.duration"] }
@@ -531,7 +560,7 @@
           "kind": "op",
           "technique": "t-zg52jcb4nrg",
           "in": ["cook"],
-          "uses": ["plate", "towels"],
+          "uses": ["plate","towels"],
           "text": "Unbag the beef onto a plate and pat it dry with paper towels so the ash will stick.",
           "time": { "attention": "active", "duration": "~2 min" },
           "provenance": { "spans": ["src-bourguignon step 8"], "authored": ["time.duration"] }
@@ -551,7 +580,7 @@
           "kind": "op",
           "technique": "t-zukhhjw2hau",
           "in": ["dust"],
-          "uses": ["board", "knife"],
+          "uses": ["board","knife"],
           "text": "Slice into even portions, wiping the knife between slices; handle the slices only by their uncoated sides.",
           "time": { "attention": "active", "duration": "~5 min" },
           "provenance": { "spans": ["src-bourguignon step 10", "src-bourguignon step 11"], "authored": ["time.duration"] }
@@ -560,8 +589,8 @@
           "id": "finish_roots",
           "kind": "op",
           "technique": "t-mypnfqvpfa2",
-          "in": ["roots", "steam_water"],
-          "uses": ["pan", "burner_a"],
+          "in": ["roots","steam_water"],
+          "uses": ["pan","burner_a"],
           "settings": { "burner_a": "low" },
           "text": "Put {roots} in a sauté pan over low heat with a little {steam_water}, just to steam them, for about 45 seconds; then take them off the heat.",
           "time": { "attention": "active", "duration": "~45 s" },
@@ -572,7 +601,7 @@
           "kind": "op",
           "technique": "t-3xdygnumczg",
           "in": ["demi"],
-          "uses": ["saucepan", "burner_b"],
+          "uses": ["saucepan","burner_b"],
           "text": "Reheat {demi} just before serving.",
           "time": { "attention": "intermittent", "duration": "3-5 min", "endpoint": { "sensory": "hot" } },
           "provenance": { "spans": ["src-bourguignon step 15"], "authored": ["time.duration", "time.endpoint.sensory"] }
@@ -581,7 +610,7 @@
           "id": "plate_up",
           "kind": "op",
           "technique": "t-rjnhskm9udr",
-          "in": ["slice", "finish_roots", "greens", "reheat_demi", "flake_salt"],
+          "in": ["slice", "finish_roots", { "from": "greens", "accepts_absence": true }, "reheat_demi", "flake_salt"],
           "uses": ["plates"],
           "text": "Plate the beef with the vegetables (tossed at the last minute with {greens}, if using, so they don't wilt) and the demi-glace, adding one component to every plate before the next, and finish with {flake_salt} to taste.",
           "time": { "attention": "active", "duration": "~5 min" },
@@ -1750,7 +1779,7 @@
       },
       {
         "case": "boeuf-bourguignon-chefsteps",
-        "then": "the roots are asked parcooked: the roots recipe's steam and season steps drop out (state guard), and the bourguignon's finish_roots steams them"
+        "then": "finish_roots steams the parcooked roots from the shared preparation"
       }
     ],
     "scale": [
@@ -1804,8 +1833,8 @@
       "Storage: the beef out of its bath, the cheese sauce held in warm water, and the melted chocolate have no written limit in their sources (checked 2026-11-01); they keep the imputed 2 h until an author sets one (#128)"
     ],
     "resolved": [
-      { "q": "How should greens and baby roots be modeled?", "a": "Operator 2027-01-02 (#43, #961). Use choice for greens. Extract through shock and pin that preparation from both recipes. Only standalone roots add steam and season. Keep the guarded graph for replay." },
-      { "q": "Do parcooked roots add the standalone seasonings to shopping?", "a": "Resolved by #130. Inputs used only by skipped steps drop out. Bourguignon keeps its own steam water." },
+      { "q": "How should greens and baby roots be modeled?", "a": "Operator 2027-01-02 (#43, #961). Use choice for greens. Extract through shock and pin that preparation from both recipes. Only standalone roots add steam and season." },
+      { "q": "Do parcooked roots add the standalone seasonings to shopping?", "a": "Only the standalone recipe buys its seasonings. Bourguignon keeps its own steam water." },
       { "q": "Scallion ash: whole batches like poutine's, or linear?", "a": "operator 2026-11-01 (#13): keep it linear, with the rest as ash_left" },
       { "q": "Duck: the unused tender and the discarded skin fat", "a": "operator 2026-11-01 (#13): keep as modeled" },
       { "q": "Pickled beets: 'about 12 slices' as the yield, from the duck plate's line", "a": "operator 2026-11-01 (#13): accepted" },

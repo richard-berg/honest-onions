@@ -2,7 +2,7 @@
 // projection (`flowGraph` in corpora) or a hand-converted bundle (`bundleGraph`). Graphs are compared as
 // partial orders, never as one sequence: gold nodes are aligned to converted ones, several to one where the
 // conversion's steps are coarser, and then edges and precedence are compared.
-import { buildLibrary, expand, nodeOfRef, refOf, unusableRecipe } from "@honestonions/engines/core";
+import { branchOwners, buildLibrary, expand, nodeOfRef, refOf, unusableRecipe } from "@honestonions/engines/core";
 import {
   formatQuantity,
   isCanonicalQuantity,
@@ -120,7 +120,7 @@ function inputKey(op: string, index: number): string {
 function defaultAmounts(bundle: Bundle, impl: Implementation): Map<string, string> {
   const amounts = new Map<string, string>();
   if (unusableRecipe(impl).issues.length > 0) return amounts;
-  const expanded = expand(buildLibrary([bundle]), impl.id, { includeOptional: true });
+  const expanded = expand(buildLibrary([bundle]), impl.id);
   const record = (key: string, qty: Quantity | "remainder" | undefined) => {
     if (qty === undefined || qty === "remainder") return;
     // A zero parameter can collapse a rate range to equal endpoints.
@@ -129,7 +129,7 @@ function defaultAmounts(bundle: Bundle, impl: Implementation): Map<string, strin
   };
   for (const node of expanded.nodes) {
     record(node.path, node.exact ?? node.qty);
-    // Root ops retain input order, but a skipped step can redirect two draws to the same source.
+    // An absent contribution can change the positions of subsequent draws.
     // Match the authored positions only if expansion kept every input.
     if (node.path !== node.node.id || node.node.kind !== "op" || node.node.in?.length !== node.inputs.length) continue;
     for (const [index, input] of node.inputs.entries()) record(inputKey(node.path, index), input.qty);
@@ -148,6 +148,7 @@ function cited(node: Node, kind: "step" | "ingredient"): number[] {
 export function bundleGraph(bundle: Bundle): ScoredGraph {
   const impl = bundle.implementations[0];
   if (impl === undefined) return { ingredients: [], ops: [], edges: [] };
+  const owners = branchOwners(impl);
   const slugs = new Map(bundle.products?.map((p) => [p.id, p.slug]));
   let resolved: Map<string, string> | undefined;
   const resolve = (key: string, qty: string | undefined) => {
@@ -181,9 +182,10 @@ export function bundleGraph(bundle: Bundle): ScoredGraph {
         text: `${technique} ${node.text}`,
         steps: cited(node, "step"),
         lines: cited(node, "ingredient"),
-        ...(node.optional === true ? { optional: true } : {}),
+        ...(owners.has(node.id) ? { optional: true } : {}),
       });
     } else if (node.kind !== "discard") {
+      if (node.kind === "choice" && Object.values(node.options).some((o) => "inline" in o)) continue;
       const qty = node.kind === "choice" ? undefined : resolve(node.id, node.qty);
       const product = node.kind === "choice" ? undefined : node.product;
       ingredients.push({
@@ -196,7 +198,7 @@ export function bundleGraph(bundle: Bundle): ScoredGraph {
         ...(product === undefined ? {} : { product }),
         ...(qty === undefined ? {} : { qty }),
         ...(node.kind === "input" && qty !== undefined && node.measured ? { measured: node.measured } : {}),
-        ...(node.optional === true ? { optional: true } : {}),
+        ...(owners.has(node.id) ? { optional: true } : {}),
         ...(node.kind === "input" && node.equivalent !== undefined
           ? { equivalent: node.equivalent.qty, equivalentMeasured: node.equivalent.measured }
           : {}),

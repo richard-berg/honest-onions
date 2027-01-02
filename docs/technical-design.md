@@ -43,7 +43,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
   - The most expressive candidate (Ashoka's Action-Graph) has no spec or code, and its paper is CC BY-NC-ND.
   - We borrow ideas from Action-Graph (Process/Transfer, interjections) and MILK (`separate`, `set`, `leave`, `chefcheck`), and map to the others through converters.
 - **Package:** `packages/recipe-schema`. It holds Zod schemas → a published JSON Schema → generated types, plus canonicalization and hashing (ADR-004).
-- **Licenses.** The [specification text](spec/recipe-graph-1.md) uses CC BY 4.0. The schema and conformance data use MIT.
+- **Licenses.** The [specification text](spec/recipe-graph-2.md) uses CC BY 4.0. The schema and conformance data use MIT.
 - **Serialization: JSON only** (*Settled* 2026-10-11).
   - **Canonical form,** used for hashing: RFC 8785 JCS, plus these rules:
     - NFC-normalize all strings (writers normalize; the hasher refuses a string that isn't NFC, *Proposed*, #16);
@@ -51,7 +51,7 @@ Prices and limits are order-of-magnitude figures as of 2026-10. Verify them befo
     - reject duplicate keys before parsing;
     - sort set-like arrays (`tags`, `after`, `uses`, `control`, `storage`, `conversions`, `is_a`, `aliases`, `allergens`, `purchase_units`, a choice option's `inputs`, `provenance.spans` and `authored`, and the value lists in a `state` or `when` requirement) by each element's canonical JSON, compared by UTF-16 code units; a duplicate element is an error. Arrays whose order an engine reads stay as authored: `nodes`, `in`, `produces`, a Product's `state` `values`, `raw_ingredients`, and `notes`. Arrays inside loose records stay as authored;
     - omit defaults: `false` for `optional`, `utility`, `open`, `as_needed`, and `progressive`; `scaling: "linear"`; empty optional arrays and records; an empty `provenance`. An `in` item with only `from` is written as the string where a string form allows it, and an `attention` with only `class` as the class;
-    - an Implementation is hashed inside an envelope, `{ "format": …, "implementation": … }`, so the format's major version is part of its id (`recipe-graph/1`);
+    - an Implementation is hashed inside an envelope, `{ "format": …, "implementation": … }`, so the format's major version is part of its id (`recipe-graph/2`);
     - a Version's id (*Proposed*, #18) is the hash of its canonical form, with `format` cut to its major version: its Implementation canonical, an empty `meta` omitted, and `parents` in authored order;
     - publish golden vectors (document → canonical bytes → digest) in the conformance suite (`conformance/canonical/`);
     - library: `canonicalize` (Apache-2.0; keep its NOTICE).
@@ -265,8 +265,8 @@ A live crawl requires a separate decision.
 
 | # | Surface | Hard to change because… | When |
 |---|---|---|---|
-| 1 | **Format specification** with its own semantic version, JSON Schema and [conformance suite](../conformance/README.md) | Other tools and papers encode against it | [recipe-graph 1.0 prerelease](spec/recipe-graph-1.md) |
-| 2 | **Canonicalization and hashing** of Versions | Changing it breaks every content address, lock, and mirror | The [version policy](spec/recipe-graph-1.md#20-version-policy) freezes them per format major version from the first public release |
+| 1 | **Format specification** with its own semantic version, JSON Schema and [conformance suite](../conformance/README.md) | Other tools and papers encode against it | [recipe-graph 2.0 prerelease](spec/recipe-graph-2.md) |
+| 2 | **Canonicalization and hashing** of Versions | Changing it breaks every content address, lock, and mirror | The [version policy](spec/recipe-graph-2.md#20-version-policy) freezes them per format major version from the first public release |
 | 3 | **Stable IDs for shared reference data:** Products, Techniques, EquipmentTypes. [Never-reused opaque IDs](spec/reference-ids.md) have permanent IRIs. The ID and prior slugs redirect with HTTP 301 to the current canonical slug. | External datasets, the lexicon co-authors, and other apps will link to them | R7 and R10 |
 | 4 | **Converters** (import and export): schema.org, Cooklang, Paprika, RecipeSage JSON-LD, r-FG flow graphs | They are the on-ramp for other apps and for academic evaluation | R3 and R4 |
 | 5 | **Object sync protocol** (have/want of objects plus CAS on refs; ADR-005) as a documented API | CLIs, an Obsidian plugin, the GitHub mirror, and self-hosted instances all speak it; it also makes later federation cheap | M0 |

@@ -10,7 +10,7 @@ const HEAD = `sha-256:${"a".repeat(64)}`;
 const CHILD = `sha-256:${"b".repeat(64)}`;
 const garlic = { id: localReferenceId("p", "garlic"), slug: "garlic", name: "garlic" };
 const version = Version.parse({
-  format: "recipe-graph/1.0",
+  format: "recipe-graph/2.0",
   implementation: {
     id: "toast",
     name: "Toast",

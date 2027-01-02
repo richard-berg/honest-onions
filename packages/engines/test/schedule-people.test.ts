@@ -77,7 +77,7 @@ function example(attention: Attention = "active", burners = 0) {
     outputs: { out: { from: "serve" } },
   });
 
-  const lib = buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [impl] }]);
+  const lib = buildLibrary([...bundles, { format: "recipe-graph/2.0", implementations: [impl] }]);
   const exp = expand(lib, impl.id);
   const opts: ScheduleOptions = {
     lexicon: {
@@ -90,7 +90,7 @@ function example(attention: Attention = "active", burners = 0) {
             registry,
             kitchen: resolveEquipment(
               EquipmentSnapshot.parse({
-                format: "recipe-graph/1.0",
+                format: "recipe-graph/2.0",
                 id: "people-kitchen",
                 name: "People kitchen",
                 items: [{ type: equipmentId("burner"), count: burners }],
@@ -314,7 +314,7 @@ describe("explicit person assignments", () => {
       nodes: [step("a"), step("b"), step("blend", ["a", "b"]), step("serve", ["blend"])],
       outputs: { out: { from: "serve" } },
     });
-    const lib = buildLibrary([...bundles, { format: "recipe-graph/1.0", implementations: [impl] }]);
+    const lib = buildLibrary([...bundles, { format: "recipe-graph/2.0", implementations: [impl] }]);
     const exp = expand(lib, impl.id);
     const opts = {
       people: {

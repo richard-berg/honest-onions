@@ -79,12 +79,12 @@ describe("printable fixture recipes", () => {
   it("counts only the additional time after taking out the soft cream", () => {
     const exp = expand(lib, "menu-fall-dinner");
     for (const text of [renderPrint(exp, lib), renderExpansion(exp, lib)]) {
-      expect(text).toMatch(/beat to soft peaks.*\[30–45 sec; active\]/);
-      expect(text).toMatch(/beat to stiff peaks.*\[15–45 sec; active\]/);
+      expect(text).toMatch(/beat on high to soft peaks.*\[30–45 sec; active\]/);
+      expect(text).toMatch(/beat on high to stiff peaks.*\[15–45 sec; active\]/);
     }
     // Without the pie's share the mixer goes straight to stiff peaks.
     expect(print("menu-fall-dinner", { choose: { cream: "hand" } })).toMatch(
-      /beat to stiff peaks.*\[45–90 sec; active\]/,
+      /beat on high to stiff peaks.*\[45–90 sec; active\]/,
     );
     const mixer = lib.implementations.get("whipped-cream-electric-mixer")!;
     expect(renderImplementation(mixer, lib)).toContain("soft 30–45 sec, stiff 45–90 sec");
@@ -100,7 +100,7 @@ describe("printable fixture recipes", () => {
     const exp = expand(library, "menu-fall-dinner");
     expect([...library.issues, ...exp.issues]).toEqual([]);
     for (const text of [renderPrint(exp, library), renderExpansion(exp, library)]) {
-      expect(text).toMatch(/beat to stiff peaks.*\[about 15 sec; active\]/);
+      expect(text).toMatch(/beat on high to stiff peaks.*\[about 15 sec; active\]/);
     }
   });
 
@@ -108,7 +108,8 @@ describe("printable fixture recipes", () => {
     const pie = print("lemon-chiffon-pie");
     expect(pie).toContain("- 5 eggs");
     expect(pie).toContain("the rest of the eggs");
-    expect(pie).toContain("Optional portions omitted (other uses still apply): whipped cream");
+    expect(pie).not.toContain("2 cups whipped cream");
+    expect(print("lemon-chiffon-pie", { choose: { topping: "include" } })).toContain("2 cups whipped cream");
   });
 
   it.each([

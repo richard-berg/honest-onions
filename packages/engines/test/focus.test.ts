@@ -96,7 +96,7 @@ describe("focusSteps (#36)", () => {
     );
     expect(soft.text).toContain("made from 12 tbsp before preparation");
     expect(soft.text).toContain(refrigerate);
-    expect(stiff.text).toMatch(/^Continue with the rest\. .*beat to stiff peaks/);
+    expect(stiff.text).toMatch(/^Continue with the rest\. .*beat on high to stiff peaks/);
     expect(stiff.text).toContain("for Perfect risotto");
     expect(stiff.text).toContain(refrigerate);
     expect(soft.end).toBe(stiff.start);

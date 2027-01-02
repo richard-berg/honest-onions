@@ -51,7 +51,7 @@ import { readFileSync, realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
 import project from './package.json' with { type: 'json' }
 import { bundleJsonSchema, StorageConditions } from '@honestonions/recipe-schema'
-import schema from '@honestonions/recipe-schema/schema/recipe-graph-1.schema.json' with { type: 'json' }
+import schema from '@honestonions/recipe-schema/schema/recipe-graph-2.schema.json' with { type: 'json' }
 import conditions from '@honestonions/reference-data/storage-conditions.json' with { type: 'json' }
 
 deepStrictEqual(schema, bundleJsonSchema())

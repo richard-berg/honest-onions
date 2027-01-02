@@ -43,7 +43,7 @@ test("the root README links to the license map before the first section", () => 
   for (const id of ["AGPL-3.0-only", "MIT", "MPL-2.0", "CC BY 4.0", "CC0-1.0"]) expect(intro).toContain(id);
   expect(readme).toContain("[root license](LICENSE)");
   expect(readme).toContain("](LICENSE.app-store)");
-  expect(read("docs/spec/recipe-graph-1.md")).toContain("This text is licensed [CC BY 4.0]");
+  expect(read("docs/spec/recipe-graph-2.md")).toContain("This text is licensed [CC BY 4.0]");
   expect(read("conformance/README.md").split("\n## ")[0]).toMatch(/\bMIT\b/);
 });
 
@@ -107,14 +107,14 @@ test("reusable packages depend only on reviewed external code at runtime", () =>
 test("the schema credits QUDT and the installed canonicalize distribution separately", () => {
   const dir = "packages/recipe-schema";
   const notice = read(`${dir}/THIRD_PARTY.md`);
-  expect(notice).toContain("context/recipe-graph-1.jsonld");
+  expect(notice).toContain("context/recipe-graph-2.jsonld");
   const revision = "d7fcec0b03d5ffa613ede46436afe8a64d9398d3";
   expect(notice).toContain(
     `https://github.com/qudt/qudt-public-repo/blob/${revision}/src/main/rdf/vocab/unit/VOCAB_QUDT-UNITS-ALL.ttl`,
   );
   expect(notice).toContain("https://ucum.org/license");
   // Review the identifiers against the pinned vocabulary before accepting a new mapping.
-  const context = JSON.parse(read(`${dir}/context/recipe-graph-1.jsonld`)) as {
+  const context = JSON.parse(read(`${dir}/context/recipe-graph-2.jsonld`)) as {
     "@context": { unit: { "@context": Record<string, string> } };
   };
   const mappings = Object.entries(context["@context"].unit["@context"]).sort(([a], [b]) =>

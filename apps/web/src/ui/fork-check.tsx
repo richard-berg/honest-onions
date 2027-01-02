@@ -5,6 +5,7 @@ import { useApi } from "../api/context.ts";
 import type { ApiResult } from "../api/useLoad.ts";
 
 interface Report {
+  readonly comparison?: Schemas["CheckedDraft"]["comparison"];
   readonly summary: string;
   readonly details?: readonly string[] | undefined;
   readonly failed?: boolean;
@@ -23,15 +24,60 @@ function reportFor({ data, response, error }: ApiResult<Schemas["CheckedDraft"]>
   if (response.status !== 200 || !Array.isArray(data?.issues) || !Array.isArray(data.findings)) return failed;
   const { issues, findings } = data;
   if (issues.length === 0 && findings.length === 0)
-    return { summary: "No issues or lint findings for this combined recipe and its Lock." };
+    return {
+      comparison: data.comparison,
+      summary: "No issues or lint findings for this combined recipe and its Lock.",
+    };
   const problems = issues.length > 0 || findings.some((finding) => finding.severity === "error");
   return {
+    comparison: problems ? undefined : data.comparison,
     summary: problems ? "The check found problems with this combination." : "Review these lint warnings.",
     details: [
       ...issues,
       ...findings.map(({ severity, rule, at, message }) => `${severity} · ${rule} at ${at} — ${message}`),
     ],
   };
+}
+
+function DraftComparison({ comparison }: { comparison: NonNullable<Schemas["CheckedDraft"]["comparison"]> }) {
+  const [accepted, setAccepted] = useState(false);
+  if (comparison.compatibility.compatibility === "compatible")
+    return <p>The combined recipe is compatible with the receiving recipe.</p>;
+  return (
+    <section aria-label="Breaking changes in this draft">
+      <p>This draft changes the receiving recipe’s interface.</p>
+      <ul>
+        {comparison.compatibility.reasons.map(({ reason, at }, i) => (
+          <li key={i}>
+            {at} — {reason}
+          </li>
+        ))}
+      </ul>
+      {comparison.uses.length > 0 && (
+        <>
+          <p>Affected parent uses</p>
+          <ul>
+            {comparison.uses.map((use) => (
+              <li key={use.parentId + use.path}>
+                {use.path} ({use.product})
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <label>
+        <input
+          type="checkbox"
+          checked={accepted}
+          onChange={(e) => {
+            setAccepted(e.target.checked);
+          }}
+        />
+        I acknowledge these breaking changes for this draft
+      </label>
+      {!accepted && <p>Review is incomplete until you acknowledge these changes.</p>}
+    </section>
+  );
 }
 
 /** The preview remounts this check for each new choice or pair of saved heads. */
@@ -96,6 +142,11 @@ export function ForkCheck({
       ) : (
         <div role={report.failed ? "alert" : "status"}>
           <p>{report.summary}</p>
+          {report.comparison ? (
+            <DraftComparison comparison={report.comparison} />
+          ) : (
+            !report.failed && <p>Compatibility with the receiving recipe is unresolved. Review is incomplete.</p>
+          )}
           {report.details && report.details.length > 0 && (
             <ul>
               {report.details.map((detail, index) => (

@@ -1,7 +1,7 @@
 # Explicit vessel assignments for a Cook
 
 Use `planCookBatches` to check assignments for the Cook's selected expansion
-and `shoppingListForCooks` to include [per-batch inputs](../../docs/spec/recipe-graph-1.md#68-consumables-per-batch)
+and `shoppingListForCooks` to include [per-batch inputs](../../docs/spec/recipe-graph-2.md#68-consumables-per-batch)
 in shopping. Both APIs are experimental.
 
 The [liner example](test/per-batch.test.ts) packs 2.1 L of stock in two

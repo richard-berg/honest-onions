@@ -28,7 +28,7 @@ export function allergens(
     else if (node.kind === "choice" && n.option !== undefined) {
       const opt = node.options[n.option]!;
       if (opt.product) add(opt.product);
-      if (!("select" in opt)) for (const i of opt.inputs ?? []) add(i.product);
+      if ("inputs" in opt) for (const i of opt.inputs ?? []) add(i.product);
     }
   }
   return new Map([...out.entries()].sort(([a], [b]) => compareCodeUnits(a, b)).map(([a, ps]) => [a, ps.sort()]));

@@ -192,10 +192,16 @@ describe("grocery list API", () => {
             options: { thick: { product: dough, qty: "200 g" }, thin: { product: dough, qty: "100 g" } },
             default: "thick",
           },
-          { id: "sugar", kind: "input", product: sugar, qty: "5 g", optional: true },
-          { id: "mix", kind: "op", in: ["base", "sugar"], technique: mix, text: "Mix in sugar.", optional: true },
+          { id: "sugar", kind: "input", product: sugar, qty: "5 g" },
+          { id: "mix", kind: "op", in: ["base", "sugar"], technique: mix, text: "Mix in sugar." },
+          {
+            id: "sweet",
+            kind: "choice",
+            default: "omit",
+            options: { include: { inline: ["sugar", "mix"], result: "mix" }, omit: { inline: [], result: "base" } },
+          },
         ],
-        outputs: { out: { from: "mix" } },
+        outputs: { out: { from: "sweet" } },
       },
     });
     await store("crust", crust);
@@ -232,7 +238,7 @@ describe("grocery list API", () => {
       for (const [path, option] of Object.entries(choose)) query.append("choose", path + "=" + option);
       const response = await send("GET", "/recipes/" + ref + "/view?" + query.toString());
       expect(response.status).toBe(200);
-      return (await response.json()) as { choices: { path: string; optional?: { group: string } }[] };
+      return (await response.json()) as { choices: { path: string }[] };
     };
     const plain = await view({});
     expect(plain).toMatchObject({
@@ -242,24 +248,19 @@ describe("grocery list API", () => {
         expect.objectContaining({ path: "bottom/base", by: "parent" }),
         expect.objectContaining({ path: "top/base", by: "default" }),
       ]),
-      optionalShopping: [
-        { path: "bottom/sugar", name: "toasted sugar (bottom)" },
-        { path: "top/sugar", name: "toasted sugar (top)" },
-      ],
     });
-    const picks = (group: string) =>
-      Object.fromEntries(plain.choices.filter((c) => c.optional?.group === group).map((c) => [c.path, "include"]));
-    const choose = picks("top/sugar");
-    expect(choose).toEqual({ "top/sugar": "include", "top/mix": "include" });
+    for (const part of ["top", "bottom"])
+      expect(plain.choices).toContainEqual(expect.objectContaining({ path: part + "/sweet", option: "omit" }));
+    const choose = { "top/sweet": "include" };
     const sweetTop = await view(choose);
     expect(sweetTop.choices.map((c) => c.path)).not.toContain("batch:crust");
     expect(sweetTop).toMatchObject({
       issues: [],
-      optionalShopping: [{ path: "bottom/sugar", name: "toasted sugar (bottom)" }],
+      choices: expect.arrayContaining([expect.objectContaining({ path: "bottom/sweet", option: "omit" })]),
     });
     await addRecipe(ref, { params, choose });
     expect((await items()).find((item) => item.product === sugar)?.totals).toEqual(["10 g"]);
-    const both = await view({ ...choose, ...picks("bottom/sugar") });
+    const both = await view({ ...choose, "bottom/sweet": "include" });
     expect(both.choices.map((c) => c.path)).toContain("batch:crust");
     expect(both).toMatchObject({
       issues: [],

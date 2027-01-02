@@ -62,7 +62,8 @@ These were settled 2026-10-11; see the [domain model](domain-model.md).
     - `child-input-narrowing` compares a pinned use's note with a child input. The note may name a subtype by slug or qualify a nut milk with a particular nut and sweetness.
     - `refactor-inline-split` recognizes a pinned recipe that mixes powder and water. When `inlineWithLineage` can inline it without leaving step text with stale references, the optional `patch` contains that preview and its lineage. Routing ingredients to different steps remains an author decision.
   - `pnpm hon schedule <impl> --serve-by HH:MM` prints a timeline in the sample kitchen; use it to check a fixture's `expect.schedule` cases (golden ones are asserted in `packages/engines/test/schedule.test.ts`).
-  - `pnpm hon expand <impl> [--set k=v --select product=impl --choose path=opt --optional]`.
+  - Use [choices](spec/recipe-graph-2.md#9-choices) for cook decisions. Select the private nodes and specify what continues when the work is omitted. For every `per` duration mark one draw with `"timing": true` and declare the measured output of any preceding preparation.
+  - `pnpm hon expand <impl> [--set k=v --select product=impl --choose path=opt]`.
   - `pnpm hon review <impl>`, for menus.
   - Run `pnpm hon lint [impl]` for one recipe or the whole library. It groups findings by recipe and marks those recorded in `expect.lint`. For L0 imports it also shows how to reach L1 and L2. These suggestions do not affect `pnpm hon check`. The lint command never fails on findings.
   - `pnpm hon deps <product>`.
@@ -70,7 +71,7 @@ These were settled 2026-10-11; see the [domain model](domain-model.md).
   - `pnpm verify`: typecheck, lint, tests, `hon check`, and formatting in one run, listing changed golden files first.
 - **Where changes go:**
   - Engine changes go in `packages/engines`, with tests.
-  - Schema changes go in `packages/recipe-schema`; then run `pnpm schema`, since a test fails while the checked-in JSON Schema (`packages/recipe-schema/schema/recipe-graph-1.schema.json`) is stale.
+  - Schema changes go in `packages/recipe-schema`; then run `pnpm schema`, since a test fails while the checked-in JSON Schema (`packages/recipe-schema/schema/recipe-graph-2.schema.json`) is stale.
 - **Hash check:** if the content of `chocolate-pots-de-creme` changes, recompute its hash independently before updating the test. The Python check is sorted-key compact JSON, then SHA-256.
 - **Windows:** see the dev-box notes in [AGENTS.md](../AGENTS.md).
 

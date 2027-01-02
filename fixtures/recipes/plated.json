@@ -1,5 +1,5 @@
 {
-  "format": "recipe-graph/1.0",
+  "format": "recipe-graph/2.0",
   "fixture": {
     "id": "plated",
     "status": "draft-2: #126, restaurant plates from four books (Alinea, The Fat Duck, wd~50, Modernist Cuisine at Home); operator review applied 2026-11-01",
@@ -4947,7 +4947,7 @@
       "provenance": {
         "status": "private-source",
         "hadPrimarySource": [{ "ref": "src-alinea-venison" }],
-        "authored": ["produces.qty", "outputs.celery_left", "outputs.onion_left"],
+        "authored": ["produces.qty","outputs.celery_left","outputs.onion_left"],
         "note": "The puffed wild rice and both chips are their own components in the source, but they're only for the granola, and the rice's frying oil goes on to fry the celery root, so they are steps here. Yield: the sum of the granola's ingredients. The chips beyond the 75 g and 100 g the granola takes are left over."
       },
       "equipment": {
@@ -4999,13 +4999,7 @@
           "qty": "500 g",
           "provenance": { "spans": ["src-alinea-venison § celery root chips"], "authored": ["qty"], "note": "1000 g in all, including the rice's 500 g" }
         },
-        {
-          "id": "celery_starch",
-          "kind": "input",
-          "product": "p-ru597qhvm9x",
-          "qty": "75 g",
-          "provenance": { "spans": ["src-alinea-venison § celery root chips"] }
-        },
+        { "id": "celery_starch", "kind": "input", "product": "p-ru597qhvm9x", "qty": "75 g", "provenance": { "spans": ["src-alinea-venison § celery root chips"] } },
         { "id": "celery_salt", "kind": "input", "product": "p-fqwgy98474x", "qty": "10 g", "provenance": { "spans": ["src-alinea-venison § celery root chips"] } },
         {
           "id": "onion",
@@ -5020,36 +5014,24 @@
         { "id": "onion_starch", "kind": "input", "product": "p-ru597qhvm9x", "qty": "75 g", "provenance": { "spans": ["src-alinea-venison § onion chips"] } },
         { "id": "onion_salt", "kind": "input", "product": "p-fqwgy98474x", "qty": "3 g", "provenance": { "spans": ["src-alinea-venison § onion chips"] } },
         { "id": "oats", "kind": "input", "product": "p-8bx2nq99wg3", "qty": "100 g", "provenance": { "spans": ["src-alinea-venison § savory granola"] } },
-        {
-          "id": "pistachios",
-          "kind": "input",
-          "product": "p-s8rbyvxhcg5",
-          "qty": "35 g",
-          "provenance": { "spans": ["src-alinea-venison § savory granola"] }
-        },
+        { "id": "pistachios", "kind": "input", "product": "p-s8rbyvxhcg5", "qty": "35 g", "provenance": { "spans": ["src-alinea-venison § savory granola"] } },
         {
           "id": "chop_pistachios",
           "kind": "op",
           "technique": "t-ap27yutyenk",
           "in": ["pistachios"],
-          "uses": ["board", "knife"],
+          "uses": ["board","knife"],
           "text": "Coarsely chop {pistachios}.",
           "time": { "attention": "active", "duration": "~1 min" },
           "provenance": { "spans": ["src-alinea-venison § savory granola"], "authored": ["time.duration"] }
         },
-        {
-          "id": "cherries",
-          "kind": "input",
-          "product": "p-ngmruehtsv5",
-          "qty": "100 g",
-          "provenance": { "spans": ["src-alinea-venison § savory granola"] }
-        },
+        { "id": "cherries", "kind": "input", "product": "p-ngmruehtsv5", "qty": "100 g", "provenance": { "spans": ["src-alinea-venison § savory granola"] } },
         {
           "id": "chop_cherries",
           "kind": "op",
           "technique": "t-ap27yutyenk",
           "in": ["cherries"],
-          "uses": ["board", "knife"],
+          "uses": ["board","knife"],
           "text": "Coarsely chop {cherries}.",
           "time": { "attention": "active", "duration": "~2 min" },
           "provenance": { "spans": ["src-alinea-venison § savory granola"], "authored": ["time.duration"] }
@@ -5071,7 +5053,7 @@
           "kind": "op",
           "technique": "t-3xdygnumczg",
           "in": ["rice_oil"],
-          "uses": ["pot", "burner", "thermometer"],
+          "uses": ["pot","burner","thermometer"],
           "text": "Heat {rice_oil} in a medium pot to 450 °F.",
           "time": { "attention": "intermittent", "duration": "~15 min", "endpoint": { "measurable": "450 [degF]" } },
           "provenance": { "spans": ["src-alinea-venison § puffed wild rice"], "authored": ["time.duration"] }
@@ -5080,8 +5062,8 @@
           "id": "puff",
           "kind": "op",
           "technique": "t-zszg67bp56x",
-          "in": ["heat_rice_oil", "rice"],
-          "uses": ["pot", "burner", "spider"],
+          "in": ["heat_rice_oil","rice"],
+          "uses": ["pot","burner","spider"],
           "text": "Fry {rice} until it puffs and turns golden, about 30 seconds.",
           "time": { "attention": "active", "duration": "~30 s", "endpoint": { "sensory": "puffed, golden brown" } },
           "out": { "rice": {}, "oil": {} },
@@ -5091,7 +5073,7 @@
           "id": "season_rice",
           "kind": "op",
           "technique": "t-89dkz26ydug",
-          "in": ["puff.rice", "rice_salt"],
+          "in": ["puff.rice","rice_salt"],
           "uses": ["towels"],
           "text": "Drain on paper towels and season with {rice_salt}.",
           "time": { "attention": "active", "duration": "~1 min" },
@@ -5121,8 +5103,8 @@
           "id": "heat_celery_oil",
           "kind": "op",
           "technique": "t-3xdygnumczg",
-          "in": ["strain_oil", "celery_oil"],
-          "uses": ["pot", "burner", "thermometer"],
+          "in": ["strain_oil","celery_oil"],
+          "uses": ["pot","burner","thermometer"],
           "text": "Heat the strained oil and {celery_oil} in a medium pot to 275 °F.",
           "time": { "attention": "intermittent", "duration": "~15 min", "endpoint": { "measurable": "275 [degF]" } },
           "provenance": { "spans": ["src-alinea-venison § celery root chips"], "authored": ["time.duration"] }
@@ -5131,7 +5113,7 @@
           "id": "dredge_celery",
           "kind": "op",
           "technique": "t-3dxbjtftaw4",
-          "in": ["slice_celery", "celery_starch"],
+          "in": ["slice_celery","celery_starch"],
           "uses": ["bowl"],
           "text": "Toss the slices with {celery_starch} to coat evenly, shaking off the excess.",
           "time": { "attention": "active", "duration": "~3 min" },
@@ -5141,23 +5123,19 @@
           "id": "fry_celery",
           "kind": "op",
           "technique": "t-zszg67bp56x",
-          "in": ["heat_celery_oil", "dredge_celery"],
-          "uses": ["pot", "burner", "spider"],
+          "in": ["heat_celery_oil", { "from": "dredge_celery", "timing": true }],
+          "uses": ["pot","burner","spider"],
           "text": "Fry a few slices at a time, keeping them apart and turning them, about 3 minutes, until fully crisp but still pale.",
           "time": { "attention": "active", "duration": { "per": "~50 g", "batch": "~3 min" }, "endpoint": { "sensory": "very crisp, not browned" } },
           "out": { "chips": {}, "oil": {} },
-          "provenance": {
-            "spans": ["src-alinea-venison § celery root chips"],
-            "authored": ["time.duration.per"],
-            "note": "the source: small batches, about 3 minutes"
-          }
+          "provenance": { "spans": ["src-alinea-venison § celery root chips"], "authored": ["time.duration.per"], "note": "the source: small batches, about 3 minutes" }
         },
         { "id": "celery_frying_oil", "kind": "discard", "in": ["fry_celery.oil"], "note": "the source doesn't say", "provenance": { "authored": ["kind"] } },
         {
           "id": "season_celery",
           "kind": "op",
           "technique": "t-89dkz26ydug",
-          "in": ["fry_celery.chips", "celery_salt"],
+          "in": ["fry_celery.chips","celery_salt"],
           "uses": ["towels"],
           "text": "Drain on paper towels and season with {celery_salt}.",
           "time": { "attention": "active", "duration": "~1 min" },
@@ -5178,7 +5156,7 @@
           "kind": "op",
           "technique": "t-3xdygnumczg",
           "in": ["onion_oil"],
-          "uses": ["pot2", "burner", "thermometer"],
+          "uses": ["pot2","burner","thermometer"],
           "text": "Heat {onion_oil} in a medium pot to 325 °F.",
           "time": { "attention": "intermittent", "duration": "~15 min", "endpoint": { "measurable": "325 [degF]" } },
           "provenance": { "spans": ["src-alinea-venison § onion chips"], "authored": ["time.duration"] }
@@ -5187,7 +5165,7 @@
           "id": "dredge_onion",
           "kind": "op",
           "technique": "t-3dxbjtftaw4",
-          "in": ["slice_onion", "onion_starch"],
+          "in": ["slice_onion","onion_starch"],
           "uses": ["bowl"],
           "text": "Toss the onion with {onion_starch} to coat evenly, shaking off the excess.",
           "time": { "attention": "active", "duration": "~3 min" },
@@ -5197,8 +5175,8 @@
           "id": "fry_onion",
           "kind": "op",
           "technique": "t-zszg67bp56x",
-          "in": ["heat_onion_oil", "dredge_onion"],
-          "uses": ["pot2", "burner", "spider"],
+          "in": ["heat_onion_oil", { "from": "dredge_onion", "timing": true }],
+          "uses": ["pot2","burner","spider"],
           "text": "Fry a few slices at a time, keeping them apart and turning them, for 3 minutes, until fully crisp but still pale.",
           "time": { "attention": "active", "duration": { "per": "~50 g", "batch": "3 min" }, "endpoint": { "sensory": "very crisp, not browned" } },
           "out": { "chips": {}, "oil": {} },
@@ -5209,7 +5187,7 @@
           "id": "season_onion",
           "kind": "op",
           "technique": "t-89dkz26ydug",
-          "in": ["fry_onion.chips", "onion_salt"],
+          "in": ["fry_onion.chips","onion_salt"],
           "uses": ["towels"],
           "text": "Drain on paper towels and season with {onion_salt}.",
           "time": { "attention": "active", "duration": "~1 min" },
@@ -5232,7 +5210,7 @@
           "technique": "t-pvmdvrg4aeu",
           "in": ["oats"],
           "after": ["preheat"],
-          "uses": ["oven", "sheet"],
+          "uses": ["oven","sheet"],
           "settings": { "oven": "350 [degF]" },
           "text": "Toast {oats} for 10 minutes, stirring once a minute, until golden.",
           "time": { "attention": { "class": "intermittent", "poll_every": "1 min" }, "duration": "10 min", "endpoint": { "sensory": "golden" } },
@@ -5252,8 +5230,8 @@
           "id": "warm_honey",
           "kind": "op",
           "technique": "t-3xdygnumczg",
-          "in": ["honey", "glucose"],
-          "uses": ["saucepan", "burner", "whisk"],
+          "in": ["honey","glucose"],
+          "uses": ["saucepan","burner","whisk"],
           "settings": { "burner": "medium" },
           "text": "Warm {honey} and {glucose} in a small saucepan over medium heat, whisking often.",
           "time": { "attention": "intermittent", "duration": "~3 min", "endpoint": { "sensory": "warm" } },
@@ -5263,8 +5241,8 @@
           "id": "bind",
           "kind": "op",
           "technique": "t-k3jm76sry3y",
-          "in": ["combine", "warm_honey", "allspice", "salt", "pepper"],
-          "uses": ["big_bowl", "container"],
+          "in": ["combine","warm_honey","allspice","salt","pepper"],
+          "uses": ["big_bowl","container"],
           "text": "Stir the honey through the oat mixture until evenly coated, season with {allspice}, {salt}, and {pepper}, and store in a small container.",
           "time": { "attention": "active", "duration": "~3 min" },
           "provenance": { "spans": ["src-alinea-venison § savory granola"], "authored": ["time.duration"] }
@@ -5990,13 +5968,7 @@
           "note": "Boiron, in the source",
           "provenance": { "spans": ["src-wd50-smores § black currant–mezcal sauce"] }
         },
-        {
-          "id": "glucose",
-          "kind": "input",
-          "product": "p-cwb4xkybcef",
-          "qty": "40 g",
-          "provenance": { "spans": ["src-wd50-smores § black currant–mezcal sauce"] }
-        },
+        { "id": "glucose", "kind": "input", "product": "p-cwb4xkybcef", "qty": "40 g", "provenance": { "spans": ["src-wd50-smores § black currant–mezcal sauce"] } },
         { "id": "salt", "kind": "input", "product": "p-fqwgy98474x", "qty": "3 g", "provenance": { "spans": ["src-wd50-smores § black currant–mezcal sauce"] } },
         {
           "id": "lime",
@@ -6008,19 +5980,19 @@
         },
         {
           "id": "lime_juice",
-          "kind": "input",
-          "optional": true,
-          "product": "p-qwemeexe8ur",
+          "kind": "choice",
           "note": "if needed",
-          "provenance": { "spans": ["src-wd50-smores § black currant–mezcal sauce"] }
+          "provenance": { "spans": ["src-wd50-smores § black currant–mezcal sauce"] },
+          "default": "omit",
+          "options": { "omit": { "inline": [], "result": { "absent": true } }, "include": { "product": "p-qwemeexe8ur" } }
         },
         { "id": "ice", "kind": "input", "product": "p-hz7xmzqgzga", "utility": true, "provenance": { "spans": ["src-wd50-smores § black currant–mezcal sauce"] } },
         {
           "id": "hydrate",
           "kind": "op",
           "technique": "t-aupg9e2zv3v",
-          "in": ["water", "agar", "mezcal", "puree"],
-          "uses": ["saucepan", "burner", "whisk"],
+          "in": ["water","agar","mezcal","puree"],
+          "uses": ["saucepan","burner","whisk"],
           "settings": { "burner": "high" },
           "text": "Whisk {agar} into {water} in a medium saucepan, then whisk in {mezcal} and {puree}. Bring to a boil over high heat.",
           "time": { "attention": "intermittent", "duration": "~8 min", "endpoint": { "sensory": "boiling" } },
@@ -6031,7 +6003,7 @@
           "kind": "op",
           "technique": "t-4kgnm4g358z",
           "in": ["hydrate"],
-          "uses": ["saucepan", "burner"],
+          "uses": ["saucepan","burner"],
           "settings": { "burner": "high" },
           "text": "Boil for 2 minutes, stirring constantly.",
           "time": { "attention": "active", "duration": "2 min" },
@@ -6041,7 +6013,7 @@
           "id": "season",
           "kind": "op",
           "technique": "t-sbxvmg8wa9v",
-          "in": ["boil", "glucose", "salt"],
+          "in": ["boil","glucose","salt"],
           "uses": ["saucepan"],
           "text": "Add {glucose} and {salt} and take off the heat.",
           "time": { "attention": "active", "duration": "~1 min" },
@@ -6051,7 +6023,7 @@
           "id": "set",
           "kind": "op",
           "technique": "t-g9ehepnny8g",
-          "in": ["season", "ice"],
+          "in": ["season","ice"],
           "uses": ["ice_bowl"],
           "text": "Cool over an ice bath until solid.",
           "time": { "attention": "passive", "duration": "~30 min", "endpoint": { "sensory": "solid" } },
@@ -6071,8 +6043,8 @@
           "id": "blend",
           "kind": "op",
           "technique": "t-rdrnekdms3w",
-          "in": ["set", "zest"],
-          "uses": ["blender", "chinois"],
+          "in": ["set","zest"],
+          "uses": ["blender","chinois"],
           "text": "Blend the gel with the lime zest in a small blender until smooth, then pass it through a fine chinois.",
           "time": { "attention": "active", "duration": "~5 min" },
           "provenance": { "spans": ["src-wd50-smores § black currant–mezcal sauce"], "authored": ["time.duration"] }
@@ -6081,7 +6053,7 @@
           "id": "finish",
           "kind": "op",
           "technique": "t-89dkz26ydug",
-          "in": ["blend", "lime_juice"],
+          "in": ["blend", { "from": "lime_juice", "accepts_absence": true }],
           "uses": ["container"],
           "text": "Season with {lime_juice} if it needs it, and refrigerate until needed.",
           "time": { "attention": "active", "duration": "~1 min" },
@@ -6089,12 +6061,7 @@
         }
       ],
       "outputs": {
-        "out": {
-          "from": "finish",
-          "vessel": "container",
-          "storage": [{ "condition": "fridge" }],
-          "provenance": { "spans": ["src-wd50-smores § black currant–mezcal sauce"] }
-        }
+        "out": { "from": "finish", "vessel": "container", "storage": [{ "condition": "fridge" }], "provenance": { "spans": ["src-wd50-smores § black currant–mezcal sauce"] } }
       }
     },
     {
@@ -7883,7 +7850,7 @@
       "Jelly of quail: serving order (the oak film first, then the cup with the toast) is prose in one 'serve' op; per-output serve times belong to the Cook (#32). The 'Scented Moss' presentation (moss, dry-ice mist) has no text and is dropped"
     ],
     "resolved": [
-      {"q":"How should optional work be represented?","a":"Operator 2027-01-02 (#43, #961). Future authoring uses choice alone. Legacy graph retained. Omitting lime_juice removes that draw while preserving the shared finishing step. For fry_celery and fry_onion measure the respective dredged food. Report missing mass without substituting oil."},
+      { "q": "How should optional work be represented?", "a": "Operator 2027-01-02 (#43, #961). Omitting lime_juice removes that draw while preserving the shared finishing step. For fry_celery and fry_onion measure the respective dredged food. Report missing mass without substituting oil." },
       {
         "q": "How should the guava bowl record placement, tableside service and carbonation?",
         "a": "operator 2026-12-25 (#132): keep the prose and name each powder portion for placement. The pour requires the table and leaves the performer open. The bowl requests carbonated soda. Binding places and roles per Cook and tracking loss of carbonation remain follow-ups. Distinguish liquid and equipment state and count cartridges per charge. The 2,855 g yield needs a conversion and usable fill limit before checking capacity (#27)."
