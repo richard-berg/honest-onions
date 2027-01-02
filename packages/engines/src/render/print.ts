@@ -245,6 +245,18 @@ function countName(amount: string, name: string) {
   return /^[2-9]\d*$|^1\d+$/.test(count) && !name.endsWith("s") ? pluralizeNamed(name) : name;
 }
 
+/** Group a measured mixture and its immediate use in the same vessel on the printed card.
+ * Keep both instructions and their own timing annotations. They remain separate scheduled tasks.
+ */
+function continuesInVessel(previous: XNode | undefined, step: XNode): boolean {
+  if (previous?.node.kind !== "op" || step.node.kind !== "op" || previous.inputs.length < 2) return false;
+  const slots = previous.node.uses;
+  if (slots?.length !== 1 || step.node.uses?.length !== 1 || slots[0] !== step.node.uses[0]) return false;
+  if (component(previous.path) !== component(step.path) || step.after.length || step.control?.length) return false;
+  const [draw] = step.inputs;
+  return step.inputs.length === 1 && !!draw?.timing && !draw.interject && draw.from.startsWith(previous.path + ".");
+}
+
 function instructions(exp: Expansion, lib: Library, options: PrintOptions, text: PrintText): string[] {
   const lines: string[] = [];
   let previous = "";
@@ -347,7 +359,9 @@ function instructions(exp: Expansion, lib: Library, options: PrintOptions, text:
       prose = prose.replace(/; then return\b/i, () => ". " + text.instruction(next) + " Then return");
       sequence.splice(index + 1, 1);
     }
-    lines.push(`${++number}. ${prose}`);
+    const prior = lines.at(-1);
+    if (prior && continuesInVessel(sequence[index - 1], n)) lines[lines.length - 1] = prior + " " + prose;
+    else lines.push(`${++number}. ${prose}`);
   }
 
   return lines;

@@ -1,3 +1,4 @@
+import { requiredPorts, missingPorts } from "./choice-branches.ts";
 import { FORMAT, type Version, implementationId, versionId } from "@honestonions/recipe-schema";
 import { type Library, portFor, productName, usesIn } from "./library.ts";
 import { compareCodeUnits } from "./order.ts";
@@ -34,6 +35,7 @@ export function lockProblems(
   const impl = version.implementation;
   const issues: { at: string; message: string }[] = [];
   const pinned = new Set<string>();
+  const ports = requiredPorts(impl);
   for (const { at, use } of usesIn(impl)) {
     if (!("implementation" in use.select)) continue;
     pinned.add(at);
@@ -47,6 +49,7 @@ export function lockProblems(
       issues.push({ at, message: `locked to unknown Version ${id}` });
       continue;
     }
+    for (const message of missingPorts(ports.get(at), child.implementation)) issues.push({ at, message });
     if (child.implementation.id !== use.select.implementation) {
       issues.push({
         at,
