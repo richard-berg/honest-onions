@@ -6,7 +6,7 @@
 // Preserve these boundaries when changing the implementation or the checks.
 //
 // Files are parsed with TypeScript, not scanned with regexes: a regex scan missed template-literal imports,
-// `./../` paths, and code after a string holding `/*` (tactus review, 2026-11-28). The root's TypeScript 7 has
+// `./../` paths, and code after a string holding `/*`. The root's TypeScript 7 has
 // no JS API yet, so this uses the TypeScript 6 that tooling/eslint already pins for typescript-eslint.
 import { globSync, readdirSync, readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
@@ -346,8 +346,8 @@ describe("engines and the schema are pure (ADR-004)", () => {
 });
 
 /**
- * Which engine folders each folder may import (ADR-004: core ← units ← scale; core ← schedule | lint | render).
- * render → scale is allowed too: renderExpansion prints the shopping list (ADR-004, #23).
+ * Allowed imports between engine folders (ADR-004).
+ * render → scale is allowed too: renderExpansion prints the shopping list (ADR-004).
  */
 const ENGINE_EDGES: Record<string, readonly string[]> = {
   core: [],

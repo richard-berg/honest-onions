@@ -1,4 +1,4 @@
-// Ops that cite only an ingredient line (#558): the eval aligns and scores them.
+// Ops that cite only an ingredient line: the eval aligns and scores them.
 import { Bundle } from "@honestonions/recipe-schema";
 import { loadLexicon, techniqueNames } from "@honestonions/techniques";
 import { describe, expect, test } from "vitest";

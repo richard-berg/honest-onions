@@ -1169,12 +1169,12 @@ describe("schedule: sous vide baths in the ChefSteps fixtures (#10)", () => {
     expect(task(tl, "duck/melt").end).toBeGreaterThanOrEqual(-2 * H);
     expect(task(tl, "poutine/sauce/blend").end).toBeGreaterThanOrEqual(-2 * H);
     // The fries' bath (their late steps are placed first) takes the circulator on the day, so the beef ends early
-    // and waits past the 2 h imputed for it: reported, not hidden. A search-based placer could find better (#10).
+    // and waits past the 2 h imputed for it: reported, not hidden. A search-based placer could find better.
     expect(tl.issues.filter((i) => /but keeps/.test(i) && !/keeps 0 s/.test(i))).toEqual([
       "beef/cook: waits 4 h for beef/pat_dry, but keeps 2 h (imputed: no storage limit is written; set one on the recipe)",
     ]);
     expect(task(tl, "beef/cook").imputedKeep).toBe(2 * H);
-    // The sample kitchen's gaps are reported, not hidden (operator, 2026-11-01).
+    // The sample kitchen's gaps are reported, not hidden.
     expect(tl.issues.filter((i) => /the kitchen has no/.test(i))).toEqual([
       "canape/gel/juicer: the kitchen has no juicer",
       "canape/squeeze_bottle: the kitchen has no squeeze-bottle",
@@ -1187,7 +1187,7 @@ describe("schedule: sous vide baths in the ChefSteps fixtures (#10)", () => {
       "poutine/fries/sealer: the kitchen has no vacuum-sealer",
       "poutine/sauce/sealer: the kitchen has no vacuum-sealer",
     ]);
-    // One serve-by time for the whole menu (#32): the two plates that can't wait are made early, and say so.
+    // One serve-by time for the whole menu: the two plates that can't wait are made early, and say so.
     expect(tl.issues.filter((i) => /keeps 0 s/.test(i)).map((i) => i.split(":")[0])).toEqual([
       "canape/assemble",
       "poutine/plate_up",
@@ -1359,7 +1359,7 @@ describe("schedule: plated dishes (plated.json, #126)", () => {
     expect(task(tl, "sauce/stock/first_strain").stored).toBe("fridge");
     expect(duration(tl, "sauce/stock/second")).toBe(8 * H);
     expect(task(tl, "sauce/stock/second").start).toBeGreaterThanOrEqual(task(tl, "sauce/stock/first_strain").end);
-    // The source says only "reserve"; the operator put it in the fridge (2026-11-01), so the 8-hour wait is within its imputed 3 days.
+    // The recipe reserves it in the fridge, so the 8-hour wait is within its imputed 3 days.
     expect(keeps(tl)).toEqual([]);
   });
 

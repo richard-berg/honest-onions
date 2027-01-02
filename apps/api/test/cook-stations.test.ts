@@ -1,5 +1,5 @@
 // Target: apps/api/test/cook-stations.test.ts
-// A Cook is scheduled and replanned with the station data: moves and hand-washes reach the cook (#430).
+// A Cook is scheduled and replanned with the station data: moves and hand-washes reach the cook.
 import { startTestServer, type TestServer } from "@honestonions/db/testing";
 import { buildEquipmentRegistry, expand, resolveEquipment } from "@honestonions/engines/core";
 import { schedule, stationDataOf } from "@honestonions/engines/schedule";

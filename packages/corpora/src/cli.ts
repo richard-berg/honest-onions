@@ -20,7 +20,7 @@ const DATA = fileURLToPath(new URL("../../../research/data/", import.meta.url));
 const YAMAKATA = "https://raw.githubusercontent.com/yamakata/recipe_dataset/6ce54d6cde1d272eb33f218491ab7296c9e776a0/";
 
 const PAPRIKA = `${homedir()}/private/paprika/`;
-/** Enough asked for that about 200 pages answer (#270), spread so that no site is most of them. */
+/** Enough asked for that about 200 pages answer, spread so that no site is most of them. */
 const PAGES = 300;
 const PAGES_PER_SITE = 25;
 

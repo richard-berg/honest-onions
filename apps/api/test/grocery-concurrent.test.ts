@@ -1,5 +1,5 @@
 // Target: apps/api/test/grocery-concurrent.test.ts
-// Adding recipes at the same time keeps every amount, and a Product has one unchecked item (#486).
+// Adding recipes at the same time keeps every amount, and a Product has one unchecked item.
 import { schema, withNamespace } from "@honestonions/db";
 import { startTestServer, type TestServer } from "@honestonions/db/testing";
 import { buildLibrary, expand, wrapLibrary } from "@honestonions/engines/core";

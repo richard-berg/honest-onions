@@ -1100,7 +1100,7 @@ describe("stock composition", () => {
         .sort(),
     ).toEqual([
       "menu-fall-dinner",
-      // Its liquid is a choice: toasted corn stock (a subtype), bought vegetable stock, or water (plated.json, #126).
+      // Its liquid is a choice: toasted corn stock (a subtype), bought vegetable stock, or water (plated.json).
       "polenta-pressure-cooked-mcah",
       "risotto-butternut-pressure-cooker",
       "risotto-corn-pressure-cooker",
@@ -1110,7 +1110,7 @@ describe("stock composition", () => {
 
   it("allergens come from bought leaves, and a subtype carries its parents' allergens", () => {
     const of = (l: typeof lib, id: string) => Object.keys(Object.fromEntries(allergens(expand(l, id), l)));
-    // EU allergens (operator, 2026-11-01, #126): celery, mustard, and sulfites (wine) are tagged too.
+    // EU allergens: celery, mustard, and sulfites (wine) are tagged too.
     expect(of(lib, "stock-vegetable-hearty")).toEqual(["celery"]);
     expect(of(lib, "chicken-breasts-bourbon-mustard")).toEqual(["dairy", "gluten", "mustard", "soy", "wheat"]);
     expect(of(lib, "risotto-perfect")).toEqual(["dairy", "sulfites"]);
@@ -1396,7 +1396,7 @@ describe("menu composition", () => {
       return Object.keys(Object.fromEntries(allergens(exp, lib, (p) => paths.has(p))));
     };
     expect(["soup", "main"].map((port) => upstream(exp, port).has(`${STOCK}/bones`))).toEqual([true, true]);
-    // The soup's ground mustard carries the EU's mustard tag (operator, 2026-11-01, #126).
+    // The soup's ground mustard carries the EU's mustard tag.
     expect(of("soup")).toEqual(["dairy", "mustard"]);
     expect(of("biscuits")).toEqual(["dairy", "gluten", "wheat"]);
     expect(of("dessert")).toEqual(["dairy", "egg", "gluten", "tree-nut", "wheat"]);
@@ -1663,7 +1663,7 @@ describe("complex composition (#10): depth, fan-in, and partly used sub-recipes"
 
   it("beef is tagged on the bought stock and on the homemade stock's meat (operator, 2026-11-01)", () => {
     expect(allergens(expand(lib, "french-onion-soup"), lib).get("beef")).toEqual([productId("stock-beef")]);
-    // The demi-glace's red wine adds sulfites, an EU allergen (operator, 2026-11-01, #126).
+    // The demi-glace's red wine adds sulfites, an EU allergen.
     expect([...allergens(expand(lib, "poutine-modern"), lib).keys()].sort()).toEqual(["beef", "dairy", "sulfites"]);
   });
 });

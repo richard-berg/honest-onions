@@ -1,5 +1,5 @@
 // Target: packages/engines/test/replan-stations.test.ts
-// replan() keeps close steps close, and no move lands on an addition (#429).
+// replan() keeps close steps close, and no move lands on an addition.
 import { equipmentId, productId, techniqueId } from "./references.ts";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";

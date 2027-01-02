@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Bundle, FORMAT, Implementation } from "@honestonions/recipe-schema";
 import { buildLibrary, graphIssues, inlineWithLineage } from "../src/core/index.ts";
 
-// #484: what inlining copies from a sub-recipe is a recipe on its own, at every factor.
+// What inlining copies from a sub-recipe is a recipe on its own, at every factor.
 
 const input = (id: string, qty: string, extra: object = {}) => ({
   id,

@@ -35,7 +35,7 @@ export const Technique = z
     attention: z.enum(["active", "passive", "intermittent"]),
     /** How duration depends on quantity: fixed, proportional, or in batches of the equipment's capacity. */
     duration_model: z.enum(["constant", "linear", "batched"]),
-    /** For an intermittent step: how often to check, and how long each check takes (#123). */
+    /** For an intermittent step: how often to check, and how long each check takes. */
     polling: z.strictObject({ every: Duration, cost: Duration }).optional(),
     /** Never leave this unattended, whatever the equipment allows. */
     never_unattended: z.literal(true).optional(),

@@ -10,8 +10,7 @@ import { routes } from "../src/routes.tsx";
 
 afterEach(cleanup);
 
-// `findBy*` and `waitFor` wait 5 s, not 1 s: under a full parallel run a
-// screen can sit on "Loading…" past 1 s, and #168, #154, and #165 each saw a test time out there.
+// Parallel runs can take several seconds to render the first screen.
 configure({ asyncUtilTimeout: 5000 });
 
 /** Responses by "METHOD /path"; anything else is a 404. */

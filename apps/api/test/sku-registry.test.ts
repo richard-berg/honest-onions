@@ -10,7 +10,7 @@ import {
   type SharedSku,
 } from "../src/sku-registry.ts";
 
-// Synthetic packages and linked evidence from the #647 scenarios. Nothing comes from a live catalog.
+// Synthetic packages and linked evidence from the barcode comparison scenarios. Nothing comes from a live catalog.
 const sharedOats = localReferenceId("p", "oats");
 const oats = privateProductId("oats");
 const rolled = privateProductId("rolled");

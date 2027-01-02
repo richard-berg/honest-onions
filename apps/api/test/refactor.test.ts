@@ -9,7 +9,7 @@ import { createHousehold } from "../src/household.ts";
 import { getRef, getVersion, moveRef, putVersion } from "../src/objects.ts";
 import { openApiDocument } from "../src/openapi.ts";
 
-// #169: extract steps into a new recipe the parent uses, and inline a use back, from the household's library.
+// Extract steps into a new recipe the parent uses, and inline a use back, from the household's library.
 
 const ORIGIN = "http://localhost";
 

@@ -1,5 +1,5 @@
 // Target: packages/engines/test/tethered.test.ts
-// Tethered steps (#396): while one runs, the cook's other hands-on steps are at the same station.
+// Tethered steps: while one runs, the cook's other hands-on steps are at the same station.
 import { equipmentId } from "./references.ts";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";

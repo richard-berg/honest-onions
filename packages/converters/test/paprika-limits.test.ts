@@ -1,5 +1,5 @@
 // Target: packages/converters/test/paprika-limits.test.ts
-// An archive is decompressed only up to a size limit (#446).
+// An archive is decompressed only up to a size limit.
 import { gzipSync, strToU8, zipSync } from "fflate";
 import { describe, expect, test } from "vitest";
 import { ArchiveTooLargeError, fromPaprika } from "../src/index.ts";

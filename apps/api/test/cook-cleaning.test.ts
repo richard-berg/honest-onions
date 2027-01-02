@@ -1,5 +1,5 @@
 // Target: apps/api/test/cook-cleaning.test.ts
-// A cleaning the scheduler added is worded for the cook (#428).
+// A cleaning the scheduler added is worded for the cook.
 import { startTestServer, type TestServer } from "@honestonions/db/testing";
 import { localReferenceId, FORMAT, Version, versionId } from "@honestonions/recipe-schema";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";

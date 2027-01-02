@@ -8,7 +8,7 @@ import { createAuth, createInvite } from "../src/auth.ts";
 import { createHousehold } from "../src/household.ts";
 import { getRef, getVersion, moveRef, putVersion } from "../src/objects.ts";
 
-// #484: the inline route saves only a recipe the cook can open, with its Lock following renamed nodes.
+// The inline route saves only a recipe the cook can open, with its Lock following renamed nodes.
 
 const ORIGIN = "http://localhost";
 

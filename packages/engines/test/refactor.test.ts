@@ -14,7 +14,7 @@ import {
 } from "../src/core/index.ts";
 import { shoppingList } from "../src/scale/index.ts";
 
-// #168: a branch of a recipe graph becomes a sub-recipe (a use), and back.
+// A branch of a recipe graph becomes a sub-recipe (a use), and back.
 
 const dir = join(import.meta.dirname, "../../../fixtures/recipes");
 const bundles = readdirSync(dir)

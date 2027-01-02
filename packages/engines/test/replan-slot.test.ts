@@ -1,5 +1,5 @@
 // Target: packages/engines/test/replan-slot.test.ts
-// replan() moves a blocked step to the first slot where the cook and equipment are free (#488).
+// replan() moves a blocked step to the first slot where the cook and equipment are free.
 import { productId, techniqueId } from "./references.ts";
 import { describe, expect, it } from "vitest";
 import { Bundle } from "@honestonions/recipe-schema";

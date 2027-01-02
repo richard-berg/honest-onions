@@ -8,7 +8,7 @@ import { createAuth, createInvite } from "../src/auth.ts";
 import { createHousehold } from "../src/household.ts";
 import { getRef, getVersion, moveRef, putVersion } from "../src/objects.ts";
 
-// #487: an extract stores both Versions, both refs, and the Product, or none of them.
+// An extract stores both Versions, both refs, and the Product, or none of them.
 
 const ORIGIN = "http://localhost";
 

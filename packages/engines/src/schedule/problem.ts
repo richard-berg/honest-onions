@@ -167,7 +167,7 @@ type Prepared = ReturnType<typeof prepareSchedule>;
 type Variant = NonNullable<Timeline["cleaningVariant"]>;
 
 // Cleaning depends on the no-wait groups, which can change both when storage
-// limits are extended and when a whole sub-recipe is made ahead (#388).
+// limits are extended and when a whole sub-recipe is made ahead.
 function placementVariants({ ops, stateful }: Prepared, lib: Library, opts: ScheduleOptions) {
   const ahead = new Set([...ops.keys()].filter((p) => must(ops, p).ahead !== undefined));
   const stored = new Set([...ops.keys()].filter((p) => storageFor(must(ops, p).x, lib)?.some((e) => e.condition)));

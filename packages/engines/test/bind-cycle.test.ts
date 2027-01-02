@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Implementation } from "@honestonions/recipe-schema";
 import { dependencies, extractSubRecipe, graphIssues } from "../src/core/index.ts";
 
-// #490: a `bind`'s `from` is a data edge of the recipe graph, on a use and on a choice option.
+// A `bind`'s `from` is a data edge of the recipe graph, on a use and on a choice option.
 
 const op = (id: string, ...inputs: string[]) => ({
   id,

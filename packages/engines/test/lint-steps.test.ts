@@ -58,7 +58,7 @@ describe("oven-temperature-missing", () => {
   });
 
   it("is quiet when a preheat step sets it with effects", () => {
-    // The review of #38's build: a preheat op's `effects` is the usual way to set the oven.
+    // A preheat op's `effects` is the usual way to set the oven.
     const nodes = [
       op("preheat", { ...timed, uses: ["oven"], effects: { oven: "400 [degF]" } }),
       op("last", { ...timed, uses: ["oven"], after: ["preheat"] }),

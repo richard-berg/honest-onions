@@ -5,7 +5,7 @@ import { Bundle, FORMAT, Implementation } from "@honestonions/recipe-schema";
 import { buildLibrary, expand } from "../src/core/index.ts";
 import { schedule, validateTimeline } from "../src/schedule/index.ts";
 
-// #489: an order written on a use, or on a dropped step, holds when what it resolves to is a named port.
+// An order written on a use, or on a dropped step, holds when what it resolves to is a named port.
 
 const op = (id: string, extra: object = {}) => ({
   id,

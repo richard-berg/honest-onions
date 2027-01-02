@@ -801,7 +801,7 @@ function cleaningOrder(ops: ReadonlyMap<string, Op>) {
 }
 
 /**
- * The inferred cleaning steps (#348, Proposed in domain-model "Equipment state > Cleaning"): ops the scheduler adds
+ * The inferred cleaning steps (proposed in the domain model): ops the scheduler adds
  * before placement, so the cook's load and the equipment account for them. When a recipe slot of a type with a `clean`
  * time needs an item that an earlier slot used, a `clean@<type>` op sits between
  * the two slots, unless the later one draws residue or continues an explicit hold on that item. Off without a kitchen.

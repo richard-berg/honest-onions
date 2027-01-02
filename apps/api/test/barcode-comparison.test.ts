@@ -2,7 +2,7 @@ import { buildLibrary, isA, pinLabel } from "@honestonions/engines/core";
 import { localReferenceId, Bundle, FORMAT, Pin } from "@honestonions/recipe-schema";
 import { describe, expect, it } from "vitest";
 
-// #647, synthetic experiment only. The separate feed models the ADR-011
+// Synthetic experiment only. The separate feed models the ADR-011
 // attribution boundary. No real barcode records or identifiers are used.
 const lib = buildLibrary([
   Bundle.parse({

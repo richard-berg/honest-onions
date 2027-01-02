@@ -8,7 +8,7 @@ import { createAuth, createInvite } from "../src/auth.ts";
 import { createHousehold } from "../src/household.ts";
 import { getRef, getVersion, moveRef, putVersion } from "../src/objects.ts";
 
-// #354: the extract and inline routes record lineage on the Versions they save.
+// The extract and inline routes record lineage on the Versions they save.
 
 const ORIGIN = "http://localhost";
 

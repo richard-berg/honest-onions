@@ -1,5 +1,5 @@
 // Target: apps/api/test/conversion-once.test.ts
-// One queued conversion costs at most one run of the model, and a ref has one in progress at a time (#444).
+// One queued conversion costs at most one run of the model, and a ref has one in progress at a time.
 import type { Complete } from "@honestonions/conversion";
 import { runDueJobs, schema, withNamespace } from "@honestonions/db";
 import { startTestServer, type TestServer } from "@honestonions/db/testing";

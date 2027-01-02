@@ -8,7 +8,7 @@ const responseSchema = z.object({
 
 /**
  * Output tokens a reply may use, its reasoning included. Conversion replies have needed 27,000, and a model that
- * reasons past the limit answers nothing (#566).
+ * reasons past the limit answers nothing.
  */
 export const routerSettings = {
   temperature: 0,

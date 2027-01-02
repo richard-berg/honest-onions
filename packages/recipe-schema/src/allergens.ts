@@ -1,5 +1,5 @@
 /**
- * The allergen ids a Product may carry (#118): the EU's 14 and the US's 9 (ours say `dairy` for
+ * The allergen ids a Product may carry: the EU's 14 and the US's 9 (ours say `dairy` for
  * milk and `soy` for soybeans), plus `beef` and `pork`, which the fixtures already tag. `wheat` and
  * `gluten` are separate: a wheat allergy and celiac disease avoid different grains.
  */

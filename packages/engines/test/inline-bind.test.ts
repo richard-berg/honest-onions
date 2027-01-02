@@ -4,7 +4,7 @@ import { Implementation } from "@honestonions/recipe-schema";
 import { describe, expect, it } from "vitest";
 import { buildLibrary, graphIssues, inlineSubRecipe } from "../src/core/index.ts";
 
-// #262: inlining a use rewrites every `bind.from` that named it, or a node it renamed.
+// Inlining a use rewrites every `bind.from` that named it, or a node it renamed.
 
 const recipe = (id: string, nodes: unknown[], from: string, product: string = id) =>
   Implementation.parse({

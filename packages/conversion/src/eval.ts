@@ -1,4 +1,4 @@
-// Scores a converted recipe graph against a gold one (ADR-006's eval harness, #53). The gold side is r-FG's
+// Scores a converted recipe graph against a gold one (ADR-006's eval harness). The gold side is r-FG's
 // projection (`flowGraph` in corpora) or a hand-converted bundle (`bundleGraph`). Graphs are compared as
 // partial orders, never as one sequence: gold nodes are aligned to converted ones, several to one where the
 // conversion's steps are coarser, and then edges and precedence are compared.

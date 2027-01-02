@@ -40,7 +40,7 @@ describe("quantity grammar", () => {
     },
   );
 
-  // Only a temperature may be negative (operator, 2026-11-01, #126); an amount below zero is an authoring error.
+  // Only a temperature may be negative; an amount below zero is an authoring error.
   it.each(["-5 g", "-1", "-1/2 [cup_us]", "-5 min", "-0 Cel", "-15--18 Cel", "--5 Cel"])("rejects negative %s", (s) => {
     expect(isCanonicalQuantity(s)).toBe(false);
   });
@@ -73,7 +73,7 @@ describe("quantity grammar", () => {
     expect(displayQuantity(parseQuantity("1 {pinch}"))).toBe("1 pinch");
     expect(displayQuantity(parseQuantity("1 [cup_us] + 2 [tbs_us]"))).toBe("1⅛ cups");
     expect(displayQuantity(parseQuantity("1 [tbs_us] + 1/2 [tsp_us]"))).toBe("about 1⅛ tbsp");
-    // Only halves, thirds, quarters, and eighths are shown; anything else rounds and says "about" (operator, 2026-10-31).
+    // Only halves, thirds, quarters, and eighths are shown; anything else rounds and says "about".
     expect(displayQuantity(parseQuantity("27/32 [cup_us]"))).toBe("about ⅞ cup");
     expect(displayQuantity(parseQuantity("11/16 [cup_us]"))).toBe("about ⅔ cup");
     expect(displayQuantity(parseQuantity("1/16 [tsp_us]"))).toBe("about ⅛ tsp");

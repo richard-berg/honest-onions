@@ -18,7 +18,7 @@ import { type Dimension, UNITS, isNamedUnit, unitDef } from "./units.ts";
  * Canonical quantity grammar (domain model, "Units"):
  *   quantity := term (" + " term)*
  *   term     := ["~"] [">=" | "<="] num ["-" num] [" " unit]
- *   num      := reduced rational, "3" or "3/2"; a temperature may be negative, "-18" (operator, 2026-11-01, #126)
+ *   num      := reduced rational, "3" or "3/2"; a temperature may be negative, "-18"
  *   unit     := UCUM code ("[cup_us]", "g", "min") | named unit ("{clove}")
  */
 export interface Term {
@@ -307,7 +307,7 @@ export function isCanonicalRate(s: string): boolean {
   return r !== undefined && `${formatQuantity(r.qty)} per ${r.per}` === s;
 }
 
-// ---- The grammar's shape as regular expressions, for the published JSON Schema (#17) ----
+// ---- The grammar's shape as regular expressions, for the published JSON Schema ----
 // A regex can't check that a fraction is reduced or that a range's top is above its bottom;
 // `isCanonicalQuantity()` stays the definition, and these only mirror its shape.
 

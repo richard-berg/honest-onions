@@ -105,7 +105,7 @@ const COOKING_VESSELS = new Set(
 
 /**
  * Pairs of steps that use the same pot or pan with no order between them. The scheduler would run them in any
- * order, such as deglazing before the browning (#565).
+ * order, such as deglazing before the browning.
  */
 function orderProblems(impl: Implementation): string[] {
   const ops = impl.nodes.filter((node) => node.kind === "op");

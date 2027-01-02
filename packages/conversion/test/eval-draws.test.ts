@@ -1,4 +1,4 @@
-// The same ingredients and edges can describe different measurements (#162).
+// The same ingredients and edges can describe different measurements.
 import {
   Bundle,
   FORMAT,

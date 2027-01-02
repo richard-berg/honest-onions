@@ -1,5 +1,5 @@
 // Offline ADR-007 experiment. Eligibility spends a simulated slot only. A real crawl still needs
-// legal review (G2) and a separate operator decision.
+// legal review and a separate operator decision.
 
 /** One observation on the fake clock, with the robots decision for this URL's path and query. */
 export interface DiscoveryCandidate {

@@ -5,7 +5,7 @@ import { screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { json, renderAt, type FakeApi } from "./render.tsx";
 
-// #336: focus mode shows a step's endpoint warnings, on the current step and on running ones.
+// Focus mode shows a step's endpoint warnings, on the current step and on running ones.
 
 const task = (node: string, load: number) => ({
   node,

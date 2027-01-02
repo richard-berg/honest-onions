@@ -1,6 +1,6 @@
 import type { Complete } from "./pipeline.ts";
 
-/** The operator's limits for the conversion research, in US dollars (2026-10-23, #52). */
+/** The operator's limits for the conversion research, in US dollars. */
 export const WARN_USD = 50;
 export const STOP_USD = 80;
 
