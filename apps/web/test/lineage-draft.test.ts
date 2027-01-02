@@ -3,7 +3,7 @@ import { localReferenceId, Version } from "@honestonions/recipe-schema";
 import { expect, test } from "vitest";
 import { draftOn } from "../src/ui/draft.ts";
 
-// #354: a later edit describes only its own change from `parents[0]`, so it starts without lineage.
+// A later edit describes only its own change from `parents[0]`, so it starts without lineage.
 
 test("a draft on a Version with lineage doesn't copy it", () => {
   const head = Version.parse({

@@ -1,4 +1,4 @@
-// Semantic diff between two Versions (domain model › Versioning › Semantic diff, #46). Entities are matched by
+// Semantic diff between two Versions (domain model › Semantic diff). Entities are matched by
 // key, never by position, and each field is compared whole, by canonical JSON.
 import {
   type ControlEdge,

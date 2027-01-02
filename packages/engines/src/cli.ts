@@ -112,7 +112,7 @@ function readRecipe(arg: string): Recipe {
   return version.success ? version.data : { implementation: Implementation.parse(raw), lock: {} };
 }
 
-/** The published JSON Schema for format 1, checked in (#17). */
+/** The checked-in JSON Schema for the current recipe format. */
 const SCHEMA_FILE = "packages/recipe-schema/schema/recipe-graph-2.schema.json";
 
 function main(argv: string[]): number {

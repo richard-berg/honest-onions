@@ -1,5 +1,5 @@
 // Target: apps/api/test/canonical-refusal.test.ts
-// An unstorable body is a 422 that stores nothing, never a 500 (#445).
+// An unstorable body is a 422 that stores nothing, never a 500.
 import { schema, withNamespace } from "@honestonions/db";
 import { startTestServer, type TestServer } from "@honestonions/db/testing";
 import { localReferenceId, FORMAT, Version, versionId } from "@honestonions/recipe-schema";

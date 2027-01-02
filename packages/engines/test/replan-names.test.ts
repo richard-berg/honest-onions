@@ -1,5 +1,5 @@
 // Target: packages/engines/test/replan-names.test.ts
-// replan() keeps the plan's names for moves and hand-washes (#451).
+// replan() keeps the plan's names for moves and hand-washes.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

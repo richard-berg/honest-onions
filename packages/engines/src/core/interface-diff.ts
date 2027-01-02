@@ -1,4 +1,4 @@
-// Interface diff (domain model › Versioning › Interface diff, #331): can every parent that used `a` use `b`?
+// Interface diff (domain model › Interface diff): can every parent that used `a` use `b`?
 import {
   type ChoiceNode,
   type Implementation,

@@ -1,4 +1,4 @@
-// Three-way merge of two Versions against their common base (domain model › Versioning › Three-way merge, #47).
+// Three-way merge of two Versions against their common base (domain model › Three-way merge).
 // Each entity (the unit `diff()` compares) is merged field by field; a conflict is data and leaves `base`'s value in
 // the draft, so the draft doesn't depend on which side is `ours`.
 import { type Implementation, canonicalJson } from "@honestonions/recipe-schema";

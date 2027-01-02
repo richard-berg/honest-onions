@@ -1,5 +1,5 @@
 // Target: packages/engines/test/wash.test.ts
-// Hand-washing after raw food (#422): an inferred task between a step with a raw input and the cook's next step.
+// Hand-washing after raw food: an inferred task between a step with a raw input and the cook's next step.
 import { equipmentId, productId, techniqueId } from "./references.ts";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";

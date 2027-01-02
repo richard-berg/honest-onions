@@ -1,5 +1,5 @@
 // Target: packages/engines/test/merge.test.ts
-// Three-way merge (domain model › Versioning › Three-way merge, #47).
+// Three-way merge (domain model › Three-way merge).
 import { productId, techniqueId } from "./references.ts";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";

@@ -6,7 +6,7 @@ import { commitVersions } from "../src/commit.ts";
 import { createHousehold } from "../src/household.ts";
 import { getRef, getVersion } from "../src/objects.ts";
 
-// #506: a commit stores its Versions, ref moves, and Products, or none of them.
+// A commit stores its Versions, ref moves, and Products, or none of them.
 
 let server: TestServer;
 beforeAll(async () => {

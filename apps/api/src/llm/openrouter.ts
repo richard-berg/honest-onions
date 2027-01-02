@@ -26,7 +26,7 @@ export function createOpenRouterProvider(options: {
         headers: { authorization: `Bearer ${options.apiKey}`, "content-type": "application/json" },
         body: JSON.stringify({
           model: request.model,
-          // Reasoning counts too: conversion replies have needed 27,000 (#566).
+          // Reasoning counts too: conversion replies have needed 27,000.
           max_tokens: 64_000,
           messages: [{ role: "system", content: request.system }, ...request.messages],
           // Without a schema the reply is free-form, so nothing asks OpenRouter for structured output.

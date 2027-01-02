@@ -1,4 +1,4 @@
-// The golden histories (fixtures/history/, #48): their Versions link up, lock, and expand.
+// The golden histories (fixtures/history/): their Versions link up, lock, and expand.
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { expand, lockIssues } from "../src/core/index.ts";

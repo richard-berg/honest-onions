@@ -1,4 +1,4 @@
-// What the source marks optional stays optional, and the eval scores it (#559).
+// What the source marks optional stays optional, and the eval scores it.
 import { buildLibrary, expand } from "@honestonions/engines/core";
 import type { Bundle } from "@honestonions/recipe-schema";
 import { describe, expect, test } from "vitest";

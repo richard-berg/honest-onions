@@ -29,7 +29,7 @@ const equipment = { kitchen, registry };
 
 const M = 60;
 const task = (tl: Timeline, node: string) => tl.tasks.find((t) => t.node === node)!;
-/** The issues about control edges: the placeholder before #28, and a missed edge. */
+/** The issues about control edges: a placeholder and a missed edge. */
 const control = (tl: Timeline) => tl.issues.filter((i) => /control edges|should start|should finish/.test(i));
 const timeline = (l: Library, id: string) => schedule(expand(l, id), l, { equipment });
 

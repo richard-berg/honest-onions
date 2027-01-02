@@ -1,7 +1,7 @@
 import type { Decision, Expansion, XControlEdge, XNode } from "../core/index.ts";
 
 /**
- * One Cook of a plan (meal prep, #413): what it makes, and when each output is served.
+ * One Cook of a plan (meal prep): what it makes, and when each output is served.
  * Times are integer seconds relative to the plan's deadline T = 0, as in `ScheduleOptions.serveBy`.
  * @experimental
  */

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { Bundle, Implementation, LineageRecord, parseStrictJson } from "@honestonions/recipe-schema";
 import { buildLibrary, extractSubRecipe, inlineWithLineage } from "../src/core/index.ts";
 
-// #327: the refactors say what they moved, as `Version.lineage` records it.
+// The refactors say what they moved, as `Version.lineage` records it.
 
 const dir = join(import.meta.dirname, "../../../fixtures/recipes");
 const bundles = readdirSync(dir)

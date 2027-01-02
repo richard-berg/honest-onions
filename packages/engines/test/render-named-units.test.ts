@@ -7,7 +7,7 @@ import { Bundle, type Implementation, parseStrictJson, pluralizeNamed } from "@h
 import { type ExpandOptions, buildLibrary, expand } from "../src/core/index.ts";
 import { renderExpansion } from "../src/render/index.ts";
 
-// #136: an amount in a named unit and the Product's name (or, on a ← line, the node id) never say one noun twice.
+// An amount in a named unit and the Product's name (or, on a ← line, the node id) never say one noun twice.
 
 const dir = join(import.meta.dirname, "../../../fixtures/recipes");
 const bundles = readdirSync(dir)

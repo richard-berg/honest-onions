@@ -920,7 +920,7 @@ export function renderReview(exp: Expansion, lib: Library): string {
 }
 
 /**
- * Waste-minimizing batch sizes (#129): each sub-recipe that would change or still has leftovers, as
+ * Waste-minimizing batch sizes: each sub-recipe that would change or still has leftovers, as
  * written and as suggested. A batch count is shown only when it is a kitchen fraction.
  * @experimental
  */

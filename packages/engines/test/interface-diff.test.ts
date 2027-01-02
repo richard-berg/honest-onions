@@ -1,5 +1,5 @@
 // Target: packages/engines/test/interface-diff.test.ts
-// Interface diff: can every parent that used `a` use `b`? (domain model › Versioning › Interface diff, #331).
+// Interface diff: can every parent that used `a` use `b`? (domain model › Interface diff).
 import { productId, techniqueId } from "./references.ts";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";

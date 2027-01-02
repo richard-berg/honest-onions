@@ -1,4 +1,4 @@
-// The Zipf test (G5, #54): which named intermediates (base food × state) recipes use. A draft graph says
+// The Zipf test: which named intermediates (base food × state) recipes use. A draft graph says
 // which results one step hands to another, but seldom what to call them, so a standardize pass names them.
 import {
   parseStrictJson,

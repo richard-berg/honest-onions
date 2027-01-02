@@ -1,5 +1,5 @@
 // Target: packages/engines/test/station-data.test.ts
-// The reference station file, read into what `schedule()` takes (#430).
+// The reference station file, read into what `schedule()` takes.
 import { equipmentId, productId, techniqueId } from "./references.ts";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";

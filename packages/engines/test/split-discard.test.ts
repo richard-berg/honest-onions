@@ -7,7 +7,7 @@ import { Bundle, Implementation, parseStrictJson } from "@honestonions/recipe-sc
 import { buildLibrary } from "../src/core/index.ts";
 import { lintImplementation } from "../src/lint/index.ts";
 
-// #138: a discard that takes the rest may get nothing, like an Implementation output; it never waits for the rest.
+// A discard that takes the rest may get nothing, like an Implementation output; it never waits for the rest.
 
 const dir = join(import.meta.dirname, "../../../fixtures/recipes");
 const lib = buildLibrary(

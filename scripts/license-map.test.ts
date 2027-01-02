@@ -1,4 +1,4 @@
-// The operator approved the package boundaries in #501. Review a changed license or
+// Review a changed license or
 // copyright notice before updating these fingerprints. Ignore checkout line endings.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";

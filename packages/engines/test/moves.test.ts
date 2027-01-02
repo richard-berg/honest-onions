@@ -1,5 +1,5 @@
 // Target: packages/engines/test/moves.test.ts
-// Moving between stations (#395): an inferred task between two hands-on steps at different stations.
+// Moving between stations: an inferred task between two hands-on steps at different stations.
 import { equipmentId, productId, techniqueId } from "./references.ts";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";

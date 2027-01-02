@@ -43,7 +43,7 @@ const bake = (id: string, temp: string, duration: string) => ({
   settings: { oven: temp },
 });
 
-/** Two bakes after one prep, with the preheats inferred by the scheduler (#26). */
+/** Two bakes after one prep, with the preheats inferred by the scheduler. */
 function twoBakes(temp: string, prep: string, ovens = equipment()) {
   const opts = { equipment: ovens };
   const { lib, exp } = recipe(

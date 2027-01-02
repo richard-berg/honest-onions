@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Bundle, EquipmentType, Implementation, LineageRecord, Product, Version } from "../src/index.ts";
 
-/** Every member the schemas accept is in the spec (#351): an optional member can't be added without text. */
+/** Every member the schemas accept is in the spec: an optional member can't be added without text. */
 const spec = readFileSync(new URL("../../../docs/spec/recipe-graph-2.md", import.meta.url), "utf8");
 
 /** The text of one `## n.` section. */

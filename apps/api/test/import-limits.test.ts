@@ -1,5 +1,5 @@
 // Target: apps/api/test/import-limits.test.ts
-// A Paprika export too large to decompress ends as a failed import the cook can read (#446).
+// A Paprika export too large to decompress ends as a failed import the cook can read.
 import { runDueJobs } from "@honestonions/db";
 import { startTestServer, type TestServer } from "@honestonions/db/testing";
 import { gzipSync, strToU8, zipSync } from "fflate";

@@ -5,7 +5,7 @@ import { Bundle, parseStrictJson } from "@honestonions/recipe-schema";
 import { buildLibrary } from "../src/core/index.ts";
 import { renderImplementation } from "../src/render/index.ts";
 
-// #336: a card shows what goes wrong short of or past a step's endpoint.
+// A card shows what goes wrong short of or past a step's endpoint.
 
 const creams = Bundle.parse(
   parseStrictJson(readFileSync(new URL("../../../fixtures/recipes/whipped-cream.json", import.meta.url), "utf8")),

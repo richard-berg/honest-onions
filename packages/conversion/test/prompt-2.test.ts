@@ -1,4 +1,4 @@
-// Prompt version 2 (#470): the pipeline stamps params, every op needs a time, and what the prompts ask for.
+// Prompt version 2: the pipeline stamps params, every op needs a time, and what the prompts ask for.
 import { buildLibrary, expand, resolveEquipment } from "@honestonions/engines/core";
 import { schedule } from "@honestonions/engines/schedule";
 import { Bundle, EquipmentSnapshot } from "@honestonions/recipe-schema";

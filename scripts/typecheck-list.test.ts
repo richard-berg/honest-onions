@@ -1,4 +1,4 @@
-// The root `typecheck` script names each package by hand: a package left out is never type-checked (#504).
+// The root `typecheck` script names each package by hand: a package left out is never type-checked.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 

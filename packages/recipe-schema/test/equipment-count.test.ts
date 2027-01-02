@@ -11,7 +11,7 @@ import {
   parseStrictJson,
 } from "../src/index.ts";
 
-// #137: a "per" equipment count with a non-canonical number is an error that safeParse returns, never a throw.
+// A "per" equipment count with a non-canonical number is an error that safeParse returns, never a throw.
 
 const NON_CANONICAL = [
   "2/4 per {serving}",

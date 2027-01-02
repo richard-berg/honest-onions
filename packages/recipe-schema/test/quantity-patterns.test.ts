@@ -21,7 +21,7 @@ import {
   unitDef,
 } from "../src/index.ts";
 
-// The JSON Schema's patterns (#17) are a second statement of the quantity grammar. They may accept more than
+// The JSON Schema's patterns are a second statement of the quantity grammar. They may accept more than
 // `isCanonicalQuantity()` (unreduced fractions, backward ranges), but never less: a valid document must validate.
 
 /** A fixed seed: the same cases run on every machine and every run. */

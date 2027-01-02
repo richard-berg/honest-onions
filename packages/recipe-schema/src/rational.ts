@@ -103,7 +103,7 @@ export function toNumber(r: Rational): number {
   return Number(r.n) / Number(r.d);
 }
 
-/** Whole numbers and halves, thirds, quarters, and eighths: the only fractions shown to a cook (operator, 2026-10-31). */
+/** Whole numbers and halves, thirds, quarters, and eighths: the only fractions shown to a cook. */
 export const isKitchen = (r: Rational) => [1n, 2n, 3n, 4n, 8n].includes(r.d);
 
 /** Nearest eighth or third, for showing approximate amounts; never rounds a positive amount to 0 (⅛ at least). */

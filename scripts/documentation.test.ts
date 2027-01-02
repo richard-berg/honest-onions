@@ -56,7 +56,7 @@ test("R3's top 100 intermediate names have a verdict and only states carry dimen
   expect(rows).toHaveLength(100);
   expect(rows.map(([rank, base, state]) => [rank, base, state === "—" ? "" : state])).toEqual(ranked);
 
-  // Yellow and white are distinct bases in R3. Their preparation is the same state.
+  // Yellow and white are distinct bases in the ranked corpus. Their preparation is the same state.
   const chopped = rows.filter(
     ([, base, state]) => (base === "onion-yellow" || base === "onion-white") && state === "chopped",
   );

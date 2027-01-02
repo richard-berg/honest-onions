@@ -1,5 +1,5 @@
 // Target: packages/engines/test/experimental.test.ts
-// ADR-013 #6: the engine APIs are subpath exports marked @experimental until v1.0 (#23).
+// The engine APIs are subpath exports marked @experimental until v1.0.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

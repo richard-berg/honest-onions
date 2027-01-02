@@ -9,7 +9,7 @@ import { createAuth, createInvite } from "../src/auth.ts";
 import { createHousehold } from "../src/household.ts";
 import { moveRef, putVersion } from "../src/objects.ts";
 
-// #336: a Cook's step says what goes wrong short of or past its endpoint.
+// A Cook's step says what goes wrong short of or past its endpoint.
 
 const ORIGIN = "http://localhost";
 const creams = Bundle.parse(

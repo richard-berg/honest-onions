@@ -97,7 +97,7 @@ export interface PanAreaScale {
 }
 
 /**
- * Suggests a scale from round-pan area (G8 v1: advisory, the cook confirms); it never changes the selected pans or bake time.
+ * Suggests a scale from round-pan area (advisory, the cook confirms); it never changes the selected pans or bake time.
  * @experimental
  */
 export function panAreaScale(source: RoundPanSet, target: RoundPanSet, requestedScale: string): PanAreaScale {
@@ -160,7 +160,7 @@ export interface TrimResult {
 }
 
 /**
- * Suggests how large to make each sub-recipe so the least is wasted (#129). Advisory: it changes no pin,
+ * Suggests how large to make each sub-recipe so the least is wasted. Advisory: it changes no pin,
  * requested scale, or recipe; the cook or author confirms.
  * @experimental
  */

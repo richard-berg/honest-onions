@@ -1,4 +1,4 @@
-// Steps that share a pot need an order (#565): the checks ask for one, and the prompt says how to give it.
+// Steps that share a pot need an order: the checks ask for one, and the prompt says how to give it.
 import { describe, expect, test } from "vitest";
 import { registry } from "../src/references.ts";
 import { analyzePrompt, buildPrompt, inferPrompt } from "../src/prompts.ts";

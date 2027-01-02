@@ -140,7 +140,7 @@ export function storagePlan(
 }
 
 /**
- * The ops with each planned output's written `enter` and `exit` steps as ops of their own (#383), so windows and the
+ * The ops with each planned output's written `enter` and `exit` steps as ops of their own, so windows and the
  * cook's other work apply to them: the producer, at once `enter`, a wait within the condition's limit, then `exit` at
  * once before the first consumer that needs storage (or serving). Each takes its least duration, and its load is its attention.
 
@@ -292,7 +292,7 @@ export function replayStorageSteps(
   return { ops: stepped, missing, missingCleanings, events, collisions };
 }
 
-/** Apply the chosen condition's limit to each stored output's food draws and serving time (#374).
+/** Apply the chosen condition's limit to each stored output's food draws and serving time.
  * @experimental
  */
 export function limitedBy(
@@ -354,7 +354,7 @@ export function keptAhead(ops: ReadonlyMap<string, Op>, paths: Pick<ReadonlySet<
 
 /**
  * The ops with every step that feeds a stored output inside its own sub-recipe tied to it by no-wait edges, so the
- * sub-recipe is placed as one block (early, in a window that holds it) rather than split at an unstored edge (#388).
+ * sub-recipe is placed as one block (early, in a window that holds it) rather than split at an unstored edge.
 
  * @experimental
  */
