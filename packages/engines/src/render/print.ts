@@ -122,7 +122,7 @@ export function batchShare(n: XNode, exp: Expansion) {
   if (!batch || !member) return undefined;
   const top = exp.selections.find((s) => s.at === n.batch)?.state;
   const lower = top && Object.entries(member.state).find(([k, v]) => top[k] !== v)?.[1];
-  const earlier = lower !== undefined;
+  const earlier = lower !== undefined || (batch.continuing !== undefined && batch.continuing !== n.path);
 
   return { batch, member, earlier };
 }
@@ -165,6 +165,7 @@ export function portion(n: XNode, exp: Expansion, lib: Library, reserve = false)
   }
   if (n.node.measured === "before")
     return `Reserve the share of ${product} made from ${amount} before preparation${when} for ${destination}.`;
+  if (batch.continuing === n.path) return `Leave ${amount} of the ${product}${when} in the vessel for ${destination}.`;
   return `Take out ${amount} of the ${product}${when} for ${destination}.`;
 }
 

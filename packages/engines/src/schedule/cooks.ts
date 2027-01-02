@@ -73,6 +73,7 @@ function prefixed(exp: Expansion, name: string): Expansion {
   const node = (x: XNode): XNode => ({
     ...x,
     path: at(x.path),
+    ...(x.equipmentFrom && { equipmentFrom: at(x.equipmentFrom) }),
     inputs: x.inputs.map((e) => ({
       ...e,
       from: at(e.from),
@@ -105,6 +106,7 @@ function prefixed(exp: Expansion, name: string): Expansion {
     batches: exp.batches.map((b) => ({
       ...b,
       path: at(b.path),
+      ...(b.continuing && { continuing: at(b.continuing) }),
       members: b.members.map((m) => ({ ...m, path: at(m.path) })),
     })),
     dropped: exp.dropped.map((d) => ({ ...d, path: at(d.path) })),
